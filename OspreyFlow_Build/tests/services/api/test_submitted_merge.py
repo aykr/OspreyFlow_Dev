@@ -478,7 +478,10 @@ def test_a_load_that_fails_after_make_live_restores_the_previous_version(
         _merge(chosen, confirm=True)
     live = asyncio.run(pw.models.live("src"))
     assert live.version == drawn["live"] + 2  # the merge's version, then the restored copy of the one it found
-    assert _model_names(pw) == before and "MET_AT_NIGHT" not in before
+    # The model store never rewrites a version (a revert copies the earlier one forward): the merge's type is kept in the
+    # history as retired in the restored version, so the model in force is the one the merge found.
+    assert "MET_AT_NIGHT" not in before
+    assert [(e.name, e.retired_in) for e in live.extensions] == [("MET_AT_NIGHT", live.version)]
     assert asyncio.run(pw.models.draft("src")) is None
     made = [r for r in pw.audit.records if r["action"] == "make_model_live"]
     assert [r["resolved_query"].get("restored_after") for r in made][-2:] == [None, "a failed merge"]

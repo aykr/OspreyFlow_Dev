@@ -32,8 +32,10 @@ item goes *Verified* → *Merged* through the store's own `merge` (the two-perso
 *Direct*, its verifier's comment the reason) and that version made live with *Make live*'s steps,
 before the items load; only by a holder of `accept_types` and `edit_target_model` (each named when
 missing), only over a live model with no draft open, and a link of a new type goes only with its
-type (`type_waits`). Once its version is live a type is merged: a load that fails after gives back
-the items' claims, not the types'. A revert takes back the load, not the type.
+type (`type_waits`). All or nothing, literally (C-0919): the accepts go into a draft the merge opens
+itself, discarded if anything fails before *Make live*; a failure after it makes the previous
+version live again by *Make live*'s own path, audited as restored after a failed merge; every claim
+goes back. A revert of a merge that succeeded takes back the load, not the type.
 
 **Rule 5:** the load writes the elements as they are (`promote_elements` adds the dataset, nothing
 else), so a merge confirms nothing: an `inferred` element stays `inferred`.
@@ -107,6 +109,7 @@ async def merge_submitted(
     link_types: LinkTypeService | None,
     models: TargetModelStore,
     make_live: Callable[[str, int], Awaitable[object]],
+    restore_previous: Callable[[str, int], Awaitable[object]],
     case_id: str,
     item_ids: Sequence[str],
     merger: Principal,
@@ -243,25 +246,32 @@ async def merge_submitted(
     )
     if not confirm:
         return outcome
-    # 9. Each claimed first; then the types, made live; then the load. A failure gives back every
-    # claim not yet true: once its version is live, a new type is merged, whatever follows.
+    # 9. All or nothing, literally (C-0919): each claimed first; the types accepted into a draft
+    # the merge opens itself and made live; then the load. Anything that fails before the load is
+    # committed leaves the model exactly as the merge found it: its own draft discarded, or, once
+    # *Make live* has run, the previous version made live again by *Make live*'s own path; and
+    # every claim given back. A load that committed before something after it raised is in the
+    # dataset: its claims stand, and the model with them (review3's S4).
     claimed: list[str] = []
-    made_live = False
+    opened = False
+    previous: int | None = None
+    record = None
     try:
         for item_id in chosen:
             await submissions.merge(item_id, by=merger.id)
             claimed.append(item_id)
         if new_types:
             assert link_types is not None
+            draft = await models.open_draft(dataset.id, merger)
+            opened = True
             for proposal_id in new_types:
                 reason = verified[proposal_id].verified_comment or "Verified."
                 await link_types.accept(
                     dataset.id, proposal_id, merger, basis="direct", reason=reason
                 )
-            draft = await models.draft(dataset.id)
-            assert draft is not None
+            draft = await models.draft(dataset.id) or draft
             await make_live(dataset.id, draft.version)
-            made_live = True
+            opened, previous = False, model_from
             await link_types.refresh()
         done = None
         if goes:
@@ -272,9 +282,15 @@ async def merge_submitted(
             )  # fmt: skip
             done = await promotions._commit(record, by=merger.id)
     except BaseException as failed:
+        if record is not None and await _committed(promotions, record.id):
+            raise
+        if opened:
+            await models.discard_draft(dataset.id, merger)
+        if previous is not None:
+            await restore_previous(dataset.id, previous)
+            if link_types is not None:
+                await link_types.refresh()
         for item_id in claimed:
-            if made_live and item_id in new_types:
-                continue
             await submissions.merge_given_back(item_id, by=merger.id, words=GIVEN_BACK)
         if isinstance(failed, SubmissionRefused):
             raise MergeRefused(failed.code, str(failed), 409) from failed
@@ -282,6 +298,13 @@ async def merge_submitted(
     if done is None:
         return outcome
     return MergeOutcome(**{**outcome.__dict__, "load_id": done.load_id, "promotion_id": done.id})
+
+
+async def _committed(promotions: Promotions, promotion_id: str) -> bool:
+    """Whether the load's record says committed: its graph transaction committed (`_commit` marks a
+    load whose graph commit then fails rejected, so a committed record is a load in the dataset)."""
+    held = await promotions.store.get(promotion_id)
+    return held is not None and held.status == "committed"
 
 
 def _waits(item_id: str, seen: dict[str, _Read], promotions: Promotions) -> str:

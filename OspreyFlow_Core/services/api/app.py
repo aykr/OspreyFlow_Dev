@@ -6456,11 +6456,22 @@ async def merge_submitted_route(
             request, dataset_id, version, principal, models, recipes, audit
         )
 
+    async def restore_previous(dataset_id: str, version: int) -> object:
+        # C-0919: the version the merge found, live again by *Make live*'s own path: a copy of it
+        # (`revert`), made live with its own pipeline flags, audited as restored after a failed
+        # merge.
+        recipes = get_studio_recipes(request)
+        copy = await models.revert(dataset_id, version, principal)
+        return await _make_model_live(
+            request, dataset_id, copy.version, principal, models, recipes, audit,
+            restored_after="a failed merge",
+        )  # fmt: skip
+
     try:
         done = await merge_submitted(
             promotions=promotions, boards=boards, submissions=submissions, link_types=link_types,
-            models=models, make_live=make_live, case_id=body.case_id, item_ids=chosen,
-            merger=scoped, confirm=body.confirm,
+            models=models, make_live=make_live, restore_previous=restore_previous,
+            case_id=body.case_id, item_ids=chosen, merger=scoped, confirm=body.confirm,
         )  # fmt: skip
     except MergeItemMissing:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
@@ -14170,6 +14181,7 @@ async def _make_model_live(
     audit: AuditWriter,
     *,
     owners: Callable[[], Awaitable[list[str] | None]] | None = None,
+    restored_after: str | None = None,
 ) -> MadeLive:
     """*Make live*'s own steps, for the Model tab and for FC11's merge of a new type (C-0520): the
     draft `version` live, its types learnt, the pipelines it changes flagged and paused, audited.
@@ -14200,9 +14212,11 @@ async def _make_model_live(
     await studio_recipes.flag_for_model(dataset_id, list(reasons.items()))
     for recipe_id, reason in reasons.items():
         await studio_recipes.set_paused(recipe_id, paused=True, reason=reason)
+    # C-0919: a version made live again after a failed merge says so in its audit.
+    restored = {} if restored_after is None else {"restored_after": restored_after}
     await _audit_model(
         audit, principal, "make_model_live", dataset_id, live.version,
-        flagged=sorted(reasons), changed_types=impact.changed_types,
+        flagged=sorted(reasons), changed_types=impact.changed_types, **restored,
     )  # fmt: skip
     return MadeLive(live=live, previous=previous, flagged=impact.pipelines)
 
