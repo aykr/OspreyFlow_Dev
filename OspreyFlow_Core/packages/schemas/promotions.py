@@ -35,7 +35,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 PromotionStatus = Literal["awaiting_review", "committed", "rejected", "reverted"]
-PromotionTrigger = Literal["analyst_promotion", "layer_merge", "drawn_merge"]
+PromotionTrigger = Literal["analyst_promotion", "layer_merge", "drawn_merge", "submitted_merge"]
 SheetItemKind = Literal["node", "link", "picture", "match"]
 
 

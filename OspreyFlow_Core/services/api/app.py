@@ -1251,6 +1251,7 @@ from .submissions import (
     SubmissionRefused,
     SubmissionStore,
 )
+from .submitted_merge import MergeItemMissing, MergeRefused, merge_submitted
 from .superset_embed import (
     EmbeddableDashboard,
     SupersetEmbedder,
@@ -6359,6 +6360,106 @@ def get_promotions(
 
 
 PromotionsDep = Annotated[Promotions, Depends(get_promotions)]
+
+
+# --- FC11: the merge of verified submitted data (R94; ADR-143 Am. 10 decision 7; C-0520) ------
+
+
+class MergeItemBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str = Field(min_length=1, max_length=200)
+    #: The content token the merger's queue showed (the FS1 recheck 2, M-4): merged is what
+    #: was read.
+    content: str = Field(max_length=200)
+
+
+class MergeSubmittedBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str = Field(min_length=1, max_length=200)
+    items: list[MergeItemBody] = Field(min_length=1, max_length=500)
+    #: False: the dry run, counted, nothing written. True: the load.
+    confirm: bool = False
+
+
+class SubmittedMergeView(BaseModel):
+    dry_run: bool
+    case_id: str
+    dataset_id: str
+    dataset_name: str
+    nodes: int
+    links: int
+    pictures: int
+    new_types: list[str]
+    load_id: str | None = None
+    promotion_id: str | None = None
+
+
+@app.post("/v1/submissions/merge", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
+async def merge_submitted_route(
+    body: MergeSubmittedBody,
+    response: Response,
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+    link_types: LinkTypesDep,
+    promotions: PromotionsDep,
+    audit: AuditDep,
+) -> SubmittedMergeView:
+    """Load data's *Merge* (R94; FC11): one case's chosen verified items, each as the merger's queue
+    showed it, dry run (`confirm` false) or one load into the case's dataset (`submitted_merge.py`).
+    A case the merger does not work, and an item hidden from them, missing or not *Verified*, are
+    answered as a missing item, word for word (rule 3); an item changed since the queue was read is
+    refused, as *Verify* refuses one."""
+    try:
+        await investigations.get_authorized(body.case_id, principal, need=AccessLevel.VIEWER)
+    except (InvestigationNotFoundError, InsufficientAccessError):
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
+    chosen = [i.item_id for i in body.items]
+    shown = {i.item_id: i.content for i in body.items}
+    # The content as the queue reads it, the store's filter first (rule 3's first line).
+    held = [
+        s
+        for s in await submissions.of_case(body.case_id, principal, boards.scheme, state="verified")
+        if s.item_id in shown
+    ]
+    read, _layer, _borrowed = await case_reads(datasets, body.case_id, principal, None)
+    # The merger as a case route reads them: scoped to the case's datasets (`case_reads`).
+    scoped = principal.model_copy(update={"datasets": read})
+    readable = await _readable_rows(body.case_id, scoped, boards, link_types, held) if held else {}
+    if any(i not in readable for i in chosen):
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    if any(readable[i][1] != shown[i] for i in chosen):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "changed_since_read",
+                "message": "An item has changed since you read the queue: read it again before "
+                "merging it.",
+            },
+        )
+    try:
+        done = await merge_submitted(
+            promotions=promotions, boards=boards, submissions=submissions, case_id=body.case_id,
+            item_ids=chosen, merger=scoped, confirm=body.confirm,
+        )  # fmt: skip
+    except MergeItemMissing:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
+    except MergeRefused as refusal:
+        raise HTTPException(
+            status_code=refusal.status, detail={"error": refusal.code, "message": refusal.message}
+        ) from refusal
+    if not done.dry_run:
+        response.status_code = status.HTTP_201_CREATED
+        await _audit_promotion(
+            audit, principal, "merge_submitted", body.case_id, done.nodes + done.links,
+            promotion_id=done.promotion_id, load_id=done.load_id, dataset_id=done.dataset_id,
+            item_ids=chosen,
+        )  # fmt: skip
+    return SubmittedMergeView(**{**done.__dict__, "new_types": list(done.new_types)})
 
 
 @app.exception_handler(PromotionRefused)

@@ -42,7 +42,8 @@ import asyncpg
 logger = logging.getLogger(__name__)
 
 Status = Literal["awaiting_review", "committed", "rejected", "reverted"]
-Trigger = Literal["analyst_promotion", "layer_merge", "drawn_merge"]
+#: `submitted_merge`: FC11's merge of verified submitted data (R94), one load like the others.
+Trigger = Literal["analyst_promotion", "layer_merge", "drawn_merge", "submitted_merge"]
 
 
 @dataclass(frozen=True)
@@ -417,11 +418,12 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
         WHERE t.relname = 'promotions' AND t.relnamespace = current_schema()::regnamespace
-        AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%drawn_merge%'
+        AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%submitted_merge%'
     ) THEN
         ALTER TABLE promotions DROP CONSTRAINT IF EXISTS promotions_trigger_check;
         ALTER TABLE promotions ADD CONSTRAINT promotions_trigger_check
-            CHECK (trigger IN ('analyst_promotion', 'layer_merge', 'drawn_merge'));
+            CHECK (trigger IN ('analyst_promotion', 'layer_merge', 'drawn_merge',
+                               'submitted_merge'));
     END IF;
 END $$;
 -- A drawn dataset's merge: its chosen matches, in the order chosen, and the link each became.

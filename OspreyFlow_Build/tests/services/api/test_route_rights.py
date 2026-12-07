@@ -130,6 +130,7 @@ ROUTE_RIGHTS = {
     "reject_submission_route": "verify_submitted",
     "submissions_queue_route": "merge_submitted",
     "reject_queued_submission_route": "merge_submitted",
+    "merge_submitted_route": "merge_submitted",
     # ADR-143 decisions 8 and 10 (L3.4): promoting at the case's Author level with
     # promote_to_dataset; the Studio's Analyst promotions behind the dataset's gate and
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors

@@ -47,7 +47,7 @@ def subs(pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[InMem
     alone. Dana, Erin and Fred, Data engineers of the unit, work case K (R90; this world's fake is granted it)."""
     store = InMemorySubmissionStore()
     monkeypatch.setattr(app.state, "submissions", store, raising=False)
-    for who in ("dana", "erin", "fred"):
+    for who in ("dana", "erin", "fred", "sam"):
         monkeypatch.setitem(pw.cases.grants[K], who, AccessLevel.EDITOR)
     yield store
 
@@ -58,10 +58,10 @@ def _board() -> str:
     return board("alice", start="selection", node_ids=["p-loaded"])
 
 
-def _verified(board: str, *, marking: str = "OFFICIAL", label: str = "Unknown male") -> dict[str, Any]:
-    """A node Alice drew, verified by Bob."""
+def _verified(board: str, *, marking: str = "OFFICIAL", label: str = "Unknown male", by: str = "bob") -> dict[str, Any]:
+    """A node Alice drew, verified by Bob (or by Sam, cleared higher, for one marked above Bob)."""
     made = _item(board, "alice", label=label, marking=marking)
-    _verify(made["item_id"])
+    _verify(made["item_id"], who=by)
     return made
 
 
@@ -136,7 +136,7 @@ def test_a_merge_is_one_load_its_items_merged_by_the_merger_and_kept(pw: SimpleN
     # In Runs as one load, its own kind, committed.
     runs = _as("dana").get("/v1/datasets/src/promotions")
     assert runs.status_code == 200, runs.text
-    ours = [r for r in runs.json() if r["id"] == body["promotion_id"]]
+    ours = [r for r in runs.json()["promotions"] if r["id"] == body["promotion_id"]]
     assert [(r["trigger"], r["status"]) for r in ours] == [("submitted_merge", "committed")]
     # A merged item is no longer editable by its adder (the FS1 note: what was loaded stays as loaded).
     edited = _as("alice").patch(f"/v1/investigations/{K}/board-items/{made['item_id']}", json={"label": "Changed after"})
@@ -170,7 +170,7 @@ def test_an_item_the_merger_may_not_read_is_never_told(pw: SimpleNamespace, subs
     """Rule 3: Erin, a Data engineer and an Author of the dataset cleared to OFFICIAL, is answered for a verified item marked
     above her exactly as for one that does not exist; the dry run tells her nothing either."""
     board = _board()
-    secret = _verified(board, marking="OFFICIAL-SENSITIVE", label="Source")
+    secret = _verified(board, marking="OFFICIAL-SENSITIVE", label="Source", by="sam")
     tokens = _queued("dana")
     for confirm in (False, True):
         for item in (secret["item_id"], "no-such-item"):

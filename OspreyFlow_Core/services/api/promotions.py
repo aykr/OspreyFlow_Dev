@@ -573,11 +573,14 @@ class Promotions:
         extra_markings: Sequence[str] = (),
         matches: Sequence[Any] = (),
         copies: Sequence[Any] = (),
+        submitted: bool = False,
     ) -> PromotionRecord:
         # Every load of the old flow is recorded here (a promotion, a removed case's layer merge,
         # a drawn dataset's merge), so the owner's Q2 switch is asked here once for all three
-        # (the FS1 recheck, M-1), before anything is recorded.
-        await self._older_than_submitted_data(goes)
+        # (the FS1 recheck, M-1), before anything is recorded. FC11's merge of verified submitted
+        # data (`submitted_merge.py`) is the way the switch sends those items, so it is not asked.
+        if not submitted:
+            await self._older_than_submitted_data(goes)
         if not goes:
             raise PromotionRefused(
                 "nothing_goes", "Nothing ticked can be promoted: see what was left out and why.",
