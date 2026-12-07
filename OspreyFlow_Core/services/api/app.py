@@ -20251,8 +20251,8 @@ async def list_people_route(
     """Every person in the realm with their roles, clearance and unit — never a service account.
     The Filter and order of Admin › People and roles (the conductor's ruling of 6 December 2026,
     11:07; ADR-152 decision 5): a part of the name or sign-in name, a unit, a role, a status
-    (active, invited, disabled), and `order=name`, each narrowed by the identity adapter over its own read
-    (`find_people`), never here."""
+    (active, invited, disabled), and `order=name`, each narrowed by the identity adapter over its
+    own read (`find_people`), never here."""
     query = PeopleQuery(name=name, unit=unit, role=role, status=status, order=order)
     people = await identity_admin.find_people(query)
     asked = {k: v for k, v in (("name", name), ("unit", unit), ("role", role), ("status", status),
