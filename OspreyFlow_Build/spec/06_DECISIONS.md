@@ -43277,3 +43277,64 @@ extraction model, one with an `ask` model with that, and egress is decided as no
 an engine's `ask` route), `test_questions.py` and `test_pattern_ask.py` (each sends the role; red with the callers
 planted back to none), and `tests/harness/test_deployment_models.py` (the setting, the render, the Conduit's
 environment, the refresh), each red first.
+
+### ADR-095, Amendment 4 (7 December 2026) — The swap to Granite, and retired models: a model this release no longer ships, named in `osprey.yaml`, runs its successor and is said once; no operator's file is rewritten — ACCEPTED (the owner's R129; the conductor's C-0320; landing M step 2)
+
+*Reserved by the conductor, 7 December 2026, 03:20 (C-0320). The owner's R129: Ask and Ask to search on
+`granite4:micro`, extraction on `granite4:tiny-h` with a GPU and without one, the small conformance slot on
+`granite4:1b`; `granite4:small-h` catalogued but never a default, since it needs a 24 GB GPU; no 350m.*
+
+**Why.** Amendment 3 made a model swap a catalogue change. But every install before this one wrote each model out in
+full in its `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Once Qwen left the catalogue, the
+settings check (Amendment 3, decision 3) would refuse every one of those files, and an upgrade would stop at its first
+read of the operator's own settings. Rewriting the operator's file would quietly change a file they own, and keeping
+Qwen catalogued would keep shipping a model the owner has dropped.
+
+**Decisions.**
+1. **The swap is catalogue entries and defaults.** `model_catalogue.yaml` holds `granite4:micro` and `granite4:tiny-h`
+   (each may do `ask` and `extraction`, served at 32,768 tokens of context), `granite4:small-h` (the same two jobs,
+   `needs_gpu_gb: 24`, a default nowhere) and `granite4:1b` (`conformance`), each at its Ollama manifest's pin and
+   download. The defaults: Ask `granite4:micro`, extraction `granite4:tiny-h`, conformance `granite4:1b`, both
+   unchanged on an NVIDIA GPU. The Qwen entries are gone, and the developer stack's two files pull and route
+   `granite4:1b` where they held the 0.5b. Publisher and origin say "not yet confirmed" until the register's rows are
+   filled for the owner (Amendment 3, decision 5).
+2. **A `retired:` map.** The catalogue maps each name this release no longer ships to its successor:
+   `qwen2.5:7b-instruct` and `qwen2.5:14b-instruct` to `granite4:tiny-h`, and `qwen2.5:0.5b-instruct` to
+   `granite4:1b`. A retired name has no pin and is never pulled or routed. The reader refuses a retired name that is
+   still a model, and a successor that is not catalogued.
+3. **A retired name reads as not named.** Where `osprey.yaml` names a retired model for a job, the setting reads as
+   though the line were absent, so the job takes the catalogue's default (or, for Ask, follows a named extraction
+   model, ADR-135 Amendment 16). An old v0.4.12 file, naming the 7b for extraction, therefore runs extraction on
+   tiny-h and Ask on micro. A name that was never catalogued is still refused in words, as before. No file is
+   rewritten: the line stays until the operator removes it.
+4. **It is said once at each step that reads the file.** `ospreyflow apply`, `ospreyflow update` (from the files step,
+   which `update` echoes), `ospreyflow start --build` (the model files' refresh) and `ospreyflow doctor` (a warning,
+   never a failure) each print one line per retired name: "models.<job> names <name>, which this release no longer
+   ships; it runs <successor>. Remove the line from osprey.yaml to stop this notice."
+5. **Doctor's GPU check compares in GB.** The catalogue's `needs_gpu_gb` is in decimal gigabytes, as a card is sold,
+   and a 24 GB card reports 23.99 GiB. So the check converts what the card reports, and says the need in GB.
+
+**What this changes in ADR-135 Amendment 16.** Ask's shipped model (micro) is no longer the extraction model
+(tiny-h). The shipped render now pulls and routes both, and tells the Conduit both. Amendment 16's "differs from
+before by one environment line alone" holds only for a file naming its extraction model. Ask's refusals already say
+"Ask" when Ask has a model of its own (decision 3 there). The words step 5 decides are unchanged by this.
+
+**Known limit.** `ospreyflow update` *from* a release before this one runs that release's own `update`, which reads
+only the last line of the files step and drops the notice. The notice then appears at the next `apply`, `start` or
+`doctor`. Nothing is lost: the file still reads as decision 3 says.
+
+**Tests.** `tests/schemas/test_model_catalogue.py`:
+- R129's models and defaults, with no Qwen and no 350m;
+- the retired map and both of its refusals;
+- a retired name read as not named, with its notice;
+- the v0.4.12 file on micro;
+- an unknown name refused.
+
+Red first: `M-step2-swap-red.txt`, `M-step2-retired-red.txt`. Elsewhere:
+- `tests/cli/test_refusal_words_reach_the_operator.py`: the three upgrade cases, each with the notice.
+- `tests/cli/test_doctor.py`: the warning. Red: `M-step2-doctor-red.txt`.
+- `tests/cli/test_gpu.py`: 24 GB in GB.
+- `tests/harness/test_apply_changed_settings.py` and `test_update_apply.py`: apply's notice, and update's echo.
+- `tests/harness/test_deployment_models.py` and `test_gpu_render.py`: the render rewritten to R129's models, with
+  step 1's S1 pin moved to R129's render on purpose.
+- `tests/conformance/model_port/gateway_cap_capture.json`: re-measured for `granite4:1b`.
