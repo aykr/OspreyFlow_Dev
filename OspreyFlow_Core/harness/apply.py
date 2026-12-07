@@ -1665,6 +1665,15 @@ def main(
 ) -> int:
     args = _parse_args(argv if argv is not None else sys.argv[1:])
     environ = os.environ if environ is None else environ
+    # ADR-095 Amendment 4: a model this release no longer ships, named in osprey.yaml (an earlier
+    # install wrote every model out), is said once, on a first apply and a reapply alike.
+    # A file that does not load says nothing here: its refusal is the apply's own, below.
+    try:
+        notices = load_config(args.config).models.retired_notices if args.config.is_file() else []
+    except Exception:  # noqa: BLE001
+        notices = []
+    for notice in notices:
+        print(f"apply: {notice}", flush=True)
     if args.reapply:
         if ask_secret is None and sys.stdin.isatty():
             ask_secret = getpass.getpass

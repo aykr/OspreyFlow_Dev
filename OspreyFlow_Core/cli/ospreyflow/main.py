@@ -54,6 +54,7 @@ from .doctor import (
     gpu_checks,
     gpu_plan,
     joins_by_email,
+    retired_model_checks,
     run_doctor,
 )
 from .home import (
@@ -462,6 +463,7 @@ def _doctor(args: argparse.Namespace, probes: Probes, product: Path, env: Mappin
             model_states=getattr(probes, "model_key_states", lambda: None)(),
         )
         + _backups_checks(probes, product, made, env)
+        + retired_model_checks(made)
     )  # fmt: skip
     return 0 if ok else 1
 

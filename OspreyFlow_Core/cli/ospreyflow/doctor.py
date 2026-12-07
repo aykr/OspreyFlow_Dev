@@ -98,6 +98,38 @@ def min_gpu_memory_gib(model: str) -> int | None:
     return int(needs) if needs else None
 
 
+#: The jobs `osprey.yaml` names a model for (`models.<job>`).
+_CHOSEN_JOBS = ("ask", "extraction", "vision", "transcription", "embedding")
+
+
+def retired_model_checks(config: Mapping[str, object]) -> list[Check]:
+    """ADR-095 Amendment 4 (C-0320): one warning for each model `osprey.yaml` names that this
+    release no longer ships, which runs the catalogue's successor; nothing is rewritten. Read with
+    PyYAML, as the rest of doctor reads the file; an unreadable catalogue is the GPU check's to
+    say, so here it is no warning."""
+    models = config.get("models")
+    if not isinstance(models, Mapping):
+        return []
+    try:
+        retired = _catalogue().get("retired") or {}
+    except CatalogueUnreadable:
+        return []
+    checks: list[Check] = []
+    for job in _CHOSEN_JOBS:
+        named = models.get(job)
+        if isinstance(named, str) and named in retired:
+            checks.append(
+                Check(
+                    "retired-model",
+                    True,
+                    f"models.{job} names {named}, which this release no longer ships; it runs "
+                    f"{retired[named]}. Remove the line from osprey.yaml to stop this notice.",
+                    warn=True,
+                )
+            )
+    return checks
+
+
 def __getattr__(name: str) -> object:
     """The three values as the module's names, read when asked (PEP 562), never at import."""
     if name == "GPU_EXTRACTION_MODEL":
@@ -973,21 +1005,25 @@ def gpu_checks(probes: Probes, plan: GpuPlan) -> list[Check]:
         checks.append(Check("gpu-memory", False, plan.unreadable))
         return checks
     try:
-        gpu_model = gpu_extraction_model()
-        needs = min_gpu_memory_gib(gpu_model) if plan.extraction == gpu_model else None
+        # The model the GPU will run, default or named: its catalogued need, where it has one (R129:
+        # small-h needs 24 GiB; tiny-h, the default, asks for no check).
+        gpu_model = plan.extraction
+        needs = min_gpu_memory_gib(gpu_model)
         smaller = smaller_extraction_model()
     except CatalogueUnreadable as exc:
         checks.append(Check("gpu-memory", False, str(exc)))
         return checks
     if gpus and needs is not None:
         total = sum(gib for _, gib, _ in gpus)
-        enough = total >= needs
+        # The catalogue's need is in GB, as a card is sold (R129: "24 GB or more"); nvidia-smi's
+        # figure is in MiB, said here in GiB. A 24 GB card reports 23.99 GiB and is enough.
+        enough = total * 2**30 / 1e9 >= needs
         checks.append(
             Check(
                 "gpu-memory",
                 True,
                 f"The GPU has {total:.1f} GiB of memory; {gpu_model} asks for at least "
-                f"{needs} GiB" + ("." if enough else ", so it would run partly on "
+                f"{needs} GB" + ("." if enough else ", so it would run partly on "
                 "the CPU."),
                 "" if enough else f"Name the smaller model, which runs on this GPU: "
                 f"models.extraction: {smaller} in osprey.yaml (then ospreyflow "
