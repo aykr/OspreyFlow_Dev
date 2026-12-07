@@ -263,3 +263,127 @@ def test_merge_needs_the_right_to_merge_submitted_data(pw: SimpleNamespace, subs
     assert answer.status_code == 403, answer.text
     assert answer.json()["detail"]["right"] == "merge_submitted"
     assert subs.items[made["item_id"]].state == "verified"
+
+
+# --- step 1b: a new type in a merge (C-0520: Q1 (a), with the gate) --------------------------------------------------------
+
+
+def _new_type_drawn(pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """`src` with a live model; the real `LinkTypeService`; on Alice's board two people and a link of a new type, MET_AT_NIGHT,
+    each verified by Bob, the type's own row too. Answers the item ids, the live version and the service."""
+    import asyncio
+
+    from .test_promotions import _the_real_link_types
+
+    from .test_boards import PEOPLE
+
+    opened = asyncio.run(pw.models.open_draft("src", PEOPLE["dana"]))
+    live, _previous = asyncio.run(pw.models.make_live("src", opened.version, PEOPLE["dana"]))
+    service = _the_real_link_types(pw, monkeypatch)
+    board = _board()
+    one, two = _item(board, "alice"), _item(board, "alice", label="Second man")
+    link = _link(
+        board, one["element_id"], two["element_id"],
+        type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "No type says they met at night."},
+    )  # fmt: skip
+    assert link.status_code == 201, link.text
+    link_item = str(link.json()["item_id"])
+    store: InMemorySubmissionStore = app.state.submissions
+    (proposal,) = [s.item_id for s in store.items.values() if s.kind == "type_proposal"]
+    for item in (proposal, one["item_id"], two["item_id"], link_item):
+        _verify(item)
+    return {"proposal": proposal, "one": one, "two": two, "link": link_item, "live": live.version, "service": service}
+
+
+def test_a_new_type_is_merged_first_and_its_model_version_made_live(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dry run names the new type and the version it makes ("domain model version N to N+1") and writes nothing; the
+    merge accepts the type into the dataset's model (basis Direct, the verifier's comment its reason), makes that version
+    live, then loads the items, the link under its type, as one merge."""
+    import asyncio
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    dry = _merge(chosen, confirm=False)
+    assert dry.status_code == 200, dry.text
+    body = dry.json()
+    assert (body["new_types"], body["model_from"], body["model_to"]) == (["MET_AT_NIGHT"], drawn["live"], drawn["live"] + 1)
+    assert (body["nodes"], body["links"]) == (2, 1)
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
+    assert asyncio.run(pw.models.draft("src")) is None
+    assert subs.items[drawn["proposal"]].state == "verified"
+    done = _merge(chosen, confirm=True)
+    assert done.status_code == 201, done.text
+    after = done.json()
+    assert (after["model_from"], after["model_to"]) == (drawn["live"], drawn["live"] + 1)
+    live = asyncio.run(pw.models.live("src"))
+    assert live.version == drawn["live"] + 1
+    assert "MET_AT_NIGHT" in str(live.extensions)
+    assert all(subs.items[i].state == "merged" and subs.items[i].merged_by == "dana" for i in chosen)
+    assert _in_src(pw, drawn["one"]["element_id"]) and _in_src(pw, drawn["two"]["element_id"])
+
+
+def test_a_merge_that_makes_a_version_live_needs_the_right_to_make_one_live(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-0520's gate: Mona holds `merge_submitted` and is an Author of the dataset, but neither the right that adds a type to
+    the model nor the one that makes a version live. A merge carrying a new type is refused her in words, the right named,
+    the dry run too, nothing written; a merge of the people alone is hers."""
+    import asyncio
+
+    from schemas.domain import Principal
+
+    from .test_boards import PEOPLE, UNIT
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    mona = Principal(id="mona", clearance="SECRET", org_unit=UNIT,
+                     roles=["right:merge_submitted", "right:investigate", "right:work_cases"])  # fmt: skip
+    monkeypatch.setitem(PEOPLE, "mona", mona)
+    monkeypatch.setitem(pw.cases.grants[K], "mona", AccessLevel.EDITOR)
+    monkeypatch.setitem(pw.cases.grants["home-src"], "mona", AccessLevel.AUTHOR)
+    tokens = _queued("dana")
+    for confirm in (False, True):
+        refused = _merge([drawn["proposal"], drawn["link"], drawn["one"]["item_id"], drawn["two"]["item_id"]],
+                         confirm=confirm, who="mona", tokens=tokens)  # fmt: skip
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["detail"]["error"] == "right_required"
+        assert refused.json()["detail"]["right"] in ("accept_types", "edit_target_model")
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
+    assert subs.items[drawn["proposal"]].state == "verified"
+    people = _merge([drawn["one"]["item_id"], drawn["two"]["item_id"]], confirm=True, who="mona", tokens=tokens)
+    assert people.status_code == 201, people.text
+
+
+def test_a_new_type_is_not_merged_over_a_draft_already_open(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Making a version live makes the whole draft live: with a draft already open (someone's work on the Model tab), a merge
+    carrying a new type is refused in words, and nothing is written; the draft stays as it was."""
+    import asyncio
+
+    from .test_boards import PEOPLE
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    opened = asyncio.run(pw.models.open_draft("src", PEOPLE["dana"]))
+    for confirm in (False, True):
+        refused = _merge([drawn["proposal"]], confirm=confirm)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["error"] == "draft_open"
+    assert asyncio.run(pw.models.draft("src")).version == opened.version
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
+    assert subs.items[drawn["proposal"]].state == "verified"
+
+
+def test_a_link_of_a_new_type_waits_for_its_type(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """New types come first: a link of a new type goes only with its type, or after it. Chosen without it, the merge is
+    refused in words naming the type, and nothing is written."""
+    drawn = _new_type_drawn(pw, monkeypatch)
+    refused = _merge([drawn["link"], drawn["one"]["item_id"], drawn["two"]["item_id"]], confirm=True)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"]["error"] == "type_waits"
+    assert "MET_AT_NIGHT" in refused.json()["detail"]["message"]
+    assert subs.items[drawn["link"]].state == "verified"
+    assert not _in_src(pw, drawn["one"]["element_id"])
