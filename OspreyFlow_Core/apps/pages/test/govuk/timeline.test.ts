@@ -653,7 +653,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world({ events: [] });
     const res = await getAs(w, pageOf(CASE));
     expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
-    const sentence = /<p class="govuk-body">(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
+    const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
     expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
     );
@@ -1686,8 +1686,12 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     expect(said(whole.text)).toContain("This saves the kinds shown here, Called, counted by week and split by kind, over the last 17 weeks counted back from the day the trend is opened.");
     expect(said(whole.text)).toContain("That is the length of the events shown here, from 2 March 2026 to 27 June 2026: the trend keeps the length, not the dates.");
     expect(structureProblems(whole.text)).toEqual([]);
-    // The conductor's 00:44: the page's own paragraphs take the pack's body class (the styled shots showed them tight against headings).
-    expect(mainOf(whole.text)).not.toMatch(/<p>|<p id=/);
+    // The seam (foundation S2; the owner's ruling of 1 December): the page's own paragraphs are plain, and name no design system's
+    // class. The conductor's 00:44 asked for the GOV.UK body class because the styled shots showed them tight against headings: that
+    // tightness is the pack's (tokens.css's `p { margin: 0 }` outranks plain.css's `:where(main) :where(p)`, for every page's plain
+    // paragraphs), and is on the layout sweep's list (the owner's freeze of 7 December, 10:15), not fixed page by page. (The pack's
+    // components still draw their own GOV.UK classes: only the page's paragraphs are held here.)
+    expect(mainOf(whole.text)).not.toMatch(/<p\b[^>]*class="[^"]*\bgovuk-body\b/);
     // A window of 2 to 20 March: 19 days, so 3 weeks.
     const windowed = (await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-20`)).text;
     expect(fieldsOf(windowed)).toContain("weeks=3");

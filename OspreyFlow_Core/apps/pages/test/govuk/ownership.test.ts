@@ -41,11 +41,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
+import nunjucks from "nunjucks";
 import { afterEach, describe, expect, it } from "vitest";
 import type * as Real from "@ospreyflow/glass-shared";
 import { describeChain, ownerNotes, percent } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
+import { packTemplateFolders } from "../../server/pack.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -224,7 +226,7 @@ const documentsTable = (html: string): Table | undefined => tablesOf(html).find(
 /** The due diligence's summary list: each key and its value's text (and its list items, for the factors). */
 function summaryOf(html: string): { key: string; value: string; items: string[] }[] {
   // The pack's summary list (0.7.5 batch 3, slice O1): its own classes and spacing between a key and its value.
-  const list = /<dl class="govuk-summary-list[^"]*">([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
+  const list = /<dl class="govuk-summary-list[^"]*"[^>]*>([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
   return [...list.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>\s*<dd\b[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => ({
     key: textOf(m[1] as string),
     value: textOf(m[2] as string),
@@ -1055,6 +1057,21 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(censusProblems(swap("RiskFactor", "left", "drawn", "factor"))).not.toEqual([]);
       expect(censusProblems(swap("OwnershipTrace", "checked", "drawn", "target"))).not.toEqual([]);
       expect(censusProblems(swap("KycDocument", "left", "drawn", "node_id"))).not.toEqual([]);
+    });
+
+    it("OW21: the summary list's reader reads the pack's component as it renders, with an id and without one, and nothing else", () => {
+      // Landing A2's cause 8: R125's Sources leaves (ae257cc34) gave the component an attributes slot, so without an id it renders
+      // `<dl class="govuk-summary-list"` and then white space before its `>`; the reader, written to the older shape, read OW10's and
+      // OW11's whole panel as no rows. The component itself is rendered here, as the page renders it, never a copy of its markup.
+      const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(packTemplateFolders("govuk")), { autoescape: true });
+      const list = (p: unknown): string => `<main>${env.renderString(`{% from "ui/summaryList.njk" import summaryList %}{{ summaryList(p) }}`, { p })}</main>`;
+      const rows = [{ key: "Status", value: "Unverified" }, { key: "Risk factors", html: "<ul><li>One (+25)</li></ul>" }];
+      const read = [{ key: "Status", value: "Unverified", items: [] }, { key: "Risk factors", value: "One (+25)", items: ["One (+25)"] }];
+      expect(summaryOf(list({ rows }))).toEqual(read);
+      expect(summaryOf(list({ rows, id: "kyc" }))).toEqual(read);
+      // And it reads nothing from what is not the summary list: another list of terms, or none at all.
+      expect(summaryOf(`<main><dl class="app-other"><dt>Status</dt><dd>Unverified</dd></dl></main>`)).toEqual([]);
+      expect(summaryOf(`<main><p>No due diligence.</p></main>`)).toEqual([]);
     });
 
     it("OW21: the fixture refuses what the real routes refuse, in their order, for each refusal the scenario test holds to them", async () => {
