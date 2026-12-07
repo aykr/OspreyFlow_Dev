@@ -15,15 +15,21 @@ What a mistake here would do, and the case that catches it (rule 12):
 - the record's rows, carried as a plain dump carries data (`COPY`), not enough to rebuild a cold
   cache to the same ids and threshold: `test_the_records_rows_alone_rebuild_a_cold_cache`.
 
-Not proved here: a real `pg_dump` and `pg_restore` of the record's tables (open question Q-1, where
-they may run on this host). The second case carries the rows by `COPY`, which is the form a plain
-`pg_dump` writes them in, between two schemas of the test database.
+- a real `pg_dump` and `pg_restore` of the record not bringing a case back:
+  `test_a_real_dump_and_restore_of_the_record_rebuild_a_cold_cache`. It runs where both tools are on
+  the path. On a developer's machine without them it skips; in CI (`CI` set) their absence fails it,
+  so the round trip cannot go silently unrun (the conductor's R152, rule 15):
+  `test_in_ci_a_missing_pg_dump_fails_and_never_skips`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import io
+import os
+import shutil
+import subprocess
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -51,8 +57,11 @@ def _drops_the_record(command: list[str]) -> list[str]:
     any table filter, any exclusion naming them, or a dump of the schema alone."""
     found = []
     for arg in command:
-        if arg in ("-t", "--table", "-s", "--schema-only", "-n", "--schema", "-N") or arg.startswith(("--table=", "--schema=", "--exclude-schema=")) or arg.startswith(("--exclude-table", "-T")) and any(
-            t in arg for t in TABLES
+        if (
+            arg in ("-t", "--table", "-s", "--schema-only", "-n", "--schema", "-N")
+            or arg.startswith(("--table=", "--schema=", "--exclude-schema="))
+            or arg.startswith(("--exclude-table", "-T"))
+            and any(t in arg for t in TABLES)
         ):
             found.append(arg)
     return found
@@ -171,3 +180,91 @@ async def test_the_records_rows_alone_rebuild_a_cold_cache() -> None:
             assert sorted(await restored.case_ids()) == ["c-other", CASE]
         finally:
             await new.close()
+
+
+def _pg_tools() -> tuple[str, str]:
+    """`pg_dump` and `pg_restore` from the path. Missing, the round trip skips on a developer's
+    machine and fails in CI, where it must run (R152)."""
+    dump, restore = shutil.which("pg_dump"), shutil.which("pg_restore")
+    if dump and restore:
+        return dump, restore
+    said = "pg_dump and pg_restore are not on the path, so the record's dump and restore did not run"
+    if os.environ.get("CI"):
+        pytest.fail(f"{said}: in CI they must be (R152)")
+    pytest.skip(said)
+
+
+async def _tool(*command: str, given: bytes | None = None) -> bytes:
+    """One run of a Postgres client tool, off the event loop: its standard output."""
+    done = await asyncio.to_thread(
+        subprocess.run, list(command), input=given, capture_output=True, check=True
+    )
+    return bytes(done.stdout)
+
+
+def test_in_ci_a_missing_pg_dump_fails_and_never_skips(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))  # a folder with neither tool
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(pytest.fail.Exception, match="in CI they must be"):
+        _pg_tools()
+    monkeypatch.delenv("CI")
+    with pytest.raises(pytest.skip.Exception):
+        _pg_tools()
+
+
+async def test_a_real_dump_and_restore_of_the_record_rebuild_a_cold_cache() -> None:
+    dump, restore = _pg_tools()
+    base = PostgresConfig.from_env().dsn
+    nodes = [node("n-open"), node("n-near")]
+    edges = [edge("e-near", "n-open", "n-near")]
+    graph = FakeGraphPort(
+        Subgraph(nodes=nodes, edges=edges), graph_nodes=nodes, graph_edges=edges
+    )
+
+    async def no_units() -> list[str]:
+        return []
+
+    async with _schema() as (schema, dsn):
+        record = await PostgresWorkingSetRecord.connect(dsn)
+        try:
+            written = recorded_working_store(
+                FakeWorkingSetStore(),
+                record,
+                graph=graph,
+                scheme=SCHEME,
+                units=no_units,
+                audit=None,
+            )
+            await written.add_nodes(CASE, nodes)
+            await written.add_edges(CASE, edges)
+            await written.set_threshold(CASE, 0.7)
+        finally:
+            await record.close()
+        # The dump on its standard output and the restore from its input, so either tool may be a
+        # wrapper that runs it in the database's own container.
+        dumped = await _tool(
+            dump, "--format=custom", f"--schema={schema}", f"--dbname={base}"
+        )
+        admin = await asyncpg.connect(base)
+        try:
+            await admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
+        finally:
+            await admin.close()
+        await _tool(restore, f"--dbname={base}", given=dumped)
+        restored = await PostgresWorkingSetRecord.connect(dsn)
+        try:
+            cold = recorded_working_store(
+                FakeWorkingSetStore(),
+                restored,
+                graph=graph,
+                scheme=SCHEME,
+                units=no_units,
+                audit=None,
+            )
+            assert await cold.node_ids(CASE) == {"n-open", "n-near"}
+            assert await cold.edge_ids(CASE) == {"e-near"}
+            assert await cold.get_threshold(CASE) == 0.7
+        finally:
+            await restored.close()
