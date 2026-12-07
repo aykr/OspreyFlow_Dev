@@ -1,19 +1,25 @@
-"""The working set's durable record (Q4; the owner's word of 7 December 2026, 05:45; spec 03 §4: a case's
-items stay until removed, Postgres the record and Valkey their cache). Rule 1: this suite is written
-before either record, and both run it: the in-memory one the service tests use, and the Postgres one.
+"""The working set's durable record (Q4; the owner's word of 7 December 2026, 05:45; spec 03 §4: a
+case's items stay until removed, Postgres the record and Valkey their cache). Rule 1: this suite is
+written before either record, and both run it: the in-memory one the service tests use, and the
+Postgres one.
 
 The record holds ids alone (rule 3): which nodes and links a case holds, and its match threshold. No
-body, no handling and no name. Reads stay on the cache, filtered by each reader's projection as today.
+body, no handling and no name. Reads stay on the cache, filtered by each reader's projection as
+today.
 
 What a mistake here would do, and the case that catches it (rule 12):
 
-- an id written and not read back, or read back under the other kind: `test_ids_come_back_as_written_by_kind`;
+- an id written and not read back, or read back under the other kind:
+  `test_ids_come_back_as_written_by_kind`;
 - a write repeated counted twice, or refused: `test_writing_the_same_ids_again_changes_nothing`;
-- a removal taking more than it names, or failing on an id not held: `test_removing_takes_only_the_ids_named`;
+- a removal taking more than it names, or failing on an id not held:
+  `test_removing_takes_only_the_ids_named`;
 - one case's ids read under another's: `test_one_cases_ids_are_never_another_cases`;
-- a clear leaving ids or the threshold behind, or reaching another case: `test_clear_takes_the_case_whole_and_no_other`;
+- a clear leaving ids or the threshold behind, or reaching another case:
+  `test_clear_takes_the_case_whole_and_no_other`;
 - the threshold not kept, or not replaced: `test_the_threshold_is_kept_and_replaced`;
-- a case holding only a threshold, or only links, not listed: `test_every_case_holding_anything_is_listed`;
+- a case holding only a threshold, or only links, not listed:
+  `test_every_case_holding_anything_is_listed`;
 - a kind that is neither a node nor a link written: `test_a_kind_that_is_neither_is_refused`;
 - (Postgres) the record lost when its store is opened again, as after a restart:
   `test_the_record_outlives_its_connection`.
