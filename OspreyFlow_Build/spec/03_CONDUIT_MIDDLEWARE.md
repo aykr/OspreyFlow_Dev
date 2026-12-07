@@ -1670,7 +1670,10 @@ encoding, plus a capped stream of deltas for reconnect. **A case's items stay un
 from the case"). Until then the set had a TTL of 24 hours on idle, and a case nobody opened for a
 day lost its graph: the Preview's demo case opened empty (B1's finding, `2026-12-06_0941_b1-graph-empty.md`).
 No key of a case's set has an expiry: each write removes any (`PERSIST`, in its own script), and the
-Conduit's start removes any an older Conduit set (`ValkeyWorkingSetStore.keep_every_case`). Memory is
+Conduit's start removes any an older Conduit set (`ValkeyWorkingSetStore.keep_every_case`), in a
+background task that logs a failed sweep and tries again, so the start never waits on Valkey: a Conduit
+comes up while Valkey is unreachable (`test_the_start_s_sweep_waits_for_no_valkey_and_tries_again`;
+`harness/test_postgres_connections_live.py` starts one with Valkey's port closed). Memory is
 bounded by the caps below (`working_set/models.py` `MAX_NODES`, `MAX_EDGES`; `working_set/test_service.py`'s
 two cap cases), not by time. Tests: `test_valkey_store.py`
 (`test_the_index_keys_stay_with_the_case_and_clear_removes_them`,

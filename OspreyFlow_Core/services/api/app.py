@@ -1548,7 +1548,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     working_store = ValkeyWorkingSetStore(valkey)
     # Spec 03 §4 as amended on 6 December 2026 (R96: a case's items stay until removed): a key an
     # older Conduit gave the 24-hour idle TTL loses it now, so an upgrade empties no case's graph.
-    await working_store.keep_every_case()
+    # In the background, retried and logged (round 2, cause 2): the start never waits on Valkey.
+    keep_cases_task = asyncio.create_task(working_store.keep_every_case_in_background())
     app.state.working_set = WorkingSetService(graph, working_store, handling_scheme, valkey=valkey)
     app.state.audit = audit
     # SE8c: the first time a session is seen is recorded, from `get_principal`, and the page service
@@ -1925,6 +1926,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        keep_cases_task.cancel()
         sweep_task.cancel()
         purge_task.cancel()
         schedule_task.cancel()
