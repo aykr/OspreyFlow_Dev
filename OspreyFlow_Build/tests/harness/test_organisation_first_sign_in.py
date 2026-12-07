@@ -618,7 +618,6 @@ def test_the_sign_in_page_says_what_happened_and_what_to_do(brand: str) -> None:
     said = line.split("=", 1)[1]
     assert "already belongs to" in said and "administrator" in said
     assert "username and password" in said
-    if brand == "govuk":
-        assert "OspreyFlow" not in said
-    else:
-        assert "OspreyFlow account" in said
+    # R102: the words say "account" without the product name, whichever the brand.
+    assert "OspreyFlow" not in said
+    assert "already belongs to an account" in said

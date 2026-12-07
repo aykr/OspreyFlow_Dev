@@ -27,12 +27,6 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from services.api import app as app_module
-from services.api import connector_reads, map_admin
-from services.api.app import app, get_principal
-from services.api.connector_reads import Readers, check_connection, read_rows
-from services.api.map_admin import InMemoryMapAdminAudit, MapAdmin, MapKeyFile, MapSettingsFile
-
 from schemas.domain import Principal
 from schemas.map_admin import PrefetchArea
 from schemas.mapconfig import MapConfig, MapProvider
@@ -42,6 +36,16 @@ from schemas.sources import (
     Connection,
     SqlConnectionSettings,
     SqlRead,
+)
+from services.api import app as app_module
+from services.api import connector_reads, map_admin
+from services.api.app import app, get_principal
+from services.api.connector_reads import Readers, check_connection, read_rows
+from services.api.map_admin import (
+    InMemoryMapAdminAudit,
+    MapAdmin,
+    MapKeyFile,
+    MapSettingsFile,
 )
 
 PUBLIC = "93.184.215.14"
@@ -187,6 +191,8 @@ def maps(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleName
         settings_file=MapSettingsFile(tmp_path / "map-settings"),
         key_file=MapKeyFile(tmp_path / "map-settings"), audit=InMemoryMapAdminAudit(),
         tiles_root=tmp_path / "tiles", tile_store=lambda: _Tiles(), http_get=http_get,
+        # R105 (admin guide 2.57): a hosted provider is added only from the approved list.
+        approved=[MapProvider.model_validate(ADDED)],  # approval is by address
     )  # fmt: skip
     (tmp_path / "tiles").mkdir()
     app.state.map_admin = admin
