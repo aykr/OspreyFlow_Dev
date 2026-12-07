@@ -184,7 +184,9 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
 
       // ------------------------------------------------------------------------------------------------ C4: text sizes
       const MARK = ".app-ai-mark, .ofx-ai";
-      const DENSE = "table, .panel-frames, .app-context-bar, .govuk-service-navigation, .govuk-phase-banner, footer, .app-dense, [data-dense]";
+      // R132 (the owner, 6 December 2026, 17:08): the side column at GOV.UK's small body, 16px, in the panel frame and, outside it, a side
+      // panel marked `app-side-type` (the case map's); `frame-look.test.ts` FL3 holds both at 16px.
+      const DENSE = "table, .panel-frames, .app-side-type, .app-context-bar, .govuk-service-navigation, .govuk-phase-banner, footer, .app-dense, [data-dense]";
       const HEADING = "h1, h2, h3, h4, h5, h6, legend, caption, summary, [class*='govuk-heading'], [class*='caption'], [class*='__title'], [class*='__heading']";
       const odd = new Map<number, string>();
       for (const el of Array.from(document.body.querySelectorAll("*"))) {

@@ -196,6 +196,15 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     expect(said.some((p) => /text at 1[1-4]px/.test(p)), said.join("\n")).toBe(true);
   }, 60_000);
 
+  it("C4b: a 16px paragraph is reading text named outside R132's side panel (app-side-type), and not inside it", async () => {
+    const real = await html("/", "home");
+    const outside = real.replace("</main>", '<p style="font-size:16px">Planted reading text, outside a side panel.</p></main>');
+    const inside = real.replace("</main>", '<div class="app-side-type"><p>Planted side panel text.</p></div></main>');
+    const c4 = async (page: string): Promise<string[]> => (await frameProblems(page, css)).filter((p) => p.startsWith("C4"));
+    expect((await c4(outside)).some((p) => p.includes("Planted reading text"))).toBe(true);
+    expect((await c4(inside)).some((p) => p.includes("Planted side panel text"))).toBe(false);
+  }, 60_000);
+
   it("C5: GOV.UK Frontend's own link colour (#1a65a6), and the brand face, are found", async () => {
     const real = await html("/", "home");
     const links = await frameProblems(real.replace("</body>", "<style>:root{--govuk-link-colour:#1a65a6}</style></body>"), css);

@@ -1,52 +1,51 @@
 {#- One item's provenance (FC4; C-2135), drawn on the server and complete without a script: the prototype's Provenance drawer, in its
     order. Each part is marked `data-provenance-part` (facts, reached, case, dossiers, other). No form and no script. The words are
-    `server/views/itemProvenanceWords.ts`'s; no id, type code or provenance word is drawn. -#}
+    `server/views/itemProvenanceWords.ts`'s; no id, type code or provenance word is drawn. No design system's class: plain headings,
+    paragraphs and lists, which the pack's plain type scale draws (`packages/themes/govuk/plain.css`), and the pack's table and summary
+    list (`seam.test.ts` S2e). -#}
 {% extends "layout.njk" %}
 {% from "ui/problem.njk" import problem %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
 {% block content %}
 {% if view.kind == "item" %}
-<h1 class="govuk-heading-l">{{ words.title(view.label) }}</h1>
+<h1>{{ words.title(view.label) }}</h1>
 <section data-provenance-part="facts">
-<h2 class="govuk-heading-m">{{ words.facts }}</h2>
-{% if view.withheld %}<p class="govuk-body">{{ words.withheld }}</p>
-{% endif %}{% if view.facts.length %}<table class="govuk-table">
-<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ words.fact }}</th><th scope="col" class="govuk-table__header">{{ words.value }}</th><th scope="col" class="govuk-table__header">{{ words.source }}</th></tr></thead>
-<tbody class="govuk-table__body">
-{% for fact in view.facts %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ fact.name }}</th><td class="govuk-table__cell">{{ fact.value }}</td><td class="govuk-table__cell">{{ words.ownSources }}</td></tr>
-{% endfor %}</tbody>
-</table>
-{% else %}<p class="govuk-body">{{ words.noFacts }}</p>
-{% endif %}<p class="govuk-body">{{ words.perItem }}</p>
+<h2>{{ words.facts }}</h2>
+{% if view.withheld %}<p>{{ words.withheld }}</p>
+{% endif %}{% if view.facts.length %}{% set rows = [] %}{% for fact in view.facts %}{% set rows = (rows.push([{ text: fact.name }, { text: fact.value }, { text: words.ownSources }]), rows) %}{% endfor %}
+{{ table({ head: [{ text: words.fact }, { text: words.value }, { text: words.source }], rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noFacts }}</p>
+{% endif %}<p>{{ words.perItem }}</p>
 </section>
 <section data-provenance-part="reached">
-<h2 class="govuk-heading-m">{{ words.reached }}</h2>
-<dl class="govuk-summary-list">
-{% for row in view.reached %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.term }}</dt><dd class="govuk-summary-list__value">{{ row.value }}</dd></div>
-{% endfor %}</dl>
-{% if view.suggested %}<p class="govuk-body">{{ view.suggested }}</p>
-{% endif %}{% if view.notLoaded %}<p class="govuk-body">{{ words.notLoaded }}</p>
+<h2>{{ words.reached }}</h2>
+{% set reached = [] %}{% for row in view.reached %}{% set reached = (reached.push({ key: row.term, value: row.value }), reached) %}{% endfor %}
+{{ summaryList({ rows: reached }) }}
+{% if view.suggested %}<p>{{ view.suggested }}</p>
+{% endif %}{% if view.notLoaded %}<p>{{ words.notLoaded }}</p>
 {% endif %}</section>
 <section data-provenance-part="case">
-<h2 class="govuk-heading-m">{{ words.inThisCase }}</h2>
-{% if view.steps.length %}<ul class="govuk-list govuk-list--bullet">
+<h2>{{ words.inThisCase }}</h2>
+{% if view.steps.length %}<ul>
 {% for step in view.steps %}<li>{{ step }}</li>
 {% endfor %}</ul>
-{% else %}<p class="govuk-body">{{ words.noSteps }}</p>
+{% else %}<p>{{ words.noSteps }}</p>
 {% endif %}</section>
 <section data-provenance-part="dossiers">
-<h2 class="govuk-heading-m">{{ words.dossiers }}</h2>
-<p class="govuk-body">{{ words.dossiersNotBuilt }}</p>
+<h2>{{ words.dossiers }}</h2>
+<p>{{ words.dossiersNotBuilt }}</p>
 </section>
 <section data-provenance-part="other">
-<h2 class="govuk-heading-m">{{ words.other }}</h2>
-{% if view.others.length %}<p class="govuk-body">{{ words.otherLede }}</p>
-<ul class="govuk-list govuk-list--bullet">
+<h2>{{ words.other }}</h2>
+{% if view.others.length %}<p>{{ words.otherLede }}</p>
+<ul>
 {% for name in view.others %}<li>{{ name }}</li>
 {% endfor %}</ul>
-{% if view.othersCut %}<p class="govuk-body">{{ words.otherCut }}</p>
-{% endif %}{% else %}<p class="govuk-body">{{ words.otherNone }}</p>
+{% if view.othersCut %}<p>{{ words.otherCut }}</p>
+{% endif %}{% else %}<p>{{ words.otherNone }}</p>
 {% endif %}</section>
-<p class="govuk-body">{{ words.closing }}</p>
+<p>{{ words.closing }}</p>
 {% elif view.kind == "right" %}
 <h1>{{ words.rightTitle }}</h1>
 {{ problem({ happened: view.said, todo: words.rightNext, next: { text: words.toGraph, href: graphHref } }) }}
@@ -60,5 +59,5 @@
 <h1>{{ words.unreadableTitle }}</h1>
 {{ problem({ happened: words.unreadable, todo: words.unreadableNext, next: { text: words.toGraph, href: graphHref } }) }}
 {% endif %}
-{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p class="govuk-body"><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
+{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p><a href="{{ graphHref }}">{{ words.toGraph }}</a></p>
 {% endif %}{% endblock %}

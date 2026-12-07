@@ -144,7 +144,7 @@
 <dl class="case-map-detail__list"><dt>{{ rp.words.detailType }}</dt><dd>{{ rp.detail.type }}</dd><dt>{{ rp.words.detailWhere }}</dt><dd>{{ rp.detail.where }}</dd>{% if rp.detail.events !== null %}<dt>{{ rp.words.detailEvents }}</dt><dd>{{ rp.words.events(rp.detail.events) }}</dd>{% endif %}</dl>
 <h3>{{ rp.words.detailLinks }}</h3>
 {% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
-{% if rp.detail.provenance %}<p><a class="govuk-link" href="{{ rp.detail.provenance }}" data-respond="provenance">{{ rp.words.provenance }}</a></p>
+{% if rp.detail.provenance %}<p><a href="{{ rp.detail.provenance }}" data-respond="provenance">{{ rp.words.provenance }}</a></p>
 {% endif %}<p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
 </div>
 {% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set row = [{ html: nameCell }, { text: p.type }, { text: p.where }] %}{% if view.dates and not view.dates.problem %}{% set row = (row.push({ text: datesWords.hasEvents if view.dates.rows[loop.index0] else datesWords.noEvents }), row) %}{% endif %}{% set rows = (rows.push(row), rows) %}{% endfor %}
