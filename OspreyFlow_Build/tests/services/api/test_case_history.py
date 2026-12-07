@@ -92,7 +92,7 @@ async def _world(graph: _Graph) -> tuple[CaseHistoryService, DossierService, InM
         ]
 
     history = CaseHistoryService(
-        steps=steps, dossiers=dossiers, submissions=submissions, graph=graph, access=access, names=names
+        steps=steps, dossiers=dossiers, submissions=submissions, graph=graph, access=access, names=names, scheme=SCHEME
     )
     return history, dossiers, submissions, clock
 
@@ -103,7 +103,7 @@ async def test_the_four_kinds_come_together_newest_first() -> None:
     made = await dossiers.start(CASE, PRIYA, "Ryan Vance runs the handset supply on Wing F")
     clock.now = at(4)
     await dossiers.add_item(CASE, made.id, PRIYA, "node-vance", "for", "")
-    await submissions.add("node-alias", case_id=CASE, dataset_id="ds-1", by="acct-priya")
+    await submissions.add("node-alias", case_id=CASE, dataset_id="ds-1", by="acct-priya", handlings=[ALIAS.handling])
     read = await history.read(CASE, OLU)
     kinds = [(e.kind, e.what) for e in read.entries]
     assert kinds[0] == ("case_step", "Expanded")
@@ -133,9 +133,9 @@ async def test_a_case_step_restores_to_the_step_before_it() -> None:
 
 async def test_a_data_event_about_a_hidden_item_is_not_there() -> None:
     history, _, submissions, _ = await _world(_Graph(ALIAS, SECRET_SOURCE))
-    await submissions.add("node-source", case_id=CASE, dataset_id="ds-1", by="acct-priya")
+    await submissions.add("node-source", case_id=CASE, dataset_id="ds-1", by="acct-priya", handlings=[SECRET_SOURCE.handling])
     await submissions.verify("node-source", by="acct-alex", comment="Checked against the log.")
-    await submissions.add("node-alias", case_id=CASE, dataset_id="ds-1", by="acct-priya")
+    await submissions.add("node-alias", case_id=CASE, dataset_id="ds-1", by="acct-priya", handlings=[ALIAS.handling])
     shown = await history.read(CASE, OLU)
     assert [e.what for e in shown.entries if e.kind == "data"] == ["Submitted: R. Vance"]
     assert shown.counts["data"] == 1
@@ -176,19 +176,21 @@ async def test_publishing_is_in_the_history() -> None:
 
 
 async def test_the_history_works_out_what_the_reader_sees_once() -> None:
-    """Review S5 (FS7): one History read asks the dossier store what this reader may read once, not twice per dossier."""
+    """Review S5 (FS7): one History read asks the dossier store what this reader may read once, not twice per dossier. The
+    store's rule-3 query is `readable_through` since R131 (S2), which replaced `readable_ids` in `DossierService._seen`: counting
+    the query no longer asked counted nothing, and this case failed on B5's own head before A2 was merged."""
     history, dossiers, _, _ = await _world(_Graph(VANCE))
     for hypothesis in ("One", "Two", "Three"):
         await dossiers.start(CASE, PRIYA, hypothesis)
     store = dossiers.store
     asked: list[str] = []
-    real = store.readable_ids
+    real = store.readable_through
 
     async def counted(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
-        asked.append("readable_ids")
+        asked.append("readable_through")
         return await real(*args, **kwargs)
 
-    store.readable_ids = counted  # type: ignore[method-assign]
+    store.readable_through = counted  # type: ignore[method-assign]
     shown = await history.read(CASE, OLU)
     assert shown.counts["dossier"] == 3
     assert len(asked) == 1

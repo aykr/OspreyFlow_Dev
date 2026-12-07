@@ -10457,6 +10457,7 @@ async def get_case_history_route(
     investigations: InvestigationsDep,
     principal_names: PrincipalNamesDep,
     audit: AuditDep,
+    scheme: HandlingSchemeDep,
 ) -> CaseHistory:
     """The case's History as this reader may read it, newest first, with each kind's count."""
     service = CaseHistoryService(
@@ -10466,6 +10467,7 @@ async def get_case_history_route(
         graph=graph,
         access=investigations.access_history,
         names=principal_names.display_names,
+        scheme=scheme,
     )
     read = await service.read(investigation.id, principal)
     await audit.record(

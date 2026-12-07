@@ -27,6 +27,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ontology.handling import HandlingScheme
 from ports.graph import GraphPort
 from schemas.domain import Principal
 
@@ -96,6 +97,7 @@ class CaseHistoryService:
         graph: GraphPort,
         access: Access,
         names: Names,
+        scheme: HandlingScheme,
     ) -> None:
         self._steps = steps
         self._dossiers = dossiers
@@ -103,6 +105,9 @@ class CaseHistoryService:
         self._graph = graph
         self._access = access
         self._names = names
+        #: The deployment's handling scheme: B3's store decides in its own query which
+        #: submitted items this reader is shown.
+        self._scheme = scheme
 
     async def _step_entries(self, case_id: str) -> list[HistoryEntry]:
         out: list[HistoryEntry] = []
@@ -170,7 +175,9 @@ class CaseHistoryService:
         return out
 
     async def _data_entries(self, case_id: str, reader: Principal) -> list[HistoryEntry]:
-        submitted = await self._submissions.of_case(case_id)
+        # Rule 3 in the store's query first (B3's `of_case`, as the reader), then the graph read
+        # as the reader below.
+        submitted = await self._submissions.of_case(case_id, reader, self._scheme)
         wanted = sorted({s.item_id for s in submitted})
         shown = {n.id: n for n in await self._graph.get_nodes(wanted, reader)} if wanted else {}
         out: list[HistoryEntry] = []
