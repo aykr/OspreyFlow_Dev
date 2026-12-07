@@ -1522,7 +1522,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a cap option dropped from the page",
-        _replace("words", 'export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;', 'export const OPTIONS = ["save_as_view", "filter"] as const;'),
+        _replace("words", 'export const OPTIONS = ["filter", "promote_to_batch"] as const;', 'export const OPTIONS = ["filter"] as const;'),
         values_problems,
         "the page's OPTIONS",
     ),

@@ -113,7 +113,6 @@ async function addGet(req: Request, res: Response): Promise<void> {
       counted: showCounts ? { said: list.said, records: list.records, addThem: list.records > 0 ? ADD_WORDS.addThem(list.records) : undefined } : undefined,
       startAgain: addHref(caseId),
       toGraph: liveHref(caseId),
-      saveSmaller: `/cases?case=${encodeURIComponent(caseId)}#saved-views`,
     }),
   );
 }
@@ -127,7 +126,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
   if (step !== "count" && step !== "add") return notFound(res);
   const stop = (status: number, kind: string, extra: Record<string, unknown> = {}): void => {
     delete req.session.addList;
-    res.status(status).render("add-by-list", context(ADD_WORDS.title(""), { kind, caseId, toGraph: liveHref(caseId), again: addHref(caseId), saveSmaller: `/cases?case=${encodeURIComponent(caseId)}#saved-views`, ...extra }));
+    res.status(status).render("add-by-list", context(ADD_WORDS.title(""), { kind, caseId, toGraph: liveHref(caseId), again: addHref(caseId), ...extra }));
   };
   let identifiers: string[];
   let withLinks: boolean;

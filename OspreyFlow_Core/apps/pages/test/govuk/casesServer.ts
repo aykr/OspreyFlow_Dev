@@ -58,20 +58,17 @@ export const KEYBOARD_VIEWS: View[] = [
 // Each case's name opens its graph, and About this case beside it opens its page (R54).
 export const LIST_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Harbour watch", "a: About this case for Harbour watch", "a: Ferry routes", "a: About this case for Ferry routes", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The stops after the contents of a case's page: the drawing boards, timeline, Explore and Find connections links with the case's facts (slices GG4a, GG3c and GG4g), its settings (GR1f1) and its assessment (AE1),
- * the save form (slice GR1d; FC1, C-0154 Q1 (a): no saved view is listed), the way back to the cases, the way back to Home. Each field is
- * named by its id, as two of them share a label ("Day"). */
+ * the way back to the cases, the way back to Home. FC1 (C-0154 Q1 (a)) took the views' list and R146 (Q2) the save form, so no field. */
 const CONTENTS_STOPS = [
   "a: Case details",
   "a: What you can do in this case",
   "a: Brief",
   "a: History",
-  "a: Save a view",
   "a: Settings and access",
   // Every page the case has (slice C1), as the service started here serves them.
   ...partTexts("k-harbour", ALL_PAGES).map((words) => `a: ${words}`),
 ];
-const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
-const END_STOPS = [...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const END_STOPS = ["a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const CASE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), ...CONTENTS_STOPS, ...END_STOPS];
 /** The stops of the keyboard's case, whose Author the reader is: its brief's page among the rest. FC1 (C-0154, Q1 (a)): its two views are
  * listed nowhere, so no view's link, share or delete. */

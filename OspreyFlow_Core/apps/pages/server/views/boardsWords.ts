@@ -105,7 +105,6 @@ export const BOARDS_WORDS = {
   kinds: { nodes: "items", edges: "links", pairs: "pairs" },
   whatYouCanDo: "The ways on from here",
   optionWords: {
-    save_as_view: "Save a smaller view: a view of this case that holds fewer items.",
     filter: "Apply a filter: narrow what you see to some types of item, or to a window of dates.",
     promote_to_batch: "Promote it to a batch job: the work runs on the server, and its result is saved as a view.",
   },
@@ -372,7 +371,7 @@ export const REQUIRED = Object.fromEntries(
 // holds these lists to, so a value added to a model fails that test, not a reader's page.
 export const STARTS = ["blank", "view", "selection"] as const;
 export const STATES: readonly string[] = ["asserted", "inferred", "unresolved"];
-export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;
+export const OPTIONS = ["filter", "promote_to_batch"] as const;
 export const BASES: readonly string[] = ["direct", "probabilistic"];
 export const CAP_KINDS = ["nodes", "edges", "pairs"] as const;
 export const CLASSES: readonly string[] = ["analyst_drawn"];

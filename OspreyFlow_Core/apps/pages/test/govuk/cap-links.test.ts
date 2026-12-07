@@ -1,15 +1,16 @@
 /**
- * The working-set cap's held option never points at a page that is gone (FC1; the owner's R96; the conductor's ruling C-0154, Q1
- * narrowed and Q2 held for the owner). Until the owner rules on Q2, the cap's third option (`save_as_view`, rule 2's "three options")
- * still saves a view, so what it needs stays: the save form the caps link to (the case page's `#saved-views`), `/cases/views` with its
- * POST (the over-cap forms), and the page a saved view opens on. Every way to list or open a saved view elsewhere goes (Q1 (a)).
+ * The working-set cap offers no saved view, and no page saves one (the owner's answer of 7 December 2026, R146; R96 whole; the
+ * conductor's C-0154 Q2, cut (b)). The cap's typed refusal names two options, narrow it and promote to a batch, so *Save a smaller
+ * view* goes from every cap and over-cap page, and the case page's save form, which the caps opened at `#saved-views`, goes with its
+ * POST. A slice of a case is kept in a dossier; a way to keep one beyond that is a future feature. The saved view's own page and its
+ * link and split forms (`savedView.ts`, `viewResolution.ts`), reachable now from no page, go with FC1-C.
  *
  * Which test fails if it is broken (rule 12):
- *  - the over-cap form's POST, or the page it sends the reader to, gone                                             -> CL1
- *  - the case page's `#saved-views` anchor, or the save form under it, gone                                         -> CL2
- *  - a cap's link or form pointing anywhere but those two (a link written to a page Q1 took away), or one of the five
- *    callers the review of Q1 lists (the expansion cap, Add many items, Ask's cap, the map's choice, the search's cap) or
- *    the two over-cap forms no longer found, so unchecked                                                           -> CL3
+ *  - the over-cap form's POST to `/cases/views` still saving a view, or answered as anything but a path nothing serves  -> CL1
+ *  - the case page still drawing `#saved-views` or a save form, or its save POST still sending `POST …/views`             -> CL2
+ *  - any page's source still linking `#saved-views`, saying *Save a smaller view*, posting a form to `/cases/views` (but
+ *    the saved view page's own link and split forms, held for FC1-C), or offering `save_as_view`; or the walk reading
+ *    none of the places those were, so checking nothing                                                                  -> CL3
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -29,10 +30,10 @@ import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit } from "./casesConduit.js";
 import { overCapConduit } from "./viewOverCapConduit.js";
 import type { OverCapConduit, OverCapItem } from "./viewOverCapConduit.js";
-import { savedViewConduit } from "./savedViewConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const READER = "acct-reader";
+const NOWHERE = "/nothing-is-served-here";
 
 const stops: { stop(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -54,6 +55,8 @@ async function signedIn(conduitUrl: string, token: string) {
   return { app, cookie, csrf: csrfFromPage(home.text) };
 }
 
+const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
+
 /** Every source file of the pages server, its modules and its templates, by path relative to the pages folder. */
 function sources(): { name: string; text: string }[] {
   const found: { name: string; text: string }[] = [];
@@ -68,28 +71,26 @@ function sources(): { name: string; text: string }[] {
   return found;
 }
 
-/** The cap's links and forms in `files`: each `…#saved-views` href and each form posting to `/cases/views`, by where it points. */
-export function capTargets(files: { name: string; text: string }[]): { name: string; points: string }[] {
-  const out: { name: string; points: string }[] = [];
+/** Only code and markup: a comment's line documents what was, and draws nothing. */
+const drawn = (text: string): string => text.split("\n").filter((line) => !/^\s*(\*|\/\/|\/\*|\{#)/.test(line)).join("\n");
+
+/** What a page's source still offers of a saved view at the cap: each `#saved-views` link, each *Save a smaller view* in its words,
+ * each form posting to `/cases/views` but the saved view page's own resolution forms (held for FC1-C), and each `save_as_view`. */
+export function viewOffers(files: { name: string; text: string }[]): { name: string; offers: string }[] {
+  const out: { name: string; offers: string }[] = [];
   for (const { name, text } of files) {
-    for (const m of text.matchAll(/(\{\{ caseHref \}\}|[^\s"'`]*)#saved-views/g)) out.push({ name, points: `${m[1]}#saved-views` });
-    for (const m of text.matchAll(/<form\b[^>]*\baction="([^"]*)"/g)) if ((m[1] as string).startsWith("/cases/views")) out.push({ name, points: m[1] as string });
-    // The review's S3 (03:46): the case's views as a page of their own (`/cases/views?case=…` with no view) is gone (FC1, C-0154 Q1 (a)), so
-    // a link written to it is collected too, and is never live.
-    // A comment's line documents an address and draws none: only code and markup are read.
-    const drawn = text.split("\n").filter((line) => !/^\s*(\*|\/\/|\/\*|\{#)/.test(line)).join("\n");
-    for (const m of drawn.matchAll(/\/cases\/views\?case=(?:\{\{[^}]*\}\}|[^\s"'`])*/g)) if (!/(?:&|&amp;)view=/.test(m[0])) out.push({ name, points: m[0] });
+    const code = drawn(text);
+    for (const m of code.matchAll(/[^\s"'`]*#saved-views/g)) out.push({ name, offers: m[0] });
+    for (const m of code.matchAll(/Save a smaller view/g)) out.push({ name, offers: m[0] });
+    for (const m of code.matchAll(/<form\b[^>]*\baction="(\/cases\/views[^"]*)"/g)) out.push({ name, offers: `form ${m[1]}` });
+    for (const m of code.matchAll(/save_as_view/g)) out.push({ name, offers: m[0] });
   }
   return out;
 }
-/** The two live places a cap's held option may point at: the case page's save form, and the saved view page's POST. */
-const LIVE = (points: string): boolean =>
-  /^(\/cases\?case=\$\{encodeURIComponent\([^)]*\)\}|\$\{caseHref\([^)]*\)\}|\{\{ caseHref \}\}|)#saved-views$/.test(points) || points === "/cases/views";
 
-describe("the working-set cap's held option lands on a live page (FC1, C-0154 Q1 and Q2)", () => {
-  it("CL1: the over-cap form's POST to /cases/views is answered with a 303, and the saved view page it sends the reader to is live", async () => {
+describe("the working-set cap offers no saved view, and no page saves one (R146; C-0154 Q2 (b))", () => {
+  it("CL1: the over-cap form's POST to /cases/views is the page of a path nothing serves, and no view is saved", async () => {
     const token = bearer();
-    // Past the cap of 20 as a whole, with its 5 suppliers under it, so the smaller view the form saves can be opened.
     const items: OverCapItem[] = [
       ...Array.from({ length: 5 }, (_, i) => ({ id: `it-s${i}`, type: "Supplier", name: `Supplier ${i}` })),
       ...Array.from({ length: 25 }, (_, i) => ({ id: `it-o${i}`, type: "Order", name: `Order ${i}` })),
@@ -104,30 +105,20 @@ describe("the working-set cap's held option lands on a live page (FC1, C-0154 Q1
     });
     stops.push(fixture);
     const w = await signedIn(fixture.url, token);
-    // The graph's over-cap form, as `tree-govuk/live-graph.njk` draws it (`back=graph`).
-    const fields = new URLSearchParams([["_csrf", w.csrf], ["case", "c-depot"], ["kind", "nodes"], ["back", "graph"], ["name", "Suppliers"], ["type", "Supplier"]]);
-    const saved = await request(w.app).post("/cases/views").set("Cookie", w.cookie).type("form").send(fields.toString());
-    expect(saved.status).toBe(303);
-    const landed = String(saved.headers["location"]);
-    expect(landed).toBe("/cases/views?case=c-depot&view=v-smaller-1");
-    // The page at that address, opened against the saved view page's own fixture (the over-cap fixture models the save, not the page's
-    // reads): live, the view named.
-    const token2 = bearer();
-    const views = await savedViewConduit({
-      readers: [{ token: token2, id: READER, unit: "u", cases: ["c-depot"], clearance: "OFFICIAL" }],
-      cases: [{ id: "c-depot", owning_unit: "u" }],
-      views: [{ id: "v-smaller-1", case_id: "c-depot", name: "Suppliers", created_by: READER, created_at: "2026-12-07T03:00:00Z", shared: false, items: [], layout: {} }],
-      items: [],
-      links: [],
-    });
-    stops.push(views);
-    const v = await signedIn(views.url, token2);
-    const page = await request(v.app).get(landed).set("Cookie", v.cookie);
-    expect(page.status).toBe(200);
-    expect(page.text).toContain("Suppliers");
+    const unknown = await request(w.app).get(NOWHERE).set("Cookie", w.cookie);
+    fixture.calls.splice(0);
+    // The graph's over-cap form as it was drawn (`back=graph`), and the saved view page's (`back=view:<id>`), posted by hand.
+    for (const back of ["graph", "view:v-all"]) {
+      const fields = new URLSearchParams([["_csrf", w.csrf], ["case", "c-depot"], ["kind", "nodes"], ["back", back], ["name", "Suppliers"], ["type", "Supplier"]]);
+      const posted = await request(w.app).post("/cases/views").set("Cookie", w.cookie).type("form").send(fields.toString());
+      expect(posted.status, back).toBe(404);
+      expect(withoutNonce(posted.text), back).toBe(withoutNonce(unknown.text));
+    }
+    expect(fixture.calls).toEqual([]);
+    expect(fixture.views.map((v) => v.id)).toEqual(["v-all"]);
   });
 
-  it("CL2: the case page answers with its #saved-views anchor, and the save form the caps open is under it", async () => {
+  it("CL2: the case page draws no #saved-views and no save form, and its save posted by hand is the 404 page with nothing sent", async () => {
     const token = bearer();
     const cases: Case[] = [{ id: "c-harbour", name: "Wharf watch", created_at: "2026-08-01T09:05:00Z", created_by: READER, owning_unit: "u", domains: [], datasets: [], brief: { priority: "", requirements: [] } }];
     const conduit: CasesConduit = await casesConduit(byRole({ readers: [{ token, unit: "u", rights: ["investigate"], levels: { "c-harbour": "editor" }, hidden: [], account: READER }], cases, views: [] }));
@@ -135,35 +126,48 @@ describe("the working-set cap's held option lands on a live page (FC1, C-0154 Q1
     const w = await signedIn(conduit.url, token);
     const res = await request(w.app).get("/cases?case=c-harbour").set("Cookie", w.cookie);
     expect(res.status).toBe(200);
-    const at = res.text.indexOf('id="saved-views"');
-    expect(at).toBeGreaterThan(-1);
-    const after = res.text.slice(at);
-    expect(after).toMatch(/<form method="post" action="\/cases"[^>]*>[\s\S]*?name="action" value="save"/);
+    expect(res.text).not.toContain('id="saved-views"');
+    expect(res.text).not.toContain('href="#saved-views"');
+    expect(res.text).not.toMatch(/name="action" value="save"/);
+    expect(res.text).not.toContain("Save a view");
+    const unknown = await request(w.app).get(NOWHERE).set("Cookie", w.cookie);
+    conduit.calls.splice(0);
+    const fields = new URLSearchParams([["_csrf", w.csrf], ["action", "save"], ["case", "c-harbour"], ["name", "Night berths"], ["from-day", "1"], ["from-month", "3"], ["from-year", "2026"]]);
+    const posted = await request(w.app).post("/cases").set("Cookie", w.cookie).type("form").send(fields.toString());
+    expect(posted.status).toBe(404);
+    expect(withoutNonce(posted.text)).toBe(withoutNonce(unknown.text));
+    expect(conduit.calls).toEqual([]);
+    expect(conduit.views).toEqual([]);
   });
 
-  it("CL3: every cap link and form in the pages' sources points at one of those two live places, and none elsewhere", () => {
-    const targets = capTargets(sources());
-    // Each of the five callers the review of Q1 lists, and the two over-cap forms, is found, so each is checked (a walk that read nothing
-    // would find nothing, and a caller moved where the walk does not read would go unchecked).
-    expect(targets.map((t) => t.name)).toEqual(
+  it("CL3: no page's source offers a saved view at the cap, and the walk reads the places that did", () => {
+    const files = sources();
+    expect(viewOffers(files)).toEqual([]);
+    // The walk reads each place an offer was (rule 12: a walk that read nothing would find nothing).
+    expect(files.map((f) => f.name)).toEqual(
       expect.arrayContaining([
         "modules/graph/liveExpandUi.ts", // the expansion cap's Save a smaller view…
         "server/addByList.ts", // Add many items' cap
         "server/ask.ts", // Ask's cap
-        "views/ask.njk", // Ask's way to the case's views
+        "views/ask.njk", // Ask's way to the save form
         "server/graphSeed.ts", // the search's cap
+        "server/patterns.ts", // the query builder's cap
         "tree-govuk/live-graph.njk", // the graph's over-cap form
         "tree-govuk/saved-view.njk", // the saved view page's over-cap form
+        "views/cases.njk", // the case page, which drew the save form
+        "server/views/boardsWords.ts", // the board's option words
+        "server/views/savedViewWords.ts", // the saved view page's option words
       ]),
     );
-    expect(targets.filter((t) => !LIVE(t.points))).toEqual([]);
-    // The check names a link written to a page that is gone (rule 15: planted in the shape a module writes it).
-    expect(capTargets([{ name: "planted.ts", text: "save.href = `/cases/views-list?case=${encodeURIComponent(ctx.caseId)}#saved-views`;" }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
-    expect(capTargets([{ name: "planted.njk", text: '<form method="post" action="/cases/views/gone">' }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
-    // S3: a link to the gone views list page, as a module and a template write one; a view's own page is not collected.
-    expect(capTargets([{ name: "planted.ts", text: "const toViews = `/cases/views?case=${encodeURIComponent(caseId)}`;" }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
-    expect(capTargets([{ name: "planted.njk", text: '<a href="/cases/views?case={{ caseId }}">Views</a>' }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
-    expect(capTargets([{ name: "kept.ts", text: "const open = `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;" }])).toEqual([]);
-    expect(capTargets([{ name: "kept.njk", text: '<a href="/cases/views?case={{ caseId }}&amp;view={{ viewId }}">Open</a>' }])).toEqual([]);
+    // Each kind of offer is found, planted in the shape the pages wrote it (rule 15).
+    const planted = (name: string, text: string): number => viewOffers([{ name, text }]).length;
+    expect(planted("a.ts", "save.href = `/cases?case=${encodeURIComponent(ctx.caseId)}#saved-views`;")).toBe(1);
+    expect(planted("a.njk", '<p><a href="{{ caseHref }}#saved-views">{{ words.toSaveForm }}</a></p>')).toBe(1);
+    expect(planted("a.ts", '  saveSmaller: "Save a smaller view…",')).toBe(1);
+    expect(planted("a.njk", '<form method="post" action="/cases/views" aria-labelledby="live-graph-over-cap-heading">')).toBe(1);
+    expect(planted("a.ts", 'export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;')).toBe(1);
+    // The saved view page's resolution forms post to an address the page sets, held for FC1-C, and a comment draws nothing.
+    expect(planted("a.njk", '<form method="post" action="{{ view.resolveAction }}" aria-labelledby="resolve-link-heading">')).toBe(0);
+    expect(planted("a.ts", " * *Save a smaller view*, the case past the cap, as it was before R146.")).toBe(0);
   });
 });

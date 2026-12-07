@@ -502,7 +502,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     const viewer = await world(["investigate"], "viewer");
     await post(viewer, ADD_ASKED);
     expect(words(panelOf((await open(viewer, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"))).toBe("You need the Editor level on this case to add to it. Nothing was added.");
-    const capped = await world(["investigate"], "editor", { add_answer: { status: 409, body: { error: "limit_exceeded", cap: 50_000, would_be: 50_002, options: ["save_as_view", "filter", "promote_to_batch"] } } });
+    const capped = await world(["investigate"], "editor", { add_answer: { status: 409, body: { error: "limit_exceeded", cap: 50_000, would_be: 50_002, options: ["filter", "promote_to_batch"] } } });
     await post(capped, ADD_ASKED);
     const capSaid = words(panelOf((await open(capped, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"));
     expect(capSaid).toContain("50,000");

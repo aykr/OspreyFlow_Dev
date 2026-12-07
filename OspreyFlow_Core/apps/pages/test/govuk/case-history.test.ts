@@ -376,7 +376,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
       expect(mainOf(res.text)).toContain(`href="/cases/graph?case=${EDITED}"`);
     }
     // A restore past the working-set cap: the route's typed refusal (rule 2), with its figures and its three options, never the 404 page.
-    const limit = { error: "limit_exceeded", cap_kind: "nodes", cap: 500, would_be: 1240, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const limit = { error: "limit_exceeded", cap_kind: "nodes", cap: 500, would_be: 1240, options: ["filter", "promote_to_batch"] };
     const over = await world({ restore_answer: { status: 409, body: limit } });
     const capped = await postAs(over, restoring(EDITED, "h-seed"));
     expect(capped.status).toBe(409);

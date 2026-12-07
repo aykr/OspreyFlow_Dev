@@ -5,6 +5,8 @@
 // `.click()`. The service is started in the case for the `govuk` tree against fixtures that refuse what the real routes refuse.
 import { expect, test } from "@playwright/test";
 
+import { ASK_FORM_WORDS } from "../../../server/views/askWords.js";
+
 import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -118,23 +120,20 @@ test.describe("the Ask & Chat page with scripts", () => {
     });
   });
 
-  // Slice GA1e (scenario AC70; rule 13): an answer's action, and the cap page's Save as a view (held with C-0154's Q2), each reached by
-  // Tab and pressed by Enter. FC1 took Save as a view from under each answer.
-  test("AK7: past the cap, Tab to the cap page's Save as a view, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
+  // Slice GA1e (scenario AC70; rule 13): an answer's action reached by Tab and pressed by Enter; past the cap the page's way back. FC1
+  // took Save as a view from under each answer, and R146 from the cap page.
+  test("AK7: past the cap, the page offers no Save as a view; Tab to the way back to the conversation, Enter: the conversation again", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // No Save as a view under an answer (FC1).
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
       await tabUntil(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveValue(`Answer: ${SHOWN_QUESTION}`);
-      await tabUntil(page, page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }));
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
+      await expect(page.getByRole("main")).toContainText("Nothing has been added.");
+      await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await tabUntil(page, page.getByRole("main").getByRole("link", { name: ASK_FORM_WORDS.toConversation }));
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("main").getByRole("alert")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
-      await expect(page.getByRole("main").getByRole("alert").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
+      await expect(page).toHaveURL(new RegExp(`^${base}${ASK_PATH.replace(/[?]/g, "\\?")}`));
     }, { add_answer: askWorld().adding.cap as never });
   });
 

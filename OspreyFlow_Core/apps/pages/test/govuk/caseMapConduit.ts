@@ -246,7 +246,7 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         const nodes = opened["nodes"] as { id: string }[];
         const edges = opened["edges"] as { id: string }[];
         if (options.cap !== undefined && nodes.length > options.cap) {
-          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes.length, options: ["save_as_view", "filter", "promote_to_batch"] });
+          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes.length, options: ["filter", "promote_to_batch"] });
         }
         const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
         return send(res, 200, { nodes: [...nodes].sort(byId), edges: [...edges].sort(byId) });
@@ -265,7 +265,7 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         const opened = openedOf(chosen, who, options as unknown as SavedViewConduitOptions);
         const nodes = (opened["nodes"] as unknown[]).length;
         if (options.cap !== undefined && nodes > options.cap) {
-          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["save_as_view", "filter", "promote_to_batch"] });
+          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["filter", "promote_to_batch"] });
         }
         return send(res, 200, opened);
       }

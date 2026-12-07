@@ -153,11 +153,6 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     prompt(nodeId, nodeId === null ? EXPAND_WORDS.linksTitle : EXPAND_WORDS.capTitle, (body) => {
       body.append(el("p", nodeId === null ? EXPAND_WORDS.linksRefused : EXPAND_WORDS.refused(ctx.nameOf(nodeId))), el("p", capSaid(refused)), el("p", EXPAND_WORDS.nothingAdded));
       if (nodeId !== null) choices(body, nodeId, options);
-      // Save a smaller view…: the case page's save form (GR1d), which saves a filtered view.
-      const save = el("a", EXPAND_WORDS.saveSmaller);
-      save.href = `/cases?case=${encodeURIComponent(ctx.caseId)}#saved-views`;
-      body.append(el("p"));
-      body.lastElementChild?.append(save);
       if (nodeId !== null) {
         // Run as a batch job (ADR-151): GG2f2's form, the refused request in its fields.
         const form = el("form");

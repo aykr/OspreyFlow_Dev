@@ -27,7 +27,7 @@ afterEach(async () => {
 const SCHEME: Answer = { request: "GET /v1/handling-scheme", status: 200, body: { name: "synthetic", classification: ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } };
 const FLOOR = { app: { frame: { phase: "none" as const, serviceName: "OspreyFlow", marking: "PUBLIC" } } };
 /** The owner's answer of 5 December (10:37): past the cap, or when the read fails, the strip is never the floor. */
-const OVER_CAP = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["save_as_view", "filter", "promote_to_batch"] } };
+const OVER_CAP = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["filter", "promote_to_batch"] } };
 const ME = (clearance: string): Answer => ({ request: "GET /v1/me", status: 200, body: { id: "sub-kit-map", clearance, org_unit: "supply-unit", roles: [], receivable_handling_codes: [] } });
 const strip = (html: string): string => (new JSDOM(html).window.document.querySelector(".classification-strip")?.textContent ?? "").trim();
 const withScheme = (rec: Recording, ...extra: Answer[]): Recording => {

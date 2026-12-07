@@ -49,7 +49,6 @@ export const ADD_WORDS = {
   // The cap's refusal, the canvas's own sentence (`capSentence`): nothing is added in part.
   capTitle: "Too many for the graph",
   nothingAdded: "Nothing has been added.",
-  saveSmaller: "Save a smaller view…",
   fewer: "Add fewer at once",
   editorNeeded: "You need the Editor level on this case to change its graph. Nothing was added.",
   rightNeeded: "Adding items to the graph needs the right to investigate, which your account does not hold. Ask an administrator to give it to you. Nothing was added.",

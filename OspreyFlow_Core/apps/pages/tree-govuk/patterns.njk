@@ -15,7 +15,7 @@
 <h1>{{ view.heading }}</h1>
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner.says }}{% if view.banner.toGraph %} <a href="{{ view.toGraph }}">{{ words.toGraph }}</a>{% endif %}</p></div>{% endif %}
 {% if view.errors.length %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ words.problem }}</h2><ul class="govuk-list govuk-error-summary__list">{% for e in view.errors %}<li>{% if e.href %}<a href="{{ e.href }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-{% if view.cap %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.capTitle }}</h2><p>{{ view.cap }}</p><p>{{ words.nothingAdded }}</p><p><a href="{{ view.saveSmaller }}">{{ words.saveSmaller }}</a></p><p>{{ words.narrow }}</p></div>{% endif %}
+{% if view.cap %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.capTitle }}</h2><p>{{ view.cap }}</p><p>{{ words.nothingAdded }}</p><p>{{ words.narrow }}</p></div>{% endif %}
 <p>{{ words.lede }}</p>
 {% if view.ask %}
 <h2>{{ askWords.heading }}</h2>

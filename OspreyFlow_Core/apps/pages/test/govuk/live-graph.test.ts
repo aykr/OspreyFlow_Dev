@@ -143,7 +143,7 @@ const edge = (id: string, source: string, target: string) => ({
   audit: { created_at: "2026-01-01T00:00:00Z", created_by: "loader" },
 });
 const snapshot = (seq: number, n: number) => ({ seq, op: "snapshot", withheld: false, nodes: Array.from({ length: n }, (_, i) => node(`n${i}`)), edges: [] });
-const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50_000, would_be: 61_000, options: ["save_as_view", "filter", "promote_to_batch"] };
+const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50_000, would_be: 61_000, options: ["filter", "promote_to_batch"] };
 
 function live(sessionStands: () => Promise<boolean> = async () => true) {
   const sockets: FakeSocket[] = [];

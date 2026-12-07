@@ -135,7 +135,7 @@ export function batchFixture(options: { caseId: string; readers: BatchReader[]; 
         if (read > 5000) return send(413, { error: "too_many_identifiers", cap: 5000, received: read, message: `${read.toLocaleString("en-GB")} identifiers were given; one request reads at most 5,000. Nothing was added. Split the list and add it in parts.` });
         const c = world.counts ?? { found: read };
         const counts = { read, found: c.found, matched_nothing: c.matched_nothing ?? read - c.found, repeated: c.repeated ?? 0, undecided: c.undecided ?? 0, records: c.records ?? c.found, unread: c.unread ?? 0 };
-        if (asked["confirm"] === true && world.addCap) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: world.addCap.cap, would_be: world.addCap.wouldBe, options: ["save_as_view", "filter", "promote_to_batch"] });
+        if (asked["confirm"] === true && world.addCap) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: world.addCap.cap, would_be: world.addCap.wouldBe, options: ["filter", "promote_to_batch"] });
         return send(200, { counts, added: asked["confirm"] === true ? { delta: { seq: 2, op: "add", nodes: [], edges: [] }, links_among: "not_asked", clusters: null } : null });
       }
       // The start: `BatchExpansionInput`, `extra="forbid"`.

@@ -35,7 +35,7 @@ const PAGE = "/cases/assessment?case=c-supply";
 /** The senior's world with the case's graph past the cap: the members route's typed 409 (C-0413). */
 const CAPPED = ((): Recording => {
   const base = recording("assessment-senior");
-  const capped = { request: "GET /v1/investigations/c-supply/working-set/members", status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 4, options: ["save_as_view", "filter", "promote_to_batch"] } };
+  const capped = { request: "GET /v1/investigations/c-supply/working-set/members", status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 4, options: ["filter", "promote_to_batch"] } };
   return { ...base, answers: [capped, ...base.answers.filter((a) => a.request !== capped.request)] };
 })();
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");

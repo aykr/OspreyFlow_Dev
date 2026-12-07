@@ -485,7 +485,7 @@ as the stream and the views are, so every reader of the case's graph reads it, w
 the stream, it first clears the stored copies a settle re-marked (ADR-109 Amendment 10). A shared case's stored set may hold more than
 the cap (ADR-124 decision 2), so the route first counts the reader's own projected view, as `sync` does before a snapshot
 (`WorkingSetService.view_breach`): past a cap it answers rule 2's typed `limit_exceeded`, a 409 with the reader's own figures and the
-three options, and no item. Within the caps it answers `WorkingSetService.visible_membership`, the projection the stream's snapshot
+two options, and no item. Within the caps it answers `WorkingSetService.visible_membership`, the projection the stream's snapshot
 runs for the same reader (`_project`): an item the reader may not see, an item of a dataset the case does not read, and a link to
 either are left out, and the answer is a `Subgraph`, `{nodes, edges}` sorted by id, with no count of what was left out, so a working
 set that held a hidden item answers byte for byte as one that never did (rule 3). Unlike the snapshot, it carries no reader's clusters
@@ -590,7 +590,7 @@ POST   /v1/investigations/{investigation_id}/documents/{document_id}/designation
 POST   /v1/investigations/{investigation_id}/links-among   the links among nodes already in the view (all, or the named ones), all or `limit_exceeded`, Editor (ADR-098); with `degree` 2–6 and 2–8 named nodes, also the routes between them within it (Amendment 4)
 GET    /v1/investigations/{investigation_id}/datasets   the dataset the case chose (a source or a composite; never its analyst layer), Viewer (ADR-099, ADR-143); audited as get_investigation_datasets, as GET the case is (no dataset or count in the row), a refusal as access_denied
 PUT    /v1/investigations/{investigation_id}/datasets   what the case reads (`{"dataset_ids": [one]}`, a source or composite of the Author's unit; else 422 `dataset_refused`, one answer for two ids, another unit's, a missing one and an analyst layer), audited before and after, Author (ADR-099 Amendment 12)
-POST   /v1/investigations/{investigation_id}/questions   a question to the model about what the analyst reads from (`read_from`: `selection`, the selection, its links and their Documents; `graph`, every item, link and Document in their view; `case`, *Whole case*, refused 422 `read_from_unavailable` in words until the case's search is called; none is the selection when there is one, else the graph), every Document with text read whole and the graph facts of the same scope, within the timeline window when one is set; the answer cites Documents and `[G-n]` facts, carries the `read` summary (documents, documents with no text, items, links, events, selected, the first selected, as the asker may see them) and its proposals are pending findings; with no Document to read it answers from the links and events and the `read` summary says so (no refusal for want of documents); nothing in scope 422 `nothing_to_read` in words; documents and facts together past the budget refused 409 `limit_exceeded` with its three options, never trimmed (ADR-129 decision 1, Amendment 1), Editor (ADR-098 decision 4, Amendment 7)
+POST   /v1/investigations/{investigation_id}/questions   a question to the model about what the analyst reads from (`read_from`: `selection`, the selection, its links and their Documents; `graph`, every item, link and Document in their view; `case`, *Whole case*, refused 422 `read_from_unavailable` in words until the case's search is called; none is the selection when there is one, else the graph), every Document with text read whole and the graph facts of the same scope, within the timeline window when one is set; the answer cites Documents and `[G-n]` facts, carries the `read` summary (documents, documents with no text, items, links, events, selected, the first selected, as the asker may see them) and its proposals are pending findings; with no Document to read it answers from the links and events and the `read` summary says so (no refusal for want of documents); nothing in scope 422 `nothing_to_read` in words; documents and facts together past the budget refused 409 `limit_exceeded` with its two options, never trimmed (ADR-129 decision 1, Amendment 1), Editor (ADR-098 decision 4, Amendment 7)
 POST   /v1/investigations/{investigation_id}/questions/will-read   what the same body would read, as the `read` summary, and the engine and model that would answer it as the routing decides, with each engine that cannot and its reason (no model for questions, the case's data, the material's handling) or the routing's refusal in words; nothing is sent; the same refusals as asking, Editor and `ask_model` (ADR-098 Amendment 7, ADR-135 Amendment 12)
 GET    /v1/investigations/{investigation_id}/questions   the case's questions and answers: citations of Documents the reader can see, proposals of their unit in their present state, Viewer (ADR-098 decision 4)
 POST   /v1/investigations/{investigation_id}/questions/candidates/{candidate_id}/accept   one proposal accepted: an inferred node and its `MENTIONED_IN` link onto the canvas, Editor (ADR-098 decision 4)
@@ -1677,9 +1677,11 @@ two cap cases), not by time. Tests: `test_valkey_store.py`
 items in PostgreSQL, with Valkey as their cache, is FC1's (R96).
 
 **Caps.** 50,000 nodes, 250,000 edges. On breach the service does not truncate; it returns a
-`limit_exceeded` response naming the three options the Glass offers the analyst (`save_as_view`,
-`filter`, `promote_to_batch`; ADR-144 Amendment 2). Encode this as a typed error, not a generic 400, so the client can render the
-right dialogue.
+`limit_exceeded` response naming the two options the Glass offers the analyst (`filter`,
+`promote_to_batch`). Encode this as a typed error, not a generic 400, so the client can render the
+right dialogue. Saving a view is not an option: the owner's answer of 7 December 2026 (R146; R96
+whole) keeps no saved views of any kind in 0.7.5, a slice of a case being kept in a dossier; a way
+to keep one beyond that is a future feature (0.7.6 or later).
 `promote_to_batch` leads to `POST …/batch-expansions` (ADR-151). The expansion that was refused is run by the job
 worker under the requester's own access. Its result is saved as a private view of the case, or refused with
 figures if it alone is past these caps, which a view can't be opened beyond. Nothing joins the working set.

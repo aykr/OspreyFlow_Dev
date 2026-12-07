@@ -77,7 +77,7 @@ async function states(): Promise<[string, OpenedPage, number][]> {
     ],
     ["could not be read", await openPage(RESULTS, { recording: changed({ request: SEARCH, status: 500, body: { detail: "boom" } }) }), 502],
     ["the add refused for the level (403)", await openAdd(403,{ detail: "editor access is needed on this case; this account has viewer" }), 403],
-    ["the add past the cap (409)", await openAdd(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50001, options: ["save_as_view"] }), 409],
+    ["the add past the cap (409)", await openAdd(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50001, options: ["filter"] }), 409],
     ["the add failed", await openAdd(500, { detail: "boom" }), 502],
   ];
 }

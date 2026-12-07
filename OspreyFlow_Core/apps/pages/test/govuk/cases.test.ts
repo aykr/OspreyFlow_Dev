@@ -328,9 +328,6 @@ function scriptsOffProblems(html: string): string[] {
 
 /** A page with the session's anti-forgery token taken out of its forms. */
 const tokenless = (html: string): string => html.replace(/name="_csrf" value="[^"]*"/g, 'name="_csrf" value="T"');
-/** A case's page without its saved views' part (slice GR1d): that part's forms, controls and stops are `case-views.test.ts`'s (CS60). */
-// FC1 (C-0154, Q1 (a)): the part is the save form alone, under its heading at `#saved-views`.
-const withoutViews = (html: string): string => html.replace(/<h2 id="saved-views">Save a view of this case<\/h2>[\s\S]*?(?=<p><a href="\/cases">)/, "");
 
 /** What the refusal must be: the unknown path's page, byte for byte but for the script nonce. */
 const refusalProblems = (refused: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
@@ -439,7 +436,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "views/cases.njk", "tree-govuk/new-case.njk", "server/views/caseViewsWords.ts", "views/case-views.njk"];
+const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "views/cases.njk", "tree-govuk/new-case.njk", "server/views/caseViewsWords.ts"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -789,18 +786,17 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const list = await getAs(w, PATH);
     const one = await getAs(w, pageOf("c-harbour"));
     expect(structureProblems(list.text)).toEqual([]);
-    // The case's page is GR1a's without a form or a control but for its save form, which `case-views.test.ts` checks (CS60, CS123).
-    expect(one.text).toContain('<h2 id="saved-views">Save a view of this case</h2>');
-    expect(structureProblems(withoutViews(one.text))).toEqual([]);
+    // The case's page is GR1a's, with no save form since R146 (no saved views in 0.7.5; C-0154 Q2): `cap-links.test.ts` CL2.
+    expect(one.text).not.toContain('id="saved-views"');
+    expect(structureProblems((one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     // Each case's name, its graph, then its About this case (R54).
     expect(hrefs(list.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...MINE.flatMap((id) => [graphOf(id), pageOf(id)]), "/", ...FOOTER_HREFS]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(4 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
-    expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
+    expect(hrefs((one.text))).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable((one.text)).map((s) => s.text).slice(4 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
+    expect(headings(mainOf((one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
-    expect(withoutViews(one.text)).not.toBe(one.text);
-    expect(withoutViews(one.text)).toContain(CASES_WORDS.toCases);
+    expect((one.text)).toContain(CASES_WORDS.toCases);
   });
 
   it("CS13: with scripts off both pages are whole: no script but the data block, no handler, no inline style", async () => {
@@ -983,9 +979,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
 // ------------------------------------------------------------------------------------------------ the history (GR1e)
 
 /** The case page's contents, in order: its parts' addresses on the page. */
-const CONTENTS = ["#about", "#parts", "#brief", "#history", "#saved-views"];
+const CONTENTS = ["#about", "#parts", "#brief", "#history"];
 // The page is titled About this case (R54), so its facts' part is named Case details.
-const CONTENTS_TEXT = ["Case details", "What you can do in this case", "Brief", "History", "Save a view"];
+const CONTENTS_TEXT = ["Case details", "What you can do in this case", "Brief", "History"];
 const HISTORY_CAPTION = "Changes to this case, in the order the case records them";
 const HISTORY_COLUMNS = ["Step", "When", "Restore"];
 const CAN = "Can be restored";
@@ -1088,7 +1084,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(rows.map((r) => r.cells[2])).toEqual([CAN, CAN, CANNOT, CAN, CAN]);
     const h = headings(mainOf(res.text)).map((x) => x.text);
     expect(h.indexOf("History")).toBeGreaterThan(h.indexOf(CASES_WORDS.brief));
-    expect(structureProblems(withoutViews(res.text))).toEqual([]);
+    expect(structureProblems((res.text))).toEqual([]);
     // The page says what `restorable` says, never what it would guess from the label.
     const w2 = await world({
       history_answer: {
@@ -1128,7 +1124,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(emptyHistoryProblems(ferry.text)).toEqual([]);
     expect(historyProblems(ferry.text, [])).toEqual([]);
     expect(CASES_WORDS.noHistory).toBe(NO_HISTORY);
-    expect(structureProblems(withoutViews(ferry.text))).toEqual([]);
+    expect(structureProblems((ferry.text))).toEqual([]);
   });
 
   it("CS19: the History part says no number about a step's contents and no count of steps: its only figures are the moments", async () => {

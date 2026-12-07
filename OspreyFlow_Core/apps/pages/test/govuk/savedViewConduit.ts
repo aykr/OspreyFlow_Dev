@@ -282,10 +282,10 @@ export async function savedViewConduit(options: SavedViewConduitOptions): Promis
       const nodes = (opened["nodes"] as unknown[]).length;
       const edges = (opened["edges"] as unknown[]).length;
       if (options.cap !== undefined && nodes > options.cap) {
-        return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["save_as_view", "filter", "promote_to_batch"] });
+        return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["filter", "promote_to_batch"] });
       }
       if (options.capEdges !== undefined && edges > options.capEdges) {
-        return send(409, { error: "limit_exceeded", cap_kind: "edges", cap: options.capEdges, would_be: edges, options: ["save_as_view", "filter", "promote_to_batch"] });
+        return send(409, { error: "limit_exceeded", cap_kind: "edges", cap: options.capEdges, would_be: edges, options: ["filter", "promote_to_batch"] });
       }
       send(200, opened);
     });

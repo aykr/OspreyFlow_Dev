@@ -332,7 +332,7 @@ export function evidenceOf(body: unknown): Evidence | undefined {
   return { kind: "listed", nodes };
 }
 
-/** The working-set cap's typed refusal (a 409) as this page says it: the figure and the three options, in the boards page's words. */
+/** The working-set cap's typed refusal (a 409) as this page says it: the figure and the two options (R146), in the boards page's words. */
 export function evidenceTooLarge(body: unknown): Evidence | undefined {
   const limit = limitView(body);
   if (limit === undefined || !isObject(body)) return undefined;

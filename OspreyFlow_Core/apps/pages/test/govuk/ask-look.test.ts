@@ -82,7 +82,7 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     expect(buttonProblems(raw, SECONDARY)).toContain('"Ask" is not the pack\'s button');
   }, 30_000);
 
-  it("A1b (REQ-005): the question and each view's name are the pack's form groups: a label, a hint, and the field's own error", async () => {
+  it("A1b (REQ-005): the question is the pack's form group: a label, a hint, and the field's own error; no view's name anywhere (R146)", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
     const doc = domOf(page.html);
     const group = doc.querySelector("main #question")?.closest(".govuk-form-group");
@@ -91,18 +91,13 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     expect(group?.querySelector("textarea.govuk-textarea#question[name='question']")?.getAttribute("aria-describedby")).toContain("question-hint");
     // FC1 (C-0154, Q1 (a)): no view's name under an answer on the page as read; the cap page's form is the one (held with Q2).
     expect(doc.querySelectorAll("main input[name='name']").length).toBe(0);
-    // The cap page, reached by Show all on graph past the cap (the world's own 409), holds the view's name as the pack's form group.
+    // The cap page, reached by Show all on graph past the cap (the world's own 409), holds no view's name either (R146: no saved views).
     const base = recording("ask-editor");
     const cap = askWorld().adding.cap as { status: number; body: unknown };
     const beforeCap = await openPage(ASK, { recording: { answers: [{ request: "POST /v1/investigations/c-harbour/working-set/add-by-ids", status: cap.status, body: cap.body }, ...base.answers] } });
     const capped = await submit(beforeCap, { button: "Show all on graph" }, {});
     expect(capped.status).toBe(409);
-    const nameFields = Array.from(domOf(capped.html).querySelectorAll("main input[name='name']"));
-    expect(nameFields.length).toBe(1);
-    for (const field of nameFields) {
-      expect(field.classList.contains("govuk-input")).toBe(true);
-      expect(words(field.closest(".govuk-form-group")?.querySelector(`label.govuk-label[for='${field.id}']`))).toBe("View name");
-    }
+    expect(domOf(capped.html).querySelectorAll("main input[name='name']").length).toBe(0);
 
     // An empty question: the page again, the summary linking to the field, the field's own message, nothing sent to the model.
     const empty = await submit(page, { button: ASK_FORM_WORDS.ask }, { question: "   " });

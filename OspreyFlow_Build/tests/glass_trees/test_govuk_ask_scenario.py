@@ -2009,7 +2009,8 @@ def test_the_action_routes_refuse_in_the_fixtures_order() -> None:
     assert not set(GONE) & set(json.dumps(gone["body"]).split('"'))
     cap = real["adding"]["cap"]
     assert cap["status"] == 409 and cap["body"]["error"] == "limit_exceeded"
-    assert cap["body"]["options"][0] == "save_as_view" and len(cap["body"]["options"]) == 3
+    # R146 (no saved views in 0.7.5; C-0154 Q2): the cap's two options, never a view.
+    assert cap["body"]["options"] == ["filter", "promote_to_batch"]
     # The store is what refuses: with the cap lifted the same add passes.
     assert write_answer(data, "senior", "working-set/add-by-ids", _add_body(data, SHOWN), cap=50)[0] == 200
 

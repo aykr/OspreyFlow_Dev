@@ -41,16 +41,9 @@
 {% from "ui/problem.njk" import problem %}
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/textField.njk" import textField %}
-{% macro saveForm(id, at, name, forQuestion, error, kind) -%}
-<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ id }}">
-{{ textField({ name: "name", id: "view-name-" + at, label: actionWords.viewName, value: name, error: error, attributes: { "aria-label": actionWords.viewName + forQuestion } }) }}
-{{ button({ text: actionWords.saveAsView, kind: kind, name: "action", value: "save", attributes: { "aria-label": actionWords.saveAsView + forQuestion } }) }}
-</form>
-{%- endmacro %}
 {% block content %}
 <h1>{{ heading }}</h1>
 {% if banner %}{{ notification({ kind: "success", text: banner }) }}
-{% endif %}{% if saved %}{% set savedHtml %}{{ saved.says }} <a href="{{ saved.href }}">{{ actionWords.open }}</a>{% endset %}{{ notification({ kind: "success", html: savedHtml }) }}
 {% endif %}{% if summary.length %}{{ errorSummary({ title: formWords.problem, errors: summary }) }}
 {% endif %}{% if view.kind == "conversation" %}
 <p>{{ words.lede }}</p>
@@ -81,9 +74,6 @@
 {{ button({ text: actionWords.showAll, kind: "secondary", name: "action", value: "show", attributes: { "aria-label": actionWords.showAll + entry.items.forQuestion } }) }}
 </form>
 </div>
-{% endif %}{% if entry.items and saving and saving.at == loop.index %}{#- A view's name the page refused (from the cap page's form): said here, at its
-    answer, where the error summary's link lands, with what was typed (FC1: no form is drawn under an answer otherwise). -#}
-{{ saveForm(entry.items.id, loop.index, saving.typed, entry.items.forQuestion, saving.problem, "secondary") }}
 {% endif %}{% if entry.proposals.length %}{% set at = loop.index %}<h3>{{ words.proposed }}</h3>
 <p>{{ words.proposalNote }}</p>
 {% if review and entry.reviewable %}<p>{{ reviewWords.acceptSays }}</p>
@@ -116,23 +106,13 @@
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "cap" %}
 <div role="alert"><p>{{ view.says }}</p><p>{{ actionWords.nothingAdded }}</p></div>
-{% if view.save %}<p>{{ actionWords.keepsAll }}</p>
-{{ saveForm(view.save.id, view.save.at, view.save.name, view.save.forQuestion, undefined, "primary") }}
-{% endif %}<p><a href="{{ view.saveSmaller }}">{{ actionWords.saveSmaller }}</a></p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "not-added" %}
 <p role="alert">{{ actionWords.notAdded }}</p>
 <p><a href="{{ view.toGraph }}">{{ actionWords.toGraph }}</a></p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
-{% elif view.kind == "not-saved" %}
-<p role="alert">{{ actionWords.notSaved }}</p>
-<p><a href="{{ caseHref }}#saved-views">{{ actionWords.toSaveForm }}</a></p>
-<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "cannot-add" %}
 <p>{{ actionWords.editorNeeded }}</p>
-<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
-{% elif view.kind == "cannot-save" %}
-<p>{{ actionWords.cannotSave }}</p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "needs-right" %}
 {{ problem({ happened: view.happened, todo: view.todo }) }}

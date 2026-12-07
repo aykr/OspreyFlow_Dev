@@ -205,8 +205,8 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(addProblems(calls(w.conduit), CASE, "n-made-up")).toEqual([]);
   });
 
-  it("GW132: the cap is a page in spec/02's words, with Save a smaller view and Cancel, and nothing added", async () => {
-    const w = await world({ add_answer: { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50001, options: ["save_as_view", "filter", "promote_to_batch"] } } });
+  it("GW132: the cap is a page in spec/02's words, with Cancel alone (R146: no smaller view), and nothing added", async () => {
+    const w = await world({ add_answer: { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50001, options: ["filter", "promote_to_batch"] } } });
     const res = await postAdd(w, CASE, { node: "n-pier-office" });
     expect(res.status).toBe(409);
     const main = mainOf(res.text);
@@ -214,7 +214,6 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(textOf(main)).toContain("Nothing has been added.");
     const links = [...main.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[2], (m[1] as string).replace(/&amp;/g, "&")]);
     expect(links).toEqual([
-      ["Save a smaller view…", `/cases?case=${CASE}#saved-views`],
       ["Cancel", `/cases/search?case=${CASE}&q=pier`],
     ]);
     expect(textOf(main)).not.toMatch(/Expand by one relationship|Run as a batch job/);

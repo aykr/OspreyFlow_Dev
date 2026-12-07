@@ -152,14 +152,11 @@ test.describe("the cases page with scripts", () => {
       await expect(table.getByRole("columnheader")).toHaveText(["Step", "When", "Restore"]);
       await expect(table.getByRole("rowheader")).toHaveText(["Seeded", "Edited the brief"]);
       await expect(table.getByRole("row").last()).toContainText("Cannot be restored");
-      // The next stop is the save form's first field: the History part holds no stop of its own (this says nothing of where the link
-      // went: `:target` does).
+      // The next stop is the way back to the cases: the History part holds no stop of its own, and R146 took the save form that
+      // followed it (this says nothing of where the link went: `:target` does).
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
-      await page.getByRole("link", { name: "Save a view", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#saved-views$`));
-      await expect(page.locator(":target")).toHaveText("Save a view of this case");
+      await expect(page.getByRole("link", { name: "Back to your cases" })).toBeFocused();
+      await expect(page.getByRole("link", { name: "Save a view", exact: true })).toHaveCount(0);
     });
   });
 
@@ -258,46 +255,16 @@ test.describe("New case by keyboard", () => {
   });
 });
 
-test.describe("a case's save form with scripts", () => {
-  test("CK7 (CS60, CS126): Tab and typing fill the save form, Enter saves the view, the case's page says so, and Enter on its link opens the view", async ({ page }) => {
+test.describe("a case's page saves no view, with scripts (R146)", () => {
+  test("CK7 (CS60, CS126; R146): no save form by keyboard: from Change the brief, Tab reaches the way back, and no field or Save the view is a stop", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       await page.getByRole("link", { name: "Change the brief" }).focus();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
-      await page.keyboard.type("Spring arrivals");
-      for (const typed of ["1", "3", "2026", "30", "4", "2026"]) {
-        await page.keyboard.press("Tab");
-        await page.keyboard.type(typed);
-      }
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Save the view" })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("status")).toHaveText("Your view “Spring arrivals” was saved. Only you can see it. Open Spring arrivals");
-      await expect(page.getByRole("table", { name: "Saved views in this case" })).toHaveCount(0);
-      // A wrong form is said in a summary, each problem a link to its field.
-      await page.getByRole("textbox", { name: "Name" }).focus();
-      await page.getByRole("button", { name: "Save the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("There is a problem");
-      await expect(page.getByRole("alert").getByRole("link", { name: "Enter a name for the view" })).toBeVisible();
-      await expect(page.getByRole("alert").getByRole("link", { name: "Enter a start date, an end date, or both" })).toBeVisible();
-      // The sentence's link, by Enter, opens the page the saved view opens on (held with C-0154's Q2; the cap's form lands here too).
-      await page.getByRole("textbox", { name: "Name" }).focus();
-      await page.keyboard.type("By keyboard");
-      for (const typed of ["1", "3", "2026"]) {
-        await page.keyboard.press("Tab");
-        await page.keyboard.type(typed);
-      }
-      await page.getByRole("button", { name: "Save the view" }).focus();
-      await page.keyboard.press("Enter");
-      // The link is reached by Tab from the top, after the case's own navigation and before the page's contents (S1).
-      await expect(page.getByRole("status")).toContainText("“By keyboard” was saved");
-      expect(await tabFromTop(page, "a: Open By keyboard")).toEqual(BEFORE_CONTENTS(AUTHOR_CASE_TAB_ORDER));
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/views\\?case=k-harbour&view=[^&]+$`));
-      await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Page not found");
+      await expect(page.getByRole("link", { name: "Back to your cases" })).toBeFocused();
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Save the view" })).toHaveCount(0);
+      await expect(page.getByRole("status")).toHaveCount(0);
     });
   });
 
@@ -305,7 +272,7 @@ test.describe("a case's save form with scripts", () => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The settings' link comes after the contents (slice C1), and before every page the case has.
-      await page.getByRole("link", { name: "Save a view", exact: true }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).focus();
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Tab");

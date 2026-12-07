@@ -28,7 +28,7 @@ evidence brief (`evidence_brief.py`): the analyst's selection and one link aroun
 view with no selection, from the same projection, as the analyst. It cites a fact as `[G-n]`; the
 answer carries the node and link ids each stands for, for the Glass, and the model never sees an id.
 The brief and the documents share one budget, and past it the question is refused with the typed
-`limit_exceeded` and its three options, never trimmed. A `[G-n]` the brief does not hold is dropped
+`limit_exceeded` and its two options, never trimmed. A `[G-n]` the brief does not hold is dropped
 from the answer and counted unplaced.
 """
 
@@ -508,7 +508,7 @@ _QUESTIONS_OPTIONS: tuple[QuestionsOption, ...] = (
 
 class QuestionsLimitExceeded(BaseModel):
     """What a question past the budget is answered with (`06_DECISIONS.md` ADR-129 decision 1): the
-    typed `limit_exceeded` and its three options, never a trimmed brief or a cut document (rule 2).
+    typed `limit_exceeded` and its two options, never a trimmed brief or a cut document (rule 2).
     The two figures name what is large; both are of what the reader may see, so the refusal says
     nothing about what they may not."""
 

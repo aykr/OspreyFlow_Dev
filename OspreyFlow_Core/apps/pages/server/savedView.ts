@@ -40,14 +40,13 @@ import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseGraphHref } from "./views/casesWords.js";
-import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { FIRST_SEEN_WORDS, firstSeenFilter, firstSeenNodesOf, firstSeenRows } from "./views/firstSeenWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { RISK_WORDS, riskLink } from "./views/riskWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
-import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
+import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
@@ -126,14 +125,12 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
     res.status(401).render("saved-view", context(SAVED_VIEW_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
     return;
   }
-  // The cap's typed refusal is a 409 with its own body: said with its three options, never a 404 and never a part of the view.
+  // The cap's typed refusal is a 409 with its own body: said with its two options (R146), never a 404 and never a part of the view.
   if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = limitView(reply.json);
     if (limit === undefined) return unreadable();
-    // GG2f3: Save a smaller view, as a form of the ontology's types (read as the person, never the case's contents), and Try again.
-    const capKind = (reply.json as Record<string, unknown>)["cap_kind"] as string;
-    const form = smallerForm(caseId, capKind, `view:${viewId}`, await ontologyTypes(conduit));
-    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, form }, { overCap: OVER_CAP_WORDS }));
+    // Try again: the view's own address, which the route counts again. No smaller view is offered (R146).
+    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, tryAgain: savedViewHref(caseId, viewId) }, { overCap: OVER_CAP_WORDS }));
     return;
   }
   // R103 (REQ-044): the view asks the right to investigate; a reader without it is told the right, with the way Home (the G4 map fix).
@@ -194,7 +191,7 @@ export const savedViewPage: PageModule = {
   path: "/cases/views",
   methods: ["GET", "POST"],
   trees: ["govuk"],
-  // GG2f3: the POST is *Save a smaller view*'s, from this page's 409 and the live graph's over-cap state (`viewOverCap.ts`); GG2h3: or,
-  // with a `kind` of `link` or `split`, the view's own link and split forms (`viewResolution.ts`).
-  handler: (req, res, next) => void (req.method === "POST" ? (isResolutionPost(req) ? viewResolutionPost(req, res) : viewOverCapPost(req, res)) : savedViewGet(req, res)).catch(next),
+  // GG2h3: the POST is the view's own link and split forms (`viewResolution.ts`), with a `kind` of `link` or `split`. Any other POST,
+  // the over-cap form's *Save a smaller view* before R146 among them, is the page of a path nothing serves, and nothing is asked.
+  handler: (req, res, next) => void (req.method === "POST" ? (isResolutionPost(req) ? viewResolutionPost(req, res) : Promise.resolve(notFound(res))) : savedViewGet(req, res)).catch(next),
 };

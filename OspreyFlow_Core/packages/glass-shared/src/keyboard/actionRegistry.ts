@@ -485,7 +485,7 @@ export const VIEW_ACTIONS = defineActionRegistry("VIEW_ACTIONS", [
   "share-a-view-with-the-case-by-keyboard",
   "delete-a-view-after-asking-once-by-keyboard",
   "open-a-view-of-another-case-from-the-cases-list-by-keyboard",
-  "save-a-view-from-its-form-by-keyboard",
+  // R146 (no saved views in 0.7.5): saving a view from its form went with the form.
   "go-back-to-the-case-from-an-open-view-by-keyboard",
   // ADR-143 Amendment 2 decision 7 (L3.9).
   "open-a-merged-drawings-notes-by-keyboard",
@@ -1232,7 +1232,7 @@ export const SEARCH_RESULTS_ACTIONS = defineActionRegistry("SEARCH_RESULTS_ACTIO
 export const VIEW_OVER_CAP_ACTIONS = defineActionRegistry("VIEW_OVER_CAP_ACTIONS", [
   "see-the-over-cap-dialog-when-the-server-says-the-view-is-too-large",
   "try-again-from-the-over-cap-dialog-by-keyboard",
-  "choose-a-type-and-save-a-view-by-keyboard",
+  // R146: choosing a type to save a smaller view went with the form.
   "put-the-over-cap-dialog-away-with-escape-by-keyboard",
 ] as const);
 
@@ -1389,10 +1389,9 @@ export const ACCOUNT_UNREAD_ACTIONS = defineActionRegistry("ACCOUNT_UNREAD_ACTIO
 ] as const);
 
 // An expansion the working set's cap refused (rule 2; spec/00 §4's choices on the canvas): expand by one
-// relationship instead, save a smaller view of the case, and run it whole as a batch job (ADR-151, case-b's).
+// relationship instead, or run it whole as a batch job (ADR-151, case-b's). R146 took the smaller view.
 export const CANVAS_CAP_ACTIONS = defineActionRegistry("CANVAS_CAP_ACTIONS", [
   "narrow-an-over-cap-expansion-by-link-type-by-keyboard",
-  "save-a-smaller-view-from-an-over-cap-expansion-by-keyboard",
   "run-an-over-cap-expansion-as-a-batch-job-by-keyboard",
 ] as const);
 

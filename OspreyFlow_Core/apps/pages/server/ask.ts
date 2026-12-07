@@ -70,13 +70,10 @@
  *                                add-by-ids` of exactly those `node_ids` and `link_ids`, and a `303` to the live graph,
  *                                `/cases/graph?case=<id>&answer=<id>`, whose banner (held in the session, so a link cannot forge it) says
  *                                how many are on the graph and, when the route counts any it could not show, how many, never which. Past
- *                                the cap (the route's `409 limit_exceeded`): the cap's sentence, nothing added, and three choices, *Save as
- *                                a view* first (the way to keep them all, rule 2), *Save a smaller view…* and the way back. The route's 403
+ *                                the cap (the route's `409 limit_exceeded`): the cap's sentence, nothing added, and the way back (R146: no
+ *                                saved views in 0.7.5, so no *Save as a view* and no *Save a smaller view…*). The route's 403
  *                                (a Viewer's) is said in the add-by-list page's words.
- *   POST /cases/ask?case=<id>    `action` `save`, `answer_id`, `name`: the same read, then one `POST .../views` of exactly the name (its
- *                                spaces at either end taken off) and the answer's `node_ids`, and a `303` to `#answer-<n>`, where "Saved as a
- *                                view: <name>." is said once, with a link to the view's page. A name empty or over 200 characters, and an
- *                                answer of more than 10,000 nodes, are refused on the page with nothing sent, never cut (rule 2).
+ *   `action` `save` (*Save as a view*) went with R146 (C-0154 Q2): a post of it is not one of this page's, and nothing is asked.
  *
  * **A marker chosen** (0.7.5 slice A3; REQ-004, REQ-025, REQ-028, REQ-032, REQ-070). Where *Show all on graph* is offered, each marker of
  * an answer (a graph fact, a record the search found) is a link:
@@ -108,10 +105,9 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MARKER_CODE, MARKER_WORDS, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, markerNamed, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
+import { ACTION_WORDS, ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, MARKER_CODE, MARKER_WORDS, REVIEW_WORDS, RIGHT_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, markerNamed, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, willReadLines } from "./views/askWords.js";
 import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
-import { savedViewOf } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -147,8 +143,6 @@ interface Over {
   will?: string[];
   /** A problem with the whole page, said in the error summary with no field to link to (slice GA1c: reviewed meanwhile). */
   alert?: string;
-  /** A view's name refused on the page (slice GA1e): the answer's position, what was typed, and why. */
-  saving?: { at: number; typed: string; problem: string };
 }
 
 /** What a review did, said once on the conversation the reader is sent back to (the session's, never the address's: a link cannot
@@ -158,8 +152,6 @@ type Reviewed = "accepted" | "rejected";
 declare module "express-session" {
   interface SessionData {
     askReviewed?: { caseId: string; done: Reviewed };
-    /** A view saved from an answer (slice GA1e), said once on the case's conversation: the sentence, and the view's page. */
-    askSaved?: { caseId: string; says: string; href: string };
     /** An answer's items put on the case's graph (slice GA1e), said once on the live graph's page (`liveGraph.ts`). */
     answerShown?: { caseId: string; says: string };
   }
@@ -175,10 +167,6 @@ interface Extra {
   banner?: string;
   /** Whether *Show all on graph* is offered under an answer (slice GA1e). */
   actions?: { show: boolean };
-  /** A view's name refused on the page, kept in its field (slice GA1e). */
-  saving?: { at: number; typed: string; problem: string };
-  /** A view just saved, said once (slice GA1e). */
-  saved?: { says: string; href: string };
   /** A marker chosen (slice A3): its answer's position and id, its place, its label and what it stands for. While it is open every form
    * posts to the page's own address without it (`formAction`), so any other action closes it (REQ-032). */
   marker?: { at: number; answerId: string; code: string; label: string; says: string };
@@ -218,9 +206,7 @@ const notReviewed = (res: Response, at: At): void => render(res, at, 502, REVIEW
 // Slice GA1e: what an answer's two writes say when they are not done.
 const liveHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 const notAdded = (res: Response, at: At): void => render(res, at, 502, ACTION_WORDS.notAddedTitle, { kind: "not-added", toGraph: liveHref(at.caseId) } as { kind: string });
-const notSaved = (res: Response, at: At): void => render(res, at, 502, ACTION_WORDS.notSavedTitle, { kind: "not-saved" });
 const cannotAdd = (res: Response, at: At): void => render(res, at, 403, ACTION_WORDS.cannotAddTitle, { kind: "cannot-add" });
-const cannotSave = (res: Response, at: At): void => render(res, at, 403, ACTION_WORDS.cannotSaveTitle, { kind: "cannot-save" });
 /** A refusal for want of a right (slice A2; REQ-044): the right by its name and who gives it, never "Page not found". The routes check the
  * right before the case's gate, so this says nothing of whether the case exists. */
 const needsRight = (res: Response, at: At, refused: RefusedFor, right: string): void =>
@@ -283,16 +269,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
     banner = REVIEW_WORDS[done.done];
     delete req.session.askReviewed;
   }
-  // A view saved from an answer (slice GA1e), said once, on the case's own conversation.
-  const kept = req.session.askSaved;
-  let saved: Extra["saved"];
-  if (req.method === "GET" && kept !== undefined && kept.caseId === caseId) {
-    saved = { says: kept.says, href: kept.href };
-    delete req.session.askSaved;
-  }
-  const saving = over.saving;
-  const summary = over.alert !== undefined ? [{ text: over.alert }] : saving !== undefined ? [{ href: `#view-name-${saving.at}`, text: saving.problem }] : problems;
-  // FC1 (C-0154, Q1 (a)): *Show all on graph* alone under an answer; *Save as a view* is the cap page's (held with Q2).
+  const summary = over.alert !== undefined ? [{ text: over.alert }] : problems;
+  // FC1 (C-0154, Q1 (a)) and R146: *Show all on graph* alone under an answer; no answer is saved as a view.
   const actions = offered !== undefined ? { show: offered.show } : undefined;
   // A marker chosen (slice A3), on a read alone: found in the conversation just read, by the answer's id and the marker's place. One not in
   // this reader's answer, standing for no item, or that this reader may not put on the graph (its link is not drawn for them) is not there.
@@ -302,7 +280,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
     if (!found || actions?.show !== true) return notFound(res);
     marker = { at: found.at, answerId: at.marker.answerId, code: at.marker.code, label: found.label, says: found.says };
   }
-  render(res, at, over.status ?? 200, ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(actions ? { actions } : {}), ...(saving ? { saving } : {}), ...(saved ? { saved } : {}), ...(marker ? { marker, formAction: askHref(at) } : {}) });
+  render(res, at, over.status ?? 200, ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(actions ? { actions } : {}), ...(marker ? { marker, formAction: askHref(at) } : {}) });
 }
 
 /** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). In a view, the view's
@@ -335,7 +313,7 @@ async function reviewPost(req: Request, res: Response, at: At, fields: { action:
  * the shared package, then one write, built here field by field. Never an id from the form but the answer's own.
  */
 async function actionPost(req: Request, res: Response, at: At, fields: { action: ActionKind; answerId: string; name?: string; marker?: string }): Promise<void> {
-  const failed = (): void => (fields.action === "show" ? notAdded(res, at) : notSaved(res, at));
+  const failed = (): void => notAdded(res, at);
   const conduit = await conduitAs(req, failed);
   if (conduit === undefined) return;
   const { caseId } = at;
@@ -355,7 +333,7 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
   if (fields.marker !== undefined && !chosen) return notFound(res);
   const { nodeIds, linkIds } = chosen ? chosen.ids : found.ids;
 
-  if (fields.action === "show") {
+  {
     const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "working-set", "add-by-ids"), json: { node_ids: nodeIds, link_ids: linkIds } });
     if (reply === undefined || reply.status >= 500) return notAdded(res, at);
     if (reply.status === 401) return ended(res, at);
@@ -370,39 +348,15 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
       return void res.redirect(303, chosen ? liveHref(caseId) : `${liveHref(caseId)}&answer=${encodeURIComponent(fields.answerId)}`);
     }
     if (reply.status === 200) return notAdded(res, at);
-    // Past the working set's cap: nothing added, and the three choices, *Save as a view* first (rule 2).
+    // Past the working set's cap: nothing added, and the cap's sentence (R146: no view is offered to keep them).
     const cap = reply.status === 409 ? capOf(reply.json) : undefined;
-    if (cap !== undefined) {
-      const save = nodeIds.length > 0 ? { id: fields.answerId, at: found.at, name: answerName(found.question), forQuestion: ACTION_WORDS.forQuestion(found.question) } : undefined;
-      return render(res, at, 409, ACTION_WORDS.capTitle, { kind: "cap", says: cap, save, saveSmaller: `/cases?case=${encodeURIComponent(caseId)}#saved-views` } as { kind: string });
-    }
+    if (cap !== undefined) return render(res, at, 409, ACTION_WORDS.capTitle, { kind: "cap", says: cap } as { kind: string });
     const showRight = rightOf(reply);
     if (showRight !== undefined) return needsRight(res, at, "show", showRight);
     if (reply.status === 403) return cannotAdd(res, at);
     if (reply.status === 404) return notFound(res);
     return drawPage(req, res, conduit, at, { status: 422, alert: ACTION_WORDS.notAddedAsIs });
   }
-
-  const typed = fields.name ?? "";
-  const problem = viewNameProblem(typed);
-  if (problem !== undefined) return drawPage(req, res, conduit, at, { status: 422, saving: { at: found.at, typed, problem } });
-  if (nodeIds.length === 0) return notFound(res);
-  // More than a view holds: refused here with the figure, and nothing sent (never the first 10,000).
-  if (nodeIds.length > MAX_VIEW_NODES) return drawPage(req, res, conduit, at, { status: 422, alert: ACTION_WORDS.tooManyToSave(nodeIds.length) });
-  const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "views"), json: { name: typed.trim(), node_ids: nodeIds } });
-  if (reply === undefined || reply.status >= 500) return notSaved(res, at);
-  if (reply.status === 401) return ended(res, at);
-  const view = reply.status === 201 || reply.status === 200 ? savedViewOf(caseId, reply.json) : undefined;
-  if (view !== undefined) {
-    req.session.askSaved = { caseId, says: ACTION_WORDS.saved(view.name), href: view.href };
-    return void res.redirect(303, `${askHref(at)}#answer-${found.at}`);
-  }
-  if (reply.status === 201 || reply.status === 200) return notSaved(res, at);
-  const saveRight = rightOf(reply);
-  if (saveRight !== undefined) return needsRight(res, at, "save", saveRight);
-  if (reply.status === 403) return cannotSave(res, at);
-  if (reply.status === 404) return notFound(res);
-  drawPage(req, res, conduit, at, { status: 422, alert: ACTION_WORDS.notSavedAsIs });
 }
 
 /** A post the Conduit refused, said as the page says it; `false` when it is a fault with no words, which the caller says. */

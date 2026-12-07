@@ -1,8 +1,9 @@
 /**
  * A case's saved views on its page, on the GOV.UK tree (slice GR1d; ADR-144 decisions 1 to 5; ADR-152 decisions 1, 5, 6 and 12; FUNCTIONS
  * row `cases-and-views`; scenario CS's rows CS45 to CS61 of `spec/08_ACCEPTANCE_SCENARIOS.md`, written first). FC1 (the owner's R96; the
- * conductor's ruling C-0154, Q1 (a)): the page lists and opens no saved view, and keeps only the save form the working-set cap's held
- * option opens (Q2). The rows that proved the list (CS45 to CS49, CS53, CS54 and CS57) now prove it gone, in the last describe. The owner's rulings of
+ * conductor's ruling C-0154, Q1 (a)): the page lists and opens no saved view; and R146 (the owner's answer of 7 December 2026, no saved
+ * views of any kind in 0.7.5; C-0154 Q2) took its save form and its post. The rows that proved the list and the form now prove them gone,
+ * each keeping its id; the strict reader of a save's answer (CS56, CS57) is held until FC1-C takes it with the saved view's page. The owner's rulings of
  * 26 November 2026 on GR1d's draft: every proposal (a) (D274); who made a view left out for 0.7.0 (D268); the address in the query form,
  * as a part of the case's page (GR1a's question 1 (a)). `tests/glass_trees/test_govuk_cases_scenario.py` holds the scenario and this
  * file in step: each case's id is a row of the scenario.
@@ -11,22 +12,22 @@
  * routes refuse, in their order (`casesConduit.ts`), and whose store a save changes.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - a save that sends more than `name` and `filter`, or none, or no 303 and sentence after it                          -> CS50
- *  - a window ending before it starts sent, or said in the Conduit's words                                              -> CS51
- *  - no date, no name, a name too long, a date that is not one: sent, or not said against its field                     -> CS52
+ *  - a save form drawn again, for any reader                                                                             -> CS50
+ *  - a save posted with a reversed window sent on, or a form drawn back with what was typed                              -> CS51
+ *  - a save posted with no date, a bad date, no name or a long name sent on, or said in a form                           -> CS52
  *  - a refusal told apart, a hand post's refusal in the Conduit's words                                                 -> CS55
  *  - a missing or wrong field read as empty (the strict reader the save's answer and the map's choose still use)       -> CS56
  *  - a write without the anti-forgery token carried out                                                                 -> CS58
- *  - a read made twice or not made, a write's failure said as done                                                      -> CS59
- *  - a stop out of order, a script, a handler, an inline style                                                          -> CS60
- *  - a saved view read, listed or linked on the case's page; the save form or its anchor gone                           -> CS45
+ *  - a read made twice or not made; a save posted that asks anything                                                     -> CS59
+ *  - a stop out of order, a script, a handler, an inline style; a form's stops back                                     -> CS60
+ *  - a saved view read, listed or linked on the case's page; the save form or its anchor back                          -> CS45
  *  - the case's views as a page of their own still answered                                                             -> CS46
- *  - a view saved not said with a link to its page                                                                      -> CS47
- *  - a link to a page the save's answer did not name, or a retired case's or a load's id drawn                         -> CS48
+ *  - a save posted said saved, or sent on                                                                                -> CS47
+ *  - a save's answer read, or a link to a view drawn from one                                                           -> CS48
  *  - the list's whiteboards sentence back, or the case's whiteboards not linked                                        -> CS49
  *  - a share offered or sent                                                                                            -> CS53
  *  - a delete offered, asked or sent                                                                                    -> CS54
- *  - the census not the strict reader's, or a short answer read as a view                                              -> CS57
+ *  - the census not the strict reader's, or a short answer read as a view; a save posted asking anything               -> CS57
  * Every planted fault is the real page (or the real view) with one thing changed, run through the same function that finds nothing in
  * the real one (CS61, rule 15).
  */
@@ -308,24 +309,16 @@ const STOPS = [
   ...GLASS_PLACE_HREFS,
   "/account",
   "Sign out",
-  // The page's contents (slice GR1e, the save form among them), the drawing boards and timeline links with the case's facts
+  // The page's contents (slice GR1e; R146: the save form's went), the drawing boards and timeline links with the case's facts
   // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
   "#parts",
   "#brief",
   "#history",
-  "#saved-views",
-  // The case's settings and access (slice GR1f1), with the case's facts; then every page the case has (slice C1). FC1: no view's row.
+  // The case's settings and access (slice GR1f1), with the case's facts; then every page the case has (slice C1). FC1: no view's row;
+  // R146: no save form.
   `${pageOf("c-harbour")}&settings=1`,
   ...partHrefs("c-harbour", PAGES),
-  "name",
-  "from-day",
-  "from-month",
-  "from-year",
-  "to-day",
-  "to-month",
-  "to-year",
-  "Save the view",
   PATH,
   "/",
   ...FOOTER_HREFS,
@@ -357,86 +350,44 @@ function problemsSaid(html: string): { summary: { text: string; href: string }[]
 
 // ------------------------------------------------------------------------------------------------ the cases
 
-describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61; FC1 took the list's rows away)", () => {
-  it("CS50: the save form sends one POST with name and filter alone, then a 303 back with the sentence, once", async () => {
+describe("a case's page saves no view (scenario CS, rows CS50 to CS61; FC1 took the list, R146 the save form)", () => {
+  it("CS50: no save form is drawn, for an Editor or a Viewer, and the page offers no way to save a view", async () => {
+    for (const options of [{}, { levels: { "c-harbour": "viewer" } }] as WorldOptions[]) {
+      const w = await world(options);
+      const page = await getAs(w, pageOf("c-harbour"));
+      expect(page.status, JSON.stringify(options)).toBe(200);
+      expect(formsOf(page.text).filter((f) => f.fields["action"] === "save"), JSON.stringify(options)).toEqual([]);
+      expect(mainText(page.text), JSON.stringify(options)).not.toMatch(/Save a view|Save the view|This form saves a date window/);
+      expect(page.text, JSON.stringify(options)).not.toContain('id="saved-views"');
+    }
+  });
+
+  it("CS51: a save posted by hand with a window that ends before it starts is the 404 page; nothing typed comes back, nothing is sent", async () => {
     const w = await world();
-    const page = await getAs(w, pageOf("c-harbour"));
-    const form = formsOf(page.text).find((f) => f.fields["action"] === "save");
-    expect(form).toBeDefined();
-    expect(form?.method).toBe("post");
-    expect(form?.action).toBe(PATH);
-    expect(form?.fields["_csrf"]).toBe(w.csrf);
-    expect(form?.fields["case"]).toBe("c-harbour");
-    expect(Object.keys(form?.fields ?? {}).sort()).toEqual(["_csrf", "action", "case", "from-day", "from-month", "from-year", "name", "to-day", "to-month", "to-year"]);
-    expect(form?.button).toBe("Save the view");
-    expect(mainText(page.text)).toContain("This form saves a date window. It cannot choose entity types");
+    const unknown = await getAs(w, NOWHERE);
     w.conduit.calls.splice(0);
-    const res = await postAs(w, saveFields());
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(pageOf("c-harbour"));
-    expect(writes(w.conduit)).toEqual(["POST /v1/investigations/c-harbour/views"]);
-    const sent = JSON.parse(w.conduit.calls.at(-1)?.body ?? "{}") as Record<string, unknown>;
-    expect(sent).toEqual({ name: "Spring arrivals", filter: { valid_from: "2026-03-01T00:00:00Z", valid_to: "2026-04-30T23:59:59Z" } });
-    expect(Object.keys(sent).sort()).toEqual([...INPUT_CENSUS.CaseViewInput.sent].sort());
-    expect("node_ids" in sent).toBe(false);
-    const back = await getAs(w, pageOf("c-harbour"));
-    expect(mainText(back.text)).toContain("Your view “Spring arrivals” was saved. Only you can see it.");
-    // The sentence is said once: the next render does not say it again, and another case's page never did.
-    expect(mainText((await getAs(w, pageOf("c-harbour"))).text)).not.toContain("Your view was saved.");
-    // A start alone, or an end alone, sends that end alone.
-    for (const [over, filter] of [
-      [{ "to-day": "", "to-month": "", "to-year": "" }, { valid_from: "2026-03-01T00:00:00Z" }],
-      [{ "from-day": "", "from-month": "", "from-year": "" }, { valid_to: "2026-04-30T23:59:59Z" }],
-    ] as const) {
-      w.conduit.calls.splice(0);
-      expect((await postAs(w, saveFields(over))).status).toBe(303);
-      expect(JSON.parse(w.conduit.calls.at(-1)?.body ?? "{}")).toEqual({ name: "Spring arrivals", filter });
-    }
-  });
-
-  it("CS51: a window that ends before it starts is said against the end date, what was typed is kept, and nothing is sent", async () => {
-    const w = await world();
     const res = await postAs(w, saveFields({ "to-day": "28", "to-month": "2" }));
-    expect(res.status).toBe(422);
-    expect(writes(w.conduit)).toEqual([]);
-    const said = problemsSaid(res.text);
-    expect(said.summary).toEqual([{ text: "The end date must be the same as or after the start date", href: "#to-day" }]);
-    expect(said.beside).toEqual({ to: "The end date must be the same as or after the start date" });
-    expect(mainText(res.text)).toContain("There is a problem");
-    expect(res.text).toMatch(/<title>Error: /);
-    const form = formsOf(res.text).find((f) => f.fields["action"] === "save");
-    expect(form?.fields).toMatchObject({ name: "Spring arrivals", "to-day": "28", "to-month": "2", "to-year": "2026", "from-day": "1" });
-    // A 422 from the Conduit (one the page did not foresee) is said in the page's words, never the Conduit's.
-    const refused = await world({ write_answer: { status: 422, body: { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, the window ends before it starts", input: null }] } } });
-    const late = await postAs(refused, saveFields());
-    expect(late.status).toBe(422);
-    expect(mainText(late.text)).toContain("The view could not be saved as it was given. Check the name and the dates, and try again.");
-    expect(neverProblems(late.text)).toEqual([]);
+    expect(refusalProblems(res, unknown)).toEqual([]);
+    expect(res.text).not.toContain("Spring arrivals");
+    expect(calls(w.conduit)).toEqual([]);
   });
 
-  it("CS52: no date, a date that is not one, no name or a name too long is said against its field, and nothing is sent", async () => {
+  it("CS52: a save posted by hand with no date, a date that is not one, no name or a name too long is the same 404 page; nothing sent", async () => {
     const w = await world();
-    const cases: [Record<string, string>, { text: string; href: string }[]][] = [
-      [{ "from-day": "", "from-month": "", "from-year": "", "to-day": "", "to-month": "", "to-year": "" }, [{ text: "Enter a start date, an end date, or both", href: "#from-day" }]],
-      [{ "from-day": "31", "from-month": "2" }, [{ text: "The start date must be a real date", href: "#from-day" }]],
-      [{ "to-year": "26" }, [{ text: "The end date must be a real date", href: "#to-day" }]],
-      [{ "from-month": "" }, [{ text: "The start date must be a real date", href: "#from-day" }]],
-      [{ name: "" }, [{ text: "Enter a name for the view", href: "#view-name" }]],
-      [{ name: "   " }, [{ text: "Enter a name for the view", href: "#view-name" }]],
-      [{ name: "x".repeat(201) }, [{ text: "The name must be 200 characters or fewer", href: "#view-name" }]],
-      [{ name: "", "to-day": "40" }, [{ text: "Enter a name for the view", href: "#view-name" }, { text: "The end date must be a real date", href: "#to-day" }]],
+    const unknown = await getAs(w, NOWHERE);
+    const cases: Record<string, string>[] = [
+      { "from-day": "", "from-month": "", "from-year": "", "to-day": "", "to-month": "", "to-year": "" },
+      { "from-day": "31", "from-month": "2" },
+      { "to-year": "26" },
+      { name: "" },
+      { name: "x".repeat(201) },
+      { name: "x".repeat(200) },
     ];
-    for (const [over, summary] of cases) {
+    for (const over of cases) {
       w.conduit.calls.splice(0);
-      const res = await postAs(w, saveFields(over));
-      expect(res.status, JSON.stringify(over)).toBe(422);
-      expect(problemsSaid(res.text).summary, JSON.stringify(over)).toEqual(summary);
-      expect(writes(w.conduit), JSON.stringify(over)).toEqual([]);
+      expect(refusalProblems(await postAs(w, saveFields(over)), unknown), JSON.stringify(over)).toEqual([]);
+      expect(calls(w.conduit), JSON.stringify(over)).toEqual([]);
     }
-    expect((await postAs(w, saveFields({ name: "x".repeat(200) }))).status).toBe(303);
-    // Counted as the model counts: 200 characters outside the basic plane (400 UTF-16 units) is a name it takes (the review).
-    expect((await postAs(w, saveFields({ name: "🚢".repeat(200) }))).status).toBe(303);
-    expect((await postAs(w, saveFields({ name: "🚢".repeat(201) }))).status).toBe(422);
   });
 
   it("CS55: refusals are the 404 page after the case's gate, a hand post's too", async () => {
@@ -454,10 +405,10 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
     const unknownToThem = await getAs(unrighted, NOWHERE);
     expect(refusalProblems(await getAs(unrighted, pageOf("c-harbour")), unknownToThem)).toEqual([]);
     expect(calls(unrighted.conduit).some((c) => c.includes("/views"))).toBe(false);
-    // The save posted by hand by such a reader: the Conduit's 403, and the same 404 page with none of its words.
+    // The save posted by hand by such a reader: the same 404 page, and nothing is asked (R146: the save is no write of this page).
     unrighted.conduit.calls.splice(0);
     expect(refusalProblems(await postAs(unrighted, saveFields()), unknownToThem)).toEqual([]);
-    expect(writes(unrighted.conduit)).toHaveLength(1);
+    expect(calls(unrighted.conduit)).toEqual([]);
     // A save for a case the reader may not see: the same page.
     expect(refusalProblems(await postAs(w, saveFields({ case: "c-unshared" })), unknown)).toEqual([]);
     // A form posted to any other address of the page is not the save form: the 404 page, and nothing is asked.
@@ -553,7 +504,7 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
     }
   });
 
-  it("CS59: one render asks each read once and nothing else, no saved view among them; a write asks its route alone; a failed write is said", async () => {
+  it("CS59: one render asks each read once and nothing else, no saved view among them; a save posted asks nothing", async () => {
     const w = await world();
     await getAs(w, pageOf("c-harbour")).set("Origin", "http://example.invalid");
     expect(callProblems(calls(w.conduit), caseCalls("c-harbour"))).toEqual([]);
@@ -561,32 +512,21 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token"]) expect(call.headers[header], header).toBeUndefined();
     }
-    // A form's own error redraws the page from its own reads, GG3e's rights read among them, and writes nothing. It answers 4xx, so the frame makes neither of its two (HM2).
-    w.conduit.calls.splice(0);
-    await postAs(w, saveFields({ name: "" }));
-    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").slice(0, -FRAME_READS.length))).toEqual([]);
-    // A write asks its one route and nothing before it, and its body carries nothing of the form's but name and filter.
-    w.conduit.calls.splice(0);
-    await postAs(w, saveFields());
-    expect(calls(w.conduit)).toEqual(["POST /v1/investigations/c-harbour/views"]);
-    expect(w.conduit.calls[0]?.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
+    // A save posted, of any shape, asks nothing (R146).
+    for (const over of [{}, { name: "" }] as Record<string, string>[]) {
+      w.conduit.calls.splice(0);
+      await postAs(w, saveFields(over));
+      expect(calls(w.conduit), JSON.stringify(over)).toEqual([]);
+    }
     // A views read or a `GET /v1/me` that would fail is never made, so it changes nothing (FC1).
     for (const options of [{ views_answer: { status: 500, body: { detail: "boom" } } }, { me_no_answer: true }] as WorldOptions[]) {
       const f = await world(options);
       expect((await getAs(f, pageOf("c-harbour"))).status, JSON.stringify(options)).toBe(200);
     }
-    const ended = unescape(refusalWords(401, undefined, ""));
-    // A write that the Conduit does not answer, or fails: said, and nothing is claimed done.
-    for (const options of [{ write_answer: { status: 500, body: { detail: "boom" } } }, { conduitUrl: "http://127.0.0.1:9" }] as WorldOptions[]) {
-      const f = await world(options);
-      const res = await postAs(f, saveFields());
-      expect(res.status, JSON.stringify(options)).toBe(502);
-      expect(mainText(res.text)).not.toContain("was saved");
-    }
-    const ended401 = await world({ write_answer: { status: 401, body: { detail: "Not authenticated" } } });
-    const res401 = await postAs(ended401, saveFields());
-    expect(res401.status).toBe(401);
-    expect(mainText(res401.text)).toContain(ended);
+    // A Conduit that would fail a write is never asked one: the save posted is the 404 page.
+    const f = await world({ write_answer: { status: 500, body: { detail: "boom" } } });
+    expect((await postAs(f, saveFields())).status).toBe(404);
+    expect(writes(f.conduit)).toEqual([]);
   });
 
   it("CS60: the case's page has its stops in order, and needs no script", async () => {
@@ -605,27 +545,15 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
       "#parts",
       "#brief",
       "#history",
-      "#saved-views",
       `${pageOf("c-harbour")}&settings=1`,
       ...partHrefs("c-harbour", PAGES),
-      "name",
-      "from-day",
-      "from-month",
-      "from-year",
-      "to-day",
-      "to-month",
-      "to-year",
-      "Save the view",
       PATH,
       "/",
       ...FOOTER_HREFS,
     ]);
-    // FC1: the saved views' heading and its save form's third-level one are one second-level heading, the form's.
-    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2, 2]);
-    const failed = await postAs(w, saveFields({ name: "" }));
-    expect(structureProblems(failed.text)).toEqual([]);
-    expect(scriptsOffProblems(failed.text)).toEqual([]);
-    for (const res of [page, failed]) expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"cases"\}<\/script>/);
+    // R146: no save form's heading after the history's.
+    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
+    expect(page.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"cases"\}<\/script>/);
   });
 
   describe("CS61: each check is red against the real page with one thing changed", () => {
@@ -647,26 +575,25 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
       const real = (await getAs(w, pageOf("c-harbour"))).text;
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
-      expect(scriptsOffProblems(real.replace('<form method="post" action="/cases" novalidate>', '<form method="get" action="/cases" novalidate>'))).not.toEqual([]);
-      // The page's own first button (the frame's Search, before the main landmark since FE1, is the frame's).
-      expect(scriptsOffProblems(real.replace(/(<main\b[\s\S]*?)<button /, '$1<button onclick="x()" '))).not.toEqual([]);
-      expect(structureProblems(real.replace(/<label\b[^>]*for="view-name"[^>]*>[\s\S]*?<\/label>/, ""))).not.toEqual([]);
+      // A handler in the main landmark (R146 took the page's own button, the save form's, so one is planted there).
+      expect(scriptsOffProblems(real.replace("</main>", '<button type="button" onclick="x()">x</button></main>'))).not.toEqual([]);
       expect(structureProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
       // A form out of the tab order, or a stop moved: the stops' order is compared whole, as CS60 compares it.
       expect(stopsProblems(real)).toEqual([]);
-      expect(stopsProblems(real.replace(/<button type="submit"([^>]*>\s*Save the view)/, '<button type="submit" tabindex="-1"$1'))).not.toEqual([]);
+      expect(stopsProblems(real.replace('<a href="#history"', '<a tabindex="-1" href="#history"'))).not.toEqual([]);
+      // A save form drawn again (R146): its stops are stops the page must not have.
+      expect(stopsProblems(real.replace("</main>", `<form method="post" action="/cases"><input name="name"><button type="submit">Save the view</button></form></main>`))).not.toEqual([]);
       const settingsLink = /<a href="\/cases\?case=c-harbour&amp;settings=1">[^<]*<\/a>/.exec(real)?.[0] ?? "";
       expect(settingsLink).not.toBe("");
       expect(stopsProblems(real.replace(settingsLink, "").replace("</main>", `${settingsLink}</main>`))).not.toEqual([]);
     });
 
-    it("CS61: the error check fails for a window sent, the Conduit's 422 shown, a form with no date sent", async () => {
+    it("CS61: the never check fails for the Conduit's words, and the stops' check for a save form's fields drawn", async () => {
       const w = await world();
-      const real = await postAs(w, saveFields({ "to-day": "28", "to-month": "2" }));
-      expect(problemsSaid(real.text).summary).toHaveLength(1);
-      expect(problemsSaid(real.text.replace(/<div\b[^>]*role="alert"[\s\S]*?<\/div>/, "")).summary).toEqual([]);
-      expect(problemsSaid(real.text.replace('href="#to-day"', 'href="#from-day"')).summary[0]?.href).toBe("#from-day");
-      expect(neverProblems(real.text.replace("</main>", "<p>Value error, the window ends before it starts</p></main>"))).not.toEqual([]);
+      const real = (await getAs(w, pageOf("c-harbour"))).text;
+      expect(neverProblems(real)).toEqual([]);
+      expect(neverProblems(real.replace("</main>", "<p>Value error, the window ends before it starts</p></main>"))).not.toEqual([]);
+      expect(stopsProblems(real.replace("</main>", '<input name="from-day"></main>'))).not.toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
     });
 
@@ -735,13 +662,13 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
 
 // ------------------------------------------------------------------------------------------------ FC1 (R96, C-0154 Q1 (a))
 
-/** FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): the case's page lists and opens no saved view, and keeps only the save
- * form the working-set cap's held option opens (Q2). Rows CS45 to CS49, CS53, CS54 and CS57 proved the list; they now prove it gone. */
-describe("FC1: a case's page lists and opens no saved view; only the save form the cap's held option needs stays", () => {
+/** FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): the case's page lists and opens no saved view; R146 (C-0154 Q2) took
+ * its save form too. Rows CS45 to CS49, CS53, CS54 and CS57 proved the list and the save's sentence; they now prove them gone. */
+describe("FC1 and R146: a case's page lists, opens and saves no view", () => {
   const VIEW_LINK = /\/cases\/views\?case=|[?&]view=|&amp;view=|[?&]delete=|&amp;delete=/;
   const statusOf = (html: string): string => /<p role="status">([\s\S]*?)<\/p>/.exec(mainOf(html))?.[1] ?? "";
 
-  it("CS45: one render reads no saved view and draws none: no views heading, row, Ask or map link; the save form under #saved-views", async () => {
+  it("CS45: one render reads no saved view and draws none: no views heading, row, Ask or map link, and no save form or #saved-views", async () => {
     const w = await world();
     const res = await getAs(w, pageOf("c-harbour"));
     expect(res.status).toBe(200);
@@ -751,10 +678,9 @@ describe("FC1: a case's page lists and opens no saved view; only the save form t
     for (const name of ["Night berths", "Shared manifests", "Spring window", "Ferry lens", "Annex drawing"]) expect(mainText(res.text), name).not.toContain(name);
     expect(headings(main).map((h) => h.text)).not.toContain("Saved views");
     expect(mainText(res.text)).not.toMatch(/No saved views|Saved views in this case/);
-    // What Q2 holds: the form the cap's "Save a smaller view…" opens, at the same anchor.
-    expect(/<h2 id="saved-views">([\s\S]*?)<\/h2>/.exec(main)?.[1]).toBe("Save a view of this case");
-    expect(formsOf(res.text).find((f) => f.fields["action"] === "save")?.action).toBe(PATH);
-    expect(main.indexOf('id="saved-views"')).toBeLessThan(main.indexOf('name="action" value="save"'));
+    // R146: the form the cap's "Save a smaller view…" opened, and its anchor, are gone.
+    expect(main).not.toContain('id="saved-views"');
+    expect(formsOf(res.text).find((f) => f.fields["action"] === "save")).toBeUndefined();
   });
 
   it("CS46: the case's views as a page of their own (`/cases/views?case=<id>`) is the 404 page, and nothing is asked", async () => {
@@ -765,29 +691,24 @@ describe("FC1: a case's page lists and opens no saved view; only the save form t
     expect(calls(w.conduit)).toEqual([]);
   });
 
-  it("CS47: a view saved is said once with its name and a link to the page it opens on, which the save's own answer names", async () => {
+  it("CS47: a save posted is never said saved: the 404 page, nothing sent, and the case's page says nothing of a view after it", async () => {
     const w = await world();
-    const res = await postAs(w, saveFields());
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(pageOf("c-harbour"));
+    const unknown = await getAs(w, NOWHERE);
+    w.conduit.calls.splice(0);
+    expect(refusalProblems(await postAs(w, saveFields()), unknown)).toEqual([]);
+    expect(calls(w.conduit)).toEqual([]);
     const back = await getAs(w, pageOf("c-harbour"));
-    expect(tidy(unescape(textOf(statusOf(back.text))))).toBe("Your view “Spring arrivals” was saved. Only you can see it. Open Spring arrivals");
-    expect(focusable(statusOf(back.text)).map((s) => s.href)).toEqual([viewHrefOf("c-harbour", "v-made-1")]);
-    expect(mainText((await getAs(w, pageOf("c-harbour"))).text)).not.toContain("was saved");
+    expect(statusOf(back.text)).toBe("");
+    expect(mainText(back.text)).not.toContain("was saved");
   });
 
-  it("CS48: a save's answer that is not a view is said saved with no link; one carrying a retired case's or a load's id draws neither", async () => {
-    const odd = await world({ write_answer: { status: 201, body: { id: 7 } } });
-    expect((await postAs(odd, saveFields())).status).toBe(303);
-    const said = statusOf((await getAs(odd, pageOf("c-harbour"))).text);
-    expect(tidy(unescape(textOf(said)))).toBe("Your view was saved. Only you can see it.");
-    expect(focusable(said)).toEqual([]);
-    // A view the route answers with both ids (a converted, merged one): its name and its page, and neither id anywhere on the page.
+  it("CS48: a save's answer is never asked or read: with a Conduit that would answer a view, no link to it is drawn, nor a retired case's or a load's id", async () => {
     const both = caseViewOf({ ...byId("v-ferry"), merged_load: "load-8812" }, sample);
     const told = await world({ write_answer: { status: 201, body: both } });
-    expect((await postAs(told, saveFields())).status).toBe(303);
+    expect((await postAs(told, saveFields())).status).toBe(404);
+    expect(writes(told.conduit)).toEqual([]);
     const page = await getAs(told, pageOf("c-harbour"));
-    expect(focusable(statusOf(page.text)).map((s) => s.href)).toEqual([viewHrefOf("c-harbour", "v-ferry")]);
+    expect(focusable(mainOf(page.text)).map((s) => s.href ?? "")).not.toContain(viewHrefOf("c-harbour", "v-ferry"));
     for (const id of ["c-retired", "load-8812"]) expect(page.text, id).not.toContain(id);
   });
 
@@ -801,7 +722,8 @@ describe("FC1: a case's page lists and opens no saved view; only the save form t
   it("CS53: no share is offered, and a share posted is the 404 page with nothing sent", async () => {
     const w = await world();
     const page = await getAs(w, pageOf("c-harbour"));
-    expect(formsOf(page.text).map((f) => f.fields["action"])).toEqual(["save"]);
+    // R146: no form at all is the views' (the save form went too).
+    expect(formsOf(page.text).map((f) => f.fields["action"]).filter((a) => a === "save" || a === "share" || a === "delete")).toEqual([]);
     expect(mainText(page.text)).not.toMatch(/Share with the case|cannot be undone/);
     const unknown = await getAs(w, NOWHERE);
     for (const view of ["v-night", "v-ferry", "v-manifests"]) {
@@ -834,10 +756,10 @@ describe("FC1: a case's page lists and opens no saved view; only the save form t
       delete body[field];
       expect(savedViewOf("c-harbour", body), field).toBeUndefined();
     }
-    // Through the service: an answer missing a field is said saved, unlinked.
+    // Through the service: no save's answer is asked for at all (R146), whole or short.
     const { chosen: _chosen, ...short } = whole;
     const w = await world({ write_answer: { status: 201, body: short } });
-    expect((await postAs(w, saveFields())).status).toBe(303);
-    expect(focusable(statusOf((await getAs(w, pageOf("c-harbour"))).text))).toEqual([]);
+    expect((await postAs(w, saveFields())).status).toBe(404);
+    expect(writes(w.conduit)).toEqual([]);
   });
 });

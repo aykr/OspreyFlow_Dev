@@ -17,9 +17,8 @@
  *                            `PUT /v1/investigations/{id}/datasets`, then a `303` back to the settings page
  *   GET  /cases?new=1        the New case form: the rights, then the unit's datasets (`GET /v1/datasets`)
  *   POST /cases?new=1        one `POST /v1/investigations`, then a `303` to the new case's page
- *   POST /cases              the save form (`action` save, with `case`): one call, then a `303` back to the case's page, which says
- *                            once that the view was saved, with a link to the page it opens on (held with C-0154's Q2: the cap's
- *                            *Save a smaller view…* opens this form). A share or a delete is a form no page draws: not there
+ *   POST /cases              `action` save, the form that saved a view, went with R146 (the owner's answer of 7 December 2026, no
+ *                            saved views of any kind in 0.7.5; C-0154 Q2): the page of a path nothing serves, and nothing is asked
  *
  * One page with the case in its query, not `/cases/{case_id}` (the owner's ruling of 26 November 2026: the query form, as GR4a's page
  * has), and New case a form on it, not a page of its own (his ruling on GR1b, until GR1c): a page's path is a plain path and one page is
@@ -312,13 +311,6 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   const madeHeld = req.method === "GET" && req.session.caseMade?.id === caseId ? req.session.caseMade : undefined;
   if (madeHeld !== undefined) delete req.session.caseMade;
   const made = madeHeld === undefined ? undefined : { studio: madeHeld.newDataset ? STUDIO_HOME : undefined };
-  // The view saved, said once: taken from the session as it is drawn, with a link to its page when the save's answer named it.
-  const done = req.session.casesDone;
-  let notice: { text: string; name?: string; href?: string } | undefined;
-  if (done !== undefined && done.caseId === caseId && over.status === undefined) {
-    notice = done.view === undefined ? { text: VIEWS_WORDS.saved } : { text: VIEWS_WORDS.savedNamed(done.view.name), ...done.view };
-    delete req.session.casesDone;
-  }
   // Home's "Continue:" (ruling R18): the case whose page is drawn whole, for a GET, is the person's last case.
   if (req.method === "GET" && (over.status ?? 200) === 200) req.session.lastCaseId = caseId;
   res.status(over.status ?? 200).render(
@@ -331,7 +323,6 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
       caseId,
       form,
       pageProblem: over.pageProblem,
-      notice,
       addFile,
       addWords: ADD_WORDS,
       ownership: mayOwn === true ? ownershipHref(caseId) : undefined,
@@ -556,40 +547,6 @@ function fieldsOf(req: Request): Record<string, string> | undefined {
   return fields;
 }
 
-/** The save form (slice GR1d): one call, built here field by field, then a `303` back to the case's page. FC1 (C-0154, Q1 (a)): a share
- * or a delete, which no page draws any more, is a form that is none of this page's. */
-async function viewsPost(req: Request, res: Response): Promise<void> {
-  const fields = fieldsOf(req);
-  const caseId = fields?.["case"];
-  // A form that is not the save form: not there, and nothing is asked.
-  if (fields === undefined || !plain(caseId) || fields["action"] !== "save" || "view" in fields) return notFound(res);
-  const writeFailed = (status = 502): void =>
-    void res.status(status).render("cases", context(VIEWS_WORDS.writeFailedTitle, { kind: "write-failed" }, { caseHref: caseHref(caseId) }));
-  // The person's access, prepared for the write: if it cannot be, nothing was sent and nothing has changed.
-  const conduit = await conduitAs(req, writeFailed);
-  if (conduit === undefined) return;
-
-  const read = readSaveForm(fields);
-  const form: SaveForm = read.form;
-  // What was typed is wrong: the case's page again, the problems said against their fields, and nothing sent.
-  if (read.input === undefined) return drawCase(req, res, conduit, caseId, { status: 422, form });
-  const call: Call = { method: "POST", path: v1("investigations", caseId, "views"), json: read.input };
-  const reply = await ask(conduit, call);
-  if (reply === undefined || reply.status >= 500) return writeFailed();
-  if (reply.status === 401) return ended(res, CASES_WORDS.about, reply.json);
-  if (reply.status >= 200 && reply.status < 300) {
-    // The view's name and page, from the save's own answer read strictly (a `CaseView`): one the page cannot read is said saved, unlinked.
-    const view = savedViewOf(caseId, reply.json);
-    req.session.casesDone = { caseId, done: "saved", ...(view === undefined ? {} : { view }) };
-    res.redirect(303, caseHref(caseId));
-    return;
-  }
-  // A 422 the page's own checks did not foresee: its words, the form kept.
-  if (reply.status === 422) return drawCase(req, res, conduit, caseId, { status: 422, form, pageProblem: VIEWS_WORDS.refusedSave });
-  // No level, another unit, no such case, a missing right: a page that is not there.
-  return notFound(res);
-}
-
 // ------------------------------------------------------------------------------------------------ the page
 
 async function casesPost(req: Request, res: Response): Promise<void> {
@@ -604,7 +561,8 @@ async function casesPost(req: Request, res: Response): Promise<void> {
   if (typeof body === "object" && body !== null && (body as Record<string, unknown>)["action"] === "hand") return handPost(req, res, body as Record<string, unknown>);
   // The brief's forms (slice GR1g1): `caseBrief.ts`'s.
   if (isBriefPost(body)) return briefPost(req, res);
-  await viewsPost(req, res);
+  // R146 (no saved views in 0.7.5; C-0154 Q2): the save form went, and its post, `action` save, is no write of this page.
+  notFound(res);
 }
 
 /** The longest `q` the Conduit's case list takes (`services/api/app.py`, `CASE_SEARCH_MAX`). */

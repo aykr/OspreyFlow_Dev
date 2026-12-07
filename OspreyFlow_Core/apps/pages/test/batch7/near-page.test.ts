@@ -224,11 +224,12 @@ describe("who was near (batch 7, piece 6's page)", () => {
   }, 30_000);
 
   it("NR14 (rule 2): a view past the working-set cap is the typed refusal's page, its options in words, and nothing more is asked", async () => {
-    const cap = { request: "GET /v1/investigations/k-depots/views/k-twelve", status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 19, options: ["save_as_view", "filter", "promote_to_batch"] } };
+    const cap = { request: "GET /v1/investigations/k-depots/views/k-twelve", status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 19, options: ["filter", "promote_to_batch"] } };
     const { page, sent } = await openNear(NEAR_PATH, nearWorld([answer200()], { answers: [cap] }));
     expect(page.status).toBe(409);
     await checkPage(page);
-    expect(doc(page.html).querySelectorAll("main li").length).toBe(3);
+    // The cap's two options (R146: no saved views, so no smaller view).
+    expect(doc(page.html).querySelectorAll("main li").length).toBe(2);
     expect(nearBodies(sent)).toEqual([]);
   }, 30_000);
   it("AG4 (batch 7 review M1 (b)): with the near read off, as it was until A1, a whole form asks the route nothing and says not available yet, with no error and no results", async () => {

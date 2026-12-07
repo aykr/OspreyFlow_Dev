@@ -142,7 +142,7 @@ describe("the map's \"the graph now\" mode (R68)", () => {
 
 describe("the graph's map past the cap (the review's M1b)", () => {
   it("GM8: the members read's 409 is the too-large page: the reader's own figures, the cap and the three options in words, no map and no items", async () => {
-    const overCap = { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 3, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const overCap = { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 3, options: ["filter", "promote_to_batch"] };
     const page = await openPage(GRAPH_MAP, { recording: answering(graphMapWorld(), { request: MEMBERS, status: 409, body: overCap }) });
     expect(page.status).toBe(409);
     await checkPage(page);

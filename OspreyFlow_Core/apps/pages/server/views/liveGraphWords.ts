@@ -224,7 +224,6 @@ export const LIVE_MODULE_WORDS = {
   kinds: { nodes: "nodes", edges: "links" },
   nothingChanged: "Nothing on the graph has changed.",
   options: {
-    save_as_view: SAVED_VIEW_WORDS.optionWords.save_as_view,
     filter: SAVED_VIEW_WORDS.optionWords.filter,
     promote_to_batch: SAVED_VIEW_WORDS.optionWords.promote_to_batch,
   },

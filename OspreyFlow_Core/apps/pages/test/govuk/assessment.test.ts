@@ -194,8 +194,10 @@ function bodyProblems(calls: Call[], path: string, expected: Record<string, unkn
 function capProblems(text: string): string[] {
   const found: string[] = [];
   if (!mainOf(text).includes("The case's graph is too large to list: 3 items against a limit of 2.")) found.push("the cap's figure is not said");
-  for (const option of ["save_as_view", "filter", "promote_to_batch"]) if (text.includes(`<li>${option}</li>`)) found.push(`the option ${option} is drawn as the route's word`);
-  for (const words of ["Save a smaller view", "Apply a filter", "Promote it to a batch job"]) if (!mainOf(text).includes(words)) found.push(`the option "${words}" is not said`);
+  for (const option of ["filter", "promote_to_batch"]) if (text.includes(`<li>${option}</li>`)) found.push(`the option ${option} is drawn as the route's word`);
+  for (const words of ["Apply a filter", "Promote it to a batch job"]) if (!mainOf(text).includes(words)) found.push(`the option "${words}" is not said`);
+  // R146: no saved views in 0.7.5, so the cap offers no smaller view.
+  if (mainOf(text).includes("Save a smaller view")) found.push("a smaller view is offered");
   if (/name="(supporting|contradicting|entities)"/.test(text)) found.push("evidence is drawn from a graph past the cap");
   return found;
 }
@@ -517,7 +519,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(said(w.conduit)).toEqual([]);
   });
 
-  it("AS16: the case's graph past the cap says its figure and three options and draws no checkbox; the evidence is the graph's, with no chooser (C-0413)", async () => {
+  it("AS16: the case's graph past the cap says its figure and two options and draws no checkbox; the evidence is the graph's, with no chooser (C-0413)", async () => {
     const world = assessmentWorld();
     world.graph.tooLarge = true;
     const w = await signedIn({ world });

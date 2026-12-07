@@ -454,7 +454,7 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
         const v = world.views.find((candidate) => candidate.id === viewId);
         if (v === undefined || !viewVisible(reader, v)) return send(404, { error: "view_not_found" });
         const nodes = world.nodes.filter((n) => v.nodes.includes(n.id) && visible(reader, n.id));
-        if (v.tooLarge === true) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: nodes.length, options: ["save_as_view", "filter", "promote_to_batch"] });
+        if (v.tooLarge === true) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: nodes.length, options: ["filter", "promote_to_batch"] });
         const ids = new Set(nodes.map((n) => n.id));
         const edges = world.links.filter((l) => v.links.includes(l.id) && clears(reader, l.marking) && ids.has(l.source) && ids.has(l.target));
         return send(200, {
@@ -470,7 +470,7 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
         // `working_set_members` (R68, C-0413): the reader's own projection, counted first against the cap (a 409 with the three options),
         // then each node they may see and each link between two of them they may see, sorted by id; no cluster, no count of the rest.
         const nodes = world.nodes.filter((n) => world.graph.nodes.includes(n.id) && visible(reader, n.id));
-        if (world.graph.tooLarge === true) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: nodes.length, options: ["save_as_view", "filter", "promote_to_batch"] });
+        if (world.graph.tooLarge === true) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: nodes.length, options: ["filter", "promote_to_batch"] });
         const ids = new Set(nodes.map((n) => n.id));
         const edges = world.links.filter((l) => world.graph.links.includes(l.id) && clears(reader, l.marking) && ids.has(l.source) && ids.has(l.target));
         return send(200, {

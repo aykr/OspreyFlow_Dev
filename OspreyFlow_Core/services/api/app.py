@@ -4227,7 +4227,7 @@ async def _questions_too_large_handler(
     request: Request, exc: QuestionsTooLargeError
 ) -> JSONResponse:
     """Rule 2 (ADR-129 decision 1): the documents and the evidence brief, together longer than the
-    model reads at once, are refused with the typed `limit_exceeded` and its three options, never
+    model reads at once, are refused with the typed `limit_exceeded` and its two options, never
     cut. It was a 413 `documents_too_large` without the options."""
     return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=exc.body().model_dump())
 
@@ -5280,7 +5280,7 @@ async def working_set_members(
 
     A shared case's stored set may hold more than the cap (ADR-124 decision 2): the reader's own
     projected view is counted first, as `sync` counts it, and past a cap the route answers rule 2's
-    typed `limit_exceeded` (a 409, the reader's own figures and the three options), never the
+    typed `limit_exceeded` (a 409, the reader's own figures and the two options), never the
     bodies. It writes no item; like the stream, it first clears stored copies a settle re-marked."""
     # As the stream does before a snapshot (ADR-109 Amendment 10): a node a settle re-marked leaves
     # every stored copy before one is sent. A deployment's app always holds the alerts store.

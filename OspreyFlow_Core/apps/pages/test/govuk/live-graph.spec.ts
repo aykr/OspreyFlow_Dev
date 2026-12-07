@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 const NEVER = '#graph[data-graph-state="never-matches"]';
-const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50_000, would_be: 61_000, options: ["save_as_view", "filter", "promote_to_batch"] };
+const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50_000, would_be: 61_000, options: ["filter", "promote_to_batch"] };
 
 test.describe("the live graph page with scripts", () => {
   test("GW1: a snapshot of 40 items through the proxy is drawn and the module marks itself ready", async ({ page }) => {
@@ -94,15 +94,17 @@ test.describe("the live graph page with scripts", () => {
     });
   });
 
-  test("GW7: view_over_cap is said with its three options, and the drawing is left as it was", async ({ page }) => {
+  test("GW7: view_over_cap is said with its two options, and the drawing is left as it was", async ({ page }) => {
     await withLive(assets, async ({ base, streams }) => {
       await openLive(page, base);
       await expect(page.locator(READY)).toHaveCount(1);
       streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
       const status = page.locator("#live-graph-status");
       await expect(status).toContainText("Too many for the canvas: 61,000 nodes against a limit of 50,000. Nothing on the graph has changed.");
-      // GG2f3: the choices are a form now, beside the figure, not words in the status.
-      await expect(page.locator("#live-graph-over-cap")).toContainText("Save a smaller view");
+      // GG2f3, as R146 left it: the cap's two options in words beside the figure, and no smaller view.
+      await expect(page.locator("#live-graph-over-cap")).toContainText("Narrow what is shown");
+      await expect(page.locator("#live-graph-over-cap")).toContainText("Run it on the server as a batch job");
+      await expect(page.locator("#live-graph-over-cap")).not.toContainText("Save a smaller view");
       await expect(page.locator("#graph")).toHaveAttribute("data-drawn-items", "40");
     });
   });

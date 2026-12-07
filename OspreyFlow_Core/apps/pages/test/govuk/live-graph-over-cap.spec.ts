@@ -1,8 +1,8 @@
-// The live graph past the cap, with scripts on (slice GG2f3; scenario GW109 to GW111): the stream's `view_over_cap` frame shows *Save a
-// smaller view* (the ontology's types, a window and a name) and *Try again* in place of the options in words; *Try again* asks the stream
-// for one resync with no last sequence; the form, filled and sent by keys alone, saves the view as the person. Against the real page
-// service and forwarder, the fixture stream, the expansion fixture's ontology and the cases fixture's views route (which models no
-// opening of a view: its 500 is the open that fails, so the view is deleted and the form says so). Synthetic throughout (rule 9).
+// The live graph past the cap, with scripts on (slice GG2f3; scenario GW109 to GW111), as R146 left it (the owner's answer of 7 December
+// 2026: no saved views of any kind in 0.7.5): the stream's `view_over_cap` frame shows the cap's two options in words and *Try again*, and
+// no *Save a smaller view*; *Try again* asks the stream for one resync with no last sequence; by keys alone the box is Try again's one
+// stop, and nothing is saved. Against the real page service and forwarder, the fixture stream and the cases fixture's views route.
+// Synthetic throughout (rule 9).
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
@@ -17,11 +17,12 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61000, options: ["save_as_view", "filter", "promote_to_batch"] };
+const LIMIT = { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61000, options: ["filter", "promote_to_batch"] };
+const OPTIONS = ["Narrow what is shown: some types of item, or a window of dates.", "Run it on the server as a batch job: when it finishes, it says what it holds."];
 const TYPES = ["Supplier", "Order", "Delivery"].map((name) => ({ name, pole_class: "object", identifiers: [], properties: [] }));
 
 test.describe("the live graph past the cap", () => {
-  test("GW109: the over-cap frame shows Save a smaller view with the ontology's types, Try again and the batch sentence; never 'None of these…'", async ({ page }) => {
+  test("GW109: the over-cap frame shows the cap's two options in words and Try again, and no smaller view; never 'None of these…'", async ({ page }) => {
     await withLive(
       assets,
       async ({ base, streams }) => {
@@ -32,28 +33,26 @@ test.describe("the live graph past the cap", () => {
         const box = page.locator("#live-graph-over-cap");
         await expect(box).toBeVisible();
         await expect(page.locator("#live-graph-status")).toHaveText("Too many for the canvas: 61,000 nodes against a limit of 50,000. Nothing on the graph has changed.");
-        expect(await box.locator('input[name="type"]').evaluateAll((boxes) => boxes.map((b) => (b as HTMLInputElement).value))).toEqual(["Supplier", "Order", "Delivery"]);
+        await expect(box.getByRole("listitem")).toHaveText(OPTIONS);
         await expect(box.getByRole("button", { name: "Try again" })).toBeVisible();
-        await expect(box).toContainText("A batch job runs an expansion, not a view: run one from the live graph when you expand.");
+        await expect(box).not.toContainText("Save a smaller view");
+        await expect(box.locator("form, input")).toHaveCount(0);
         await expect(page.locator("main")).not.toContainText("None of these has a page in this service yet.");
-        await expect(page.locator("#live-graph-over-cap-kind")).toHaveValue("nodes");
-        await expect(page.locator("#live-graph-over-cap-name")).toHaveValue("Smaller view of Harbour watch");
       },
       { world: { around: {}, entityTypes: TYPES } },
     );
   });
 
-  test("B2G1b: the sentence that the types could not be read is written only when the ontology's read has failed", async ({ page }) => {
+  test("B2G1b: the box draws no types, so a failed ontology read writes nothing into it (R146: there is nothing to choose)", async ({ page }) => {
     await withLive(
       assets,
       async ({ base, streams }) => {
         await openLive(page, base);
         await expect(page.locator(READY)).toHaveCount(1);
-        // Served empty: nothing claims a failure before the read (B2G1).
-        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("");
         streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
         await expect(page.locator("#live-graph-over-cap")).toBeVisible();
-        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("The types of item could not be read just now, so only a window of dates can be chosen.");
+        await expect(page.locator("#live-graph-over-cap-types")).toHaveCount(0);
+        await expect(page.locator("#live-graph-over-cap")).not.toContainText("The types of item could not be read");
       },
       { world: { around: {}, ontologyFails: true } },
     );
@@ -86,36 +85,20 @@ test.describe("the live graph past the cap", () => {
     );
   });
 
-  test("GW111: the form by keys alone sends the save as the person; a view that cannot be opened is deleted and the error summary takes the focus", async ({ page }) => {
+  test("GW111: by keys alone the box's one stop is Try again, and nothing is saved: no POST …/views is ever sent (R146)", async ({ page }) => {
     await withLive(
       assets,
-      async ({ base, streams, caseCalls, tokens }) => {
+      async ({ base, streams, caseCalls }) => {
         await openLive(page, base);
         await expect(page.locator(READY)).toHaveCount(1);
         streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
-        const name = page.locator("#live-graph-over-cap-name");
-        await name.focus();
-        await page.keyboard.press("Tab");
-        await expect(page.getByRole("checkbox", { name: "Supplier" })).toBeFocused();
-        await page.keyboard.press("Space");
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Space");
-        await expect(page.getByRole("checkbox", { name: "Order" })).toBeChecked();
-        await page.getByRole("button", { name: "Save and open the view" }).focus();
+        const box = page.locator("#live-graph-over-cap");
+        await expect(box).toBeVisible();
+        const stops = await box.locator("a, button, input, select, textarea").evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
+        expect(stops).toEqual(["Try again"]);
+        await box.getByRole("button", { name: "Try again" }).focus();
         await page.keyboard.press("Enter");
-        await page.waitForURL(`${base}/cases/views`);
-        const posts = caseCalls.filter((c) => c.method === "POST" && c.url.endsWith("/views"));
-        expect(posts.map((c) => JSON.parse(c.body))).toEqual([{ name: "Smaller view of Harbour watch", filter: { entity_types: ["Supplier", "Order"] } }]);
-        // Every call is the person's own, but the frame's read of the appearance, which is asked as nobody (ADR-152 Amendment 6 point 7,
-        // `server/appearance.ts`): that one carries no bearer at all.
-        for (const call of caseCalls) {
-          if (call.url === "/v1/appearance") expect(call.headers["authorization"]).toBeUndefined();
-          else expect(tokens).toContain(String(call.headers["authorization"] ?? "").replace("Bearer ", ""));
-        }
-        // The cases fixture models no opening (500): the view is deleted, said, and the summary has the focus.
-        expect(caseCalls.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual([`/v1/investigations/${CASE}/views/v-made-1`]);
-        await expect(page.locator(".govuk-error-summary")).toBeFocused();
-        await expect(page.locator(".govuk-error-summary")).toContainText("The view could not be opened. No view was kept. Try again.");
+        expect(caseCalls.filter((c) => c.method === "POST" && c.url.endsWith("/views"))).toEqual([]);
       },
       { world: { around: {}, entityTypes: TYPES }, rights: ["investigate"] },
     );

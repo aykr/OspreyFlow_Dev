@@ -18,7 +18,7 @@ export interface LiveWords {
   unreachable: string;
   kinds: { nodes: string; edges: string };
   nothingChanged: string;
-  options: { save_as_view: string; filter: string; promote_to_batch: string };
+  options: { filter: string; promote_to_batch: string };
 }
 
 export type LiveState =

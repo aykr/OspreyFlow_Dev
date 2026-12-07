@@ -53,7 +53,7 @@ describe("the case-map worlds' members refusals (the review of 6c53ba38c, S1)", 
       expect(memberRefusal(404, body), JSON.stringify(body)).toEqual(outside);
     }
     expect(memberRefusal(403, { detail: "Forbidden" })).toEqual(outside);
-    const cap = { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 19, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const cap = { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 19, options: ["filter", "promote_to_batch"] };
     expect(memberRefusal(409, cap)).toEqual({ status: 409, body: cap });
     // And as a world builds it: a planted `view_not_found` never reaches the members answer.
     const world = mapWorld({ answers: [{ request: VIEW, status: 404, body: { error: "view_not_found" } }] });

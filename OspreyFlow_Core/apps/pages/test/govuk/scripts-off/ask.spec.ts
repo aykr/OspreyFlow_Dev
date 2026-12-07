@@ -3,6 +3,8 @@
 // no script. `../keyboard/ask.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
+import { ASK_FORM_WORDS } from "../../../server/views/askWords.js";
+
 import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -94,21 +96,18 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
     });
   });
 
-  // Slice GA1e (scenario AC70): an answer's action, and the cap page's Save as a view (held with C-0154's Q2), with no script.
-  test("AO7: with no script, past the cap the cap page's Save as a view returns to the answer, which says the view was saved", async ({ page }) => {
+  // Slice GA1e (scenario AC70): an answer's action with no script; past the cap the page's way back (R146 took Save as a view).
+  test("AO7: with no script, past the cap the page offers no Save as a view, and its way back returns to the conversation", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
       await tabUntil(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
       await page.keyboard.press("Enter");
-      await tabUntil(page, page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }));
-      await page.keyboard.press("ControlOrMeta+A");
-      await page.keyboard.type("Vance and his associate");
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
+      await expect(page.getByRole("main")).toContainText("Nothing has been added.");
+      await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await tabUntil(page, page.getByRole("main").getByRole("link", { name: ASK_FORM_WORDS.toConversation }));
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");
+      await expect(page).toHaveURL(new RegExp(`^${base}${ASK_PATH.replace(/[?]/g, "\\?")}`));
     }, { add_answer: askWorld().adding.cap as never });
   });
 

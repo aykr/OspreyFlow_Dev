@@ -54,7 +54,6 @@ export const SEED_WORDS = {
   needsRight: (right: string): string => `You need ${rightWords(right)} to change the case's graph. Ask an administrator to give it to you.`,
   capTitle: "Too many for the case's graph",
   nothingAdded: "Nothing has been added.",
-  saveSmaller: "Save a smaller view…",
   cancel: "Cancel",
   otherConflict: "It could not be added just now. Try again.",
   failed: "It could not be added just now. Nothing has changed. Try again in a few minutes.",
@@ -105,7 +104,7 @@ export async function seedPost(req: Request, res: Response, caseId: string): Pro
     const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
     if (refused?.error === "limit_exceeded" && isCount(refused.cap) && isCount(refused.would_be)) {
       return said(409, capSentence({ cap: refused.cap, would_be: refused.would_be, ...(typeof refused.cap_kind === "string" ? { cap_kind: refused.cap_kind } : {}) }), {
-        cap: { nothing: SEED_WORDS.nothingAdded, save: `/cases?case=${encodeURIComponent(caseId)}#saved-views` },
+        cap: { nothing: SEED_WORDS.nothingAdded },
       });
     }
     return said(409, SEED_WORDS.otherConflict);

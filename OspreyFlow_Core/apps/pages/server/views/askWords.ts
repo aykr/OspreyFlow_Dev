@@ -467,33 +467,17 @@ export const REVIEW_WORDS = {
 export const ACTION_WORDS = {
   items: "This answer's items",
   showAll: "Show all on graph",
-  saveAsView: "Save as a view",
-  viewName: "View name",
   forQuestion: (question: string): string => ` for “${question}”`,
   put: (n: number): string => `${COUNT.format(n)} ${n === 1 ? "item" : "items"} put on the case's graph.`,
   notShown: (n: number): string => `${COUNT.format(n)} could not be shown.`,
   capTitle: ADD_WORDS.capTitle,
   nothingAdded: ADD_WORDS.nothingAdded,
-  keepsAll: "Save as a view keeps them all: a saved view is not drawn on the graph, so the graph's limit does not apply to it.",
-  saveSmaller: ADD_WORDS.saveSmaller,
   editorNeeded: ADD_WORDS.editorNeeded,
   cannotAddTitle: "You cannot change this case's graph",
-  cannotSaveTitle: "You cannot save views in this case",
   notAddedTitle: "This answer's items may not have been put on the graph",
   notAdded: "No answer came back from the server, so this answer's items may or may not have been put on the case's graph. Look at the live graph before you try again.",
   toGraph: "Go to the live graph",
   notAddedAsIs: "This answer's items could not be put on the case's graph as they are. Nothing was added.",
-  saved: (name: string): string => `Saved as a view: ${name}.`,
-  open: "Open the view",
-  tooManyToSave: (n: number): string => `This answer stands for ${COUNT.format(n)} items; a view can hold at most 10,000. Nothing was saved.`,
-  enterName: "Enter a name for the view",
-  longName: "The name must be 200 characters or fewer",
-  notSavedTitle: "The view may not have been saved",
-  notSaved: "No answer came back from the server, so the view may or may not have been saved. Look at the case's saved views before you try again.",
-  // The review's S2 (03:46): the case's page lists no view since FC1, so the way there names the form it lands on.
-  toSaveForm: "Save a view of this case",
-  cannotSave: "You cannot save views in this case. Nothing was saved.",
-  notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
 } as const;
 
 /**
@@ -559,13 +543,10 @@ export const ACTION_SENT = {
 /** The view's name offered for an answer: the shared package's, as the workspace offers it. */
 export const answerName = (question: string): string => answerViewName(question);
 
-/** A saved view holds at most 10,000 chosen nodes, and its name 1 to 200 characters (`CaseViewInput`), counted by code point. */
-export const MAX_VIEW_NODES = 10_000;
-export const MAX_VIEW_NAME = 200;
 
-export type ActionKind = "show" | "save";
+export type ActionKind = "show";
 
-/** An action's form as posted: exactly `action` (`show`, or `save` with its `name`) and `answer_id`, each once (and the anti-forgery
+/** An action's form as posted: exactly `action` `show` (R146: `save` went) and `answer_id`, each once (and the anti-forgery
  * token, checked before); `undefined` for anything else. Whether the answer's id is a plain value is the page's own check (`plain`). */
 export function actionFields(posted: unknown): { action: ActionKind; answerId: string; name?: string; marker?: string } | undefined {
   if (!isObject(posted)) return undefined;
@@ -575,7 +556,6 @@ export function actionFields(posted: unknown): { action: ActionKind; answerId: s
   if (action === "show" && marker !== undefined) return name === undefined && typeof marker === "string" && MARKER_CODE.test(marker) ? { action, answerId, marker } : undefined;
   if (marker !== undefined) return undefined;
   if (action === "show") return name === undefined ? { action, answerId } : undefined;
-  if (action === "save") return typeof name === "string" ? { action, answerId, name } : undefined;
   return undefined;
 }
 
@@ -590,14 +570,6 @@ export function answerNamed(body: unknown, answerId: string): { at: number; ques
     if (answer.id === answerId) return { at, question: answer.question, ids: answerIds(answer) };
   }
   return null;
-}
-
-/** What is wrong with a view's name before anything is sent: spaces at either end are taken off, as the workspace's form takes them. */
-export function viewNameProblem(name: string): string | undefined {
-  const trimmed = name.trim();
-  if (trimmed === "") return ACTION_WORDS.enterName;
-  if ([...trimmed].length > MAX_VIEW_NAME) return ACTION_WORDS.longName;
-  return undefined;
 }
 
 /** `AddedByIds` read strictly: how many of the ids asked for are not on the graph after the add; `undefined` when it is not one. */

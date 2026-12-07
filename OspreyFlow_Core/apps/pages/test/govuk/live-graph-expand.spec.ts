@@ -163,7 +163,8 @@ test.describe("expanding the live graph", () => {
     await expect(p).toContainText("Too many for the canvas: 63,210 nodes against a limit of 50,000.");
     await expect(p).toContainText("Nothing has been added.");
     await expect(p.getByRole("group", { name: "Expand by one relationship instead" })).toBeVisible();
-    await expect(p.getByRole("link", { name: "Save a smaller view…" })).toHaveAttribute("href", `/cases?case=${CASE}#saved-views`);
+    // R146: no saved views in 0.7.5, so no smaller view is offered.
+    await expect(p.getByRole("link", { name: "Save a smaller view…" })).toHaveCount(0);
     await expect(p.getByRole("button", { name: "Run as a batch job" })).toBeVisible();
     await expect(p.getByRole("button", { name: "Cancel" })).toBeVisible();
     await page.waitForTimeout(300);

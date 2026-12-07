@@ -549,7 +549,7 @@ const sampleOptions: BoardsConduitOptions = { readers: [sampleReader], cases: CA
 const listBody = (): Record<string, unknown>[] => ALEXS.map((id) => boardOf(boardById(id), sampleReader, sampleOptions));
 const openedBody = (): Record<string, unknown> => JSON.parse(JSON.stringify(openedOf(boardById("b-quay"), sampleReader, sampleOptions, UNIT))) as Record<string, unknown>;
 /** The cap's refusal as the route sends it (`LimitExceeded`). */
-const limitBody = (): Record<string, unknown> => ({ error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50012, options: ["save_as_view", "filter", "promote_to_batch"] });
+const limitBody = (): Record<string, unknown> => ({ error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 50012, options: ["filter", "promote_to_batch"] });
 const quayView = (body: unknown): unknown => boardView(CASE, "b-quay", body);
 
 type Json = Record<string, unknown>;
@@ -627,7 +627,7 @@ const OTHER: Record<string, Record<string, unknown>> = {
   DrawnAssertion: { provenance_class: "analyst_guessed", item_id: "i-other", asserted_by: "acct-other", board_id: "b-other", case_id: "c-other", label: "Another label", grading: OTHER_GRADING, original_grading: OTHER_GRADING, source_note: "Another note", source_document: "doc-another", icon: "anchor" },
   Grading: { scheme: "3x5x2", source: "C", intelligence: "4", handling: "P" },
   Handling: { classification: "OFFICIAL", handling_code: "H9", action_code: "act", sanitisation_code: "san", originator: "unit-o", owning_unit: "unit-p", review_date: "2027-01-01", legal_basis: "a basis" },
-  LimitExceeded: { error: "conflict", cap_kind: "edges", cap: 250000, would_be: 250031, options: ["promote_to_batch", "filter", "save_as_view"] },
+  LimitExceeded: { error: "conflict", cap_kind: "edges", cap: 250000, would_be: 250031, options: ["promote_to_batch", "filter"] },
 };
 
 interface Bodies {
@@ -967,7 +967,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(byLinks.status).toBe(409);
     expect(tooLargeProblems(byLinks.text)).toEqual([]);
     expect(mainText(byLinks.text)).toContain("Too many to show: 3 links against a limit of 2.");
-    expect(limitView({ error: "limit_exceeded", cap_kind: "edges", cap: 250000, would_be: 250001, options: ["save_as_view", "filter", "promote_to_batch"] })?.says).toBe(
+    expect(limitView({ error: "limit_exceeded", cap_kind: "edges", cap: 250000, would_be: 250001, options: ["filter", "promote_to_batch"] })?.says).toBe(
       "Too many to show: 250,001 links against a limit of 250,000. Nothing of the board is shown.",
     );
   });

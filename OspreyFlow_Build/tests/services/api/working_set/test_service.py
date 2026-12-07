@@ -142,7 +142,7 @@ async def test_expand_never_double_counts_a_node_already_in_the_working_set() ->
 # --- the cap: never truncates, always the typed error --------------------
 
 
-async def test_expand_past_the_node_cap_raises_limit_exceeded_with_all_three_options() -> None:
+async def test_expand_past_the_node_cap_raises_limit_exceeded_with_both_options() -> None:
     store = FakeWorkingSetStore()
     too_many = [_node(f"n{i}") for i in range(MAX_NODES + 1)]
     graph = FakeGraphPort(expand_result=Subgraph(nodes=too_many, edges=[]))
@@ -156,9 +156,29 @@ async def test_expand_past_the_node_cap_raises_limit_exceeded_with_all_three_opt
     assert detail.cap_kind == "nodes"
     assert detail.cap == MAX_NODES
     assert detail.would_be == MAX_NODES + 1
-    assert set(detail.options) == {"save_as_view", "filter", "promote_to_batch"}
+    assert set(detail.options) == {"filter", "promote_to_batch"}
     # Never a partial write: the rejected expansion leaves nothing behind.
     assert await store.node_count("inv-1") == 0
+
+
+def test_the_cap_never_offers_to_save_a_view() -> None:
+    """The owner's answer of 7 December 2026 (R96 whole; the conductor's C-0154 Q2): no saved views
+    of any kind in 0.7.5, so the cap offers filter and promote to a batch only. The typed refusal
+    cannot be made to offer a view: the option is not one of its own."""
+    from pydantic import ValidationError
+    from services.api.working_set.models import LimitExceeded
+
+    offered = LimitExceeded(cap_kind="nodes", cap=1, would_be=2).options
+    assert offered == ("filter", "promote_to_batch")
+    with pytest.raises(ValidationError):
+        LimitExceeded(
+            cap_kind="nodes",
+            cap=1,
+            would_be=2,
+            options=("save_as_view", "filter", "promote_to_batch"),  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValidationError):
+        LimitExceeded(cap_kind="nodes", cap=1, would_be=2, options=("save_as_view", "filter"))  # type: ignore[arg-type]
 
 
 async def test_expand_past_the_edge_cap_raises_limit_exceeded() -> None:
