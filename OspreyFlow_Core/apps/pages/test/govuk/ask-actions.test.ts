@@ -265,10 +265,10 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     // An answer whose facts name a link and no node: Show all alone, as the workspace offers it.
     const linksAlone = conversationWith((a) => (answerOf(a, SHOWN).graph_citations = [{ ...answerOf(a, SHOWN).graph_citations[0], node_ids: [] }]));
     expect(offered((await getAs(await signedIn({ answer: { status: 200, body: linksAlone } }))).text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`, `save ${FOUND}`]);
-    // Rights that cannot be read offer neither; a saved view's conversation offers neither, even of answers that stand for items.
+    // Rights that cannot be read offer neither; a saved view's conversation is the page of a path nothing serves (FC1, AC46), so neither.
     expect(offered((await getAs(await signedIn({ rights_answer: { status: 500, body: { detail: "down" } } }))).text)).toEqual([]);
     const inView = await getAs(await signedIn({ answer: { status: 200, body: WORLD.sent.senior } }), `${THE_PAGE}&view=v-berths`);
-    expect(inView.status).toBe(200);
+    expect(inView.status).toBe(404);
     expect(offered(inView.text)).toEqual([]);
     // The plant: an action drawn under an answer with no item (the first).
     const first = /<p id="answer-1" tabindex="-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;

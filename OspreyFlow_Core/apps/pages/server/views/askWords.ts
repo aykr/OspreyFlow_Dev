@@ -361,10 +361,10 @@ export const ASK_FORM_WORDS = {
 } as const;
 
 /** What a post sends of each request model, and what it leaves out (Scenario AC's "Sent and read" sentence names the same). */
-// `view_id` is sent in a saved view's conversation alone (slice GA1d), never on the case's own page.
+// `view_id` was sent in a saved view's conversation alone (slice GA1d), which FC1 took away (C-0154, Q1 (a)): it is never sent now.
 export const SENT = {
-  AskRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
-  WillReadRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
+  AskRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] },
+  WillReadRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] },
 } as const;
 
 /** Each model of the will-read's answer: the fields the page draws and the fields it leaves out. */
@@ -383,37 +383,14 @@ export const ASK_MODEL = "ask_model";
 const ASKING_LEVELS: readonly string[] = ["editor", "author"];
 const LEVELS: readonly string[] = ["viewer", "editor", "author"];
 
-/** A post's body: the question and the whole case, and in a saved view its id (slice GA1d: of the whole case's search, only what the
- * view holds is read), and nothing else of the form (never its anti-forgery token). Asked beside the graph (`back=graph`, the case's own
+/** A post's body: the question and the whole case, and nothing else of the form (never its anti-forgery token; never a saved view's id
+ * since FC1). Asked beside the graph (`back=graph`, the case's own
  * conversation), Everything on the graph instead (PV-ASK, the conductor's 12:13 of 6 December; spec 08 GA1b): there the reader sees
  * what it reads, and the whole case's search, which takes the question whole, finds no item by a question's words. */
-export const askBody = (question: string, viewId?: string, back?: string): { question: string; read_from: string; view_id?: string } =>
-  viewId !== undefined ? { question, read_from: READ_FROM_CASE, view_id: viewId } : { question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE };
+export const askBody = (question: string, back?: string): { question: string; read_from: string } => ({ question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE });
 
 /** *Everything on the graph*: what the case's graph holds (`ReadFrom`, `packages/schemas/questions.py`). */
 export const READ_FROM_GRAPH = "graph";
-
-/**
- * A saved view's own conversation (slice GA1d; ADR-144 decision 4; scenario AC's rows AC46 to AC57): what the page says in place of the
- * case's words when a view is named. The private sentence holds the workspace's words ("private to you until you share it",
- * `QuestionsPanel.tsx`), which `tests/glass_trees/test_govuk_ask_scenario.py` holds to it; the rest are this page's own.
- */
-export const VIEW_WORDS = {
-  readsOnly: (name: string): string => `Asked in the view “${name}”: the model reads only this view's documents.`,
-  lede: "The view's own conversation: each question and the model's answer to it, oldest first. This page only shows them, and the case's own conversation is not among them.",
-  noQuestions: "Nobody has asked a question in this view yet.",
-  privateView: "This view is private to you until you share it.",
-  about: "About: what this view holds, searched with your question's words",
-  howItReads: "The model reads what the case's search finds for your question's words, of what this view holds.",
-  unreadable: "This view's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
-  toConversation: "Go to the view's conversation",
-  notAsked: "No answer came back from the server, so your question may or may not have been asked. Look at the view's conversation before you ask it again.",
-  notMade: "No answer came back from the server, so the review may or may not have been made. Look at the view's conversation before you try again.",
-} as const;
-
-/** A view's id the routes take: at most 64 characters (`Query(max_length=64)`, `ScopeRequest.view_id`). A longer one is no view's,
- * and the page asks nothing for it, as for an id holding a slash. */
-export const MAX_VIEW_ID = 64;
 
 /**
  * Whether the form is offered: `GET /v1/me/rights` holds `ask_model`, and the case is among the reader's cases at Editor or Author

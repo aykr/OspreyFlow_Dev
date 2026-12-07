@@ -19,7 +19,7 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
-import { CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, AUTHOR_CASE_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, AUTHOR_CASE_TAB_ORDER, BEFORE_CONTENTS, caseTabOrder, focused, openCases, tabFromTop, withCases } from "../casesServer.js";
 import { CASE_BAR_STOPS_BY_LABEL, NAV_SEARCH_STOPS_BY_LABEL, caseNavStops } from "../../support/caseBar.js";
 
 let assets: Assets;
@@ -292,7 +292,9 @@ test.describe("a case's save form with scripts", () => {
       }
       await page.getByRole("button", { name: "Save the view" }).focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("status").getByRole("link", { name: "Open By keyboard", exact: true }).focus();
+      // The link is reached by Tab from the top, after the case's own navigation and before the page's contents (S1).
+      await expect(page.getByRole("status")).toContainText("“By keyboard” was saved");
+      expect(await tabFromTop(page, "a: Open By keyboard")).toEqual(BEFORE_CONTENTS(AUTHOR_CASE_TAB_ORDER));
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/views\\?case=k-harbour&view=[^&]+$`));
       await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Page not found");

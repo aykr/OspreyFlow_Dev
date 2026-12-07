@@ -127,6 +127,22 @@ export async function caseTabOrder(page: Page): Promise<string[]> {
   return seen;
 }
 
+/** Tab from the top of a page just opened until `stop` has the focus (the review's S1 of 03:46: a stop reached by Tab, never `.focus()`,
+ * where no other step proves its place); the stops passed before it, in `caseTabOrder`'s words. Throws when the walk never reaches it. */
+export async function tabFromTop(page: Page, stop: string): Promise<string[]> {
+  const passed: string[] = [];
+  for (let i = 0; i < 80; i += 1) {
+    await page.keyboard.press("Tab");
+    const name = await focusedStop(page);
+    if (name === stop) return passed;
+    passed.push(name);
+  }
+  throw new Error(`Tab never reached ${stop}: ${JSON.stringify(passed)}`);
+}
+
+/** The stops of a case's page before its contents, where the sentence saying a view was saved puts its link (FC1, CS47). */
+export const BEFORE_CONTENTS = (order: readonly string[]): string[] => order.slice(0, order.indexOf("a: Case details"));
+
 /** What the focused element is called: a control by its label, anything else by its text. */
 export async function focused(page: Page): Promise<string> {
   return page.evaluate(() => {

@@ -1457,6 +1457,11 @@ the settled nodes where they were.
     saved and not removed no longer sends the reader to *Saved views*. Tests: `case-views.test.ts` CS45 to CS61 (scenario CS's
     rows, rewritten); `cases.test.ts` CS8, CS12, CS24, CS25; `keyboard/cases.spec.ts` CK4, CK7; `scripts-off/cases.spec.ts`
     CO1, CO3, CO5; `batch2/risk-and-views.test.ts` B2V1; `view-over-cap.test.ts`.
+  - **Ask & Chat's view conversation** (slice GA1d, `/cases/ask?case=…&view=…`) goes: nothing links to it once the case's
+    page lists no view, so `view` in Ask's address, on a read or any post (an ask, a check, a review, an answer's actions, a
+    marker), is the page of a path nothing serves and asks nothing; the case's own conversation never reads `GET …/views`
+    and never sends `view_id`. A view's stored conversation stays, unread. Tests: `ask-view.test.ts` AC46 to AC57 (scenario
+    AC's rows, rewritten); `ask-actions.test.ts` AC59; `keyboard/ask.spec.ts` AK5; `scripts-off/ask.spec.ts` AO5.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller

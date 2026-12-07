@@ -56,17 +56,9 @@
  *    conversation first; its own bound reached: a 504 in the shared package's words, with the way to the conversation; a check not
  *    answered: a 502 saying nothing was sent to the model.
  *
- * **A saved view's own conversation** (slice GA1d; ADR-144 decision 4: a question asked in a view reads that view's documents alone,
- * "and the conversation is kept with it"). `GET /cases/ask?case=<id>&view=<id>`, reached by *Ask about this view* on each row of the
- * case's saved views (slice GR1d), is the same page for that view: the conversation is read with `GET .../questions?view_id=<id>`, never
- * the case's own; then one `GET .../views` (the list the case's page reads, never the heavy `GET .../views/{view_id}`) for the view's name,
- * the page's heading, and whether it is shared, said when it is not as the workspace says it; then the rights and the cases, as above.
- * Each post sends the view's id too: an ask's and a check's body (`view_id`), a review's query (`?view_id=`); each `303`s back to the
- * view's page. The forms have no address of their own, so they post to the view's page as they do to the case's. A view the reader may
- * not see (another's private view, another case's, none at all) is the route's one 404, and so the page of a path nothing serves, on the
- * read and on every post; so is a view deleted between the conversation's read and the list's (it is not in the list), never a page
- * drawn from the earlier read; a `view` that is not a plain value named once, or longer than the routes take (64 characters), is the same
- * page and nothing is asked. The view's id is in no words: only in the page's own address.
+ * **A saved view's own conversation** (slice GA1d) went with FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): nothing links to
+ * it since the case's page lists no view, so `view` in the address, on a read or a post, is the page of a path nothing serves, and nothing
+ * is asked. A stored view's conversation stays where it is, unread: the page never sends `view_id`.
  *
  * **An answer's actions** (slice GA1e; v0.6.0 #5 and ADR-145 Amendment 17 as the workspace built them). Under each answer of the case's own
  * conversation whose markers stand for any item, *Show all on graph* (to a reader holding `investigate` at Editor or Author) and *Save as a
@@ -115,10 +107,10 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MARKER_CODE, MARKER_WORDS, MAX_VIEW_ID, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, VIEW_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, markerNamed, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
+import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MARKER_CODE, MARKER_WORDS, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, markerNamed, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
 import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
-import { savedViewOf, viewNamed } from "./views/caseViewsWords.js";
+import { savedViewOf } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -131,18 +123,14 @@ interface Settings {
 type Deadline = (ms: number) => AbortSignal;
 const realDeadline: Deadline = (ms) => AbortSignal.timeout(ms);
 
-/** Where the page is: the case, and the saved view whose conversation it is (slice GA1d), or none for the case's own. */
+/** Where the page is: the case (FC1: never a saved view's conversation). */
 interface At {
   caseId: string;
-  viewId: string | undefined;
   /** A marker chosen in an answer (slice A3): the answer's own id and the marker's place in it, from the address of a read alone. */
   marker?: { answerId: string; code: string };
 }
 
-const askHref = (at: At): string =>
-  `/cases/ask?case=${encodeURIComponent(at.caseId)}${at.viewId === undefined ? "" : `&view=${encodeURIComponent(at.viewId)}`}`;
-/** A call's query: the view's id in a view (slice GA1d), nothing on the case's own page. */
-const inView = (at: At): { query?: { view_id: string } } => (at.viewId === undefined ? {} : { query: { view_id: at.viewId } });
+const askHref = (at: At): string => `/cases/ask?case=${encodeURIComponent(at.caseId)}`;
 
 /** What the form is drawn with: offered, with what was typed, its problems and what a check said; or not offered, and why. */
 type Offer =
@@ -168,8 +156,7 @@ type Reviewed = "accepted" | "rejected";
 
 declare module "express-session" {
   interface SessionData {
-    /** `viewId`: the saved view the review was made in (slice GA1d), so it is said on that view's page and no other. */
-    askReviewed?: { caseId: string; viewId?: string; done: Reviewed };
+    askReviewed?: { caseId: string; done: Reviewed };
     /** A view saved from an answer (slice GA1e), said once on the case's conversation: the sentence, and the view's page. */
     askSaved?: { caseId: string; says: string; href: string };
     /** An answer's items put on the case's graph (slice GA1e), said once on the live graph's page (`liveGraph.ts`). */
@@ -185,8 +172,6 @@ interface Extra {
   /** The error summary's items: a form's problems, or a problem with the whole page. */
   summary?: Problem[];
   banner?: string;
-  /** A saved view's page (slice GA1d): what the model reads, and the private sentence when the view is not shared. */
-  inView?: { readsOnly: string; privateView: string | undefined };
   /** Which of an answer's actions are offered (slice GA1e): on the case's own conversation alone. */
   actions?: { show: boolean; save: boolean };
   /** A view's name refused on the page, kept in its field (slice GA1e). */
@@ -204,15 +189,13 @@ interface Extra {
 function render(res: Response, at: At, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
   // A page with problems: its title says so first (the GOV.UK pattern).
   const failed = (extra.summary ?? []).length > 0;
-  // In a saved view (slice GA1d) the page's own sentences say the view, not the case.
-  const viewed = at.viewId !== undefined;
   res.status(status).render("ask", {
     title: failed ? `${ASK_FORM_WORDS.errorPrefix} ${heading}` : heading,
     heading,
     page: "ask",
-    words: viewed ? { ...ASK_WORDS, lede: VIEW_WORDS.lede, noQuestions: VIEW_WORDS.noQuestions, unreadable: VIEW_WORDS.unreadable } : ASK_WORDS,
-    formWords: viewed ? { ...ASK_FORM_WORDS, about: VIEW_WORDS.about, howItReads: VIEW_WORDS.howItReads, toConversation: VIEW_WORDS.toConversation, notAsked: VIEW_WORDS.notAsked } : ASK_FORM_WORDS,
-    reviewWords: viewed ? { ...REVIEW_WORDS, notMade: VIEW_WORDS.notMade } : REVIEW_WORDS,
+    words: ASK_WORDS,
+    formWords: ASK_FORM_WORDS,
+    reviewWords: REVIEW_WORDS,
     actionWords: ACTION_WORDS,
     markerWords: MARKER_WORDS,
     summary: [],
@@ -264,11 +247,10 @@ async function conduitAs(req: Request, fail: () => void): Promise<Conduit | unde
   }
 }
 
-/** The page: the conversation (the case's gate, and in a view the view's) first; in a view, the views' list for its name (slice GA1d);
- * then the rights and the cases, each once, to know what to offer. */
+/** The page: the conversation (the case's gate) first; then the rights and the cases, each once, to know what to offer. */
 async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, over: Over = {}): Promise<void> {
   const { caseId } = at;
-  const reply = await ask(conduit, { path: v1("investigations", caseId, "questions"), ...inView(at) });
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "questions") });
   if (reply === undefined) return unreadable(res, at);
   if (reply.status === 401) return ended(res, at);
   // Slice A2: a 403 for want of a right says the right; every other refusal is the page of a path nothing serves (rule 3).
@@ -277,20 +259,6 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? askView(reply.json) : undefined;
   if (view === undefined) return unreadable(res, at);
-
-  // A saved view's name and whether it is shared: from the list the case's page reads. A view not in it (deleted since the
-  // conversation was read, or never the reader's to see) is the page of a path nothing serves, never one drawn from the earlier read.
-  let named: { name: string; shared: boolean } | undefined;
-  if (at.viewId !== undefined) {
-    const listed = await ask(conduit, { path: v1("investigations", caseId, "views") });
-    if (listed === undefined) return unreadable(res, at);
-    if (listed.status === 401) return ended(res, at);
-    if (refused(listed)) return notFound(res);
-    const found = listed.status === 200 ? viewNamed(caseId, listed.json, at.viewId) : undefined;
-    if (found === undefined) return unreadable(res, at);
-    if (found === null) return notFound(res);
-    named = found;
-  }
 
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights?.status === 401) return ended(res, at);
@@ -310,22 +278,20 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
   // What a review did, said once: taken from the session as the page is drawn (slice GA1c), on the page it was made on alone.
   const done = req.session.askReviewed;
   let banner: string | undefined;
-  if (req.method === "GET" && done !== undefined && done.caseId === caseId && done.viewId === at.viewId) {
+  if (req.method === "GET" && done !== undefined && done.caseId === caseId) {
     banner = REVIEW_WORDS[done.done];
     delete req.session.askReviewed;
   }
   // A view saved from an answer (slice GA1e), said once, on the case's own conversation.
   const kept = req.session.askSaved;
   let saved: Extra["saved"];
-  if (req.method === "GET" && at.viewId === undefined && kept !== undefined && kept.caseId === caseId) {
+  if (req.method === "GET" && kept !== undefined && kept.caseId === caseId) {
     saved = { says: kept.says, href: kept.href };
     delete req.session.askSaved;
   }
   const saving = over.saving;
   const summary = over.alert !== undefined ? [{ text: over.alert }] : saving !== undefined ? [{ href: `#view-name-${saving.at}`, text: saving.problem }] : problems;
-  const inViewWords = named === undefined ? undefined : { readsOnly: VIEW_WORDS.readsOnly(named.name), privateView: named.shared ? undefined : VIEW_WORDS.privateView };
-  // An answer's actions are offered on the case's own conversation alone (slice GA1e): in a saved view they are a later part.
-  const actions = at.viewId === undefined && offered !== undefined ? { show: offered.show, save: offered.save } : undefined;
+  const actions = offered !== undefined ? { show: offered.show, save: offered.save } : undefined;
   // A marker chosen (slice A3), on a read alone: found in the conversation just read, by the answer's id and the marker's place. One not in
   // this reader's answer, standing for no item, or that this reader may not put on the graph (its link is not drawn for them) is not there.
   let marker: Extra["marker"];
@@ -334,7 +300,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
     if (!found || actions?.show !== true) return notFound(res);
     marker = { at: found.at, answerId: at.marker.answerId, code: at.marker.code, label: found.label, says: found.says };
   }
-  render(res, at, over.status ?? 200, named?.name ?? ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(inViewWords ? { inView: inViewWords } : {}), ...(actions ? { actions } : {}), ...(saving ? { saving } : {}), ...(saved ? { saved } : {}), ...(marker ? { marker, formAction: askHref(at) } : {}) });
+  render(res, at, over.status ?? 200, ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(actions ? { actions } : {}), ...(saving ? { saving } : {}), ...(saved ? { saved } : {}), ...(marker ? { marker, formAction: askHref(at) } : {}) });
 }
 
 /** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). In a view, the view's
@@ -342,10 +308,10 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
 async function reviewPost(req: Request, res: Response, at: At, fields: { action: "accept" | "reject"; candidate: string; answer: number }): Promise<void> {
   const conduit = await conduitAs(req, () => notReviewed(res, at));
   if (conduit === undefined) return;
-  const reply = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "questions", "candidates", fields.candidate, fields.action), ...inView(at) });
+  const reply = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "questions", "candidates", fields.candidate, fields.action) });
   if (reply === undefined) return notReviewed(res, at);
   if (reply.status === 200) {
-    req.session.askReviewed = { caseId: at.caseId, ...(at.viewId === undefined ? {} : { viewId: at.viewId }), done: fields.action === "accept" ? "accepted" : "rejected" };
+    req.session.askReviewed = { caseId: at.caseId, done: fields.action === "accept" ? "accepted" : "rejected" };
     return void res.redirect(303, `${askHref(at)}#answer-${fields.answer}`);
   }
   if (reply.status === 401) return ended(res, at);
@@ -449,23 +415,20 @@ async function saidRefusal(res: Response, reply: Reply, at: At, again: (over: Ov
   return true;
 }
 
-/** Where the address says the page is: the case, and the view when one is named (slice GA1d); `undefined` for an address that names
- * either as anything but a plain value named once, or a view by an id longer than the routes take, which is no page's. */
+/** Where the address says the page is: the case; `undefined` for an address that names it as anything but a plain value named once, and
+ * for one naming a saved view (FC1, C-0154 Q1 (a): a view's conversation is no page's now), which is no page's. */
 function atOf(req: Request): At | undefined {
   const wanted = req.query["case"];
   if (!plain(wanted)) return undefined;
-  const view = req.query["view"];
-  // Slice A3: a marker chosen, named by its answer and its place, both once, on the case's own conversation alone (the answer's actions,
-  // a marker's among them, are not offered in a saved view's). One without the other, or either named badly, is no page's.
+  if (req.query["view"] !== undefined) return undefined;
+  // Slice A3: a marker chosen, named by its answer and its place, both once. One without the other, or either named badly, is no page's.
   const answer = req.query["answer"];
   const marker = req.query["marker"];
   if (answer !== undefined || marker !== undefined) {
-    if (view !== undefined || !plain(answer) || typeof marker !== "string" || !MARKER_CODE.test(marker)) return undefined;
-    return { caseId: wanted, viewId: undefined, marker: { answerId: answer, code: marker } };
+    if (!plain(answer) || typeof marker !== "string" || !MARKER_CODE.test(marker)) return undefined;
+    return { caseId: wanted, marker: { answerId: answer, code: marker } };
   }
-  if (view === undefined) return { caseId: wanted, viewId: undefined };
-  if (!plain(view) || [...view].length > MAX_VIEW_ID) return undefined;
-  return { caseId: wanted, viewId: view };
+  return { caseId: wanted };
 }
 
 async function askGet(req: Request, res: Response): Promise<void> {
@@ -481,9 +444,9 @@ async function askPost(req: Request, res: Response): Promise<void> {
   if (at === undefined) return notFound(res);
   const reviewing = reviewFields(req.body);
   if (reviewing !== undefined) return plain(reviewing.candidate) ? reviewPost(req, res, at, reviewing) : notFound(res);
-  // An answer's actions (slice GA1e), on the case's own conversation alone.
+  // An answer's actions (slice GA1e).
   const acting = actionFields(req.body);
-  if (acting !== undefined) return at.viewId === undefined && plain(acting.answerId) ? actionPost(req, res, at, acting) : notFound(res);
+  if (acting !== undefined) return plain(acting.answerId) ? actionPost(req, res, at, acting) : notFound(res);
   const fields = askFields(req.body);
   // Not the question's form nor a review's: not there, and nothing is asked.
   if (fields === undefined) return notFound(res);
@@ -496,9 +459,9 @@ async function askPost(req: Request, res: Response): Promise<void> {
   const problems = questionProblems(question);
   if (problems.length > 0) return again({ status: 422, typed: question, problems });
 
-  const { caseId, viewId } = at;
+  const { caseId } = at;
   if (action === "check") {
-    const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "will-read"), json: askBody(question, viewId, back) });
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "will-read"), json: askBody(question, back) });
     if (reply === undefined) return checkFailed(res, at);
     if (reply.status === 200) {
       const will = willReadLines(reply.json);
@@ -512,16 +475,16 @@ async function askPost(req: Request, res: Response): Promise<void> {
   const deadline = (req.app.locals["askDeadline"] as Deadline | undefined) ?? realDeadline;
   let reply: Reply;
   try {
-    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "questions"), json: askBody(question, viewId, back), deadline: deadline(ASK_DEADLINE_MS) });
+    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "questions"), json: askBody(question, back), deadline: deadline(ASK_DEADLINE_MS) });
   } catch (error) {
     if (error instanceof ConduitDeadline) return deadlineReached(res, at);
     if (error instanceof ConduitUnreachable) return notAsked(res, at);
     throw error;
   }
-  // Asked: the conversation has it (the view's, in a view). Nothing is read back on the post; the page it returns to reads it.
+  // Asked: the conversation has it. Nothing is read back on the post; the page it returns to reads it.
   // Batch 8 (R50 B): asked beside the graph, the page it returns to is the graph, with Ask open there (the case's own conversation only).
   // PV-ASK: no `#graph-ask`: a page opened at a fragment runs no `autofocus`, and the question takes focus there (`graph-ask.njk`).
-  if (reply.status === 200) return void res.redirect(303, back === "graph" && viewId === undefined ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open` : askHref(at));
+  if (reply.status === 200) return void res.redirect(303, back === "graph" ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open` : askHref(at));
   if (!(await saidRefusal(res, reply, at, again, question))) notAsked(res, at);
 }
 

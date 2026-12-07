@@ -87,8 +87,6 @@ export const FILTER_REQUIRED: readonly string[] = [...VIEWS_CENSUS.ViewFilter.dr
 
 /** The address of a view's own page: GG2b's `/cases/{case_id}/views/{view_id}` in the query form (not built yet). */
 export const viewHref = (caseId: string, viewId: string): string => `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
-/** A view's own conversation on the Ask & Chat page (slice GA1d): the case and the view by their ids, never the view's name. */
-export const askAboutHref = (caseId: string, viewId: string): string => `/cases/ask?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 
 export interface ViewRow {
   id: string;
@@ -101,10 +99,8 @@ export interface ViewRow {
   share: boolean;
   /** Delete offered: the reader's own view. */
   remove: boolean;
-  /** Whether it is shared with the case (slice GA1d: the Ask page says a private one is private). */
+  /** Whether it is shared with the case. */
   shared: boolean;
-  /** Its own conversation on the Ask & Chat page (slice GA1d). */
-  askAbout: string;
   /** Its places on a map (slice C2): the map page needs a view, so each view links to it. */
   map: string;
 }
@@ -181,7 +177,6 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
     share: mine && !shared,
     remove: mine,
     shared,
-    askAbout: askAboutHref(caseId, id),
     map: `/cases/map?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(id)}`,
   };
 }
@@ -191,23 +186,6 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
 export function savedViewOf(caseId: string, body: unknown): { name: string; href: string } | undefined {
   const row = rowOf(caseId, undefined, body);
   return row === undefined ? undefined : { name: row.name, href: row.href };
-}
-
-/**
- * One view of the views route's answer, by its id, read as strictly as the part reads every view (slice GA1d: the Ask & Chat page's
- * heading and its private sentence): its name and whether it is shared. `null` when the answer holds no such view (deleted meanwhile,
- * or never the reader's to see), and `undefined` when the answer is not the route's. A view the reader may see that is not shared is
- * their own (`CaseView.shared`), so nothing here compares ids.
- */
-export function viewNamed(caseId: string, views: unknown, viewId: string): { name: string; shared: boolean } | null | undefined {
-  if (!Array.isArray(views)) return undefined;
-  let found: { name: string; shared: boolean } | null = null;
-  for (const view of views as unknown[]) {
-    const row = rowOf(caseId, undefined, view);
-    if (row === undefined) return undefined;
-    if (row.id === viewId) found = { name: row.name, shared: row.shared };
-  }
-  return found;
 }
 
 /** The reader's own principal id from `GET /v1/me`; `undefined` when the body does not carry one. */

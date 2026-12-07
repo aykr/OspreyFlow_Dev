@@ -74,6 +74,11 @@ export function capTargets(files: { name: string; text: string }[]): { name: str
   for (const { name, text } of files) {
     for (const m of text.matchAll(/(\{\{ caseHref \}\}|[^\s"'`]*)#saved-views/g)) out.push({ name, points: `${m[1]}#saved-views` });
     for (const m of text.matchAll(/<form\b[^>]*\baction="([^"]*)"/g)) if ((m[1] as string).startsWith("/cases/views")) out.push({ name, points: m[1] as string });
+    // The review's S3 (03:46): the case's views as a page of their own (`/cases/views?case=…` with no view) is gone (FC1, C-0154 Q1 (a)), so
+    // a link written to it is collected too, and is never live.
+    // A comment's line documents an address and draws none: only code and markup are read.
+    const drawn = text.split("\n").filter((line) => !/^\s*(\*|\/\/|\/\*|\{#)/.test(line)).join("\n");
+    for (const m of drawn.matchAll(/\/cases\/views\?case=(?:\{\{[^}]*\}\}|[^\s"'`])*/g)) if (!/(?:&|&amp;)view=/.test(m[0])) out.push({ name, points: m[0] });
   }
   return out;
 }
@@ -156,5 +161,10 @@ describe("the working-set cap's held option lands on a live page (FC1, C-0154 Q1
     // The check names a link written to a page that is gone (rule 15: planted in the shape a module writes it).
     expect(capTargets([{ name: "planted.ts", text: "save.href = `/cases/views-list?case=${encodeURIComponent(ctx.caseId)}#saved-views`;" }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
     expect(capTargets([{ name: "planted.njk", text: '<form method="post" action="/cases/views/gone">' }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
+    // S3: a link to the gone views list page, as a module and a template write one; a view's own page is not collected.
+    expect(capTargets([{ name: "planted.ts", text: "const toViews = `/cases/views?case=${encodeURIComponent(caseId)}`;" }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
+    expect(capTargets([{ name: "planted.njk", text: '<a href="/cases/views?case={{ caseId }}">Views</a>' }]).filter((t) => !LIVE(t.points))).toHaveLength(1);
+    expect(capTargets([{ name: "kept.ts", text: "const open = `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;" }])).toEqual([]);
+    expect(capTargets([{ name: "kept.njk", text: '<a href="/cases/views?case={{ caseId }}&amp;view={{ viewId }}">Open</a>' }])).toEqual([]);
   });
 });

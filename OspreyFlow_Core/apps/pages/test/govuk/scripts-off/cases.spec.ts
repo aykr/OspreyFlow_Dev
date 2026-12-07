@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { AUTHOR_CASE_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
+import { AUTHOR_CASE_TAB_ORDER, BEFORE_CONTENTS, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, caseTabOrder, openCases, tabFromTop, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -153,7 +153,9 @@ test.describe("the cases page with scripts switched off", () => {
       }
       await page.getByRole("button", { name: "Save the view" }).focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("status").getByRole("link", { name: "Open No script view", exact: true }).focus();
+      // Reached by Tab from the top, with no script, before the page's contents (S1).
+      await expect(page.getByRole("status")).toContainText("“No script view” was saved");
+      expect(await tabFromTop(page, "a: Open No script view")).toEqual(BEFORE_CONTENTS(AUTHOR_CASE_TAB_ORDER));
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/views\\?case=k-harbour&view=[^&]+$`));
       await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Page not found");

@@ -64,11 +64,10 @@ export async function askTabOrder(page: Page): Promise<string[]> {
   return seen;
 }
 
-/** Slice GA1d: the senior's own private saved view, its page, and its stops: its one pending proposal's two review buttons, then the
- * question's form, then the ways back. */
+/** Slice GA1d: the senior's own private saved view, and the address its conversation had (FC1 took it away). */
 export const VIEW_NAME = "Berth four watch";
 export const VIEW_PATH = `/cases/ask?case=${WORLD.case_id}&view=v-berths`;
-export const VIEW_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+// FC1 (C-0154, Q1 (a)): a view's conversation is the page of a path nothing serves; AK5 and AO5 open its old address to prove it.
 export const ASK_ABOUT = `Ask about this view ${VIEW_NAME}`;
 
 /** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */

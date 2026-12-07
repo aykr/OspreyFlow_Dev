@@ -5,7 +5,7 @@
 // `.click()`. The service is started in the case for the `govuk` tree against fixtures that refuse what the real routes refuse.
 import { expect, test } from "@playwright/test";
 
-import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE_BAR_STOPS, NAV_SEARCH_STOPS, caseNavStops } from "../../support/caseBar.js";
@@ -96,49 +96,18 @@ test.describe("the Ask & Chat page with scripts", () => {
     });
   });
 
-  // Slice GA1d (scenario AC54 and AC56; rule 13): GR1d's new link, and a saved view's forms, by Tab and Enter alone.
-  test("AK5: on the case's page Tab reaches Ask about this view; Enter opens the view's page; Tab to the question, Ask by Enter: the answer is there", async ({ page }) => {
+  // Slice GA1d (scenario AC54 and AC56; rule 13): FC1 (C-0154, Q1 (a)) took the view's conversation away, and its link with GR1d's list.
+  test("AK5 (AC54, AC56): no stop on the case's page opens a view's conversation, and its old address is the page of a path nothing serves", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${CASE_PATH}`);
-      const stops = await tabOrder(page);
-      expect(stops).toContain(`a: ${ASK_ABOUT}`);
-      // The link comes after its view's own name, in its row.
-      expect(stops.indexOf(`a: ${ASK_ABOUT}`)).toBe(stops.indexOf(`a: ${VIEW_NAME}`) + 1);
-      await page.getByRole("link", { name: ASK_ABOUT }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
-      expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
-      await page.getByRole("link", { name: "Skip to main content" }).focus();
-      // The help's summary is a stop before the field (0.7.5 slice A1).
-      for (let i = 0; i < 8 + (NAV_SEARCH_STOPS.length + CASE_BAR_STOPS.length + CASE_NAV.length); i += 1) await page.keyboard.press("Tab");
-      await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
-      await page.keyboard.type(ASKED);
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
-      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
-      // Kept with the view: the case's own conversation does not have it.
-      await page.goto(`${base}${ASK_PATH}`);
-      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toHaveCount(0);
+      expect((await tabOrder(page)).filter((stop) => stop.includes(ASK_ABOUT))).toEqual([]);
+      const gone = await page.goto(`${base}${VIEW_PATH}`);
+      expect(gone?.status()).toBe(404);
+      await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(VIEW_NAME);
     });
   });
 
-  test("AK6: in a saved view, Tab to Accept as inferred on its proposal, Enter: the view's page at that answer says accepted, inferred", async ({ page }) => {
-    await withAsk(assets, async (base) => {
-      await page.goto(`${base}/session/sign-in`);
-      await page.goto(`${base}${VIEW_PATH}`);
-      for (let i = 0; i < 6 + (NAV_SEARCH_STOPS.length + CASE_BAR_STOPS.length + CASE_NAV.length); i += 1) await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Accept as inferred Person · HOLT, Robin · 64%" })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("main").getByRole("alert")).toContainText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
-      await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
-    });
-  });
   // Slice GA1e (scenario AC70; rule 13): an answer's two actions, each reached by Tab and pressed by Enter.
   test("AK7: Tab to Save as a view under the graph fact's answer, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
     await withAsk(assets, async (base) => {
