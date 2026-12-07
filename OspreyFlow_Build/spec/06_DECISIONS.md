@@ -43338,3 +43338,71 @@ Red first: `M-step2-swap-red.txt`, `M-step2-retired-red.txt`. Elsewhere:
 - `tests/harness/test_deployment_models.py` and `test_gpu_render.py`: the render rewritten to R129's models, with
   step 1's S1 pin moved to R129's render on purpose.
 - `tests/conformance/model_port/gateway_cap_capture.json`: re-measured for `granite4:1b`.
+
+### ADR-129, Amendment 7 (7 December 2026) — Ask to search's baseline and floor re-recorded from `granite4:micro`; the 0.05 margin above an answer that ignores the question is reported, not failed, in 0.7.5 — ACCEPTED (the owner's R129 Q4; landing M step 2)
+
+*Reserved by the conductor, 6 December 2026, 17:39. The owner's R129 Q4: Ask to search's baseline and floor are
+re-recorded from micro, and Amendment 3's 0.05 margin is reported and does not fail the build in 0.7.5; it is set
+again with 0.7.6's baseline. The measurement's place and limits were approved by the conductor, 7 December 2026,
+04:15 (C-0415).*
+
+**Why.** The baseline (recall 0.568, precision 0.884) was measured on `qwen2.5:7b-instruct`, which this release no
+longer ships (ADR-095 Amendment 4). Ask to search now runs on `granite4:micro` (ADR-135 Amendment 16). Measured on
+micro, the old floor (0.568 less 0.15) fails, and micro's F1 is above the best constant answer's, but by less than the
+margin.
+
+**The measurement.** `tests/golden/test_golden_ask_to_search.py` was run twice, independently, each time with
+`OSPREY_GOLDEN_ASK_RUNS=3` (20 questions × 3 = 60 asks a run). Run 1 was 04:22:29 to 04:25:19 UTC, and run 2 was
+04:25:33 to 04:28:15 UTC, both on 7 December 2026.
+
+| Run | Recall | Precision | F1 | Best constant answer's F1 |
+| --- | --- | --- | --- | --- |
+| 1 | 0.3495 | 0.9203 | 0.51 | 0.50 |
+| 2 | 0.3898 | 0.9333 | 0.55 | 0.50 |
+
+The conditions:
+- **The GPU:** an NVIDIA GeForce RTX 5060 Ti, 16 GB (Ollama saw 15.9 GiB, CUDA compute 12.0, driver 13.2), on the
+  build machine.
+- **Ollama:** `ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3` (0.18.2), the
+  release's pin. It ran with the environment the render gives a GPU deployment: `OLLAMA_NOPRUNE=1`,
+  `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` and `OLLAMA_KEEP_ALIVE=-1`.
+- **micro:** at its catalogue pin `89962fcc7523`, loaded 100% on the GPU at 32,768 tokens of context.
+- **The gateway:** LiteLLM 1.101.3, built from this branch's `deploy/litellm/Dockerfile`. It carried micro's route
+  exactly as the render writes it, with no database.
+
+The pair was B7's own and throwaway: two containers named `b7-golden-*` in the build account's rootless Docker, on a
+private network. Only the gateway was published, on loopback, at a port outside the runner's. **No shared stack and
+no lane stack was used**, and no other container was touched or reached. The pair, its volume, network and image were
+removed at 04:28:31 UTC, and `docker ps -a` showed no `b7-golden-*`. The two runs' full output, with each question's
+recall, is in the reports folder (`screens/M-step2-am7-micro-golden-run.txt`, `…-run2.txt`).
+
+**Decisions.**
+1. **The baseline is the two runs' mean:** recall 0.370 and precision 0.927 (F1 0.53). The tolerance stays 0.15, so
+   the floor is 0.22.
+2. **The margin is reported, not failed, in 0.7.5.** `harness.PATTERN_MARGIN_FAILS` is off. A measurement above both
+   floors, but less than `PATTERN_CONSTANT_MARGIN` (0.05) above the best constant answer's F1, gets a status of its
+   own, `margin_short`. Its message names the margin and the floor. It is never read as a plain pass. 0.7.6 turns the
+   switch back on with its own baseline.
+3. **An F1 no higher than the best constant answer's always fails**, whatever the margin and the switch say. The
+   relaxed margin must not let through an answer that ignores the question. Until now only the margin stood between
+   the two: with a margin of 0, an F1 exactly equal to the best constant's passed. R129 Q4 did not say this in words.
+   It is B7's reading of "the margin is reported": the margin is relaxed, the constant answer is not.
+
+**What this leaves weaker, said plainly.**
+- **The recall floor (0.22) is barely above refusing everything (0.20).** At micro's level, the F1 floor of decision 3
+  is what fails an answer that ignores the question, and it does fail the plants in
+  `tests/test_ask_to_search_golden_gate.py`.
+- **micro is close to that floor.** Its F1 is 0.01 to 0.05 above the best constant's. The best constant is found over
+  a finite family, so a wider constant could score more; that gap is what the margin was for.
+- **micro gets many questions wrong.** It had zero recall on 7 of the 16 answerable questions in run 1. Ask to search
+  says it proposes and the analyst checks, but the owner should know how often it will propose the wrong pattern or
+  none.
+
+**Tests.** `tests/test_ask_to_search_golden_gate.py`, red first (`screens/M-step2-am7-gate-red.txt`):
+- the committed baseline's model is `margin_short`, never `failed` or a plain pass;
+- within the margin is `margin_short`;
+- an F1 at or below the best constant's fails, with a margin of 0 or 0.05 (red before: at 0 it passed);
+- with the switch on, within the margin fails;
+- 0.7.5's margin and switch are 0.05 and off.
+
+The plants (the wrong pattern, the best constant answer, refusing everything) still fail over the new baseline.
