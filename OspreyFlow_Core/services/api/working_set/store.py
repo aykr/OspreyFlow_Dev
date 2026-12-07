@@ -17,6 +17,7 @@ same reasoning `GraphPort` is a `Protocol` rather than a concrete class.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -27,7 +28,7 @@ from typing import Any, Protocol
 
 import msgpack
 from valkey.asyncio import Valkey
-from valkey.exceptions import ResponseError, WatchError
+from valkey.exceptions import ResponseError, ValkeyError, WatchError
 
 from conduit_common.valkey_compat import reply as _reply
 from schemas.domain import Edge, EdgeId, Node, NodeId
@@ -451,6 +452,27 @@ class ValkeyWorkingSetStore:
                 pipe = self._client.pipeline()
         await _reply(pipe.execute())
         return seen
+
+    async def keep_every_case_in_background(self, retry_seconds: float = 30.0) -> int:
+        """`keep_every_case`, run as the Conduit's start's background task (round 2, cause 2): the
+        start never waits on Valkey, so a Conduit comes up while Valkey is unreachable, as it did
+        before R96. Each failed sweep is logged and tried again after `retry_seconds`, until one
+        succeeds; the task is cancelled at shutdown. Persisting is idempotent, so a sweep cut short
+        and run again leaves the same keys. Returns how many keys the successful sweep looked at."""
+        while True:
+            try:
+                seen = await self.keep_every_case()
+            except (ValkeyError, OSError) as error:
+                _log.warning(
+                    "start-up could not clear old working-set expiries (Valkey: %s); "
+                    "trying again in %.0f s",
+                    error,
+                    retry_seconds,
+                )
+                await asyncio.sleep(retry_seconds)
+                continue
+            _log.info("start-up cleared old working-set expiries over %d key(s)", seen)
+            return seen
 
     async def source_fidelity_nodes(self, investigation_id: str) -> dict[NodeId, Node]:
         raw = await _reply(self._client.hgetall(_node_key(investigation_id)))

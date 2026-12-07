@@ -1,0 +1,147 @@
+{
+  "about": "The same case's List view (FC6): its five events, newest first, as the events route sends them. The kinds' counts (FC6 part 4) answer the case's five events by kind. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/events",
+      "status": 200,
+      "body": {
+        "total": 5,
+        "events": [
+          {
+            "event_id": "ev-quay-5",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-04T22:15:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          },
+          {
+            "event_id": "ev-quay-4",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-04T21:10:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          },
+          {
+            "event_id": "ev-quay-3",
+            "edge_type": "VISITED",
+            "occurred_at": "2026-03-02T14:00:00Z",
+            "source": {
+              "id": "n-quay-callum",
+              "label": "Vance, Callum"
+            },
+            "target": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            }
+          },
+          {
+            "event_id": "ev-quay-2",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-02T10:30:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          },
+          {
+            "event_id": "ev-quay-1",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-02T09:05:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-quay",
+          "name": "Quay lights",
+          "level": "viewer",
+          "created_at": "2026-10-02T09:05:00Z",
+          "created_by": "acct-reader",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
+    },
+    {
+      "request": "POST /v1/analytics/histogram",
+      "when": {
+        "bucketing": "categorical",
+        "field": "edge_type"
+      },
+      "status": 200,
+      "body": {
+        "bucketing": "categorical",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "CALLED",
+            "count": 4
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "VISITED",
+            "count": 1
+          }
+        ],
+        "total": 5
+      }
+    }
+  ]
+}

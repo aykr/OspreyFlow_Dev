@@ -69,7 +69,7 @@ afterEach(async () => {
 });
 
 const PAGE = `/studio/provenance?dataset=${DATASET}`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/div><\/div>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const tableRows = (html: string, caption: string): string[][] => {
   const at = html.indexOf(caption);
   const table = at === -1 ? "" : (/<tbody[\s\S]*?<\/tbody>/.exec(html.slice(at))?.[0] ?? "");

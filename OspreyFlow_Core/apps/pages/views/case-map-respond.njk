@@ -1,14 +1,15 @@
-{#- The case map that responds (0.7.5 batch 7, piece 3; R31): the map's panel, beside the map on a wide window and under it on a narrow
-    one (`packages/design/caseMap.css`). Included by `case-map.njk` inside the map region, which shows only with scripts on; draws
-    `view.parts.respond` (`server/caseMapRespond.ts`). The map module moves the place's detail (`#case-map-detail`, drawn above the
-    places table so it is whole with scripts off) to the top of this panel.
+{#- The case map that responds (0.7.5 batch 7, piece 3; R31): the key and layer switches, at the top of the map's side panel (PV-MAP item
+    5: beside the map on a wide window, under it on a narrow one; `packages/design/caseMap.css`). Included by `case-map.njk` in the panel,
+    hidden until the map module shows the map, so with scripts off it is not offered; draws `view.parts.respond`
+    (`server/caseMapRespond.ts`). The map module moves the place's detail (`#case-map-detail`, drawn above the places table so it is
+    whole with scripts off) to the top of this part.
     The key (part 8): each type on the map with its shape in words (colour is never the only signal), how links, shapes and groups are
     drawn, and whether places are sized by their events.
     The layer switches (part 5): the pack's checkboxes, one for each layer the map has; each changes the map at once and nothing reloads
     (`modules/map/caseMapRespond.ts`), and the line under them says what is shown. -#}
 {% from "ui/checkboxes.njk" import checkboxes %}
 {% set rp = view.parts.respond %}
-<div class="case-map-respond" id="case-map-side">
+<div class="case-map-respond" id="case-map-side" hidden>
 <section class="case-map-respond__key" id="case-map-key" aria-labelledby="case-map-key-heading">
 <h2 id="case-map-key-heading">{{ rp.words.legendHeading }}</h2>
 <ul>{% for line in rp.key.lines %}<li>{{ line }}</li>{% endfor %}</ul>

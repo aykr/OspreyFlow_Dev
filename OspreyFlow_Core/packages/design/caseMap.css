@@ -1,27 +1,44 @@
 /* The case map that responds (the page service's case-map.njk; 0.7.5 batch 7, piece 3; R31; the owner on batch 6's map: "looks very
    bland" and "not responsive"). Imported by primitives.css, so the pages' one stylesheet carries it. Colours are tokens only.
 
-   The map region fills the window's width (out of the page's column, never past the window: no sideways scroll) and most of its height,
-   with its panel (the place's detail, the key and the layer switches) beside it on a wide window and under it on a narrow one. The
-   region is a grid, so `hidden` (with scripts off the region stays hidden) is restated: an author's `display` beats the browser's own
-   rule for `hidden`. The map module writes no size of its own but a floor (`setMapHeight`'s `min-height`), and MapLibre follows the box
-   it is given when the window changes (its own resize observer). */
-.case-map {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-flow: row dense;
-  column-gap: var(--sp-24);
+   PV-MAP item 5 (the owner's look at 17:08 on 6 December 2026; the final prototype's `map` screen): the layout fills the window's width
+   (out of the page's column, never past the window: no sideways scroll), the map large on the left and its side panel on the right (the
+   layers and key, the trail, drawing a boundary), the tables folded below. Side by side only on a wide window, and only while the map
+   is shown: with scripts off the map region stays hidden (`hidden` restated, as an author's `display` beats the browser's own rule) and
+   the panel takes the width. The zoom, turn and tilt buttons sit over the map's top right corner, as the prototype draws them. The map
+   module writes no size of its own but a floor (`setMapHeight`'s `min-height`), and MapLibre follows the box it is given when the window
+   changes (its own resize observer). */
+.case-map-layout {
   width: calc(100vw - 2 * var(--sp-24));
   margin-inline: calc(50% - 50vw + var(--sp-24));
+  margin-block-end: var(--sp-24);
 }
+.case-map { position: relative; min-width: 0; }
 .case-map[hidden] { display: none; }
-.case-map > * { grid-column: 1 / -1; min-width: 0; }
 /* The map's floor, 30rem (480px), the stylesheet's like its size: the module writes no style of its own (glass-shared's CSSOM rule). */
-.case-map > .case-map__map { height: max(30rem, calc(100vh - 12rem)); min-height: 30rem; }
+.case-map > .case-map__map { height: max(30rem, calc(100vh - 14rem)); min-height: 30rem; }
+.case-map__controls {
+  position: absolute; top: var(--sp-8); right: var(--sp-8); z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-8);
+}
+/* `hidden` restated, as for the region: the buttons go with the map where none is drawn (PV-MAP review S2). */
+.case-map__controls[hidden] { display: none; }
+.case-map__controls .case-map__zoom { display: flex; flex-direction: column; align-items: stretch; }
+.case-map__controls button { margin: 0; font-size: var(--fs-14); line-height: 1.2; padding: var(--sp-4) var(--sp-8); }
+.case-map__status, .case-map__keys, .case-map__place { margin: var(--sp-8) 0 0; font-size: var(--fs-14); color: var(--text-secondary); }
+.case-map__status:empty, .case-map__place:empty { display: none; }
+.case-map-panel > :first-child { margin-top: 0; }
+.case-map-panel .case-map-respond { margin-bottom: var(--sp-16); }
 @media (min-width: 60rem) {
-  .case-map { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
-  .case-map > .case-map__map { grid-column: 1; }
-  .case-map > .case-map-respond { grid-column: 2; align-self: start; max-height: max(30rem, calc(100vh - 12rem)); overflow-y: auto; }
+  .case-map-layout:has(> .case-map:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    column-gap: var(--sp-24);
+    align-items: start;
+  }
+  .case-map-layout:has(> .case-map:not([hidden])) > .case-map-panel {
+    max-height: max(30rem, calc(100vh - 14rem)); overflow-y: auto; padding-inline-end: var(--sp-8);
+  }
 }
 
 /* The hover card (piece 3, part 2). MapLibre's own popup, placed by MapLibre at the place and offset from it; it never takes the pointer

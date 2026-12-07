@@ -222,6 +222,7 @@ ADMINISTRATION_RIGHTS = frozenset({
 RIGHT_NAMES: dict[str, str] = {
     "edit_target_model": "Edit domain model",
     "manage_organisation": "Manage the organisation",  # C3 (R101), as the prototype names it
+    "manage_geospatial": "Manage maps",  # the 6 December prototype's name, as the Glass gives it
     # R94's own names for them.
     "verify_submitted": "Verify submitted data",
     "merge_submitted": "Merge submitted data",

@@ -769,7 +769,7 @@ whoever may read its pipelines (`edit_pipelines`), Admin for whoever holds the r
 the Glass for whoever holds a right a case's routes need. A place an account is not offered refuses
 it. No role lost a right; the Studio's pipeline-run history now needs a pipeline right, so the
 analyst and the report viewer, who had no screen for it, are no longer answered there. Admin
-(ADR-145 Amendment 3) is a side list of sections in groups: *People* (People and roles, Roles,
+(ADR-145 Amendment 3) is a side list of sections in groups: *People and access* (People, Roles,
 Dashboard identities), *Data* (Datasets, Connections, Proposed types), *Running* (Operations, System),
 *Policies* (Grading scheme, Approval rights, Uploads), *Audit* and *Demo packs*, each shown only to an
 account holding its right. A section not built yet is no link: it carries a *Coming* tag and says

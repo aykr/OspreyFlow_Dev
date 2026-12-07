@@ -37,15 +37,22 @@ export const LEAF_STOPS: readonly string[] = [
   "a: The dataset map ↗",
   "a: Connect a source",
   "a: Cloud storage and other services",
+  // R125: the prototype's two source leaves.
+  "a: A source and its settings",
+  "a: Profile of a source",
   "a: Pipeline editor ↗",
   "a: Test before loading",
   "a: Load rules",
+  // R125: the prototype's markings leaf.
+  "a: Markings and handling codes",
   "a: Deploy and run now",
   "a: Runs",
   "a: Held rows",
   "a: Releases",
   "a: Reference lists",
   "a: Screening lists",
+  // R125: the prototype's This dataset group.
+  "a: Who can work on it",
   "a: Promotions from cases",
   "a: Drawn merges",
 ];
@@ -67,13 +74,14 @@ export const FRAME_TAB_ORDER = [
   "button: Sign out", "a: Load data",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
-  // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
-  ...LEAF_STOPS,
-  // FE9: the frame's own parts, beside the side navigation, after it.
-  // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
-  // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
+  // C-2314: the Dataset bar, above the navigation and the content. Two datasets: its radios (batch 1, slice 14; REQ-006), one stop at
+  // the chosen one (named by its text, which an input has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey
+  // button.
   "input: ",
   "button: Switch dataset",
+  // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
+  ...LEAF_STOPS,
+  // C-2314: the frame's own parts after the page's content: the help, then the Needs-you note.
   "summary: Roles, teams and Authors",
   "a: 2 proposed link types wait for you in Proposals and versions.",
   ...FOOTER_TAB_STOPS,

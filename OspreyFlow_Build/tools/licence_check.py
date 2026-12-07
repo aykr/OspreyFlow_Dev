@@ -118,6 +118,39 @@ def recorded(package: dict[str, str]) -> bool:
     )
 
 
+#: Recorded declared texts (R106 and R119, the owner, 6 December 2026): a package whose metadata
+#: declares its licences in a text this gate's parser does not read, read by hand at its pin and
+#: ruled on. (normalised name, version) -> (the declared text exactly, the ruling and the register
+#: row). An entry admits that package, at that version, declaring exactly that text, and nothing
+#: else; a GPL or LGPL term is never admitted by it (`test_recorded_declared_text.py`).
+RECORDED_DECLARED_TEXTS: dict[tuple[str, str], tuple[str, str]] = {
+    ("pypdfium2", "5.15.2"): (
+        "BSD-3-Clause, Apache-2.0, dependency licenses",
+        (
+            "R106 and R119: its own code BSD-3-Clause or Apache-2.0; the libraries libpdfium.so "
+            "carries listed in the licence register's row P3, FreeType's FTL and libjpeg-turbo's IJG "
+            "among them"
+        ),
+    ),
+}
+
+
+def declared_as_recorded(package: dict[str, str]) -> bool:
+    """A package admitted by its recorded declared text: its name and version an entry's, and what
+    it declares exactly the text the entry was read for, with no GPL or LGPL term in it. A package
+    declaring any other text fails the exact match first; the GPL and LGPL clauses refuse the one
+    case the match cannot, an entry whose own recorded text carries such a term."""
+    key = (_normalised(package.get("Name", "")), package.get("Version", ""))
+    entry = RECORDED_DECLARED_TEXTS.get(key)
+    declared = package.get("License", "").strip()
+    return (
+        entry is not None
+        and declared == entry[0]
+        and not _GPL.search(declared.lower())
+        and not _LGPL.search(declared.lower())
+    )
+
+
 #: ADR-114 Amendment 1 decision 5: a share-alike data licence is acceptable only for a pack
 #: whose data is downloaded, never bundled, so the obligation never attaches to an artefact.
 DOWNLOAD_ONLY_DATA_LICENCES = ("CC-BY-SA-4.0",)
@@ -362,7 +395,9 @@ def find_offenders(packages: list[dict[str, str]]) -> list[dict[str, str]]:
     return [
         p
         for p in packages
-        if not is_allowed(p["License"], package=p.get("Name")) and not recorded(p)
+        if not is_allowed(p["License"], package=p.get("Name"))
+        and not recorded(p)
+        and not declared_as_recorded(p)
     ]
 
 

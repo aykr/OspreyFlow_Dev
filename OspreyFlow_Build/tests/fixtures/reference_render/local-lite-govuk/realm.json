@@ -164,7 +164,7 @@
       ]
     }
   ],
-  "displayName": "OspreyFlow",
+  "displayName": "Example Service",
   "enabled": true,
   "failureFactor": 5,
   "loginTheme": "osprey",

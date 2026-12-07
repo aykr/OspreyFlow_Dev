@@ -15,7 +15,7 @@ export const AUDIT_KINDS: { value: string; label: string }[] = [
   { value: "assertions", label: "Analyst assertions" },
   { value: "loads_and_promotions", label: "Loads and promotions" },
   { value: "types", label: "Types" },
-  { value: "people_and_roles", label: "People and roles" },
+  { value: "people_and_roles", label: "People" },
   { value: "datasets", label: "Datasets" },
   { value: "reads_and_other", label: "Reads and refusals" },
 ];
@@ -23,7 +23,7 @@ export const AUDIT_KIND_LABEL: Record<AuditSectionEntry["kind"], string> = {
   assertions: "Analyst assertion",
   loads_and_promotions: "Load or promotion",
   types: "Type",
-  people_and_roles: "People and roles",
+  people_and_roles: "People",
   datasets: "Dataset",
   rules: "Rule",
   models: "Engine",

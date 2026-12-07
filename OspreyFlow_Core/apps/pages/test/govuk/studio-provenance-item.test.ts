@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 const PAGE = `/studio/provenance?dataset=${DATASET}`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/div><\/div>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 /** The "One item" section: from its heading to the end of the place. */
 const oneOf = (html: string): string => {
   const place = placeOf(html);

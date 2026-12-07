@@ -15,7 +15,14 @@ from types import SimpleNamespace
 
 import duckdb
 import pytest
+from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
+from adapters.analytics_duckdb.schema import (
+    create_events_table,
+    create_geometries_table,
+)
 from fastapi.testclient import TestClient
+from ontology.handling import load_uk_le_scheme, load_us_criminal_intelligence_scheme
+from schemas.domain import Handling, Principal
 from services.api.app import (
     _SITE_GRID_RECIPE_PATH,
     ControlPointQuad,
@@ -43,17 +50,13 @@ from services.api.sites import (
 )
 from services.ingest.recipe_loader import load_recipe
 
-from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
-from adapters.analytics_duckdb.schema import create_events_table, create_geometries_table
-from ontology.handling import load_uk_le_scheme, load_us_criminal_intelligence_scheme
-from schemas.domain import Handling, Principal
 from tests.services.api.test_app import _FakeAudit, _FakeInvestigations
 
 # `world` is a fixture: the real routes, store SQL, recipe engine and DuckDB analytics adapter.
 from tests.services.api.test_site_marking import (  # noqa: F401
-    ENDS_AT_OWN_MARKING,
     _QUARTERS,
     _SITE_ROUTES,
+    ENDS_AT_OWN_MARKING,
     _World,
     world,
 )
@@ -271,7 +274,8 @@ def test_create_site_uploads_the_image_and_creates_the_record(client: TestClient
     assert len(client.written_images) == 1  # type: ignore[attr-defined]
 
 
-def test_create_site_rejects_an_unsupported_image_format(client: TestClient) -> None:
+def test_create_site_refuses_a_file_that_is_no_plan(client: TestClient) -> None:
+    """ADR-010 Amendment 3 decision 3: a GIF is no plan this service reads (`not_a_plan`)."""
     response = client.post(
         "/v1/investigations/inv-1/sites",
         data={"label": "HMP Hollywood aerial", "marking": "OFFICIAL"},
@@ -279,7 +283,7 @@ def test_create_site_rejects_an_unsupported_image_format(client: TestClient) -> 
     )
 
     assert response.status_code == 422
-    assert response.json()["error"] == "unsupported_image_format"
+    assert response.json()["error"] == "not_a_plan"
 
 
 def test_get_site_returns_404_for_a_site_in_a_different_unit(client: TestClient) -> None:

@@ -141,7 +141,7 @@ export type Issuer = string;
  */
 export type ClientId = string;
 /**
- * ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the service's account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People and roles. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers).
+ * ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the service's account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers).
  */
 export type TrustEmail = boolean;
 /**
@@ -667,7 +667,7 @@ export type SearchHeapGib = number | null;
  */
 export type PostgresSharedBuffersGib = number | null;
 /**
- * Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (660), from the pools the product's services open. Not less than 420, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run.
+ * Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run.
  */
 export type PostgresMaxConnections = number | null;
 /**
@@ -881,7 +881,7 @@ export interface EgressNets {
  * ADR-148 decision 9 and Amendment 8: how this deployment's people sign in with Entra ID, and
  * where `principal_auth` finds each of clearance, unit and handling codes in their token (a claim,
  * or a table from Entra group to value; `principal_auth.ClaimMapping` checks the shape at render).
- * Roles are not here: they are kept in Admin › People and roles, the first administrators named
+ * Roles are not here: they are kept in Admin › People, the first administrators named
  * below.
  */
 export interface EntraSignInConfig {
@@ -902,7 +902,7 @@ export interface EntraSignInConfig {
   claims_mapping_policy?: ClaimsMappingPolicy;
 }
 /**
- * Where clearance comes from: {claim: <name>}, {groups: {<group id>: <value>}}, or {administrator: true}, set in Admin › People and roles (the poc shape alone, ADR-148 Amendment 15)
+ * Where clearance comes from: {claim: <name>}, {groups: {<group id>: <value>}}, or {administrator: true}, set in Admin › People (the poc shape alone, ADR-148 Amendment 15)
  */
 export interface Clearance {
   [k: string]: unknown;

@@ -1,10 +1,11 @@
 """The People section's name and the Entra refusal's words, as a person reads them (ADR-148 Amendment 19; v0.5.2,
 route W, from docs' sweep, 14 November 2026).
 
-1. The Admin section people are sent to is "People and roles": the label the page service's Admin side navigation takes
-   from the section's own module (`apps/pages/server/admin/people.ts`, since 0.7.5 slice D3 deleted the React place's
-   `sections.json`), read here from that file, never typed. No user-facing string says
-   "Admin › People" alone. That covers a refusal, an error body, a log line, a route's OpenAPI description, a
+1. The Admin section people are sent to is "People" (in the group "People and access"; since the conductor's ruling
+   C-0832 of 7 December 2026, following the 6 December prototype's admin frame, scenarios AX1 and AX9): the label the
+   page service's Admin side navigation takes from the section's own module (`apps/pages/server/admin/people.ts`,
+   since 0.7.5 slice D3 deleted the React place's `sections.json`), read here from that file, never typed. No
+   user-facing string says "Admin › People and roles", the section's old name. That covers a refusal, an error body, a log line, a route's OpenAPI description, a
    schema description (and its generated TypeScript), the CLI, the harness and its runbooks, the Glass's own
    strings and the shipped guides. Comments, test names and module docstrings are not read by users and are not
    held; a guide's version rows keep what each version said.
@@ -36,8 +37,8 @@ from schemas.admin import PersonAccessInput
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 #: The People section's own module in the page service: its `label` is what the Admin side navigation draws.
 PEOPLE_SECTION_MODULE = CORE / "apps" / "pages" / "server" / "admin" / "people.ts"
-#: "Admin › People" (or ">" or the ASCII "->", any spacing, across a line break) not followed by "and roles".
-ALONE = re.compile(r"Admin\s*(?:›|->|>)\s*People(?!\s+and\s+roles)")
+#: The section's old name: "Admin › People and roles" (or ">" or the ASCII "->", any spacing, across a line break).
+OLD_NAME = re.compile(r"Admin\s*(?:›|->|>)\s*People\s+and\s+roles")
 VERSION_ROW = re.compile(r"^\| \d+\.\d+ \|")
 ROUTE_VERBS = {"get", "post", "put", "patch", "delete"}
 
@@ -58,8 +59,8 @@ def test_a_relabelled_people_section_is_read_as_its_new_name(tmp_path: Path) -> 
     name, so the comparison above fails for it."""
     real = PEOPLE_SECTION_MODULE.read_text(encoding="utf-8")
     planted = tmp_path / "people.ts"
-    planted.write_text(real.replace('  label: "People and roles",', '  label: "People",', 1), encoding="utf-8")
-    assert _section_label(planted) == "People"
+    planted.write_text(real.replace('  label: "People",', '  label: "People and roles",', 1), encoding="utf-8")
+    assert _section_label(planted) == "People and roles"
     assert getattr(principal_auth, "PEOPLE_SECTION", None) != f"Admin › {_section_label(planted)}"
 
 
@@ -80,16 +81,16 @@ def _unread_docstrings(tree: ast.Module) -> set[int]:
 
 
 def _python(path: Path, *, docstrings: bool) -> list[int]:
-    """The lines of `path`'s strings that say the name alone; docstrings only where they are read."""
+    """The lines of `path`'s strings that say the old name; docstrings only where they are read."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     skip = set() if docstrings else _unread_docstrings(tree)
     return sorted(n.lineno for n in ast.walk(tree)
                   if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip
-                  and ALONE.search(n.value))  # fmt: skip
+                  and OLD_NAME.search(n.value))  # fmt: skip
 
 
 def _text(text: str, *, comments: bool = False, template: bool = False) -> list[int]:
-    """The lines of a guide or a source file where the name alone starts, read whole (a name over a line break is
+    """The lines of a guide or a source file where the old name starts, read whole (a name over a line break is
     one name). A guide's version rows are kept as written; a source file's comments, when asked, are left out, and a
     template's own (`{# #}` and HTML's), which a person never sees, when it is one."""
     if comments and template:
@@ -99,7 +100,7 @@ def _text(text: str, *, comments: bool = False, template: bool = False) -> list[
         text = re.sub(r"(?m)(^|[^:])//.*$", r"\1", text)
     lines = text.split("\n")
     found = []
-    for m in ALONE.finditer(text):
+    for m in OLD_NAME.finditer(text):
         n = text.count("\n", 0, m.start()) + 1
         if not VERSION_ROW.match(lines[n - 1]):
             found.append(n)
@@ -118,7 +119,7 @@ def _glass_files(roots: tuple[Path, ...] | None = None) -> list[Path]:
             if ".test." not in p.name]  # fmt: skip
 
 
-def _said_alone() -> list[str]:
+def _said_old_name() -> list[str]:
     found = []
     for folder in ("services", "packages/principal_auth", "harness", "cli"):
         for path in sorted((CORE / folder).rglob("*.py")):
@@ -134,38 +135,38 @@ def _said_alone() -> list[str]:
 
 
 def test_no_user_facing_string_names_the_people_section_by_its_old_name() -> None:
-    assert _said_alone() == []
+    assert _said_old_name() == []
 
 
 def test_the_scan_finds_each_shape_the_real_files_hold(tmp_path: Path) -> None:
     """The scan's own red (rule 15), one plant for each shape it reads, and what it must leave alone."""
     planted = tmp_path / "planted.py"
     planted.write_text(
-        '"""Admin › People, a module docstring: not read."""\n'      # 1
-        "# Admin › People, a comment\n"                              # 2
-        'X = "is not a person Admin › People holds"\n'              # 3 a refusal
-        "Y = f\"set {'them'} in Admin › People\"\n"                 # 4 an f-string
-        'Z = "set in Admin › People and roles"\n'                   # 5 the new name: not found
-        'W = "An Admin -> People action"\n'                         # 6 the ASCII arrow
-        'V = ("in Admin › " "People: refresh")\n'                   # 7 an implicit concatenation
+        '"""Admin › People and roles, a module docstring: not read."""\n'  # 1
+        "# Admin › People and roles, a comment\n"                           # 2
+        'X = "is not a person Admin › People and roles holds"\n'            # 3 a refusal
+        "Y = f\"set {'them'} in Admin › People and roles\"\n"               # 4 an f-string
+        'Z = "set in Admin › People"\n'                                     # 5 the new name: not found
+        'W = "An Admin -> People and roles action"\n'                       # 6 the ASCII arrow
+        'V = ("in Admin › " "People and roles: refresh")\n'                 # 7 an implicit concatenation
         "@app.get('/x')\n"                                           # 8
         "def route():\n"                                             # 9
-        '    """Lists what Admin › People holds."""\n'               # 10 a route's OpenAPI description
+        '    """Lists what Admin › People and roles holds."""\n'               # 10 a route's OpenAPI description
         "def helper():\n"                                            # 11
-        '    """Admin › People\'s helper."""\n',                     # 12 a helper's docstring: not read
+        '    """Admin › People and roles\'s helper."""\n',                     # 12 a helper's docstring: not read
         encoding="utf-8",
     )
     assert _python(planted, docstrings=False) == [3, 4, 6, 7, 10]
     assert _python(planted, docstrings=True) == [1, 3, 4, 6, 7, 10, 12]
     guide = ("**Version 2.12**\n"
-             "| 2.01 | 2026-11-13 | set in *Admin › People* (a version row) |\n"
+             "| 2.01 | 2026-11-13 | set in *Admin › People and roles* (a version row) |\n"
              "an administrator sets it for each person in *Admin ›\n"
-             "People* with **Access**; and in Admin › People and roles too.\n")  # fmt: skip
+             "People and roles* with **Access**; and in Admin › People too.\n")  # fmt: skip
     assert _text(guide) == [3]  # split over a line break, found; the version row and the new name, not
-    source = ('// Admin › People › Roles, a comment\n'
-              '/* Admin ›\n   People, a block comment */\n'
-              'const words = "That person is not in Admin › People";\n'
-              'const url = "https://x.example/y"; // Admin › People\n')  # fmt: skip
+    source = ('// Admin › People and roles, a comment\n'
+              '/* Admin ›\n   People and roles, a block comment */\n'
+              'const words = "That person is not in Admin › People and roles";\n'
+              'const url = "https://x.example/y"; // Admin › People and roles\n')  # fmt: skip
     assert _text(source, comments=True) == [4]
 
 
@@ -197,7 +198,7 @@ def test_the_old_name_planted_in_a_moved_client_is_found(client: str, tmp_path: 
         return [n for p in files for n in _text(p.read_text(encoding="utf-8"), comments=True)]
 
     assert found() == []
-    copy.write_text(real + '\nexport const planted = "Set it in Admin › People.";\n', encoding="utf-8")
+    copy.write_text(real + '\nexport const planted = "Set it in Admin › People and roles.";\n', encoding="utf-8")
     assert found() == [real.count("\n") + 2]
 
 
@@ -216,17 +217,17 @@ def test_the_scan_reaches_the_pages_roots() -> None:
 
 @pytest.mark.parametrize("root", PAGES_COPY_ROOTS)
 def test_the_old_name_planted_in_a_pages_root_is_found(root: str, tmp_path: Path) -> None:
-    """Rule 15: a template (or a module) in each pages root says the section's old name; the same file with the new
-    name finds nothing, and so does the old name in a template comment, which a person never sees."""
+    """Rule 15: a template (or a module) in each pages root says the section's old name and is found; the same file with
+    the new name finds nothing, and so does the old name in a template comment, which a person never sees."""
     folder = tmp_path / root
     folder.mkdir(parents=True)
     page = folder / ("x.ts" if root.endswith("modules") else "x.njk")
-    page.write_text("<p>Set it in Admin › People and roles.</p>\n", encoding="utf-8")
+    page.write_text("<p>Set it in Admin › People.</p>\n", encoding="utf-8")
     assert _found(_glass_files((folder,))) == []
-    page.write_text("<h1>Roles</h1>\n<p>Set it in Admin › People.</p>\n", encoding="utf-8")
+    page.write_text("<h1>Roles</h1>\n<p>Set it in Admin › People and roles.</p>\n", encoding="utf-8")
     assert _found(_glass_files((folder,))) == [2]
     if page.suffix == ".njk":
-        page.write_text("{# Admin › People, a comment #}\n<!-- Admin › People -->\n<p>Roles</p>\n", encoding="utf-8")
+        page.write_text("{# Admin › People and roles, a comment #}\n<!-- Admin › People and roles -->\n<p>Roles</p>\n", encoding="utf-8")
         assert _found(_glass_files((folder,))) == []
 
 
@@ -267,9 +268,9 @@ def test_a_value_entra_sends_is_refused_in_words(by_administrator, access, words
 @pytest.mark.parametrize(
     ("error", "words"),
     [
-        (OwnerNotHeld("gone"), "the rule's author, x, is not held in Admin › People and roles"),
+        (OwnerNotHeld("gone"), "the rule's author, x, is not held in Admin › People"),
         (OwnerRecordUnavailable("down"),
-         "the people store behind Admin › People and roles could not be read to act as the rule's author"),
+         "the people store behind Admin › People could not be read to act as the rule's author"),
     ],
 )  # fmt: skip
 def test_a_rule_s_author_refused_names_the_section(error, words) -> None:

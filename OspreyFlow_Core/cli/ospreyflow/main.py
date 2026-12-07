@@ -460,6 +460,8 @@ def _doctor(args: argparse.Namespace, probes: Probes, product: Path, env: Mappin
             joins_by_email=server is None and joins_by_email(base),
             # ADR-135 Amendment 2 decision 9: an installed deployment's model keys, as it says.
             model_states=getattr(probes, "model_key_states", lambda: None)(),
+            # Review3's second S2: submitted items the Conduit could not read the markings of.
+            submissions_waiting=getattr(probes, "submissions_waiting", lambda: None)(),
         )
         + _backups_checks(probes, product, made, env)
     )  # fmt: skip
@@ -1009,7 +1011,7 @@ def _install_on_server(ctx: _Context, args: argparse.Namespace, answers: Answers
                 "For sign-in through the organisation, its identity team registers OspreyFlow's "
                 f"application with the redirect URI {redirect} and the post-logout redirect URI "
                 f"{logout}, assigned to the people who may sign in. A person signing in that way "
-                "has no role until an administrator grants one in Admin, People and roles."
+                "has no role until an administrator grants one in Admin, People."
             )
             if plan.organisation.get("trust_email") == "true":
                 # ADR-114 Amendment 33, "Step 33": said again as the install ends.

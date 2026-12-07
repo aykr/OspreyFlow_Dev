@@ -11,6 +11,7 @@
 {% from "ui/notification.njk" import notification %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
 {% from "ui/radioCards.njk" import radioCards %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
@@ -73,6 +74,17 @@
 {{ radios({ id: "site-marking", name: "marking", legend: aw.marking, hint: aw.markingHint, items: items, error: view.fieldErrors.marking or false }) }}
 {{ button({ text: aw.continue, attributes: { "data-site": "named" } }) }}
 </form>
+{% elif view.step == 2 and view.pages %}
+{#- C-0137b (ADR-010 Amendment 3 decision 7): the PDF's pages, each by its title, its number behind it; after the file, not beside it. -#}
+<form method="post" action="/cases/sites" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="site" value="{{ view.pages.siteId }}">
+<input type="hidden" name="action" value="plan-page">
+{% if view.pages.asRadios %}{{ radios({ id: "site-plan-page", name: "page", legend: aw.pagesLegend, hint: aw.pagesHint, items: view.pages.items, error: view.fieldErrors["plan-page"] or false }) }}
+{% else %}{{ select({ id: "site-plan-page", name: "page", label: aw.pagesLegend, hint: aw.pagesHint, items: view.pages.items, error: view.fieldErrors["plan-page"] or false }) }}
+{% endif %}{{ button({ text: aw.continue, attributes: { "data-site": "plan-page" } }) }}
+</form>
 {% elif view.step == 2 %}
 <p>{{ aw.planLede }}</p>
 <form method="post" action="/cases/sites" enctype="multipart/form-data" novalidate>
@@ -80,7 +92,7 @@
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="label" value="{{ view.typed.label }}">
 <input type="hidden" name="marking" value="{{ view.typed.marking }}">
-{{ fileUpload({ id: "site-image", name: "image", label: aw.plan, error: view.fieldErrors.image or false }) }}
+{{ fileUpload({ id: "site-image", name: "image", label: aw.plan, hint: aw.planHint, error: view.fieldErrors.image or false }) }}
 {{ button({ text: aw.continue, attributes: { "data-site": "upload" } }) }}
 </form>
 {% elif view.step == 3 %}

@@ -180,6 +180,33 @@ class TargetModelDraftSave(TargetModelDraftInput):
 ReferenceListKind = Literal["reference", "screening"]
 
 
+#: The work a role may do on a dataset (R125, "Who can work on this dataset"): load and change it,
+#: work cases on it, read its reports.
+DatasetWork = Literal["load", "cases", "reports"]
+
+
+class DatasetAccessRole(BaseModel):
+    """One built-in role that opens a dataset, and the work it does there, read from its own
+    rights."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: str
+    works: list[DatasetWork]
+
+
+class DatasetAccess(BaseModel):
+    """Who can work on a dataset (R125; the prototype's "Access is by unit and role, never one
+    person at a time"): its owning unit, and each built-in role that opens it. Never a person, a
+    name or a count of people."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_id: str
+    unit: str
+    roles: list[DatasetAccessRole]
+
+
 class ReferenceList(BaseModel):
     """A list the dataset's model refers to (ADR-140 decision 4). Its rows are loaded data, never
     part of a release's bundle when the list is licensed (ADR-140 Amendment 9 decision 4)."""
@@ -385,4 +412,5 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     ModelVersionSummary,
     ModelVersions,
     DrawnDatasetInput,
+    DatasetAccess,
 )

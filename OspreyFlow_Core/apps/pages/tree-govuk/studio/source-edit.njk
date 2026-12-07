@@ -13,7 +13,9 @@
 <div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ ev.problem[0] }}</p></div></div>
 {% else %}
 <p class="govuk-body"><a class="govuk-link" href="{{ ev.back }}">{{ gw.cancel }}</a></p>
-<h2 class="govuk-heading-l">{% if ev.kind == "governance" %}{{ gw.editGovernance }}{% else %}{{ gw.defaultMarking }}{% endif %} <span class="govuk-caption-m">{{ ev.name }}</span></h2>
+<h2 class="govuk-heading-l">{% if ev.leafTitle %}{{ ev.name }}{% else %}{% if ev.kind == "governance" %}{{ gw.editGovernance }}{% else %}{{ gw.defaultMarking }}{% endif %} <span class="govuk-caption-m">{{ ev.name }}</span>{% endif %}</h2>
+{#- R125's markings leaf: the prototype's words over the form (the leaves review's S4; ADR-140 Amendment 28 makes them true). -#}
+{% if ev.lede %}<p class="govuk-body" id="source-edit-lede">{{ ev.lede }}</p>{% endif %}
 {% if ev.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">{% for p in ev.problem %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
 {% endif %}
 {% if ev.yours | length %}<div class="govuk-inset-text"><p class="govuk-body">{{ gw.yours }}</p><ul class="govuk-list">{% for y in ev.yours %}<li>{{ y }}</li>{% endfor %}</ul></div>
@@ -22,7 +24,8 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ ev.sourceId }}">
-{% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
+{% if ev.leafTitle %}<input type="hidden" name="view" value="markings">
+{% endif %}{% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
 <p class="govuk-body">{{ gw.saveNote }}</p>
 {{ gated(gw.save, ev.why, "governance", "action", "governance") }}
 {% else %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ gw.defaultMarking }}</legend>

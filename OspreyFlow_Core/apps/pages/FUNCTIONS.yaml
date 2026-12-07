@@ -59,7 +59,7 @@ functions:
     name: "Studio frame: tabs, readiness strip, rights gate, dataset switch, Needs-you reminder"
     where: "apps/workspace/src/ingest/IngestStudio.tsx (tabs :44–51), studio/{ReadinessStrip,rightsGate,useStudioData,datasets,vocabulary}"
     slice: "IS5a"
-    scenario: "SF1, SF2, SF3, SF4, SF5, SF6, SF7, SF8, SF9, SF10, SF11, SF12, SF13, SF14, SF15, SF16, SF17, SF18, SF19"
+    scenario: "SF1, SF2, SF3, SF4, SF5, SF6, SF7, SF8, SF9, SF10, SF11, SF12, SF13, SF14, SF15, SF16, SF17, SF18, SF19, SF20, SF21"
     route: ""
     status: "planned"
   - id: studio-sources
@@ -274,7 +274,7 @@ functions:
     name: "Timeline and playback"
     where: "apps/workspace/src/timeline/, apps/workspace/src/playback/"
     slice: "R5"
-    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21"
+    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21, TL22, TL23, TL24, TL25, TL26, TL27, TL28, TL29, TL30, TL31, TL32, TL33, TL34, TL35, TL36, TL37, TL38"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -382,7 +382,7 @@ functions:
     name: "Reports: trends, built, previewed, saved, read and deleted"
     where: "apps/workspace/src/reports/TrendsTab.tsx; GOV.UK page apps/pages/server/trends.ts"
     slice: "GR4"
-    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32"
+    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32, TB33"
     route: "/reports/trends"
     status: "planned"
   # The report canvas (FS6, FC12; R99, R100): the case's reports, one read with each reader's own figures, and its forms for an

@@ -467,7 +467,7 @@ def _lookup_unit(directory: Path, username: str) -> str:
     if not units:
         raise SeedRefused(
             f"{username} has no unit in the identity provider, so the case could not be made "
-            f"where {username} would see it. Set one in Admin, People and roles and try again"
+            f"where {username} would see it. Set one in Admin, People and try again"
         )
     return str(units[0])
 

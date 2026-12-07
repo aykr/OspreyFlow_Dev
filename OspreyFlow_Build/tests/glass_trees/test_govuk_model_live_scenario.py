@@ -100,6 +100,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a lists read that failed": ("ML28",),
     "the lists by keyboard (rule 13)": ("ML29",),
     "the lists with scripts off": ("ML30",),
+    # R125 (the leaves review's S2): the prototype's Rows, Used by and Changed.
+    "used by: only what the reader reads, withheld without the right": ("ML31",),
+    "rows and changed, from the version kept": ("ML32",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 #: Each walk's steps, pressed by keyboard with scripts and without (rule 13).

@@ -288,25 +288,54 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     // The service's own pages: the base list and every batch's (`allPages.ts`), as `start.ts` serves them.
     const w = await make(person(), { pages: ALL_PAGES });
     const leaves = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
-    expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "From analysts' cases"]);
+    expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "This dataset", "From analysts' cases"]);
     expect(leaves.flatMap((g) => g.items.map((i) => i.text))).toEqual([
       "The model: draft and make live", "Proposals and versions",
       "Sources", "The dataset map", "Connect a source", "Cloud storage and other services",
-      "Pipeline editor", "Test before loading", "Load rules", "Deploy and run now",
+      // R125: the prototype's two source leaves, views of one source's page.
+      "A source and its settings", "Profile of a source",
+      "Pipeline editor", "Test before loading", "Load rules", "Markings and handling codes", "Deploy and run now",
       "Runs", "Held rows",
       "Releases",
       "Reference lists", "Screening lists",
+      // R125: the prototype's This dataset group.
+      "Who can work on it",
       "Promotions from cases", "Drawn merges",
     ]);
     const all = leaves.flatMap((g) => g.items);
     expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
     // Each on the same dataset; Reference lists the Model page's lists view (SF18).
-    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=lists)?$`));
+    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=(lists|settings|profile|markings|access))?$`));
     // A page this tree does not serve has no leaf.
     const fewer = await make(person(), { pages: ALL_PAGES.filter((p) => p.id !== "studio-checks") });
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
     expect(names).not.toContain("Load rules");
     expect(names).toContain("Test before loading");
+  });
+
+  it("SF20: the Sources group holds A source and its settings and Profile of a source, and Pipelines holds Markings and handling codes, each a view on the same dataset, the open one marked (R125)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const sources = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text).find((g) => g.heading === "Sources");
+    expect(sources?.items.slice(-2).map((i) => [i.text, i.href])).toEqual([
+      ["A source and its settings", `/studio/sources?dataset=${DATASET}&view=settings`],
+      ["Profile of a source", `/studio/sources?dataset=${DATASET}&view=profile`],
+    ]);
+    const open = leavesOf((await w.get(`/studio/sources?dataset=${DATASET}&view=profile`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(open.map((i) => i.text)).toEqual(["Profile of a source"]);
+    // The Pipelines group's markings leaf, after Load rules: the source's own governance form (`&view=markings`).
+    const pipelines = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text).find((g) => g.heading === "Pipelines");
+    expect(pipelines?.items.map((i) => i.text)).toEqual(["Pipeline editor", "Test before loading", "Load rules", "Markings and handling codes", "Deploy and run now"]);
+    expect(pipelines?.items.find((i) => i.text === "Markings and handling codes")?.href).toBe(`/studio/sources?dataset=${DATASET}&view=markings`);
+  });
+
+  it("SF21: This dataset, after Lists, holds Who can work on it, a view of Load data's page on the same dataset, marked open there (R125)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const groups = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
+    const at = groups.findIndex((g) => g.heading === "This dataset");
+    expect(groups[at - 1]?.heading).toBe("Lists");
+    expect(groups[at]?.items.map((i) => [i.text, i.href])).toEqual([["Who can work on it", `/studio?dataset=${DATASET}&view=access`]]);
+    const open = leavesOf((await w.get(`/studio?dataset=${DATASET}&view=access`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(open.map((i) => i.text)).toEqual(["Who can work on it"]);
   });
 
   it("SF18: Reference lists is Lists' first leaf, the Model page's lists view on the same dataset, and is the open leaf there, the model's leaf not (the conductor's FE9 list)", async () => {
@@ -322,22 +351,33 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(model.map((i) => i.text)).toEqual(["The model: draft and make live"]);
   });
 
-  it("SF19: the side navigation is directly under the bar, and the heading, the state line, the dataset switch, the help and the Needs-you note are beside it in the content column (FE9)", async () => {
+  it("SF19: (C-2314) one Dataset bar above the side navigation and the content, the window's width; the heading directly over the page's own content; the state line, the help and the Needs-you note after it", async () => {
     const w = await make(person({ cases: [caseRow(), other()], proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] }));
     const html = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
     const main = html.slice(html.indexOf("<main"));
+    const bar = main.indexOf('class="app-dataset-bar"');
     const nav = main.indexOf('aria-label="Load data&#39;s pages"');
     const column = main.indexOf('class="govuk-grid-column-three-quarters"');
-    expect(nav).toBeGreaterThan(-1);
+    expect(bar, "the Dataset bar").toBeGreaterThan(-1);
+    expect(main.indexOf('id="studio-switch"'), "the switch in the bar").toBeGreaterThan(bar);
+    expect(nav, "the bar before the navigation").toBeGreaterThan(main.indexOf('id="studio-switch"'));
     expect(column).toBeGreaterThan(nav);
+    // The window's width (the theme frame's rule for a working page, Load data named: `packages/themes/govuk/frame.njk`).
+    expect(html).toContain("app-width-container--full");
+    // The heading, then the page's own content, with nothing of the frame's between them.
+    const h1 = main.indexOf("<h1");
+    const place = main.indexOf('class="studio-place"');
+    const after = main.indexOf('class="studio-after"');
+    expect(h1).toBeGreaterThan(column);
+    expect(place).toBeGreaterThan(h1);
+    expect(textOf(main.slice(main.indexOf("</h1>", h1) + 5, main.lastIndexOf("<", place))).trim()).toBe("");
+    expect(after, "the frame's own parts, after the content").toBeGreaterThan(place);
     for (const [part, at] of [
-      ["the heading", main.indexOf("<h1")],
       ["the state line", main.indexOf('class="studio-state"')],
-      ["the switch", main.indexOf('id="studio-switch"')],
       ["the help", main.indexOf('id="studio-help"')],
       ["the Needs-you note", main.indexOf("studio-proposals-reminder")],
     ] as const) {
-      expect(at, part).toBeGreaterThan(column);
+      expect(at, part).toBeGreaterThan(after);
     }
   });
 

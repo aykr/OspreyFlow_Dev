@@ -205,6 +205,18 @@ class SystemProbes:
                 found[name] = state
         return found
 
+    def submissions_waiting(self) -> int | None:
+        """Review3's second S2: how many submitted items the running Conduit's start-up sync left
+        without their handlings (viewable by no one), or None where no deployment answers."""
+        if self._compose is None:
+            return None
+        text = self._run(
+            [*self._compose, "exec", "-T", "api", "python", "-m",
+             "services.api.submission_handlings", "status"]
+        )  # fmt: skip
+        word, _, count = (text or "").strip().partition(" ")
+        return int(count) if word == "waiting" and count.isdigit() else None
+
     def kube_context(self) -> str | None:
         """The context `kubectl` uses, when the cluster behind it answers."""
         context = self._run(["kubectl", "config", "current-context"])
@@ -454,6 +466,29 @@ def model_key_checks(states: Mapping[str, str] | None) -> list[Check]:
     ]
 
 
+def submission_handlings_checks(waiting: int | None) -> list[Check]:
+    """Review3's second S2: a submitted item whose markings the Conduit could not read at its start
+    is shown to no one, its adder included, until a later start reads them. Said with how many, as
+    a warning (it stops nothing). Nothing where no deployment answered."""
+    if waiting is None:
+        return []
+    if waiting == 0:
+        return [Check("submission-handlings", True, "every submitted item's markings are known")]
+    items = "submitted item is" if waiting == 1 else "submitted items are"
+    its = "its marking" if waiting == 1 else "their markings"
+    return [
+        Check(
+            "submission-handlings",
+            False,
+            f"{waiting} {items} waiting for {its}, and shown to no one until the Conduit reads "
+            f"{'it' if waiting == 1 else 'them'}",
+            fix="restart the deployment (ospreyflow stop, then ospreyflow start) so the Conduit "
+            "reads them again; if the number stays, a unit may be missing from Admin › Units",
+            warn=True,
+        )
+    ]
+
+
 def run_doctor(
     mode: str,
     probes: Probes,
@@ -465,6 +500,7 @@ def run_doctor(
     gpu: GpuPlan | None = None,
     joins_by_email: bool = False,
     model_states: Mapping[str, str] | None = None,
+    submissions_waiting: int | None = None,
 ) -> list[Check]:
     """Every check for `mode`, in the order a person should fix them. `ports` are a deployment's
     own when it is not the checkout's (ADR-138: one installed by name, at an address of its own).
@@ -478,7 +514,11 @@ def run_doctor(
         checks += gpu_checks(probes, gpu)
     if joins_by_email and not any(c.name == "organisation-trust-email" for c in checks):
         checks.append(trust_email_check())
-    return checks + model_key_checks(model_states)
+    return (
+        checks
+        + model_key_checks(model_states)
+        + submission_handlings_checks(submissions_waiting)
+    )
 
 
 def _mode_checks(
@@ -746,7 +786,7 @@ TRUST_EMAIL_FIX = (
     "Keep it on only with the organisation's security officer's written sign-off that every "
     "address its provider gives is verified and cannot be changed by the person who holds it. "
     "Otherwise set trust_email: false (the default): a person whose email an account holds is "
-    "refused in words, and an administrator joins them in Admin, People and roles."
+    "refused in words, and an administrator joins them in Admin, People."
 )
 
 

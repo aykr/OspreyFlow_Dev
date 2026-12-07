@@ -197,11 +197,11 @@ async def test_a_held_row_is_stored_at_its_rows_marking_and_hidden_from_an_offic
             loader=SECRET_LOADER,
         )
         assert report.rows_held == 4 and report.nodes_created == 0
-        held = await stores["held"].list_authorized(case, SECRET_LOADER)
+        held = await stores["held"].list_authorized([case], SECRET_LOADER)
         marks = {h.row_index: h.handling.classification for h in held}
         assert marks == {0: "OFFICIAL", 1: "SECRET", 2: "OFFICIAL", 3: "OFFICIAL"}
         # An OFFICIAL reader is not shown the SECRET row, in the list or by its id (rule 4).
-        official_sees = {h.row_index for h in await stores["held"].list_authorized(case, ANALYST)}
+        official_sees = {h.row_index for h in await stores["held"].list_authorized([case], ANALYST)}
         assert official_sees == {0, 2, 3}
         secret_row = next(h for h in held if h.row_index == 1)
         with pytest.raises(HeldRowNotFoundError):

@@ -1939,7 +1939,7 @@ right; the first built section the person holds, in this order, opens first:
 
 | Group | Section | Right |
 | --- | --- | --- |
-| People | People and roles; Roles | `manage_people` |
+| People | People; Roles | `manage_people` |
 | People | Dashboard identities | `manage_dashboards` |
 | Data | Datasets; Connections | `administer_system` |
 | Data | Proposed types | `manage_ontology` (and the administrator role, at its routes) |
@@ -2214,6 +2214,19 @@ map position is listed and says so, never dropped), with a link to the view's Ma
 and the layers' cases), `apps/pages/test/govuk/case-map-graph.test.ts` and `keyboard/case-map-camera.spec.ts` (Scenario MP's rows
 MP77 to MP91, rewritten by batch 7). The `map` folder's bundle allows `maplibre-gl` alone now, since the module imports nothing else
 (MP83); `@sigma/layer-maplibre` stays pinned in `apps/pages`'s dependencies and held by I20's check (MP84), unused.
+
+**The case map's layout (PV-MAP item 5; the owner's look at 17:08 on 6 December 2026, as the final prototype's `map` screen).** The
+page has the case's heading and its tabs only: no second heading for the map, whose own name stays the page's title. Under them, on a
+wide window, the map is large on the left, its zoom, turn, tilt, 3D and fit buttons over its top right corner, and a side panel on the
+right holds, in order, Maps and sites, the view's lede, the key and the layer switches (shown only with a script, since they act on the
+map alone), the trail, and drawing a boundary (the count inside a drawn boundary, the typed corners' form, then the pointer's buttons).
+The panel takes R132's smaller side-column text by B1's `app-side-type`. With scripts off the map is not shown and the panel takes the
+width. Every table is below the map, each in the pack's fold, drawn folded and saying what it holds (the hotspot cells, where events
+are densest, the places, the graph's items, the links, Find a place, the gazetteers), and drawn open over what the reader has just
+chosen in it (a place, a hotspot cell, a place searched, a gazetteer changed). A fold opens by Enter on its summary, and what it holds
+is then reached by Tab (`open-a-fold-under-the-map-by-keyboard`, `CASE_MAP_LAYOUT_ACTIONS`). Proved by
+`apps/pages/test/govuk/case-map-layout.test.ts` (PL1 to PL4), `keyboard/case-map-layout.spec.ts` (PB1 at 1280 and 1440 px, PB2, PB9)
+and `scripts-off/case-map-layout.spec.ts` (PO1).
 
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,

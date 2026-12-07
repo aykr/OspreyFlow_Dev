@@ -4,7 +4,11 @@
  * memory), no container, no stack.
  *
  * A recording is a list of answers, each `"METHOD /path"` (or `"METHOD /path?query"`, matched first when the query is the
- * same) with the status and body the Conduit gave. The recorded Conduit:
+ * same) with the status and body the Conduit gave. An answer may also say `when`: top-level fields of the JSON body the request must
+ * send, each equal, so one path asked two ways is answered each its own way (FC6 part 4: the timeline's count and its kinds' counts,
+ * both `POST /v1/analytics/histogram`); an answer with a `when` that matches is taken before one with none, and a request no `when`
+ * fits and no plain answer holds is not recorded (review3's S1: a conditioned answer never answers a body it does not fit). The
+ * recorded Conduit:
  *  - refuses, as the real one does, any request that does not carry the person's own bearer (401);
  *  - answers a request it holds no recording for with 501, and the page's test fails naming it: a page is never quietly
  *    given an answer nobody recorded;
@@ -35,8 +39,22 @@ const SIGN_IN_REPORT = "POST /v1/session-events";
 
 export interface Answer {
   request: string;
+  /** Top-level fields of the request's JSON body, each equal (compared as JSON), for this answer to be taken. */
+  when?: Record<string, unknown>;
   status: number;
   body?: unknown;
+}
+
+/** Whether a request's body sends each of `when`'s fields with the same value. */
+function sends(body: string, when: Record<string, unknown>): boolean {
+  let sent: unknown;
+  try {
+    sent = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  if (typeof sent !== "object" || sent === null) return false;
+  return Object.entries(when).every(([key, value]) => JSON.stringify((sent as Record<string, unknown>)[key]) === JSON.stringify(value));
 }
 
 export interface Recording {
@@ -93,7 +111,13 @@ export async function recordedConduit(rec: Recording, token: string): Promise<Re
       calls.push(bare);
       const body = Buffer.concat(chunks).toString("utf8");
       if (body !== "") sent.push({ request: bare, body });
-      const answer = rec.answers.find((a) => a.request === withQuery) ?? rec.answers.find((a) => a.request === bare);
+      const fits = (a: Answer, request: string, conditioned: boolean): boolean =>
+        a.request === request && (conditioned ? a.when !== undefined && sends(body, a.when) : a.when === undefined);
+      const answer =
+        rec.answers.find((a) => fits(a, withQuery, true)) ??
+        rec.answers.find((a) => fits(a, bare, true)) ??
+        rec.answers.find((a) => fits(a, withQuery, false)) ??
+        rec.answers.find((a) => fits(a, bare, false));
       if (!answer) {
         unrecorded.push(withQuery);
         return send(501, { detail: `no recording: ${withQuery}` });

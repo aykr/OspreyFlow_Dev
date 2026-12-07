@@ -10,10 +10,15 @@ from pathlib import Path
 
 import yaml
 from pydantic import SecretStr
-from services.api.map_admin import InMemoryMapAdminAudit, MapAdmin, MapKeyFile, MapSettingsFile
-from services.api.prefetch import effective_map
-
 from schemas.mapconfig import MapProvider
+from services.api.map_admin import (
+    InMemoryMapAdminAudit,
+    MapAdmin,
+    MapKeyFile,
+    MapSettingsFile,
+)
+from services.api.mapconfig_loader import load_approved_servers
+from services.api.prefetch import effective_map
 
 OSM = {
     "id": "osm-local", "label": "OSM", "kind": "vector", "source": "file:///data/tiles/gb.pmtiles",
@@ -30,7 +35,14 @@ HOSTED = {
 
 def test_the_maps_file_and_its_keys_are_what_prefetch_fetches_with(tmp_path: Path) -> None:
     config = tmp_path / "osprey.yaml"
-    config.write_text(yaml.safe_dump({"map": {"default": "osm-local", "providers": [OSM]}}))
+    # R105 (admin guide 2.57): a hosted provider is added only from the approved list, which the
+    # installer keeps in `osprey.yaml` and the prefetch reads from there too.
+    config.write_text(
+        yaml.safe_dump({
+            "map": {"default": "osm-local", "providers": [OSM]},
+            "map_approved_servers": [HOSTED],
+        })
+    )
     folder = tmp_path / "map-settings"
     environ = {"OSPREY_MAP_SETTINGS_DIR": str(folder)}
 
@@ -40,6 +52,7 @@ def test_the_maps_file_and_its_keys_are_what_prefetch_fetches_with(tmp_path: Pat
     admin = MapAdmin(
         installed=before, settings_file=MapSettingsFile(folder), key_file=MapKeyFile(folder),
         audit=InMemoryMapAdminAudit(), tiles_root=tmp_path,
+        approved=load_approved_servers(config),
     )  # fmt: skip
     asyncio.run(admin.add_provider("a", MapProvider.model_validate(HOSTED)))
     asyncio.run(admin.set_key("a", "hosted", SecretStr("k-synthetic")))

@@ -46,10 +46,12 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.58** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.60** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.60 | 2026-12-07 | The Admin section people are managed in is called *People*, in the group *People and access*, where it was *People and roles* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame, scenarios AX1 and AX9; ADR-148 Amendment 19): *Admin › People*, in the refusals quoted in §6a.7 and in the installation steps that send an administrator there. Level with spec/10. PDF made again. |
+| 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
 | 2.58 | 2026-12-06 | Units are added, as well as removed, only by a holder of *Manage the organisation* (the rights table, §9.1's table); Lite's demo administrator holds it; on Entra ID (§6a.7) the first administrators are given it with Admin when first recorded, a holder gives it from then on (no Entra group gives a right), and the way back in gives it again when nobody holds it (ADR-145 Amendment 25; the owner's ruling R126). The rights table also lists F1's *Submit data* (`submit_data`), *Verify submitted* (`verify_submitted`) and *Merge submitted* (`merge_submitted`), in `roles.ts`' own words (R94). |
 | 2.57 | 2026-12-06 | Appendix A, from the schema: `map_approved_servers`, the tile servers *Admin › Maps* may add a base map from, by name: the owner's list, kept in `osprey.yaml` and never by the page, empty in this release, whose map is its tile pack (the owner's ruling R105). Admin's sections named as Admin labels them (the 6 December frame): *Admin › Dashboards* where it said *Dashboard identities*, *Admin › Roles and rights* where it said *Roles*. PDF made again. |
 | 2.56 | 2026-12-06 | §8's command table: `ospreyflow map key`, `map remove-key` and `map add`, *Admin › Maps*' second routes through the same code and audit (WP part A, M1c). |
@@ -867,7 +869,7 @@ Without `sign_in`, there is the one **Sign in**, for those accounts alone.
 with **no role, no handling code, and a clearance and unit of `unassigned`** that see nothing: Home
 shows every place dimmed until an administrator grants them. Nothing is taken from the
 organisation's directory — no group becomes a role. An administrator finds them in Admin → People
-and roles once they have signed in, and sets their roles, then their access (clearance, unit,
+once they have signed in, and sets their roles, then their access (clearance, unit,
 handling codes); a later sign-in never takes those back. **No role, no list:** until they hold a
 role they are told no dataset's name, even if their unit is set first — the unit's dataset list and
 a case's datasets come back empty (section 9.2).
@@ -878,7 +880,7 @@ organisation's provider sends is not proof that the person owns the service's ac
 address (Entra ID does not promise it is verified). So the service **never joins the two**: when an
 account already holds that email — someone you invited by that address, say — the sign-in page
 says "This email address already belongs to an account, so your organisation account has
-not been joined to it. Sign in to that account with its username and password instead, or ask your administrator." Nothing is made. Then, in Admin → People and roles (section 9.7):
+not been joined to it. Sign in to that account with its username and password instead, or ask your administrator." Nothing is made. Then, in Admin → People (section 9.7):
 
 - **Join them to that account**, if you are sure it is theirs: *Refused organisation sign-ins* lists
   each person refused in the last seven days by their name at the organisation; choose the account
@@ -1766,17 +1768,17 @@ stays `sub`.
 - a guest from another directory (`acct` of `1`, or an `idp` naming another tenant or a provider
   that is not Entra), **while this deployment does not admit guests**, in these words: "this is a
   guest account, homed outside this organisation's Entra ID, and this deployment does not admit
-  guests: an administrator can admit them in Admin › People and roles". `acct` is an optional claim the app
+  guests: an administrator can admit them in Admin › People". `acct` is an optional claim the app
   registration must ask for, so `idp` is the check that works without configuration.
 
 **Guests are admitted only when an administrator turns it on** (ADR-148 Amendment 17). In
-*Admin › People and roles*, **Admit guest accounts** is off on a new deployment; only someone holding
+*Admin › People*, **Admit guest accounts** is off on a new deployment; only someone holding
 `manage_people` can change it, and each change is recorded in the audit log
 (`set_guest_sign_in`, with what it was and what it is now). While it is on, a guest signs in as
 any person does: through the same mapping, so with the clearance, unit and handling codes their own
 token gives, or those set here, as below (a guest's token from another directory often carries none of your extension attributes
 or groups, and is then refused as anyone missing a clearance or unit is), and the roles you give them
-in *People and roles*, which marks them as a guest. Where this deployment sets a value itself (the
+in *People*, which marks them as a guest. Where this deployment sets a value itself (the
 administrator fallback, `administrator: true`), a guest's is the one set with **Access**, as anyone's
 is, never their token's, and they cannot sign in until it is set (a guest missing one is refused in
 the same words as a member); the Guests form says which values
@@ -1795,19 +1797,18 @@ words: "token carries tid: an Entra ID token is refused without an Entra claim m
 administrator assigns; an app role named `osprey-admin` makes nobody an administrator of the service.
 (Two app roles of this API's own are read, from an application's token, never a person's: a
 dashboard identity's `Dashboard.Read` and an orchestrator's `OspreyFlow.Run`, below.) Roles are
-assigned in *Admin › People and roles*, which keeps them in the deployment's own Postgres, by tenant and
+assigned in *Admin › People*, which keeps them in the deployment's own Postgres, by tenant and
 `oid`:
 
 - **A person appears after their first sign-in**, with no role, or is added beforehand by object id
-  (*Admin › People and roles*, *Add a person by object id*). Names, sign-in names, passwords and removal are Entra's:
-  *Admin › People and roles* sends you to the Entra admin centre for them. *Disable* is the deployment's own,
+  (*Admin › People*, *Add a person by object id*). Names, sign-in names, passwords and removal are Entra's:
+  *Admin › People* sends you to the Entra admin centre for them. *Disable* is the deployment's own,
   and a disabled person is refused at their next request, an open live connection included.
 - **The first administrators** are named by object id in `cloud_platform.claims.first_administrators`
   (at least one; a render with none is refused). The Conduit gives each the Admin role and the
   right *Manage the organisation* (`right:manage_organisation`) when it first records them, so the
   deployment starts with someone who can add and remove units, as the first administrator of a Lite
-  or Small install does. From then on a holder gives *Manage the organisation* in *Admin › People and
-  roles*, like any administration right: here no Entra group gives a role or a right. Taking either
+  or Small install does. From then on a holder gives *Manage the organisation* in *Admin › People*, like any administration right: here no Entra group gives a role or a right. Taking either
   from them later stands, with one exception: at a start when **nobody can manage people** (no
   enabled person who has signed in holds the right), each one named is given Admin again, added to
   what they hold, and *Manage the organisation* too when nobody who has signed in holds it, and the
@@ -1865,7 +1866,7 @@ assigned in *Admin › People and roles*, which keeps them in the deployment's o
 shape alone; ADR-148 Amendment 15).** In `cloud_platform.claims`, name `{administrator: true}` as
 the source of `clearance`, `org_unit` or `handling_codes` in place of a claim or a group table. The
 token is then never read for that value: an administrator sets it for each person in *Admin ›
-People and roles* with **Access**, which on Entra ID offers those values alone and shows the others as Entra
+People* with **Access**, which on Entra ID offers those values alone and shows the others as Entra
 sends them. Nobody can be given a clearance above, or a handling code beyond, what the
 administrator setting it holds as this deployment holds them; the change is audited
 (`set_person_access`, before and after), and a person's open live updates close and reconnect
@@ -1879,10 +1880,10 @@ but `poc`: a production namespace reads every value from Entra ID. **A run actin
 the values set here**, and the token's for the rest, from a sign-in within the day. A value set here
 never ages, and one not set yet refuses the run.
 
-**A run acts as its owner as Admin › People and roles holds them** (ADR-148 Amendment 16). Entra ID has no
+**A run acts as its owner as Admin › People holds them** (ADR-148 Amendment 16). Entra ID has no
 way for the Conduit to sign in as a person who is not present, so whatever runs as its owner uses
 what this deployment holds of them: their roles, and whether they are disabled, read from
-*Admin › People and roles* at each run; their clearance, unit and handling codes as their last sign-in gave
+*Admin › People* at each run; their clearance, unit and handling codes as their last sign-in gave
 them. That is:
 
 - **a pipeline's schedule and its watched folder** (developer guide, §6.3), **Run now** in
@@ -1915,9 +1916,9 @@ and what happens next, depends on what was asked:
   runs wait for that load. Their rules are not judged at that load. The watch list shows *Stopped*
   with why beside it, in the Conduit's words for its owner (ADR-044 Amendment 1).
 
-**Other refusals.** An owner disabled in *Admin › People and roles* is refused, and three such refusals
-in a row pause a schedule, as on Keycloak; so is an owner not held in *Admin › People and roles* ("is not
-held in Admin › People and roles"). If the people store behind *Admin › People and roles* cannot be read,
+**Other refusals.** An owner disabled in *Admin › People* is refused, and three such refusals
+in a row pause a schedule, as on Keycloak; so is an owner not held in *Admin › People* ("is not
+held in Admin › People"). If the people store behind *Admin › People* cannot be read,
 the run is refused as that and never counted. None of these says "the identity provider could not be reached": Entra is
 not asked.
 
@@ -1931,7 +1932,7 @@ organisation would grant, which this release does not ask for.
 
 **A leaver's runs go on for up to 24 hours.** Disabling or removing a person in Entra stops their
 sign-in, but runs as them keep the access last recorded for up to 24 hours after it. Disable a leaver
-in *Admin › People and roles* as well: that stops every run as them at once.
+in *Admin › People* as well: that stops every run as them at once.
 
 A load started by hand in the Ingest Studio (**Run now**, developer guide §3.9) runs as the person
 who starts it, and is not affected.
@@ -2321,7 +2322,7 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow open` | Opens the Glass in your browser |
 | `ospreyflow logs [service] [--follow] [--tail N]` | The services' logs (the last 200 lines by default) |
 | `ospreyflow apply` | Applies a changed `osprey.yaml` to the installed deployment (section 8.3): renders it again, keeps every password and key, asks for a newly enabled provider's key (from `OSPREY_MODEL_KEY_<NAME>` or a hidden prompt), and restarts only the services whose settings changed. It makes no account, adds no demo pack and touches no data |
-| `ospreyflow repair-sign-in [--no-demo-accounts]` | Registers the sign-in again — the identity provider's clients, roles and the demo accounts (leave them out with `--no-demo-accounts`; a Small deployment installed without them never gets them), the Conduit's own client secret from the deployment's settings, which a wiped or re-imported identity provider no longer holds, the workspace's own client (which is given no refresh token), and the organisation's identity provider with its client secret, its first sign-in (refusing, or joining by email when `trust_email` is on) and the record of refused sign-ins Admin → People and roles lists (section 5a.1); safe to run again, and prints no secret. A name saved in *Admin › Themes* reaches the sign-in page and the emails when an operator runs `ospreyflow repair-sign-in`, which writes them from the name in force; *Admin › Themes* says so on a save that changes the name |
+| `ospreyflow repair-sign-in [--no-demo-accounts]` | Registers the sign-in again — the identity provider's clients, roles and the demo accounts (leave them out with `--no-demo-accounts`; a Small deployment installed without them never gets them), the Conduit's own client secret from the deployment's settings, which a wiped or re-imported identity provider no longer holds, the workspace's own client (which is given no refresh token), and the organisation's identity provider with its client secret, its first sign-in (refusing, or joining by email when `trust_email` is on) and the record of refused sign-ins Admin → People lists (section 5a.1); safe to run again, and prints no secret. A name saved in *Admin › Themes* reaches the sign-in page and the emails when an operator runs `ospreyflow repair-sign-in`, which writes them from the name in force; *Admin › Themes* says so on a save that changes the name |
 | `ospreyflow models` | Lists the model engines, each role's default engine, and whether each provider's key is present (yes, no, lost after a restore, or unknown when the Conduit does not answer — never the key) |
 | `ospreyflow models key <name>` | Sets or replaces a provider's key, from `OSPREY_MODEL_KEY_<NAME>` in the terminal or a hidden prompt, through the Conduit's own key path inside its container, as Admin › Models does: the key is kept by the model gateway alone, and nothing is restarted. Refused for an engine that signs in by the gateway's own IAM role |
 | `ospreyflow models remove-key <name>` | Removes a provider's key; the provider stays enabled but shows "no key" and is not offered to analysts |
@@ -2331,7 +2332,7 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow appearance reset` | Removes *Admin › Themes*' settings and logo, so `osprey.yaml`'s `appearance` is in force again; audited as `appearance_reset`, by the machine account that ran it. Needs the Conduit running |
 | `ospreyflow release export <dataset> --name <name> --release-version <version> --out <folder>` | Writes the dataset's release as a YAML bundle into a new, empty folder: `release.yaml` (`apiVersion: ospreyflow.io/v1`, `kind: DatasetRelease`, checked by `packages/schemas/release.schema.json`), the domain model, each published pipeline and each reference list's definition, and a small list's rows as a CSV named by its checksum. Never a credential, loaded data, case membership, an owner or a licensed screening list's rows. Does what Studio › Releases' *Export* does, as you: set `OSPREY_TOKEN` to your own sign-in token (and `OSPREY_API_URL` for another deployment's address). A pipeline marked above what you may view is left out, and the command says so in the same words whatever was left out, never how many (a count would tell of what you may not view; the security batch's S9) |
 | `ospreyflow release import <folder> --dataset <id> [--dry-run]` | Reads a bundle whole (every file's SHA-256, nothing it does not list) and lands the model, the pipelines and the lists as drafts in the dataset, each pipeline through the Studio's own save gates; with `--dry-run`, says what it would write and writes nothing. A refusal writes nothing. Nothing goes live: make the model live in the Studio |
-| `ospreyflow run <dataset> <pipeline> --external-run-id <id> [--version <n>\|latest] [--wait] [--fail-on held\|rejections>N%]` | Triggers a deployed pipeline as the deployment's service identity (`OSPREY_TOKEN_URL`, `OSPREY_CLIENT_ID`, `OSPREY_CLIENT_SECRET`, by client credentials, and on Entra ID `OSPREY_TOKEN_SCOPE`, the API's application ID URI followed by `/.default`); the run acts as the pipeline's owner, never as the identity. The same `--external-run-id` again loads nothing more. `--wait` waits for the run; `--fail-on` exits 2 when held rows or the share of rejected rows meets it, or when the run's counts are withheld. Exits 1 on a refusal, in words. Where people sign in with Entra ID (`cloud-platform`), the owner as *Admin › People and roles* holds them, refused if they have not signed in within 24 hours (section 6a.7) |
+| `ospreyflow run <dataset> <pipeline> --external-run-id <id> [--version <n>\|latest] [--wait] [--fail-on held\|rejections>N%]` | Triggers a deployed pipeline as the deployment's service identity (`OSPREY_TOKEN_URL`, `OSPREY_CLIENT_ID`, `OSPREY_CLIENT_SECRET`, by client credentials, and on Entra ID `OSPREY_TOKEN_SCOPE`, the API's application ID URI followed by `/.default`); the run acts as the pipeline's owner, never as the identity. The same `--external-run-id` again loads nothing more. `--wait` waits for the run; `--fail-on` exits 2 when held rows or the share of rejected rows meets it, or when the run's counts are withheld. Exits 1 on a refusal, in words. Where people sign in with Entra ID (`cloud-platform`), the owner as *Admin › People* holds them, refused if they have not signed in within 24 hours (section 6a.7) |
 | `ospreyflow map list` | Lists the map providers, each with its tier, whether its key is set (never the key) and its state; the local basemap, the place-name fonts and the prefetch areas |
 | `ospreyflow map verify` | Checks every provider's attribution, and a tier-4 service's projection and zooms, in the Conduit |
 | `ospreyflow map prefetch` | Fetches every prefetch area's tiles now, saying for each how many were fetched and any failure in plain words |
@@ -2412,7 +2413,7 @@ its own sign-in page. What a person may do is their **roles**; what they may see
 **clearance**, unit and handling codes, and the cases they are given.
 
 **Where people sign in with Entra ID** (`cloud-platform`, section 6a.7), Entra holds their accounts,
-and *People and roles* gives them roles, adds them by object id before they first sign in, and
+and *People* gives them roles, adds them by object id before they first sign in, and
 disables them. What Entra holds is refused here, in words, each followed by "On this deployment
 Entra ID holds people's accounts…": inviting ("People are not invited here."), access ("A person's clearance, unit and handling codes are changed in Entra ID."), a sign-in's reset ("A sign-in is
 reset in Entra ID."), removing ("A person is not removed here: they would return, with no roles, at
@@ -2476,7 +2477,7 @@ when a release's new images are installed; on Lite, with `ospreyflow start --bui
 **System → Acting for people** says "The Conduit cannot act for people: run `ospreyflow
 repair-sign-in`" when the identity provider refuses the Conduit's own credential.
 
-![Admin → People and roles: each person's roles, with Access, Disable and Reset sign-in](images/admin/01-people.png)
+![Admin → People: each person's roles, with Access, Disable and Reset sign-in](images/admin/01-people.png)
 
 ### 9.2 Roles
 
@@ -3392,15 +3393,15 @@ Admin → Operations lists every one.
 | The page does not open | `ospreyflow status`; that port 80 (Lite) or the DNS records (Small) are right |
 | Nobody can sign in | `ospreyflow logs keycloak`; that the address in `osprey.yaml` is the one in the browser; then `ospreyflow repair-sign-in` |
 | Rules say "the rule's deployer could not be resolved", a hotlist reads **Stopped** with "Its owner's sign-in could not be checked at three loads in a row. It is tried again at the next." beside it, or a list refresh re-screens 0 customers — typically after the stores were wiped; Admin → System's **Acting for people** says "The Conduit cannot act for people" | The Conduit cannot act for people: the identity provider no longer holds its client secret. Run `ospreyflow repair-sign-in`, then run the rule again. The System line turns green within half a minute |
-| Someone signing in through the organisation is told "This email address already belongs to an account" | An account you made holds their email, and the service does not join the two by itself (section 5a.1). Join them in Admin → People and roles' *Refused organisation sign-ins*, or remove that account and they arrive again, or they sign in with that account (section 9.7) |
+| Someone signing in through the organisation is told "This email address already belongs to an account" | An account you made holds their email, and the service does not join the two by itself (section 5a.1). Join them in Admin → People' *Refused organisation sign-ins*, or remove that account and they arrive again, or they sign in with that account (section 9.7) |
 | *Refused organisation sign-ins* does not list someone who was refused | It lists the last seven days. Someone refused more than seven days ago is not listed: ask them to sign in through the organisation once more, then look again. Someone already joined to an account is not listed either |
-| Admin → People and roles says "the identity provider refused the Conduit — its account needs manage-users, manage-clients and view-events" | Run `ospreyflow repair-sign-in`, which grants the Conduit's account what it needs |
+| Admin → People says "the identity provider refused the Conduit — its account needs manage-users, manage-clients and view-events" | Run `ospreyflow repair-sign-in`, which grants the Conduit's account what it needs |
 | Removing someone is refused: "the only enabled person who can manage people" | Give someone else the Admin role (or the `manage_people` right) first, so the deployment is never left with no administrator. Your own account cannot be removed either: another administrator removes it |
 | `doctor`, the install or `repair-sign-in` warns "Sign-in through the organisation joins by email" | `sign_in.organisation.trust_email` is on (section 5a.1). Keep it only with the security officer's written sign-off; otherwise set `trust_email: false` in `osprey.yaml` and run `ospreyflow apply` |
 | Windows ask people to sign in again after about half an hour away | As intended: a window renews its sign-in only after the person has done something, so one left alone ends at the identity provider's idle limit (Keycloak's default, 30 minutes). The page is kept; they sign in again in a small window |
 | `doctor`, `install` or `apply` says "the certificate is refused" | Each reason is named, and nothing was changed. "does not match": the key is another certificate's. "encrypted with a passphrase": write the key unencrypted (`openssl pkey -in <encrypted> -out <key>`), mode 600. "does not cover id.…": a wildcard for the parent domain covers one label only; ask for `id.<host>` and `bi.<host>`, or `*.<host>` (section 5a). "expired" or "not valid until": a new certificate, or the server's clock. "does not reach the organisation's root": put the intermediates after the server certificate. "the identity provider … cannot" read the root: `chmod 644` the `ca` file. Then run the command again |
 | Nobody can sign in through the organisation (Small on your own server) | The organisation's page says the redirect URI is not registered: register exactly the address `ospreyflow doctor --mode small --config install.yaml` prints (section 5a.1). The sign-in comes back with "Unexpected error when authenticating with identity provider": the client secret is wrong (put the right one in `deployment.env`, then `ospreyflow repair-sign-in`) or the server cannot reach the provider (`login.microsoftonline.com` for Entra ID). `repair-sign-in` says "could not read the organisation's sign-in settings": the issuer is wrong, the provider cannot be reached, or — for a provider on the organisation's own certificates — `server.ca` is missing |
-| Someone signed in through the organisation and sees nothing | As intended until an administrator grants them roles and access in Admin → People and roles (section 5a.1) |
+| Someone signed in through the organisation and sees nothing | As intended until an administrator grants them roles and access in Admin → People (section 5a.1) |
 | `doctor` says too little disk where backups are written | Give `server.backups` more room, or name another folder; remove old sets |
 | People on the network cannot connect to Small on your own server | Port 443 is open in front of the server — its firewall or security group, or the `DOCKER-USER` chain; `ufw` does not filter a port Docker publishes — and the three names resolve to the server in the organisation's DNS |
 | `doctor`, `install` or `apply` refuses the GPU | Each reason is named, and nothing was changed: install the NVIDIA driver and restart until `nvidia-smi` lists the GPU; install the NVIDIA Container Toolkit and run `sudo nvidia-ctk runtime configure --runtime=docker` and `sudo systemctl restart docker`; on macOS or Windows, set the GPU to `none` (section 5a.4) |
@@ -3472,7 +3473,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `governance.organisation_provider.label` | str | required | The provider's name as people know it, shown on the welcome page's button (Continue with <label>) and on the identity provider's own sign-in pages (for example 'Example Department account'). |
 | `governance.organisation_provider.issuer` | str | required | The provider's issuer, an https:// address; its discovery document is read from <issuer>/.well-known/openid-configuration (for Entra ID, https://login.microsoftonline.com/<tenant>/v2.0). |
 | `governance.organisation_provider.client_id` | str | required | The application (client) id the organisation registered for the service. |
-| `governance.organisation_provider.trust_email` | bool | false | ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the service's account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People and roles. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers). |
+| `governance.organisation_provider.trust_email` | bool | false | ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the service's account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers). |
 | `governance.marking` | str or none | none | The protective marking shown where no case data is on screen: the welcome page, Home, the Ingest Studio and the Admin area; inside a case, the strip shows this or the highest marking on screen, whichever is higher. One of the handling scheme's classifications. Default: the scheme's lowest. |
 | `governance.real_data_exceptions` | str | `config/real_data_exceptions.yaml` | A path to the gitignored list, never its contents. |
 | `cluster` | section | — | A Kubernetes deployment: its namespace, storage classes and machines. |
@@ -3501,7 +3502,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `cloud_platform.claims.api_id_uri` | str or none | none | The API's application id URI, which the Glass's scope names |
 | `cloud_platform.claims.token_version` | `2.0` \| `1.0` | `2.0` | The access token version the API's registration is issued (accessTokenAcceptedVersion): the issuer and audience the Conduit checks follow it |
 | `cloud_platform.claims.scope` | str | `access_as_user` | The delegated scope the Glass asks the API for |
-| `cloud_platform.claims.clearance` | mapping | required | Where clearance comes from: {claim: <name>}, {groups: {<group id>: <value>}}, or {administrator: true}, set in Admin › People and roles |
+| `cloud_platform.claims.clearance` | mapping | required | Where clearance comes from: {claim: <name>}, {groups: {<group id>: <value>}}, or {administrator: true}, set in Admin › People |
 | `cloud_platform.claims.org_unit` | mapping | required | Where the organisational unit comes from: {claim: ...}, {groups: {...}}, or {administrator: true} (the poc shape alone) |
 | `cloud_platform.claims.handling_codes` | mapping | required | Where the handling codes come from: {claim: ...}, {groups: {<id>: [codes]}}, or {administrator: true} (the poc shape alone) |
 | `cloud_platform.claims.groups_claim` | str | `groups` | The token claim listing the person's Entra group ids, which a {groups: ...} table above is read from |
@@ -3662,6 +3663,6 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `resources.graph_heap_gib` | int or none | none | Overrides the graph store's heap (-Xmx), in GiB; at most 31. |
 | `resources.search_heap_gib` | float or none | none | Overrides OpenSearch's heap (-Xms and -Xmx), in GiB. |
 | `resources.postgres_shared_buffers_gib` | float or none | none | Overrides PostgreSQL's shared_buffers, in GiB. |
-| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (660), from the pools the product's services open. Not less than 420, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
+| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
 | `resources.gpu` | `none` \| `nvidia` | `none` | The local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install. |
 <!-- options:end -->

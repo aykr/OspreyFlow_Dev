@@ -28,12 +28,14 @@ from services.api.app import (
     app,
     get_analytics,
     get_audit,
+    get_graph,
     get_investigations,
     get_principal,
     get_working_set,
 )
 
 from schemas.analytics import (
+    EventListResult,
     FirstSeenResult,
     Histogram,
     HistogramBucketing,
@@ -64,6 +66,8 @@ BODIES: dict[str, dict[str, Any]] = {
         "boundary": [{"lat": 0, "lon": 0}, {"lat": 0, "lon": 1}, {"lat": 1, "lon": 1}],
     },
     "/v1/analytics/seen-together": {"sightings": FILTER, "subjects": ["a", "b"]},
+    # FC6 (R100): the timeline's list of events, a page with the total (ADR-089's `list_events`).
+    "/v1/analytics/events": {"filter": FILTER, "limit": 50},
 }
 
 
@@ -94,6 +98,10 @@ class _Analytics:
     async def near_incidents(self, req: Any, principal: Principal) -> NearIncidentsResult:
         self.filters.extend([req.incidents, req.sightings])
         return NearIncidentsResult(tolerance_minutes=req.tolerance_minutes, incidents=0, total=0)
+
+    async def list_events(self, req: Any, principal: Principal) -> EventListResult:
+        self.filters.append(req.filter)
+        return EventListResult(total=0)
 
     async def seen_together(self, req: Any, principal: Principal) -> SeenTogetherResult:
         self.filters.append(req.sightings)
@@ -127,6 +135,8 @@ def client() -> Any:
     app.dependency_overrides[get_audit] = lambda: audit
     app.dependency_overrides[get_investigations] = lambda: cases
     app.dependency_overrides[get_working_set] = lambda: _WorkingSet()
+    # The events route names each end from the graph (FC6 part 2); this fake store answers no event.
+    app.dependency_overrides[get_graph] = lambda: None
     test_client = TestClient(app)
     test_client.analytics = analytics  # type: ignore[attr-defined]
     test_client.audit = audit  # type: ignore[attr-defined]

@@ -40,7 +40,7 @@ afterEach(async () => {
 
 const edit = (what: string, id = "src-calls"): string => `/studio/sources?dataset=${DATASET}&source=${id}&edit=${what}`;
 const sourcePage = `/studio/sources?dataset=${DATASET}&source=src-calls`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const writes = (w: World) => w.conduit.calls.filter((c) => c.method === "PATCH" || (c.method === "PUT" && c.path.endsWith("/default-marking")));
@@ -129,6 +129,99 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(writes(w)).toHaveLength(1);
     expect(res.status).toBe(422);
     expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
+  });
+
+  it("LM1 (R125): Markings and handling codes, a leaf of Pipelines: with a source, its marking and handling code first in the governance form, the leaf open; with none, Choose a source", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    const leaf = `/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`;
+    const res = await w.get(leaf);
+    expect(res.status).toBe(200);
+    const place = placeOf(res.text);
+    // The form is the source's own governance form: the marking and the handling code first, as the prototype draws them.
+    expect(radiosOf(place, "classification")).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
+    expect(place.indexOf('name="classification"')).toBeLessThan(place.indexOf('name="handling_code"'));
+    expect(place.indexOf('name="handling_code"')).toBeLessThan(place.indexOf('name="legal_basis"'));
+    // The leaf's own heading, as the prototype draws it (the leaves review's S1, found in the pairs): the page is "Markings and
+    // handling codes", the source named under it, and "Edit governance" is not said, once or twice.
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Markings and handling codes");
+    expect(textOf(/<h2 class="govuk-heading-l">([\s\S]*?)<\/h2>/.exec(place)?.[1] ?? "")).toBe("Call records 2026");
+    expect(res.text).not.toContain("Edit governance");
+    // The leaves review's S4: the prototype's own words over the form, now true (ADR-140 Amendment 28).
+    expect(textOf(place)).toContain(
+      "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
+    );
+    // The leaves review's S5: a source id the page cannot use is the 404, said directly, with nothing asked of a source.
+    const before = w.conduit.calls.length;
+    const bad = await w.get(`/studio/sources?dataset=${DATASET}&source=..&view=markings`);
+    expect(bad.status).toBe(404);
+    expect(w.conduit.calls.slice(before).filter((c) => /\/sources\/[^/]+/.test(c.path))).toEqual([]);
+    const nav = /<nav[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
+    expect(textOf(/<strong[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/strong>/.exec(nav)?.[1] ?? "")).toBe("Markings and handling codes");
+    // With no source: Choose a source, each linking to this leaf for that source.
+    const chooser = placeOf((await w.get(`/studio/sources?dataset=${DATASET}&view=markings`)).text);
+    expect(textOf(chooser)).toContain("Choose a source");
+    expect(chooser).toContain(`href="/studio/sources?dataset=${DATASET}&amp;source=src-calls&amp;view=markings"`);
+  });
+
+  it("LM2 (R125): from the leaf, a marking above the reader's clearance, sent by hand, is refused in the Conduit's words, at the form", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    await w.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`);
+    const res = await post(w, "governance", { ...FORM, classification: "SECRET" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
+  });
+
+  it("LM6 (R125; the leaves re-check's S1): a save refused from the leaf is said on the leaf, its heading and lede kept", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    const leaf = placeOf((await w.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`)).text);
+    // The leaf's form says where it was posted from, so its answer is drawn as the leaf.
+    expect(leaf).toMatch(/<input type="hidden" name="view" value="markings">/);
+    const res = await post(w, "governance", { ...FORM, classification: "SECRET", view: "markings" });
+    expect(res.status).toBe(422);
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Markings and handling codes");
+    expect(res.text).not.toContain("Edit governance");
+    expect(textOf(placeOf(res.text))).toContain(
+      "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
+    );
+    expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
+    // From the edit page (no view posted), the edit page's own heading, as before.
+    const edit = await post(w, "governance", { ...FORM, classification: "SECRET" });
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(edit.text)?.[1] ?? "")).toBe("Edit governance");
+  });
+
+  it("LM3 (ADR-140 Amendment 28, C-2237): the form offers the open codes, the restricted codes the reader receives and the one the source keeps; a restricted code sent by hand is refused in the Conduit's words", async () => {
+    const codesOf = (html: string): string[] =>
+      [...(/<select[^>]*name="handling_code"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "").matchAll(/<option value="([^"]+)"/g)].map((m) => m[1] as string);
+    // No code of their own: HC-1, open, is offered; HC-2, restricted, is not.
+    const none = await make({ clearance: "SECRET" });
+    expect(codesOf(placeOf((await none.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`)).text))).toEqual(["HC-1"]);
+    // A source keeping HC-2, the same reader: the open HC-1 as well as the kept HC-2 (an open code needs no receiving).
+    const keeps = await make({ clearance: "SECRET", sources: [source({ handling: { ...(MARKED()["handling"] as Record<string, unknown>), handling_code: "HC-2" }, legal_basis: "Synthetic test basis" })] });
+    expect(codesOf(placeOf((await keeps.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`)).text))).toEqual(["HC-1", "HC-2"]);
+    // Receiving HC-2: both.
+    const held = await make({ clearance: "SECRET", receivableCodes: ["HC-2"] });
+    expect(codesOf(placeOf((await held.get(edit("governance"))).text))).toEqual(["HC-1", "HC-2"]);
+    // HC-2 sent by hand by the reader who may not receive it: refused, said at the form.
+    const res = await post(none, "governance", { ...FORM, handling_code: "HC-2" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the handling code HC-2 is restricted to those who receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person declaring it could not read");
+  });
+
+  it("LM4 (the conductor's ruling Q1): a source with no handling code is saved with no code by a reader who may receive none", async () => {
+    const codeless = source({ handling: { classification: "OFFICIAL-SENSITIVE", originator: "Harbour team", owning_unit: "unit-1", units: ["unit-1"] }, legal_basis: "Synthetic test basis" });
+    const w = await world(person({ rights: RIGHTS, sources: [codeless], clearance: "SECRET" }), [], { tree: "govuk" });
+    seedGovernance(w.me, { needsAttention: [] });
+    open.push(w);
+    const res = await post(w, "governance", { ...FORM, handling_code: "" });
+    expect(res.status, summaryOf(res.text)).toBe(303);
+    expect(writes(w)).toHaveLength(1);
+  });
+
+  it("LM5 (the conductor's ruling S-R1): a source's code left out of the form is refused in the Conduit's words: never a way to drop a code", async () => {
+    const w = await make({ clearance: "SECRET" });
+    const res = await post(w, "governance", { ...FORM, handling_code: "" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the handling code is left out, which would remove the source's code HC-1: an edit never removes a handling code");
   });
 
   it("SN26: the default marking set, then cleared: a PUT of exactly {default_marking} each time, null to clear", async () => {

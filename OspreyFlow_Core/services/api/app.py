@@ -133,11 +133,12 @@ from adapters.model_litellm.errors import (
 from conduit_common.identity import new_edge_id, new_id, now_utc
 from conduit_common.valkey_compat import reply
 from geo.bilinear import ControlPoint
+from geo.geotiff import Placed as PlacedFromFile
 from geo.image_dimensions import (
     UnsupportedImageFormatError,
     image_content_type,
-    image_dimensions,
 )
+from geo.site_plan_file import MAX_PLAN_BYTES, PlanRefused, plan_pages, read_plan
 from geo.wkb import polygon_wkb
 from knowledge_adapters import ARITY, REGISTRY
 from knowledge_adapters.coordinates import site_polygon_ref
@@ -279,9 +280,12 @@ from schemas.dataset_load import (
     DatasetLoadStarted,
 )
 from schemas.dataset_model import (
+    DatasetAccess,
+    DatasetAccessRole,
     DatasetModelView,
     DatasetOwners,
     DatasetOwnerSetting,
+    DatasetWork,
     DrawnDatasetInput,
     HomeCase,
     MadeLive,
@@ -833,6 +837,7 @@ from .entra_people import (
     access_current,
 )
 from .event_scope import own_events_only, with_case_datasets
+from .evidence_brief import display_name
 from .explore import (
     ExploreService,
     StarterNotOffered,
@@ -973,6 +978,7 @@ from .list_connector import (
     created_lists,
     import_list,
     import_own_list,
+    looked_up_by,
     offered_lists,
     own_list_ids,
 )
@@ -1160,6 +1166,8 @@ from .sign_in_events import (
     pages_client_for,
 )
 from .site_images import (
+    delete_site_image,
+    held_plan_key_for,
     object_key_for,
     read_site_image,
     site_image_storage_config,
@@ -1167,7 +1175,11 @@ from .site_images import (
 )
 from .sites import (
     ControlPointQuad,
+    ControlPointRecord,
+    PlanPageChosenError,
+    PlanPageRecord,
     Site,
+    SiteCreated,
     SiteMarkingRefused,
     SiteNotFoundError,
     SiteStore,
@@ -1186,6 +1198,7 @@ from .sources import (
     default_marking_problems,
     governance_marking_problems,
     marking_problems,
+    received_code_problems,
 )
 from .store_commands import describe_load_of
 from .strength_influencers import (
@@ -1256,6 +1269,7 @@ from .studio_staging import (
     staging_gate,
 )
 from .studio_verify import RowTemplateMissingError, run_verify
+from .submission_handlings import refresh_resting_on, sync_submission_handlings
 from .submissions import (
     InMemorySubmissionStore,
     PostgresSubmissionStore,
@@ -1469,6 +1483,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
     # R94 (FS1): submitted data's states, after the board's registry, whose items it migrates once.
     submission_store = await PostgresSubmissionStore.connect(config.postgres.dsn)
+    # Review3's M1 (rule 3): each submission's handlings, read again from its element and ends: an
+    # unknown row filled, a stale one refreshed (`submission_handlings.py`). An unknown row is
+    # viewable by no one, so a failure here hides, never shows; the next start tries again, and
+    # `ospreyflow doctor` says how many wait.
+    try:
+        synced = await sync_submission_handlings(
+            submission_store, board_item_store, graph, handling_scheme, await org_units.names()
+        )
+        logger.info(
+            "submission handlings: %d filled, %d refreshed, %d unknown",
+            synced.filled,
+            synced.refreshed,
+            synced.unknown,
+        )
+    except Exception:
+        logger.exception("submission handlings: the sync failed; unknown rows stay hidden")
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
     app.state.datasets = datasets_store
     litellm_client = LiteLLMClient(LiteLLMConfig.from_env())
@@ -1527,7 +1557,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     working_store = ValkeyWorkingSetStore(valkey)
     # Spec 03 §4 as amended on 6 December 2026 (R96: a case's items stay until removed): a key an
     # older Conduit gave the 24-hour idle TTL loses it now, so an upgrade empties no case's graph.
-    await working_store.keep_every_case()
+    # In the background, retried and logged (round 2, cause 2): the start never waits on Valkey.
+    keep_cases_task = asyncio.create_task(working_store.keep_every_case_in_background())
     app.state.working_set = WorkingSetService(graph, working_store, handling_scheme, valkey=valkey)
     app.state.audit = audit
     # SE8c: the first time a session is seen is recorded, from `get_principal`, and the page service
@@ -1929,6 +1960,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        keep_cases_task.cancel()
         sweep_task.cancel()
         purge_task.cancel()
         schedule_task.cancel()
@@ -4649,6 +4681,16 @@ async def _handling_loosened_handler(request: Request, exc: HandlingLoosenedErro
     )
 
 
+@app.exception_handler(PlanRefused)
+async def _plan_refused_handler(request: Request, exc: PlanRefused) -> JSONResponse:
+    """ADR-010 Amendment 3 decision 3: Add a site's plan refused in words; 413 for its size."""
+    too_large = exc.code == "plan_too_large"
+    return JSONResponse(
+        status_code=413 if too_large else status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": exc.code, "detail": exc.words},
+    )
+
+
 @app.exception_handler(UnsupportedImageFormatError)
 async def _unsupported_image_format_handler(
     request: Request, exc: UnsupportedImageFormatError
@@ -5578,9 +5620,11 @@ BoardsDep = Annotated[Boards, Depends(get_boards)]
 # Each item drawn on a board is *Added*; another person verifies it, with a comment, or rejects it
 # with a reason; a holder of *Merge submitted data* sees the verified items of their unit's datasets
 # in Load data's queue and may reject one there (the merge itself, a load, is FC11's, which calls
-# the store's `merge` in the same act). The store holds the two-person rule per item. Every read and
-# write here reads the item's element through the graph as the caller (rule 3): an item the caller
-# may not read is the missing item's 404, word for word.
+# the store's `merge` in the same act). The store holds the two-person rule per item. Rule 3: which
+# submissions a reader gets is decided in the store's query, as the reader (each row keeps its
+# element's handlings: review3's M1); the element is then read through the graph as the caller, the
+# second line. An item the caller may not read is the missing item's 404, word for word, by the same
+# path as a missing one (S1).
 
 _SUBMISSION_MISSING = {
     "error": "submission_not_found",
@@ -5650,7 +5694,7 @@ def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
 async def _readable_submission(
     case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
 ) -> tuple[Submission, BoardItem, str]:
-    held = await submissions.get(item_id)
+    held = await submissions.get(item_id, principal, boards.scheme)
     readable = (
         await boards.readable_content(case_id, principal)
         if held is not None and held.case_id == case_id
@@ -5671,13 +5715,13 @@ async def list_submissions_route(
 ) -> list[SubmissionView]:
     """The case's submitted items and their states, those whose element the reader may read alone
     (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
-    reach a dataset, so `read_cases` does not open it (the FS1 review, M3)."""
+    reach a dataset, so `read_cases` does not open it (the FS1 review, M3). The store's query
+    gives those the reader may view (review3's M1); the graph read is the second line."""
+    held = await submissions.of_case(investigation.id, principal, boards.scheme)
+    if not held:
+        return []
     readable = await boards.readable_content(investigation.id, principal)
-    return [
-        _submission_view(s, *readable[s.item_id])
-        for s in await submissions.of_case(investigation.id)
-        if s.item_id in readable
-    ]
+    return [_submission_view(s, *readable[s.item_id]) for s in held if s.item_id in readable]
 
 
 @app.post(
@@ -5750,12 +5794,15 @@ async def _queued(
     submissions: SubmissionStore,
 ) -> list[tuple[Submission, BoardItem, str]]:
     """The verified items of the cases the caller's own case list holds (the adapter's `list_for`:
-    under R90 a Data engineer works every case of their unit), each read through the graph as the
-    caller scoped to that case's datasets, as a case route reads them (`case_reads`; rule 3).
-    Nothing is filtered after retrieval."""
+    under R90 a Data engineer works every case of their unit). Rule 3, two lines: the store's query
+    gives the case's verified submissions the caller may view, the state and the reader's filter
+    in one `WHERE` (review3's M1), so a case whose verified items are all hidden from them is read
+    as one with none (S2); each is then read through the graph as the caller scoped to the case's
+    datasets, as a case route reads them (`case_reads`), which drops an element reclassified since
+    or outside those datasets."""
     out: list[tuple[Submission, BoardItem, str]] = []
     for case, _level in await investigations.list_for(principal):
-        verified = [held for held in await submissions.of_case(case.id) if held.state == "verified"]
+        verified = await submissions.of_case(case.id, principal, boards.scheme, state="verified")
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
@@ -9534,7 +9581,6 @@ async def reject_email_candidate_route(
     return RejectedResponse()
 
 
-
 # --- the case's purpose and questions (R97; FS5) -------------------------------------------------
 #
 # Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
@@ -12246,6 +12292,90 @@ async def histogram_route(
     return result
 
 
+class CaseEventEnd(BaseModel):
+    """One end of an event, as the reader reads it: the item's id and its name (`display_name`)."""
+
+    id: str
+    label: str
+
+
+class CaseEventRow(BaseModel):
+    """One event as the Timeline draws it (FC6 part 2): nothing else of the store's row, so no
+    handling, load or properties reach the Glass."""
+
+    event_id: str
+    edge_type: str
+    occurred_at: datetime
+    source: CaseEventEnd
+    target: CaseEventEnd
+
+
+class CaseEventPage(BaseModel):
+    total: int = Field(ge=0)
+    events: list[CaseEventRow] = Field(default_factory=list)
+
+
+@app.post("/v1/analytics/events", dependencies=[Depends(require_right(Right.INVESTIGATE))])
+async def case_events_list_route(
+    body: EventListRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+    graph: GraphDep,
+) -> CaseEventPage:
+    """FC6 (R100): the case's events the reader may see, newest first, a page at a time with the
+    total (ADR-089's `list_events`), for the Timeline's list and its week. Gated at the case's
+    Viewer and read as the case's own events, as every body-scoped analytics read is (rule 3:
+    an event with an end the reader may not see is neither listed nor counted, in the adapter's
+    query); never cut silently, since the total is always said (rule 2)."""
+    body = body.model_copy(
+        update={
+            "filter": await _case_event_filter(
+                body.filter, principal, investigations, audit, working_set
+            )
+        }
+    )
+    result = await analytics.list_events(body, principal)
+    # Each end named as the reader reads it, one read per page (the conductor's 16:22). The store's
+    # query leaves out an event with an end the reader may not read, so every end is read here; one
+    # that is not fails the page closed, in the service's words, naming nothing (rule 3).
+    ends = sorted({i for e in result.events for i in (e.source_id, e.target_id)})
+    read = await graph.get_nodes(ends, principal) if ends else []
+    named = {n.id: display_name(n) for n in read}
+    if any(end not in named for end in ends):
+        logger.error(
+            "analytics events: %d of a page's ends were not given by the graph to the reader; "
+            "the page is refused whole",
+            sum(1 for end in ends if end not in named),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The case's events could not be read just now.",
+        )
+    await audit.record(
+        principal=principal,
+        action="analytics_events",
+        investigation_id=body.filter.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
+    )
+    return CaseEventPage(
+        total=result.total,
+        events=[
+            CaseEventRow(
+                event_id=e.event_id,
+                edge_type=e.edge_type,
+                occurred_at=e.occurred_at,
+                source=CaseEventEnd(id=e.source_id, label=named[e.source_id]),
+                target=CaseEventEnd(id=e.target_id, label=named[e.target_id]),
+            )
+            for e in result.events
+        ],
+    )
+
+
 @app.post("/v1/analytics/cross-filter", dependencies=[Depends(require_right(Right.INVESTIGATE))])
 async def cross_filter_route(
     body: CrossFilterRequest,
@@ -12600,14 +12730,18 @@ async def create_site(
     image: Annotated[UploadFile, File()],
     #: Required. Optional here only so that leaving it out is refused in words (`not_a_marking`).
     marking: Annotated[str | None, Form()] = None,
-) -> Site:
+    #: ADR-010 Amendment 3 decision 1: a PDF's page, from 1; ignored for any other plan. Left out
+    #: for a PDF of more than one page, the page is chosen afterwards from its titles (decision 7).
+    page: Annotated[int | None, Form()] = None,
+) -> SiteCreated:
     """First `UploadFile` route in the Conduit
-    (`services/api/site_images.py`'s own docstring). `image_dimensions`
-    raising `UnsupportedImageFormatError` (-> 422, the handler above) is
-    what actually validates the upload; nothing here inspects the
-    browser-supplied content-type header, which is never trustworthy.
+    (`services/api/site_images.py`'s own docstring). The plan is read by its bytes
+    (`geo.site_plan_file.read_plan`, ADR-010 Amendment 3): a PDF's page or a TIFF drawn as a PNG, a
+    PNG or JPEG kept as sent, a GeoTIFF placed from its own tags; nothing here inspects the
+    browser-supplied content-type header, which is never trustworthy. A refusal (`PlanRefused`, its
+    handler) stores nothing.
 
-    The site takes `marking` (ADR-010 Amendment 2), judged before the image or the record is
+    The site takes `marking` (ADR-010 Amendment 2), judged before the plan is read or anything is
     stored."""
     marked = await _site_upload_marking(
         marking,
@@ -12617,28 +12751,173 @@ async def create_site(
         scheme=scheme,
         boards=boards,
     )
-    data = await image.read()
-    width, height = image_dimensions(data)
+    # ADR-010 Amendment 3 decision 3: read by its bytes, under the Conduit's own 50 MB cap (one byte
+    # past it is enough to refuse), and refused in words before anything is stored.
+    data = await image.read(MAX_PLAN_BYTES + 1)
     site_id = new_id()
-    write_site_image(data, storage=storage, object_key=object_key_for(site_id))
+    # C-0137b (decision 7): a PDF of more than one page, sent with no page, is held under the site's
+    # own key, marked as the site is, and drawn once its page is chosen from its titles.
+    if page is None and len(data) <= MAX_PLAN_BYTES:
+        pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
+        if pages is not None and len(pages) > 1:
+            write_site_image(data, storage=storage, object_key=held_plan_key_for(site_id))
+            try:
+                waiting = await sites.create(
+                    principal,
+                    investigation_id=investigation.id,
+                    label=label,
+                    image_object_key=object_key_for(site_id),
+                    image_width_px=0,
+                    image_height_px=0,
+                    marking=marked,
+                    site_id=site_id,
+                    plan_pages=[PlanPageRecord(page=p.page, title=p.title) for p in pages],
+                )
+            except BaseException:
+                # The page list's review, S1: no site, so no held PDF left in the bucket.
+                delete_site_image(storage=storage, object_key=held_plan_key_for(site_id))
+                raise
+            await audit.record(
+                principal=principal,
+                action="create_site",
+                investigation_id=investigation.id,
+                resolved_query={"site_id": waiting.id, "marking": marked, "page_to_choose": True},
+                result_cardinality=1,
+            )
+            return SiteCreated(**waiting.model_dump())
+    plan = await asyncio.to_thread(read_plan, data, page=page or 1)  # PlanRefused: its handler
+    write_site_image(plan.image, storage=storage, object_key=object_key_for(site_id))
     site = await sites.create(
         principal,
         investigation_id=investigation.id,
         label=label,
         image_object_key=object_key_for(site_id),
-        image_width_px=width,
-        image_height_px=height,
+        image_width_px=plan.width,
+        image_height_px=plan.height,
         marking=marked,
         site_id=site_id,
     )
+    # Decision 4: a plan placed from its own coordinates is stored with its four control points.
+    placed = isinstance(plan.placement, PlacedFromFile)
+    if isinstance(plan.placement, PlacedFromFile):
+        site = await sites.set_control_points(
+            site.id,
+            principal,
+            tuple(  # type: ignore[arg-type]
+                ControlPointRecord(px=c.px, py=c.py, lon=c.lon, lat=c.lat)
+                for c in plan.placement.corners
+            ),
+        )
     await audit.record(
         principal=principal,
         action="create_site",
         investigation_id=investigation.id,
-        resolved_query={"site_id": site.id, "marking": marked},
+        resolved_query={"site_id": site.id, "marking": marked, "placed_from_file": placed},
         result_cardinality=1,
     )
-    return site
+    why = None if isinstance(plan.placement, PlacedFromFile | None) else plan.placement.why
+    return SiteCreated(**site.model_dump(), placed_from_file=placed, not_placed_why=why)
+
+
+class SitePageChoice(BaseModel):
+    """C-0137b: the page of a held PDF plan, from 1, as step 2's list sends it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(ge=1, le=99999)
+
+
+def _refuse_a_plan_still_to_choose(site: Site) -> None:
+    """C-0137b: a site whose plan's page is still to choose has no image to read, pin or grid."""
+    if site.plan_pages is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "plan_page_not_chosen",
+                "detail": "Choose the page of the plan first: the site has no plan to show yet.",
+            },
+        )
+
+
+@app.patch(
+    "/v1/investigations/{investigation_id}/sites/{site_id}/page",
+    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+)
+async def choose_site_plan_page(
+    site: SiteEditorDep,
+    principal: PrincipalDep,
+    sites: SitesDep,
+    audit: AuditDep,
+    storage: SiteImageStorageDep,
+    body: SitePageChoice,
+) -> SiteCreated:
+    """C-0137b (ADR-010 Amendment 3 decision 7): the held PDF's chosen page drawn, as step 2 draws a
+    page sent with the file (`read_plan`), the site sized and placed from it as at upload, and the
+    held PDF deleted. Behind `add_site_plans` and the case's Editor gate; the site read as the
+    reader (`SiteEditorDep`, the store's own WHERE: another unit's or one above the reader is no
+    site at all). Chosen once: `plan_page_chosen` after. A page the PDF lacks is refused in
+    words, and nothing changes. Audited."""
+    chosen_already = HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
+    )
+    if site.plan_pages is None:
+        raise chosen_already
+    # The page list's review, M1: claimed before anything is written, so of two choices at once one
+    # draws and the other writes nothing; given back if the draw fails, so it can be chosen again.
+    # The image is written under the claim's own key (its re-check's S1), and becomes the site's
+    # only while the claim is still this one's.
+    try:
+        claim = await sites.claim_plan_page(site.id, principal)
+    except PlanPageChosenError:
+        raise chosen_already from None
+    held = held_plan_key_for(site.id)
+    image_key = f"{object_key_for(site.id)}-{claim.lower()}"
+    written = False
+    try:
+        data = read_site_image(storage=storage, object_key=held)
+        plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
+        write_site_image(plan.image, storage=storage, object_key=image_key)
+        written = True
+        drawn = await sites.finish_plan(
+            site.id, principal, claim, image_object_key=image_key, width=plan.width,
+            height=plan.height,
+        )  # fmt: skip
+    except PlanPageChosenError:
+        # Overtaken: a claim older than a minute was taken by another choice, which drew its page.
+        delete_site_image(storage=storage, object_key=image_key)
+        raise chosen_already from None
+    except BaseException:
+        if written:
+            delete_site_image(storage=storage, object_key=image_key)
+        await sites.release_claim(site.id, claim)
+        raise
+    placed = isinstance(plan.placement, PlacedFromFile)
+    if isinstance(plan.placement, PlacedFromFile):
+        drawn = await sites.set_control_points(
+            site.id,
+            principal,
+            tuple(  # type: ignore[arg-type]
+                ControlPointRecord(px=c.px, py=c.py, lon=c.lon, lat=c.lat)
+                for c in plan.placement.corners
+            ),
+        )
+    # The page list's review, S1, and its re-check's S2: the held PDF goes once the page is drawn; a
+    # delete that fails is logged, and the purge takes it (`site_purge`, the site's claim kept).
+    try:
+        delete_site_image(storage=storage, object_key=held)
+        await sites.held_plan_deleted(site.id)
+    except Exception:  # noqa: BLE001 - the plan is drawn; the copy left is said, not the choice
+        logger.exception("a site plan's held PDF could not be deleted: %s", held)
+    await audit.record(
+        principal=principal,
+        action="choose_site_plan_page",
+        investigation_id=site.investigation_id,
+        resolved_query={"site_id": site.id, "page": body.page, "placed_from_file": placed},
+        result_cardinality=1,
+    )
+    why = None if isinstance(plan.placement, PlacedFromFile | None) else plan.placement.why
+    return SiteCreated(**drawn.model_dump(), placed_from_file=placed, not_placed_why=why)
 
 
 @app.get(
@@ -12665,6 +12944,7 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
     reasoning as the tile proxy (`00_ARCHITECTURE.md` §1.2 "The tile
     proxy"): credentials stay server-side and every read is a request this
     process can see, not a signed URL handed out to whoever asks."""
+    _refuse_a_plan_still_to_choose(site)
     data = read_site_image(storage=storage, object_key=site.image_object_key)
     return Response(content=data, media_type=image_content_type(data))
 
@@ -12680,6 +12960,7 @@ async def set_site_control_points(
     audit: AuditDep,
     body: ControlPointsRequest,
 ) -> Site:
+    _refuse_a_plan_still_to_choose(site)
     updated = await sites.set_control_points(site.id, principal, body.control_points)
     await audit.record(
         principal=principal,
@@ -12751,6 +13032,7 @@ async def set_site_grid(
     defaults carry it, so no cell is written lower and raised. A cell above the recipe's own has a
     polygon ref of its site's alone, and only an incident marked at or above the cells is
     geocoded."""
+    _refuse_a_plan_still_to_choose(site)
     if site.control_points is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -13111,11 +13393,30 @@ async def add_dataset_gazetteer_route(
         resolved_query={"dataset_id": dataset_id, "gazetteer": gazetteer_id},
         result_cardinality=1,
     )
+    async def on_raised(node_ids: Sequence[str]) -> None:
+        await _refresh_submissions_resting_on(graph, scheme, node_ids)
+
     await case_gazetteers.copy_places(
         graph, scheme, gazetteer=gazetteer_id, case_dataset=dataset_id, by=principal.id,
         unit=dataset.owning_unit, analytics=getattr(app.state, "analytics", None),
+        on_raised=on_raised,
     )  # fmt: skip
     return await _gazetteers_view(dataset, datasets, store)
+
+
+async def _refresh_submissions_resting_on(
+    graph: GraphPort, scheme: HandlingScheme, node_ids: Sequence[str]
+) -> None:
+    """Review3's re-check (B3's submissions, the window): the submission rows resting on nodes a
+    write here raised are read again at once (`submission_handlings.refresh_resting_on`). Where
+    the app holds no stores (a test app with no lifespan) the next start's sync reads them."""
+    submissions = getattr(app.state, "submissions", None)
+    items = getattr(app.state, "board_items", None)
+    if submissions is None or items is None:
+        return
+    units_store = getattr(app.state, "org_units", None)
+    units = await units_store.names() if units_store is not None else []
+    await refresh_resting_on(node_ids, submissions, items, graph, scheme, units)
 
 
 @app.delete(
@@ -13874,28 +14175,47 @@ async def read_dataset_reference_lists(
     lists: ListStoreDep,
     rows_kept: ListRowsDep,
     models: TargetModelsDep,
+    studio_recipes: StudioRecipesDep,
     audit: AuditDep,
 ) -> list[DatasetOwnListView]:
     """IS2c2 (ADR-152 X6): the dataset's own reference lists, each created without a Make live or
     named by its live domain model, with its key column and the highest version of its rows kept
     (none before its first rows). Behind the right and the dataset's own gate that change the
-    model, never another dataset's. Audited as a read."""
+    model, never another dataset's. Audited as a read.
+
+    R125 (the prototype's Rows, Used by and Changed): each kept list's row count and when its
+    version was kept, read from the file alone; and the labels of the dataset's pipelines that
+    look it up, from the recipe store's listing as it reads for the reader (its own `WHERE`, rule
+    3), so no pipeline the reader may not read is named or counted. A reader without
+    `edit_pipelines` reads no pipeline at all: Used by is withheld (`None`), never empty."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
     kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
     created = {r.id: r for r in await created_lists(lists, dataset_id)}
-    found = [
-        DatasetOwnListView(
-            id=list_id,
-            name=(kept[list_id].name if list_id in kept else created[list_id].name),
-            key_column=(
-                kept[list_id].key_column if list_id in kept else created[list_id].key_column
-            ),
-            version=kept[list_id].version if list_id in kept else None,
+    pipelines = (
+        pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+        if Right.EDIT_PIPELINES in rights_for(principal.roles)
+        else None
+    )
+    found = []
+    for list_id in named:
+        if list_id not in kept and list_id not in created:
+            continue
+        name = kept[list_id].name if list_id in kept else created[list_id].name
+        summary = rows_kept.summary(kept[list_id]) if list_id in kept else None
+        found.append(
+            DatasetOwnListView(
+                id=list_id,
+                name=name,
+                key_column=(
+                    kept[list_id].key_column if list_id in kept else created[list_id].key_column
+                ),
+                version=kept[list_id].version if list_id in kept else None,
+                rows=summary[0] if summary is not None else None,
+                changed_at=summary[1] if summary is not None else None,
+                used_by=None if pipelines is None else looked_up_by(pipelines.values(), name),
+            )
         )
-        for list_id in named
-        if list_id in kept or list_id in created
-    ]
     found.sort(key=lambda r: r.name.casefold())
     await audit.record(principal=principal, action="read_reference_lists",
                        investigation_id=None, resolved_query={"dataset_id": dataset_id},
@@ -14430,6 +14750,49 @@ _COMPOSITE_NEVER_MERGED = (
     "A composite case's layer is never merged into a dataset, only deleted: its items were drawn "
     "over several datasets at once."
 )
+
+
+#: R125: the work a role does on a dataset, and the right that says it does: a role whose own
+#: rights hold the right does the work.
+_DATASET_WORK: tuple[tuple[DatasetWork, Right], ...] = (
+    ("load", Right.EDIT_PIPELINES),
+    ("cases", Right.WORK_CASES),
+    ("reports", Right.READ_REPORTS),
+)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/access",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_access(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+) -> DatasetAccess:
+    """Who can work on this dataset (R125): its owning unit and, for each built-in role that
+    opens it, the work the role does there, read from the role's own rights. Access is by unit
+    and role, so no person is named or counted. Behind Edit pipelines, as Load data's other
+    reads. The dataset is read through the store's `list_for`, which asks the reader's units in
+    its own `WHERE`, so another unit's dataset is answered as none, byte for byte, even past the
+    gate (rule 3). Audited as a read."""
+    held = [d for d in await datasets.list_for(principal) if d.id == dataset_id]
+    if not held:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    roles = [
+        DatasetAccessRole(role=role, works=works)
+        for role in ROLE_RIGHTS
+        if (works := [work for work, right in _DATASET_WORK if right in rights_for([role])])
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_dataset_access",
+        investigation_id=None,
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(roles),
+    )
+    return DatasetAccess(dataset_id=dataset_id, unit=held[0].owning_unit, roles=roles)
 
 
 @app.get("/v1/datasets/{dataset_id}/removed-cases")
@@ -15716,6 +16079,7 @@ async def register_dataset_source(
     clearance or above the deployment's highest marking (batch 1 of 0.7.5: until then only a later
     edit was judged)."""
     marking = body.handling.get("classification")
+    problems: list[str] = []
     if marking is not None:
         problems = (
             marking_problems(
@@ -15734,10 +16098,14 @@ async def register_dataset_source(
                 "classifications"
             ]  # fmt: skip
         )
-        if problems:
-            return JSONResponse(  # type: ignore[return-value]
-                status_code=422, content={"error": "source_marking_refused", "problems": problems}
-            )
+    # ADR-140 Amendment 28 (ruling Q2, C-2237): a code the registrant could not read.
+    code = body.handling.get("handling_code")
+    if code is not None and code != "":
+        problems = problems + received_code_problems(body.handling, principal, handling_scheme)
+    if problems:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=422, content={"error": "source_marking_refused", "problems": problems}
+        )
     try:
         connection = await sources.connection(body.connection_id)
     except UnknownConnectionError as exc:
@@ -18143,7 +18511,11 @@ async def _case_report(
         reader=principal,
         today=datetime.now(UTC).date(),
         period_weeks=period_weeks,
-        show_held=level is not None and level.rank >= AccessLevel.EDITOR.rank,
+        # The conductor's C-0137a (R128, ADR-112 Amendment 13): held rows are data engineers'
+        # work, so the figure is an Editor's who also holds `read_held_rows`. It narrows only.
+        show_held=level is not None
+        and level.rank >= AccessLevel.EDITOR.rank
+        and Right.READ_HELD_ROWS in rights_for(principal.roles),
     )
 
 
@@ -18202,7 +18574,8 @@ async def read_case_report(
     weeks: Annotated[int, Query(ge=1, le=52)] = 12,
 ) -> ReportFigures:
     """The Reports view (ADR-111): the case's figures, every one counted as the reader (rule 3);
-    held rows only for Editors and above; past its bound, `limit_exceeded` (rule 2). The figures
+    held rows only for an Editor who holds `read_held_rows` (a data engineer: R128); past its
+    bound, `limit_exceeded` (rule 2). The figures
     are handed to the Glass, which prints and saves them, so the read is in the export ledger as
     the feed's is (the owner's ruling of 21 November 2026)."""
     figures, withheld = await _case_report(
@@ -20816,10 +21189,10 @@ async def list_people_route(
     order: PeopleOrder = "username",
 ) -> list[PersonAccount]:
     """Every person in the realm with their roles, clearance and unit — never a service account.
-    Admin › People's Filter and order (the conductor's ruling of 6 December 2026, 11:07; ADR-152
-    decision 5): a part of the name or sign-in name, a unit, a role, a status (active, invited,
-    disabled), and `order=name`, each narrowed by the identity adapter over its own read
-    (`find_people`), never here."""
+    The Filter and order of Admin › People (the conductor's ruling of 6 December 2026,
+    11:07; ADR-152 decision 5): a part of the name or sign-in name, a unit, a role, a status
+    (active, invited, disabled), and `order=name`, each narrowed by the identity adapter over its
+    own read (`find_people`), never here."""
     query = PeopleQuery(name=name, unit=unit, role=role, status=status, order=order)
     people = await identity_admin.find_people(query)
     asked = {k: v for k, v in (("name", name), ("unit", unit), ("role", role), ("status", status),
@@ -21114,17 +21487,17 @@ async def change_menu_route(
                     error, 422 if error.error == "level_not_offered" else 409
                 ) from None
         changed = {
-            rid: rights
-            for rid, rights in wanted.items()
-            if rights != frozenset(current[rid].rights)
+            rid: new_rights
+            for rid, new_rights in wanted.items()
+            if new_rights != frozenset(current[rid].rights)
         }
         checked: dict[str, list[Right]] = {}
         try:
             names = await custom_roles.names()
-            for rid, rights in changed.items():
+            for rid, new_rights in changed.items():
                 checked[rid] = role_refusal(
                     current[rid].name,
-                    sorted(rights, key=lambda r: r.value),
+                    sorted(r.value for r in new_rights),
                     giver_rights=rights_for(principal.roles),
                     names_taken=[n for n in names if n != current[rid].name],
                 )
@@ -21135,9 +21508,9 @@ async def change_menu_route(
             leaves_no_organisation_manager(everyone, held, everyone, changed_to)
         except RoleRefused as error:
             raise _role_refused(error) from None
-        for rid, rights in checked.items():
+        for rid, checked_rights in checked.items():
             before_role, after_role = await custom_roles.update(
-                rid, current[rid].name, rights, by=principal.id
+                rid, current[rid].name, checked_rights, by=principal.id
             )
             await audit.record(
                 principal=principal,
@@ -21564,7 +21937,7 @@ async def invite_person_route(
 
 @app.get("/v1/admin/sign-in", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
 async def sign_in_kind_route(identity_admin: IdentityAdminDep) -> SignInKind:
-    """ADR-148 Amendment 8: how people sign in here, so Admin › People and roles offers invite
+    """ADR-148 Amendment 8: how people sign in here, so Admin › People offers invite
     (Keycloak) or add by object id (Entra ID), and on Entra ID which values it sets itself
     (Amendment 15). Behind `manage_people`, as People is."""
     if isinstance(identity_admin, EntraPeopleAdmin):
@@ -22387,7 +22760,10 @@ async def dataset_provenance_route(
     ]
     sources += [
         ItemsFromSource(kind=kind, items=n)
-        for kind, n in (("merged", merged), ("other", other), ("none", unloaded))
+        for kind, n in cast(
+            "tuple[tuple[Literal['merged', 'other', 'none'], int], ...]",
+            (("merged", merged), ("other", other), ("none", unloaded)),
+        )
         if n > 0
     ]
     runs = [

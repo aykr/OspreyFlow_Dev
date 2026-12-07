@@ -63,7 +63,8 @@ PAGE_TEST_NAME = "trends.test.ts"
 PATH = "/reports/trends"
 ROW = "reports-trends"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"TB{n}" for n in range(1, 33)]
+# FC6 part 5: TB33, the timeline's Save as a trend taken by this page.
+EXPECTED_IDS = [f"TB{n}" for n in range(1, 34)]
 ROW_NAME = "Reports: trends, built, previewed, saved, read and deleted"
 ROW_SLICE = "GR4"
 #: The types the census walks, each in its own generated file.

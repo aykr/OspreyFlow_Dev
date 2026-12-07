@@ -647,7 +647,7 @@ class Promotions:
         if self.boards.submissions is None:
             return
         for read in goes:
-            if not promotable(await self.boards.submissions.get(read.item.item_id)):
+            if not promotable(await self.boards.submissions.state_of(read.item.item_id)):
                 raise PromotionRefused(
                     "submit_instead",
                     f"{self._label(read)} was drawn after submitted data began: it reaches a "

@@ -61,7 +61,7 @@ import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
 import { windowOf } from "./views/timelineWords.js";
 import { datesPart, dimmedLinks } from "./caseMapDates.js";
@@ -151,7 +151,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, foldWords: CASE_MAP_FOLD_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
 }
 
 /** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */

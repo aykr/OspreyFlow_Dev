@@ -902,6 +902,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_link_changes_withheld_live.py
           ../OspreyFlow_Build/tests/services/api/test_pid_scale_seed_live.py
           ../OspreyFlow_Build/tests/services/api/test_starter_run.py
+          ../OspreyFlow_Build/tests/services/api/test_starter_questions_formed.py
           ../OspreyFlow_Build/tests/services/api/test_studio_recipe_datasets_store.py
           ../OspreyFlow_Build/tests/services/api/test_trend_store.py
           ../OspreyFlow_Build/tests/services/api/test_watch_datasets_store.py
@@ -946,6 +947,14 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_welcome_seen_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_unit_counts_in_the_query_store.py
+          ../OspreyFlow_Build/tests/services/api/test_recipe_runs_of_dataset_store.py
+          ../OspreyFlow_Build/tests/services/api/test_recipe_runs_counts_store.py
+          ../OspreyFlow_Build/tests/services/api/test_admin_site_plans_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_sites_admin_store.py
+          ../OspreyFlow_Build/tests/services/api/test_site_plan_purge_store.py
+          ../OspreyFlow_Build/tests/test_migrate_loads_to_datasets_store.py
           ../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
           ../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py
@@ -1381,6 +1390,7 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_changes_withheld_live.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_pid_scale_seed_live.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_starter_run.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_starter_questions_formed.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_studio_recipe_datasets_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_trend_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_watch_datasets_store.py
@@ -1425,6 +1435,14 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_welcome_seen_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_unit_counts_in_the_query_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_recipe_runs_of_dataset_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_recipe_runs_counts_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_admin_site_plans_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_sites_admin_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_site_plan_purge_store.py
+          --ignore=../OspreyFlow_Build/tests/test_migrate_loads_to_datasets_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py

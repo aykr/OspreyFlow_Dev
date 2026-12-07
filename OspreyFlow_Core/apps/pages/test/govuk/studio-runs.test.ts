@@ -84,7 +84,7 @@ afterEach(async () => {
 
 const PAGE = `/studio/runs?dataset=${DATASET}`;
 const day = (pipeline: string, d: string): string => `${PAGE}&pipeline=${pipeline}&day=${d}`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const tableOf = (html: string): string => /<table class="govuk-table"[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
 const rowsOf = (html: string): string[][] =>
   [...(/<tbody[\s\S]*?<\/tbody>/.exec(tableOf(html))?.[0] ?? "").matchAll(/<tr class="govuk-table__row">([\s\S]*?)<\/tr>/g)].map((m) =>
