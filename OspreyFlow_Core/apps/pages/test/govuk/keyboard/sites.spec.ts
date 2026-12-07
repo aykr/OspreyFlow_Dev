@@ -134,7 +134,7 @@ test.describe("Add a site by keyboard", () => {
 });
 
 test.describe("Add a site from a PDF by keyboard (SITE-STEP2)", () => {
-  test("choose-a-pdf-page-by-keyboard and save-a-site-placed-from-its-file-by-keyboard: the page typed, a GeoPDF sent, step 4 saved", async ({ page }) => {
+  test("choose-a-pdf-page-by-keyboard and save-a-site-placed-from-its-file-by-keyboard: a GeoPDF sent, its page chosen from the list by the arrow keys (C-0137b), step 4 saved", async ({ page }) => {
     await withSites(
       assets,
       async ({ base, calls }) => {
@@ -145,17 +145,24 @@ test.describe("Add a site from a PDF by keyboard (SITE-STEP2)", () => {
         await page.keyboard.press("Space");
         await tabTo(page, 'button[data-site="named"]');
         await enter(page);
-        // Step 2: the page, reached by Tab before the plan, typed over its 1.
-        await tabTo(page, 'input[name="page"]');
-        await page.keyboard.press("ControlOrMeta+A");
-        await page.keyboard.type("2");
+        // Step 2: the plan, sent with no page.
         await tabTo(page, 'input[name="image"]');
-        await page.locator('input[name="image"]').setInputFiles({ name: "depot.pdf", mimeType: "application/pdf", buffer: pdfOf(2, [2]) });
+        await page.locator('input[name="image"]').setInputFiles({ name: "depot.pdf", mimeType: "application/pdf", buffer: pdfOf(2, [2], ["Site layout", "Wing F, ground floor"]) });
         await tabTo(page, 'button[data-site="upload"]');
         await enter(page);
         const posted = calls().filter((c) => c.method === "POST" && c.url.endsWith("/sites"));
         expect(posted).toHaveLength(1);
-        expect(posted[0]!.body.toString("latin1")).toMatch(/name="page"\r\n\r\n2\r\n/);
+        expect(posted[0]!.body.toString("latin1")).not.toMatch(/name="page"/);
+        // C-0137b: step 2's list of the PDF's pages, by their titles: the first by Tab, the second by the arrow key, Continue by Enter.
+        await expect(page).toHaveURL(/site=site-new-1&choose=1$/);
+        await expect(page.getByRole("radio", { name: "Page 2: Wing F, ground floor" })).toBeVisible();
+        await tabTo(page, 'input[name="page"]');
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByRole("radio", { name: "Page 2: Wing F, ground floor" })).toBeChecked();
+        await tabTo(page, 'button[data-site="plan-page"]');
+        await enter(page);
+        const chosen = calls().filter((c) => c.method === "PATCH" && c.url.endsWith("/page"));
+        expect(chosen.map((c) => JSON.parse(c.body.toString("utf8")))).toEqual([{ page: 2 }]);
         registerCovered(REGISTRY, "choose-a-pdf-page-by-keyboard");
         // Placed from the file: step 4 at once, saying so; Save by Tab and Enter.
         await expect(page).toHaveURL(/site=site-new-1&check=1/);
@@ -164,7 +171,7 @@ test.describe("Add a site from a PDF by keyboard (SITE-STEP2)", () => {
         await tabTo(page, 'button[data-site="save"]');
         await enter(page);
         await expect(page.locator("main")).toContainText("Keyboard depot is added and pinned to the map.");
-        expect(calls().filter((c) => c.method === "PATCH")).toHaveLength(1);
+        expect(calls().filter((c) => c.method === "PATCH" && c.url.endsWith("/control-points"))).toHaveLength(1);
         registerCovered(REGISTRY, "save-a-site-placed-from-its-file-by-keyboard");
       },
       { listRoute: true },
