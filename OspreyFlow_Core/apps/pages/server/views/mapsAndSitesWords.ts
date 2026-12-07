@@ -68,9 +68,11 @@ export const ADD_WORDS = {
   plan: "Plan",
   planHint:
     "A PDF (choose the page), or a PNG or JPEG image, up to 50 MB. A CAD drawing (DWG or DXF) is exported to PDF first. A GeoPDF or GeoTIFF that already holds map coordinates is placed for you; any other plan you pin by three points in the next step.",
-  page: "Page, for a PDF",
-  pageHint: "The page of the PDF the plan is on, counting from 1.",
-  badPage: "Give the page as a whole number, 1 or more",
+  // C-0137b (ADR-010 Amendment 3 decision 7): a PDF of more than one page, its page chosen from a list of its titles after it is sent.
+  pagesLegend: "Page, for a PDF",
+  pagesHint: "The plan is on one page of the PDF. Choose that page.",
+  pageItem: (page: number, title: string | null): string => (title === null || title.trim() === "" ? `Page ${page}` : `Page ${page}: ${title}`),
+  noPageChosen: "Choose the page the plan is on",
   tooLarge: "The plan is larger than 50 MB. Send a smaller file: a PDF of the one page, say.",
   placedFromFile: "Placed from the file's own map coordinates. Check the fit, then save the site.",
   notPlaced: "The plan holds no map coordinates this service could read, so pin it to the map by three points.",

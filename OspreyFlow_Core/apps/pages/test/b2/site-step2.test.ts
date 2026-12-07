@@ -167,8 +167,8 @@ describe("Add a site, step 2 (SITE-STEP2)", () => {
     expect(empty.conduit.sent.filter((s) => s.request === CHOSEN)).toEqual([]);
     // Page 2 chosen: sent as its number, and on to step 3, which says why the plan was not placed.
     const chosen = await submit(await openPage(CHOOSE, { recording: rec }), { button: ADD_WORDS.continue }, { page: "2" });
-    expect(chosen.status).toBe(303);
-    expect(chosen.location).toBe(`${PIN}&unplaced=1`);
+    // Followed as the browser follows it: step 3 of the same site, saying why.
+    expect(chosen.url).toBe(`${PIN}&unplaced=1`);
     expect(JSON.parse(chosen.conduit.sent.find((s) => s.request === CHOSEN)?.body ?? "{}")).toEqual({ page: 2 });
     // A page the PDF lacks (a forged post), refused by the Conduit: said at the list in its words.
     const words = "This PDF has 2 pages: give a page from 1 to 2.";

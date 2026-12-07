@@ -58,6 +58,9 @@ export interface SiteRecord {
   grid_cols: number | null;
   /** ADR-010 Amendment 2: the site's marking; none for a site stored before the marking, read by anyone who may read the case. */
   marking?: string;
+  /** C-0137b: a held PDF's pages while its page is to choose, and the PDF held; none once it is drawn. */
+  plan_pages?: { page: number; title: string | null }[] | null;
+  held?: Buffer;
 }
 
 export interface SitesConduitOptions {
@@ -104,12 +107,17 @@ export const PLACED_CORNERS = [
   { px: 0, py: 600, lon: -1.16, lat: 51.43 },
 ];
 
-/** A synthetic PDF of `pages` pages, a `/Subtype /GEO` measure in the dictionary of each page named in `geo` (from 1). */
-export function pdfOf(pages: number, geo: readonly number[] = []): Buffer {
+/**
+ * A synthetic PDF of `pages` pages, a `/Subtype /GEO` measure in the dictionary of each page named in `geo` (from 1), and each page's
+ * title in `titles` (C-0137b: the fixture's stand-in for the outline entry `geo.site_plan_file.plan_pages` reads; the real reading is
+ * proved in Python), written as a `/Title` in the page's own dictionary.
+ */
+export function pdfOf(pages: number, geo: readonly number[] = [], titles: readonly (string | null)[] = []): Buffer {
   const parts = ["%PDF-1.7", "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj", `2 0 obj << /Type /Pages /Count ${pages} >> endobj`];
   for (let n = 1; n <= pages; n += 1) {
     const vp = geo.includes(n) ? " /VP [<< /Type /Viewport /BBox [0 0 384 288] /Measure << /Type /Measure /Subtype /GEO >> >>]" : "";
-    parts.push(`${n + 2} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 384 288]${vp} >> endobj`);
+    const title = titles[n - 1] ? ` /Title (${titles[n - 1]})` : "";
+    parts.push(`${n + 2} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 384 288]${vp}${title} >> endobj`);
   }
   return Buffer.from(`${parts.join("\n")}\n%%EOF\n`, "latin1");
 }
@@ -205,6 +213,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 const siteJson = (s: SiteRecord): Record<string, unknown> => ({
+  plan_pages: s.plan_pages ?? null,
   id: s.id,
   investigation_id: s.investigation_id,
   owning_unit: s.owning_unit,
@@ -300,7 +309,7 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
               options.sites
                 .filter((s) => s.investigation_id === caseId && s.owning_unit === reader.unit)
                 .filter((s) => s.marking === undefined || CLASSIFICATIONS.indexOf(s.marking) <= CLASSIFICATIONS.indexOf(reader.clearance ?? "SECRET"))
-                .map((s) => ({ id: s.id, label: s.label, marking: s.marking ?? "OFFICIAL", calibrated: s.control_points !== null, grid_drawn: s.grid_rows !== null })),
+                .map((s) => ({ id: s.id, label: s.label, marking: s.marking ?? "OFFICIAL", calibrated: s.control_points !== null, grid_drawn: s.grid_rows !== null, page_to_choose: (s.plan_pages ?? null) !== null })),
             );
           }
           if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
@@ -345,13 +354,25 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           // SITE-STEP2 (ADR-010 Amendment 3): `page` an integer (FastAPI's own 422), then the plan read by its bytes (`read_plan`) and
           // refused in its words with nothing stored. A PDF is drawn here as an 800 by 600 PNG: its chosen page placed at `PLACED_CORNERS`
           // when that page's own dictionary names a `/Subtype /GEO` measure (the stand-in for `geo.geopdf`), else not placed, saying why.
-          const pageField = (fields["page"] ?? "1").trim();
-          if (!/^[+-]?\d+$/.test(pageField)) return send(res, 422, { detail: [{ type: "int_parsing", loc: ["body", "page"], msg: "Input should be a valid integer, unable to parse string as an integer" }] });
+          const pageField = fields["page"]?.trim();
+          if (pageField !== undefined && !/^[+-]?\d+$/.test(pageField)) return send(res, 422, { detail: [{ type: "int_parsing", loc: ["body", "page"], msg: "Input should be a valid integer, unable to parse string as an integer" }] });
           if (image.length > PLAN_MAX_BYTES) return send(res, 413, { error: "plan_too_large", detail: "The plan is larger than 50 MB." });
+          // C-0137b (ADR-010 Amendment 3 decision 7): a PDF of more than one page sent with no page is held, its pages and titles listed,
+          // nothing drawn: as `create_site` holds it.
+          if (pageField === undefined && image.subarray(0, 5).toString("latin1") === "%PDF-") {
+            const held = image.toString("latin1").split(/\/Type\s*\/Page(?![A-Za-z])/).slice(1);
+            if (held.length > 1) {
+              made += 1;
+              const plan_pages = held.map((dict, i) => ({ page: i + 1, title: /\/Title \(([^)]*)\)/.exec(dict)?.[1] ?? null }));
+              const waiting: SiteRecord = { id: `site-new-${made}`, investigation_id: caseId, owning_unit: reader.unit, label: fields["label"], width: 0, height: 0, image: Buffer.alloc(0), control_points: null, grid_rows: null, grid_cols: null, marking, plan_pages, held: image };
+              options.sites.push(waiting);
+              return send(res, 201, { ...siteJson(waiting), placed_from_file: false, not_placed_why: null });
+            }
+          }
           let plan: { width: number; height: number; image: Buffer; corners: SiteRecord["control_points"]; why: string | null };
           if (image.subarray(0, 5).toString("latin1") === "%PDF-") {
             const pages = image.toString("latin1").split(/\/Type\s*\/Page(?![A-Za-z])/).slice(1);
-            const page = Number(pageField);
+            const page = Number(pageField ?? "1");
             if (page < 1 || page > pages.length) return send(res, 422, { error: "no_such_page", detail: `This PDF has ${pages.length === 1 ? "1 page" : `${pages.length} pages`}: give a page from 1 to ${pages.length}.` });
             const geo = /\/Subtype\s*\/GEO\b/.test(pages[page - 1] ?? "");
             plan = { width: 800, height: 600, image: pngOf(800, 600), corners: geo ? PLACED_CORNERS.map((c) => ({ ...c })) : null, why: geo ? null : NO_COORDINATES };
@@ -376,11 +397,11 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           options.sites.push(site);
           return send(res, 201, { ...siteJson(site), placed_from_file: plan.corners !== null, not_placed_why: plan.why });
         }
-        const one = /^\/v1\/investigations\/([^/]+)\/sites\/([^/]+)(\/image|\/control-points|\/grid)?$/.exec(path);
+        const one = /^\/v1\/investigations\/([^/]+)\/sites\/([^/]+)(\/image|\/control-points|\/grid|\/page)?$/.exec(path);
         if (one) {
           const [, caseId, siteId, part] = one as unknown as [string, string, string, string | undefined];
           const reading = method === "GET" && (part === undefined || part === "/image");
-          const writing = (method === "PATCH" && part === "/control-points") || (method === "POST" && part === "/grid");
+          const writing = (method === "PATCH" && (part === "/control-points" || part === "/page")) || (method === "POST" && part === "/grid");
           if (!reading && !writing) return send(res, 405, { detail: "Method Not Allowed" });
           // ADR-112 Amendment 11: pinned with Add site plans; the grid writes the graph, so it keeps edit_graph.
           const right = reading ? "investigate" : part === "/grid" ? "edit_graph" : "add_site_plans";
@@ -391,6 +412,9 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           const level = caseGate(caseId);
           if (site === undefined || level === "none") return send(res, 404, { detail: "site_not_found" });
           if (writing && level !== "editor") return send(res, 403, { detail: "editor_required" });
+          // C-0137b: until its page is chosen a site has no image to read, pin or grid (`plan_page_not_chosen`).
+          const waiting = (site.plan_pages ?? null) !== null;
+          if (waiting && part !== undefined && part !== "/page") return send(res, 409, { detail: { error: "plan_page_not_chosen", detail: "Choose the page of the plan first: the site has no plan to show yet." } });
           if (part === "/image") {
             res.writeHead(200, { "content-type": "image/png", "content-length": String(site.image.length) });
             return res.end(site.image);
@@ -401,6 +425,24 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
             parsed = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
           } catch {
             return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+          }
+          if (part === "/page") {
+            // C-0137b: the page chosen once, drawn as at upload (placed when its dictionary names a GEO measure), the held PDF dropped.
+            const chosen = parsed["page"];
+            if (!Number.isInteger(chosen) || (chosen as number) < 1 || Object.keys(parsed).some((k) => k !== "page"))
+              return send(res, 422, { detail: [{ type: "greater_than_equal", loc: ["body", "page"], msg: "Input should be greater than or equal to 1" }] });
+            if (!waiting || site.held === undefined) return send(res, 409, { detail: { error: "plan_page_chosen", detail: "The plan's page is already chosen." } });
+            const dicts = site.held.toString("latin1").split(/\/Type\s*\/Page(?![A-Za-z])/).slice(1);
+            const page = chosen as number;
+            if (page > dicts.length) return send(res, 422, { error: "no_such_page", detail: `This PDF has ${dicts.length} pages: give a page from 1 to ${dicts.length}.` });
+            const geo = /\/Subtype\s*\/GEO\b/.test(dicts[page - 1] ?? "");
+            site.width = 800;
+            site.height = 600;
+            site.image = pngOf(800, 600);
+            site.control_points = geo ? PLACED_CORNERS.map((c) => ({ ...c })) : null;
+            site.plan_pages = null;
+            delete site.held;
+            return send(res, 200, { ...siteJson(site), placed_from_file: geo, not_placed_why: geo ? null : NO_COORDINATES });
           }
           if (part === "/control-points") {
             const points = parsed["control_points"];

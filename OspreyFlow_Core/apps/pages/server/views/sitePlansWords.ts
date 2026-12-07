@@ -172,6 +172,8 @@ export interface SiteRead {
   points: PointRecord[] | null;
   rows: number | null;
   cols: number | null;
+  /** C-0137b: the held PDF's pages while its page is to choose (no picture yet); `null` once it is drawn. */
+  pages: { page: number; title: string | null }[] | null;
 }
 
 /** `Site` (`services/api/sites.py`), read strictly for the case asked; `undefined` when it is not one. */
@@ -181,6 +183,19 @@ export function readSite(body: unknown, caseId: string): SiteRead | undefined {
   if (typeof s["id"] !== "string" || s["investigation_id"] !== caseId || typeof s["label"] !== "string") return undefined;
   const width = s["image_width_px"];
   const height = s["image_height_px"];
+  // C-0137b: a site waiting for its plan's page has its pages and no picture yet (its size nought).
+  let pages: SiteRead["pages"] = null;
+  if (s["plan_pages"] !== null && s["plan_pages"] !== undefined) {
+    const raw = s["plan_pages"];
+    if (!Array.isArray(raw) || raw.length < 2) return undefined;
+    pages = [];
+    for (const p of raw as unknown[]) {
+      const q = p as Record<string, unknown> | null;
+      if (q === null || typeof q !== "object" || !Number.isInteger(q["page"]) || (q["title"] !== null && q["title"] !== undefined && typeof q["title"] !== "string")) return undefined;
+      pages.push({ page: q["page"] as number, title: typeof q["title"] === "string" ? q["title"] : null });
+    }
+    return { id: s["id"], label: s["label"], width: 0, height: 0, points: null, rows: null, cols: null, pages };
+  }
   if (typeof width !== "number" || typeof height !== "number" || width < 1 || height < 1) return undefined;
   let points: PointRecord[] | null = null;
   if (s["control_points"] !== null && s["control_points"] !== undefined) {
@@ -196,7 +211,7 @@ export function readSite(body: unknown, caseId: string): SiteRead | undefined {
   const rows = s["grid_rows"] ?? null;
   const cols = s["grid_cols"] ?? null;
   if ((rows !== null && typeof rows !== "number") || (cols !== null && typeof cols !== "number")) return undefined;
-  return { id: s["id"], label: s["label"], width, height, points, rows: rows as number | null, cols: cols as number | null };
+  return { id: s["id"], label: s["label"], width, height, points, rows: rows as number | null, cols: cols as number | null, pages: null };
 }
 
 /** The grid's lines over the picture, in its own pixels (the bilinear map takes the picture's rectangle to the plan's four points, so

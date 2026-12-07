@@ -42,7 +42,7 @@ import type { PointRecord, SiteRead } from "./views/sitePlansWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { SITE_ADD_WORDS, SITE_LIST_WORDS } from "./views/batch6SitesWords.js";
 import { rightName } from "./views/helpWords.js";
-import { checkHref, chooseMap, cornersPlaced, drawCheck, drawChoose, drawNaming, drawPin, drawSites, namingProblem, pairsOf, picked, pinHref, refusalProblem, sendCorners, siteLinesOf, sitesHref, typedPointsOf } from "./mapsAndSites.js";
+import { checkHref, chooseMap, pagesHref, cornersPlaced, drawCheck, drawChoose, drawNaming, drawPin, drawSites, namingProblem, pairsOf, picked, pinHref, refusalProblem, sendCorners, siteLinesOf, sitesHref, typedPointsOf } from "./mapsAndSites.js";
 import type { Field, Typed } from "./mapsAndSites.js";
 import type { MapRefs } from "./mapsAndSites.js";
 import { fitOf } from "./siteFit.js";
@@ -319,6 +319,9 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
   const unplaced = req.query["unplaced"];
   if (check !== undefined && (check !== "1" || siteId === undefined || pin !== undefined)) return notFound(res);
   if (unplaced !== undefined && (unplaced !== "1" || pin !== "1")) return notFound(res);
+  // C-0137b: step 2's list of a site's held PDF (`choose=1`), a site's own.
+  const choose = req.query["choose"];
+  if (choose !== undefined && (choose !== "1" || siteId === undefined || pin !== undefined || check !== undefined)) return notFound(res);
   for (const field of ["bearing", "pitch"]) if (req.query[field] !== undefined && typeof req.query[field] !== "string") return notFound(res);
   const conduit = await conduitOf(req);
   if (conduit === undefined) return failedPage(res, caseId, 503, SITE_WORDS.listFailed);
@@ -335,6 +338,8 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
     const site = await readOne(conduit, caseId, siteId);
     if (site === "refused") return notFound(res);
     if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
+    // C-0137b: a site waiting for its plan's page has no picture: its own address, and every step's, shows step 2's list.
+    if (site.pages !== null) return await drawPagesFor(res, conduit, caseId, site);
     if (pin === "1") return await drawPinFor(res, conduit, caseId, site, unplaced === "1" ? notPlacedWhy(req, site.id) : undefined);
     if (check === "1") return await drawCheckFor(res, conduit, caseId, site);
     return await drawSite(req, res, conduit, caseId, site);
@@ -393,34 +398,25 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
   if (!plain(at) || conduit === undefined) return failedPage(res, "", 422, SITE_WORDS.uploadFailed);
   try {
     // A problem with what was sent is said on the add page (0.7.5 batch 6, slice S2), at its field and in the summary (REQ-008).
-    const page = (form.fields["page"] ?? "1").trim();
-    const typed = { label, marking, page };
+    const typed = { label, marking };
     if (label === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "label", problem: ADD_WORDS.noName });
     if (marking === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: ADD_WORDS.noMarking });
     if (file === undefined || file.data.length === 0) return await drawAdd(res, conduit, at, { status: 422, step: 2, typed, field: "image", problem: ADD_WORDS.noPlan });
-    // SITE-STEP2: *Page, for a PDF*, a whole number from 1, checked before the Conduit is asked.
-    if (!/^[1-9]\d{0,4}$/.test(page)) return await drawAdd(res, conduit, at, { status: 422, step: 2, typed, field: "page", problem: ADD_WORDS.badPage });
-    const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label, marking, page }, file: { name: "image", filename: "site-plan", data: file.data } } });
+    // C-0137b: no page is sent with the file; a PDF of more than one page comes back with its list (ADR-010 Amendment 3 decision 7).
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label, marking }, file: { name: "image", filename: "site-plan", data: file.data } } });
     const answer = reply.json as Record<string, unknown> | undefined;
     if (reply.status === 201) {
       const made = answer?.["id"];
       if (!plain(made)) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
-      // ADR-010 Amendment 3 decision 4: a plan placed from its own coordinates opens at step 4 (Check); any other at step 3 (B2 FE8),
-      // which says why when the Conduit said the file's coordinates could not be read.
-      if (answer?.["placed_from_file"] === true) return res.redirect(303, checkHref(at, made));
-      const why = answer?.["not_placed_why"];
-      if (typeof why === "string" && why.trim() !== "") {
-        req.session.siteNotPlaced = { site: made, why: why.trim() };
-        return res.redirect(303, `${pinHref(at, made)}&unplaced=1`);
-      }
-      res.redirect(303, pinHref(at, made));
-      return;
+      // C-0137b: the PDF's page is still to choose: step 2's list of its pages.
+      if (Array.isArray(answer?.["plan_pages"])) return res.redirect(303, pagesHref(at, made));
+      return goOn(req, res, at, made, answer);
     }
     const refused = answer?.["error"];
-    // ADR-010 Amendment 3 decision 3: the plan refused, said at step 2's field in the Conduit's own words; a page past the end at the page.
+    // ADR-010 Amendment 3 decision 3: the plan refused, said at step 2's field in the Conduit's own words.
     const detail = answer?.["detail"];
     if ((reply.status === 422 || reply.status === 413) && typeof refused === "string" && PLAN_REFUSALS.has(refused) && typeof detail === "string" && detail !== "") {
-      return await drawAdd(res, conduit, at, { status: reply.status, step: 2, typed, field: refused === "no_such_page" ? "page" : "image", problem: detail });
+      return await drawAdd(res, conduit, at, { status: reply.status, step: 2, typed, field: "image", problem: detail });
     }
     if (reply.status === 422 && refused === "not_a_marking") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: ADD_WORDS.noMarking });
     if (reply.status === 409 && typeof refused === "string" && refused.startsWith("above_")) return failedPage(res, at, 409, SITE_WORDS.markingTooHigh);
@@ -432,6 +428,59 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
   } catch (error) {
     if (error instanceof Ended) return endedPage(res);
     if (error instanceof Unreadable) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
+    throw error;
+  }
+}
+
+/**
+ * After a plan is drawn, at upload or once its page is chosen (C-0137b): ADR-010 Amendment 3 decision 4, a plan placed from its own
+ * coordinates opens at step 4 (Check); any other at step 3 (B2 FE8), which says why when the Conduit said they could not be read.
+ */
+function goOn(req: Request, res: Response, caseId: string, siteId: string, answer: Record<string, unknown> | undefined): void {
+  if (answer?.["placed_from_file"] === true) return res.redirect(303, checkHref(caseId, siteId));
+  const why = answer?.["not_placed_why"];
+  if (typeof why === "string" && why.trim() !== "") {
+    req.session.siteNotPlaced = { site: siteId, why: why.trim() };
+    return res.redirect(303, `${pinHref(caseId, siteId)}&unplaced=1`);
+  }
+  res.redirect(303, pinHref(caseId, siteId));
+}
+
+/** C-0137b: step 2's list of a held PDF's pages, offered to a reader who may add plans to the case (the Conduit refuses anyone else). */
+async function drawPagesFor(res: Response, conduit: Conduit, caseId: string, site: SiteRead, over: { status?: number; problem?: string; chosen?: string } = {}): Promise<void> {
+  if (!(await mayEdit(conduit))) return drawNaming(res, caseId, 2, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } }, 403);
+  if (!(await isEditorOf(conduit, caseId))) return drawNaming(res, caseId, 2, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } }, 403);
+  drawNaming(res, caseId, 2, { pages: { siteId: site.id, items: site.pages ?? [], chosen: over.chosen }, field: over.problem === undefined ? undefined : "plan-page", problem: over.problem }, over.status ?? 200);
+}
+
+/** C-0137b: the page chosen from the list, sent as its number; the plan then goes on as an upload does. */
+async function planPagePost(req: Request, res: Response, caseId: string, siteId: string, fields: Record<string, string>): Promise<void> {
+  const conduit = await conduitOf(req);
+  if (conduit === undefined) return failedPage(res, caseId, 503);
+  try {
+    const site = await readOne(conduit, caseId, siteId);
+    if (site === "refused") return notFound(res);
+    if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
+    // Chosen already (another tab, a second press): the site as it now is.
+    if (site.pages === null) return res.redirect(303, siteHref(caseId, site.id));
+    const chosen = (fields["page"] ?? "").trim();
+    // None chosen: said at the list, and nothing is sent. Any other value is sent as given and judged by the Conduit.
+    if (!/^[1-9]\d{0,4}$/.test(chosen)) return await drawPagesFor(res, conduit, caseId, site, { status: 422, problem: ADD_WORDS.noPageChosen });
+    const reply = await ask(conduit, { method: "PATCH", path: v1("investigations", caseId, "sites", siteId, "page"), json: { page: Number(chosen) } });
+    const answer = reply.json as Record<string, unknown> | undefined;
+    if (reply.status === 200) return goOn(req, res, caseId, siteId, answer);
+    const refused = answer?.["error"];
+    const detail = answer?.["detail"];
+    if (reply.status === 422 && typeof refused === "string" && PLAN_REFUSALS.has(refused) && typeof detail === "string" && detail !== "") {
+      return await drawPagesFor(res, conduit, caseId, site, { status: 422, problem: detail, chosen });
+    }
+    if (reply.status === 409) return res.redirect(303, siteHref(caseId, site.id));
+    if (reply.status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
+    if (reply.status === 404) return notFound(res);
+    return failedPage(res, caseId, 502, SITE_WORDS.uploadFailed);
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (error instanceof Unreadable) return failedPage(res, caseId, 502, SITE_WORDS.uploadFailed);
     throw error;
   }
 }
@@ -458,6 +507,7 @@ async function changePost(req: Request, res: Response): Promise<void> {
   // B2 FE8: the map's choice, and step 1 of Add a site, name no site.
   if (action === "map") return chooseMap(req, res, caseId, fields["map"]);
   if (action === "named") return await namedPost(res, caseId, fields);
+  if (action === "plan-page") return plain(siteId) ? await planPagePost(req, res, caseId, siteId, fields) : notFound(res);
   if (!plain(siteId) || !["grid", "pin", "corners", "again", "save"].includes(action ?? "")) return notFound(res);
   const conduit = await conduitOf(req);
   if (conduit === undefined) return failedPage(res, caseId, 503);
