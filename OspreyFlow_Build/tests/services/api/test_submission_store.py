@@ -222,6 +222,27 @@ async def test_a_cases_items_are_read_with_their_states(store: SubmissionStore) 
     assert await store.of_case("c-another", READER, SCHEME) == []
 
 
+async def test_a_type_proposal_row_is_taken_back_only_while_added_in_its_own_case(store: SubmissionStore) -> None:
+    """C-0503 (the conductor, 05:04; review2's M1): the board's new type whose link was not drawn takes back its own row, and
+    nothing else: another case's row, a verified one and an element's row are each refused and kept, history and all."""
+    for item, case in (("tp-here", CASE), ("tp-elsewhere", "c-other"), ("tp-verified", CASE)):
+        await store.add(item, case_id=case, dataset_id=DS, by=ADDER, handlings=[], kind="type_proposal")
+    await store.verify("tp-verified", by=VERIFIER, comment="A kind of link the model lacks")
+    await _added(store, "el-1")
+    assert await store.take_back_type_proposal("tp-elsewhere", case_id=CASE) is False
+    assert await store.take_back_type_proposal("tp-verified", case_id=CASE) is False
+    assert await store.take_back_type_proposal("el-1", case_id=CASE) is False
+    assert await store.take_back_type_proposal("tp-none", case_id=CASE) is False
+    for kept, state in (("tp-elsewhere", "added"), ("tp-verified", "verified"), ("el-1", "added")):
+        held = await store.state_of(kept)
+        assert held is not None and held.state == state, kept
+        assert await store.history(kept), kept
+    assert await store.take_back_type_proposal("tp-here", case_id=CASE) is True
+    assert await store.state_of("tp-here") is None
+    assert await store.history("tp-here") == []
+    assert "tp-here" not in [s.item_id for s in await store.of_case(CASE, READER, SCHEME)]
+
+
 async def test_each_refusal_is_said_in_words(store: SubmissionStore) -> None:
     await _added(store)
     for code, act in (

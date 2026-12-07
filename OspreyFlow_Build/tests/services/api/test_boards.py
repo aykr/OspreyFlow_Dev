@@ -1892,6 +1892,39 @@ def test_a_new_link_type_whose_link_is_refused_leaves_nothing(
     _no_new_type_left(world, service, store, before)
 
 
+def test_a_new_link_type_whose_end_is_withdrawn_in_between_leaves_no_row(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-0503 (the conductor, 05:04): the race the checks cannot close. An end is withdrawn after the route's checks and the
+    proposal's row are written, so `link` refuses it; the proposal and its submission row are both taken back, and nothing is
+    audited or drawn. Red: the row stayed, resting on a proposal that was gone."""
+    import dataclasses
+    from datetime import UTC, datetime
+
+    from services.api.app import app
+    from services.api.boards import Boards
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    real_link = Boards.link
+
+    async def withdrawn_in_between(self: Boards, held: Any, given: Any, principal: Any) -> Any:
+        (end,) = [i for i in world.items.items.values() if i.element_id == two]
+        world.items.items[end.item_id] = dataclasses.replace(end, withdrawn_at=datetime.now(UTC))
+        return await real_link(self, held, given, principal)
+
+    monkeypatch.setattr(Boards, "link", withdrawn_in_between)
+    refused = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"] == "ends_not_on_the_board"
+    _no_new_type_left(world, service, store, before)
+
+
 def test_a_new_link_types_proposal_is_taken_back_when_its_submission_cannot_be_kept(
     world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
