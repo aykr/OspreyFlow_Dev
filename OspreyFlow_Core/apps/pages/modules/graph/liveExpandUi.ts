@@ -169,19 +169,11 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
         field("node", nodeId);
         field("depth", "1");
         if (type !== null) field("type", type);
-        // An optional name for the view it saves (GG2f2): at most 200 characters, which the page's server half checks before it sends.
-        const label = el("label", EXPAND_WORDS.batchName);
-        label.className = "govuk-label";
-        label.htmlFor = "live-graph-batch-name";
-        const name = el("input");
-        name.className = "govuk-input";
-        name.id = "live-graph-batch-name";
-        name.name = "name";
-        name.type = "text";
         const run = el("button", EXPAND_WORDS.batch);
         run.type = "submit";
         run.className = "govuk-button govuk-button--secondary";
-        form.append(el("p", EXPAND_WORDS.batchSays), label, name, run);
+        // No name: no view is saved (R146).
+        form.append(el("p", EXPAND_WORDS.batchSays), run);
         body.append(form);
       }
       body.append(button(EXPAND_WORDS.cancel, back));

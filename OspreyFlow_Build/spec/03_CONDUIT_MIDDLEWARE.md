@@ -467,7 +467,7 @@ POST   /v1/investigations/{id}/seed            seed from a search result or save
 POST   /v1/investigations/{id}/expand          apply an expansion
 POST   /v1/investigations/{id}/expand/preview  cardinality only, no mutation; and link_count, the asked type's links at the node the reader may see (ADR-098 Am 8)
 POST   /v1/investigations/{id}/batch-expansions          the cap's promote_to_batch: the refused expansion queued for the worker, 202 (ADR-151)
-GET    /v1/investigations/{id}/batch-expansions/{job}    the job in words: queued, running, done (its private view), refused with figures, or failed; the requester's alone (ADR-151)
+GET    /v1/investigations/{id}/batch-expansions/{job}    the job in words: queued, running, done (what it found, its kept ids counted again as the reader is now; no view, R146), refused with figures, or failed; the requester's alone (ADR-151, Amendment 1)
 DELETE /v1/investigations/{id}/nodes           remove from the working set (not from the Vault)
 GET    /v1/investigations/{id}/working-set/members  the working set as the reader may see it, `{nodes, edges}` (R68)
 POST   /v1/investigations/{id}/working-set/add-by-identifiers  count, then add, a list of identifiers (ADR-128 decision 1)
@@ -1682,9 +1682,10 @@ items in PostgreSQL, with Valkey as their cache, is FC1's (R96).
 right dialogue. Saving a view is not an option: the owner's answer of 7 December 2026 (R146; R96
 whole) keeps no saved views of any kind in 0.7.5, a slice of a case being kept in a dossier; a way
 to keep one beyond that is a future feature (0.7.6 or later).
-`promote_to_batch` leads to `POST …/batch-expansions` (ADR-151). The expansion that was refused is run by the job
-worker under the requester's own access. Its result is saved as a private view of the case, or refused with
-figures if it alone is past these caps, which a view can't be opened beyond. Nothing joins the working set.
+`promote_to_batch` leads to `POST …/batch-expansions` (ADR-151, Amendment 1). The expansion that was refused is run by
+the job worker under the requester's own access. Its result, the ids of what the requester could read, is kept in
+the job's own record for the job's day, read only by its requester and counted again as they are now, or the job is
+refused with figures if the result alone is past these caps; no view is saved (R146). Nothing joins the working set.
 
 **Projection.** The stored set is source-fidelity. The projection applied on read is: resolution
 collapse at the session's τ, the access check for the principal (handling and the case's datasets),

@@ -6,7 +6,7 @@ export type Cap = number | null;
 export type WouldBe = number | null;
 
 /**
- * Why nothing was saved. For a result past the cap, the cap and the figure it would have
+ * Why nothing was kept. For a result past the cap, the cap and the figure it would have
  * been, so the analyst knows how far to narrow.
  */
 export interface BatchRefusal {

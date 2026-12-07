@@ -1750,7 +1750,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         judgement_store=judgements_store,
         compute=compute,
         batch=BatchExpandBindings(
-            views=case_view_store,
             investigations=lambda: investigations,
             datasets=datasets_store,
             jobs=jobs,
@@ -5370,11 +5369,11 @@ async def get_batch_expansion(
     job_id: str,
     principal: PrincipalDep,
     jobs: JobsDep,
-    views: CaseViewsDep,
     graph: GraphDep,
 ) -> BatchExpansion:
-    """The job as its requester is told it; anyone else's is not found (ADR-151 decision 4)."""
-    return await read_batch_expansion(jobs, views, graph, investigation.id, job_id, principal)
+    """The job as its requester is told it; anyone else's is not found (ADR-151 decision 4). Its
+    kept result is read again as this reader is now (Amendment 1; R146: no view is saved)."""
+    return await read_batch_expansion(jobs, graph, investigation.id, job_id, principal)
 
 
 @app.get(

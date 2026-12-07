@@ -8,16 +8,14 @@ export type Direction = "out" | "in" | "both";
 export type ValidFrom = string;
 export type ValidTo = string | null;
 export type Justification = string | null;
-export type Name = string | null;
 
 /**
  * `POST /v1/investigations/{id}/batch-expansions`: the refused expansion's own body
- * (`ExpandBody`), with the view's name if the analyst gave one.
+ * (`ExpandBody`). No name: no view is saved (R146).
  */
 export interface BatchExpansionInput {
   request: ExpandRequest;
   justification?: Justification;
-  name?: Name;
 }
 export interface ExpandRequest {
   node_ids: NodeIds;

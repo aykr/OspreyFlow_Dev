@@ -43,13 +43,13 @@ test("GW60: Run as a batch job, by keys alone from the live page's refusal, star
       await page.keyboard.press("Enter");
       const refusal = page.getByRole("alertdialog", { name: "This expansion is too large" });
       await expect(refusal).toBeVisible();
-      await page.getByLabel("Name for the view (optional)").focus();
-      await page.keyboard.type("Hale's calls");
+      // R146: no view is saved, so the form asks no name.
+      await expect(page.getByLabel("Name for the view (optional)")).toHaveCount(0);
       await tabTo(page, "Run as a batch job");
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/cases/graph/batch\\?case=${CASE}&job=bj-1$`));
       await expect(page.locator("#batch-status")).toHaveText(QUEUED_WORDS);
-      expect(batchCalls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ request: { node_ids: ["a"], depth: 1, edge_types: null }, name: "Hale's calls" }]);
+      expect(batchCalls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ request: { node_ids: ["a"], depth: 1, edge_types: null } }]);
       registerCovered("BATCH_PAGE", "run-as-a-batch-job-by-keyboard");
     },
     { snapshots: [ONE], level: "editor", world: { around: { a: { CALLED: 60_000 } } } },
@@ -70,10 +70,11 @@ test("GW61: with scripts the job's words change in place every two seconds, and 
       await expect(page.locator("#batch-status")).toHaveText("Expanding from 12 nodes.", { timeout: 6_000 });
       await expect(page.locator("#batch-status")).toHaveAttribute("role", "status");
       job.state = "done";
-      job.words = "Saved as the view Hale's calls.";
-      job.view = { id: "v-91", name: "Hale's calls" };
-      await expect(page.locator("#batch-status")).toHaveText("Saved as the view Hale's calls.", { timeout: 6_000 });
-      await expect(page.getByRole("link", { name: "Open the view" })).toHaveAttribute("href", `/cases/views?case=${CASE}&view=v-91`);
+      const found = "The batch expansion found 12 nodes and 30 links you may see. They are kept with this job for you alone for a day; nothing was added to the case's graph and no view was saved.";
+      job.words = found;
+      await expect(page.locator("#batch-status")).toHaveText(found, { timeout: 6_000 });
+      // R146: no view is saved, so none is linked.
+      await expect(page.getByRole("link", { name: "Open the view" })).toHaveCount(0);
       const after = reads(batchCalls);
       await page.waitForTimeout(4_500);
       expect(reads(batchCalls)).toBe(after);

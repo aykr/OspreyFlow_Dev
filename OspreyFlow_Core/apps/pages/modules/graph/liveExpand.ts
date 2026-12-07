@@ -28,9 +28,8 @@ export const EXPAND_WORDS = {
   refused: (subject: string): string => `Expanding ${subject} was refused.`,
   nothingAdded: "Nothing has been added.",
   oneInstead: "Expand by one relationship instead",
-  batchSays: "Or run the whole expansion on the server as a batch job; its result opens as a saved view when it finishes.",
+  batchSays: "Or run the whole expansion on the server as a batch job; when it finishes, it says what it found, kept for you alone for a day.",
   batch: "Run as a batch job",
-  batchName: "Name for the view (optional)",
   // The links among the view, past the cap: the same refusal.
   linksTitle: "Too many links to show",
   linksRefused: "Showing the links among the view was refused.",

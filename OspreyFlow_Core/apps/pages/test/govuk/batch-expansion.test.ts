@@ -113,15 +113,21 @@ describe("starting a batch expansion", () => {
     expect(starts(w.fixture.calls)).toEqual([{ request: { node_ids: ["n-hale"], depth: 1, edge_types: null } }]);
   });
 
-  it("GW43: a name typed is sent; one of 201 characters is refused on the page with the figure, and nothing is sent", async () => {
+  it("GW43: no name is asked or sent (R146: no view is saved); a name posted by hand is no field of the form's, the 404 page, nothing sent", async () => {
     const w = await worldOf();
-    await postAs(w, START, [["node", "n-hale"], ["depth", "1"], ["name", "  Night crossings  "]]);
-    expect(starts(w.fixture.calls)).toEqual([{ request: { node_ids: ["n-hale"], depth: 1, edge_types: null }, name: "Night crossings" }]);
+    await postAs(w, START, [["node", "n-hale"], ["depth", "1"]]);
+    expect(starts(w.fixture.calls)).toEqual([{ request: { node_ids: ["n-hale"], depth: 1, edge_types: null } }]);
     w.fixture.calls.splice(0);
-    const long = await postAs(w, START, [["node", "n-hale"], ["depth", "1"], ["name", "x".repeat(201)]]);
-    expect(long.status).toBe(422);
-    expect(mainText(long.text)).toContain("The name is 201 characters long; it can be at most 200. Nothing was started.");
+    const named = await postAs(w, START, [["node", "n-hale"], ["depth", "1"], ["name", "Night crossings"]]);
+    expect(named.status).toBe(404);
     expect(w.fixture.calls).toEqual([]);
+    // The fixture refuses a name as the route does: an unknown key of `BatchExpansionInput` (`extra="forbid"`).
+    const refused = await fetch(`${w.fixture.url}/v1/investigations/${CASE}/batch-expansions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${w.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ request: { node_ids: ["n-hale"], depth: 1 }, name: "Night crossings" }),
+    });
+    expect(refused.status).toBe(422);
   });
 
   it("B2E10: a job's page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
@@ -185,25 +191,26 @@ describe("following a batch expansion", () => {
     expect(w.fixture.calls.filter((c) => c.method === "GET")).toHaveLength(2);
   });
 
-  it("GW46: done: Open the view links to the saved view's page, what it holds is said, and the view's id is not said", async () => {
-    const w = await worldOf({ jobs: (token) => [job(token, { state: "done", words: "Saved as the view Expansion of Hale.", view: { id: "v-batch-91", name: "Expansion of Hale" }, nodes: 1204, links: 3310 })] });
+  it("GW46: done: the route's words say what was found and kept for the reader alone; no view is linked or named (R146)", async () => {
+    const said = "The batch expansion found 1,204 nodes and 3,310 links you may see. They are kept with this job for you alone for a day; nothing was added to the case's graph and no view was saved.";
+    const w = await worldOf({ jobs: (token) => [job(token, { state: "done", words: said, nodes: 1204, links: 3310 })] });
     const res = await getAs(w, at);
-    expect(res.text).toContain(`<a class="govuk-button govuk-button--secondary" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
-    expect(mainText(res.text)).toContain("The view holds 1,204 items and 3,310 links.");
-    expect(mainText(res.text)).not.toContain("v-batch-91");
+    expect(mainText(res.text)).toContain(said);
+    expect(res.text).not.toContain("/cases/views");
+    expect(mainText(res.text)).not.toContain("Open the view");
     expect(mainText(res.text)).not.toContain("Check again");
   });
 
-  it("GW47: refused past the cap: the route's words with the figures, and Nothing was saved. said once", async () => {
-    const said = "The expansion found 63,412 nodes, more than the 50,000 a view can show, so nothing was saved. Narrow it by link type, depth or dates and try again.";
+  it("GW47: refused past the cap: the route's words with the figures, and Nothing was kept. said once", async () => {
+    const said = "The expansion found 63,412 nodes, more than the limit of 50,000, so nothing was kept. Narrow it by link type, depth or dates and try again.";
     const w = await worldOf({ jobs: (token) => [job(token, { state: "refused", words: said, refusal: { code: "too_many_nodes", cap_kind: "nodes", cap: 50000, would_be: 63412 } })] });
     const text = mainText((await getAs(w, at)).text);
     expect(text).toContain(said);
-    expect(text.match(/nothing was saved/gi)).toHaveLength(1);
+    expect(text.match(/nothing was kept/gi)).toHaveLength(1);
     // Words that do not say it get the page's sentence once.
-    (w.world.jobs[0] as Job).words = "The expansion found nothing to save.";
+    (w.world.jobs[0] as Job).words = "The expansion found nothing to keep.";
     const other = mainText((await getAs(w, at)).text);
-    expect(other).toContain("The expansion found nothing to save. Nothing was saved.");
+    expect(other).toContain("The expansion found nothing to keep. Nothing was kept.");
   });
 
   it("GW48: failed: ADR-151's sentence; Start it again posts the request the job was started with", async () => {
@@ -235,7 +242,7 @@ describe("following a batch expansion", () => {
 
   it("GW50: a job body missing a field the route always sends is could not be read (502), each field in turn", async () => {
     for (const missing of ["id", "state", "words"]) {
-      const body: Record<string, unknown> = { id: "bj-7", state: "running", words: "Expanding.", view: null, nodes: null, links: null, refusal: null };
+      const body: Record<string, unknown> = { id: "bj-7", state: "running", words: "Expanding.", nodes: null, links: null, refusal: null };
       delete body[missing];
       const w = await worldOf({ readAnswer: { status: 200, body } });
       const res = await getAs(w, at);

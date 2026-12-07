@@ -438,23 +438,23 @@ may edit the graph sets or removes its **Picture** there, with its marking and l
 **Expanding.** Press Enter on an item, or choose from its menu, to draw its links. Every expansion is
 counted first. One that would add more than **500** nodes asks first ("Large expansion"): **Add all**,
 **Expand by** one type with its count, or **Cancel**. One past the graph's own limit is refused ("This
-expansion is too large", "Nothing has been added."), with **Expand by one relationship instead**, **Save a
-smaller view…** and **Run as a batch job**. Expanding needs the Editor level and the right to
-investigate; without either the page says so and adds nothing.
+expansion is too large", "Nothing has been added."), with **Expand by one relationship instead** and
+**Run as a batch job**. There are no saved views: a slice of a case is kept in a dossier. Expanding needs
+the Editor level and the right to investigate; without either the page says so and adds nothing.
 
-**A batch job** runs the same expansion on the server as you, reading only what you may see, and saves
-what it finds as a private view of the case; nothing is added to the case's own graph. Give it a **Name
-for the view (optional)**. Its page, **Batch expansion**, says where the job has got to, with **Check
-again**; when it is done it says how many items and links the view holds, and with **Open the view**, its
-result opens as your private view. A result too large for a view to show, more than **50,000** nodes or
-**250,000** links, is refused with its figures and saves nothing: narrow it by link type, depth or dates.
-The links among the records are found a thousand records at a time, so a result up to that limit is saved
-with its links and its view opens with them. A batch job needs the Editor level on the case, since its
-result is saved as a view of it, and the right to expand; without the level the page says "You cannot run
-a batch job in this case: it needs the Editor level, since its result is saved as a view of the case. No
-job was started." One that would take longer than ten minutes is stopped and saves nothing. One batch job
-of yours runs in a case at a time, and its page says so: "Closing this page does not stop the job. While it
-runs, asking for a batch expansion in this case again follows it."
+**A batch job** runs the same expansion on the server as you, reading only what you may see, and keeps
+what it finds with the job, for you alone, for a day; nothing is added to the case's own graph and no view
+is saved. Its page, **Batch expansion**, says where the job has got to, with **Check again**; when it is
+done it says how many items and links it found that you may see, counted again as you are each time you
+look, so anything you can no longer read is not counted. A result past the graph's own limit, more than
+**50,000** nodes or **250,000** links, is refused with its figures and keeps nothing: narrow it by link
+type, depth or dates. The links among the records are found a thousand records at a time, so a result up
+to that limit is counted with its links. A batch job needs the Editor level on the case, as expanding does, and the right to
+expand; without the level the page says "You cannot run a batch job in this case: it needs the Editor
+level, as expanding the case's graph does. No job was started." One that would take longer than ten
+minutes is stopped and keeps nothing. One batch job of yours runs in a case at a time, and its page says
+so: "Closing this page does not stop the job. While it runs, asking for a batch expansion in this case
+again follows it."
 
 **An item's menu** opens on the selection with `\`, the menu key or Shift+F10; it has no mouse route yet.
 It holds the selection's actions, an expand entry for each kind of link with its count (the kinds with no

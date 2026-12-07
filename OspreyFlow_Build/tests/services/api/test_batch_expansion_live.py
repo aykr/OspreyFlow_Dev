@@ -1,9 +1,10 @@
-"""ADR-151 live: a batch expansion run by the real job worker, its consumer group on real Valkey,
-over real ArcadeDB, saved in the real Postgres view store. This is the leak test the offline module's
-fake graph can't be: the access filter here is the adapter's own, in the traversal (rule 3).
+"""ADR-151 live (Amendment 1): a batch expansion run by the real job worker, its consumer group on
+real Valkey, over real ArcadeDB, its result kept in the job's own record (R146: no view is saved).
+This is the leak test the offline module's fake graph can't be: the access filter here is the
+adapter's own, in the traversal (rule 3).
 
 A person the requester may read is linked to one they may read and one held SECRET. The requester is
-OFFICIAL, and the saved view holds the first two only. It goes red with the job expanding as no one
+OFFICIAL, and the job keeps the first two only. It goes red with the job expanding as no one
 (`test_the_live_leak_check_fails_with_the_scope_dropped`). The case's level check is a stand-in
 granting Editor; the route's real level check is the offline module's.
 
@@ -23,7 +24,6 @@ from uuid import uuid4
 import pytest
 from services.api import batch_expansion, worker_main
 from services.api.batch_expansion import JOB_TYPE_BATCH_EXPAND, BatchExpandBindings
-from services.api.case_views import PostgresCaseViewStore
 from services.api.config import PostgresConfig, ValkeyConfig
 from services.api.datasets import Dataset, PostgresDatasetStore
 from services.api.investigations import AccessLevel
@@ -87,8 +87,8 @@ def _edge(dataset: str, source: str, target: str) -> EdgeWrite:
 
 async def _run_one_batch() -> tuple[dict[str, str], list[str], float, dict[str, Any] | None]:
     """Writes the three people, queues one batch as OFFICIAL, and lets the real worker take it from
-    the stream. Returns the ids by role, the saved view's selection, the seconds the job took and
-    the job's outcome."""
+    the stream. Returns the ids by role, the result the job kept, the seconds the job took and the
+    job's outcome."""
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow"))
     await client.create_database_if_absent()
     graph = GraphArcadeDBAdapter(client, load_uk_le_scheme())
@@ -104,7 +104,6 @@ async def _run_one_batch() -> tuple[dict[str, str], list[str], float, dict[str, 
 
     dsn = PostgresConfig.from_env().dsn
     datasets = await PostgresDatasetStore.connect(dsn)
-    views = await PostgresCaseViewStore.connect(dsn)
     valkey = Valkey(**ValkeyConfig.from_env().client_kwargs())
     try:
         await datasets.add(Dataset(id=dataset, name=f"Batch {dataset}", owning_unit=UNIT,
@@ -116,8 +115,8 @@ async def _run_one_batch() -> tuple[dict[str, str], list[str], float, dict[str, 
         worker_main.register_all(
             worker, ontology=load_default_ontology(), scheme=load_uk_le_scheme(), valkey=valkey,
             analyst_layers=datasets.layer_ids, alerts=None, judgement_store=None,
-            batch=BatchExpandBindings(views=views, investigations=lambda: editor, datasets=datasets,
-                                      jobs=jobs, audit=None),
+            batch=BatchExpandBindings(investigations=lambda: editor, datasets=datasets, jobs=jobs,
+                                      audit=None),
         )  # fmt: skip
         scoped = OFFICIAL.model_copy(update={"datasets": [dataset]})
         body = BatchExpansionInput(request=ExpandRequest(node_ids=[seed.id], depth=1))
@@ -132,18 +131,14 @@ async def _run_one_batch() -> tuple[dict[str, str], list[str], float, dict[str, 
         record = await jobs.get_status(started.id)
         assert record is not None
         result = record.result
-        chosen: list[str] = []
-        if result and result.get("view_id"):
-            view = await views.get(case_id, str(result["view_id"]), OFFICIAL.id)
-            chosen = sorted(view.node_ids or [])
+        chosen: list[str] = sorted(result.get("node_ids") or []) if result else []
         return {"seed": seed.id, "near": near.id, "secret": secret.id}, chosen, took, result
     finally:
-        await views.close()
         await datasets.close()
         await valkey.aclose()
 
 
-def test_a_hidden_node_never_lands_in_the_batch_view_on_arcadedb() -> None:
+def test_a_hidden_node_never_lands_in_the_batch_result_on_arcadedb() -> None:
     ids, chosen, took, result = asyncio.run(_run_one_batch())
     assert result is not None and result["outcome"] == "done", result
     assert chosen == sorted([ids["seed"], ids["near"]])
@@ -153,7 +148,7 @@ def test_a_hidden_node_never_lands_in_the_batch_view_on_arcadedb() -> None:
 
 
 def test_the_live_leak_check_fails_with_the_scope_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rule 15, live: the job expanding as SECRET with no case scope saves the SECRET node."""
+    """Rule 15, live: the job expanding as SECRET with no case scope keeps the SECRET node."""
 
     async def as_no_one(principal: Principal, *_: Any, **__: Any) -> Principal:
         return principal.model_copy(update={"datasets": None, "clearance": "SECRET"})

@@ -41,10 +41,10 @@ function start(): void {
     }
     // Gone, or no longer the reader's to read: stop asking; the page says what it last knew.
     if (answer.status === 404 || answer.status === 401 || answer.status === 403) return;
-    const body = answer.ok ? ((await answer.json().catch(() => undefined)) as { state?: unknown; words?: unknown; view?: { id?: unknown } | null; nodes?: unknown; links?: unknown } | undefined) : undefined;
+    const body = answer.ok ? ((await answer.json().catch(() => undefined)) as { state?: unknown; words?: unknown; nodes?: unknown; links?: unknown } | undefined) : undefined;
     const state = typeof body?.state === "string" ? body.state : undefined;
     if (state !== undefined && typeof body?.words === "string" && body.words !== "") {
-      const words = state === "refused" && !/nothing was saved/i.test(body.words) ? `${body.words} ${data.words.nothingSaved}` : body.words;
+      const words = state === "refused" && !/nothing was kept/i.test(body.words) ? `${body.words} ${data.words.nothingSaved}` : body.words;
       if (status.textContent !== words) status.textContent = words;
       status.setAttribute("data-state", state);
     }
@@ -52,12 +52,6 @@ function start(): void {
       show("batch-check", false);
       show("batch-closing", false);
       show("batch-again", state === "failed");
-      const viewId = body?.view && typeof body.view.id === "string" ? body.view.id : undefined;
-      if (state === "done" && viewId !== undefined) {
-        const link = document.querySelector<HTMLAnchorElement>("#batch-open a");
-        if (link) link.href = `/cases/views?case=${encodeURIComponent(data.case)}&view=${encodeURIComponent(viewId)}`;
-        show("batch-open", true);
-      }
       return;
     }
     window.setTimeout(() => void read(), POLL_MS);

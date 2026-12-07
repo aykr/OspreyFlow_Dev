@@ -34,9 +34,9 @@ What a mistake here would do, and the case that fails for it (each also shown re
   creator probe for hidden nodes: `test_a_missing_id_and_a_hidden_one_answer_alike`, red with
   `missing_for` counting the ids the store does not hold
   (`test_the_probe_check_fails_with_an_existence_count`);
-- a batch expansion's view counting what its requester could read when it was saved:
-  `test_a_batch_view_counts_what_its_requester_may_see_now`, red with `visible_chosen` returning
-  the stored length (`test_the_batch_check_fails_with_the_stored_length`);
+- (a batch expansion's view: R146 saves none, so its count is the job's own, held by
+  `test_batch_expansion.py`'s `test_a_batch_result_read_after_a_clearance_drop_hides_what_was_lost`
+  and its plant);
 - a Reports viewer opening a saved view at all, or learning a count from the refusal (R103):
   `test_a_reports_viewer_opens_no_view_and_learns_no_count`.
 """
@@ -52,8 +52,6 @@ from services.api.case_views import StoredCaseView
 from schemas.domain import Principal
 
 from . import test_case_views as views_world
-from .test_batch_expansion import _started, _status
-from .test_batch_expansion import world as batch_world  # noqa: F401  (a fixture)
 from .test_case_views import (  # noqa: F401  (`world` is a fixture)
     CHOSEN,
     VIEWS,
@@ -347,39 +345,3 @@ def test_a_reports_viewer_opens_no_view_and_learns_no_count(world: _World) -> No
         assert answer.status_code == 403, (path, answer.text)
         assert answer.json() == {"detail": {"error": "right_required", "right": "investigate"}}
         assert "chosen" not in answer.text and "missing" not in answer.text
-
-
-# --- a batch expansion's view -----------------------------------------------------------------
-
-
-def _batch_view_after_a_clearance_drop(batch_world: Any, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Alice's batch expansion has saved three nodes; her clearance then drops to OFFICIAL."""
-    job_id = _started("alice")
-    batch_world.run_queued()
-    assert _status(job_id, "alice")["view"]["chosen"] == ALICE_SEES
-    lowered = views_world.PEOPLE["alice"].model_copy(update={"clearance": "OFFICIAL"})
-    monkeypatch.setitem(views_world.PEOPLE, "alice", lowered)
-    return job_id
-
-
-def test_a_batch_view_counts_what_its_requester_may_see_now(
-    batch_world: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
-) -> None:
-    """The view a finished batch expansion reports is counted as any other: after the job saved
-    three nodes, Alice's clearance drops, and its status tells her two."""
-    job_id = _batch_view_after_a_clearance_drop(batch_world, monkeypatch)
-    assert _status(job_id, "alice")["view"]["chosen"] == BOB_SEES
-
-
-def test_the_batch_check_fails_with_the_stored_length(
-    batch_world: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
-) -> None:
-    """Rule 15: the batch status route's count is `visible_chosen`'s too; planted to count the
-    stored ids, Alice is still told three after her clearance dropped."""
-    job_id = _batch_view_after_a_clearance_drop(batch_world, monkeypatch)
-
-    async def stored(graph: Any, view: StoredCaseView, principal: Principal) -> int | None:
-        return None if view.node_ids is None else len(set(view.node_ids))
-
-    monkeypatch.setattr(case_views_module, "visible_chosen", stored)
-    assert _status(job_id, "alice")["view"]["chosen"] == ALICE_SEES

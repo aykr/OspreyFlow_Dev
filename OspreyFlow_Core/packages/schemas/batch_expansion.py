@@ -2,10 +2,10 @@
 ADR-151; `03_CONDUIT_MIDDLEWARE.md` §3.2 and §4).
 
 The expansion the cap refused is sent again whole (`BatchExpansionInput`), run by the job worker
-under the requester's own access, and either saved as a private view of the case or refused with
-its figures. It is never cut to fit (rule 2). `BatchExpansion` is what the Glass is told, at
-submission and each time it asks: always a whole sentence in `words`, and nothing that names a
-node (rule 7). The saved view is ADR-144's own wire shape.
+under the requester's own access, and either kept in its job's own record or refused with its
+figures (ADR-151 Amendment 1; R146: no saved views in 0.7.5). It is never cut to fit (rule 2).
+`BatchExpansion` is what the Glass is told, at submission and each time it asks: always a whole
+sentence in `words`, the counts read as the reader is now, and nothing that names a node (rule 7).
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .case_views import CaseView
 from .domain import ExpandRequest
 
 BatchState = Literal["queued", "running", "done", "refused", "failed"]
@@ -27,17 +26,16 @@ BatchRefusalCode = Literal[
 
 class BatchExpansionInput(BaseModel):
     """`POST /v1/investigations/{id}/batch-expansions`: the refused expansion's own body
-    (`ExpandBody`), with the view's name if the analyst gave one."""
+    (`ExpandBody`). No name: no view is saved (R146)."""
 
     model_config = ConfigDict(extra="forbid")
 
     request: ExpandRequest
     justification: str | None = None
-    name: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class BatchRefusal(BaseModel):
-    """Why nothing was saved. For a result past the cap, the cap and the figure it would have
+    """Why nothing was kept. For a result past the cap, the cap and the figure it would have
     been, so the analyst knows how far to narrow."""
 
     model_config = ConfigDict(extra="forbid")
@@ -55,10 +53,9 @@ class BatchExpansion(BaseModel):
 
     id: str
     state: BatchState
-    #: Always a whole sentence: the stage while running, what was saved, or why nothing was.
+    #: Always a whole sentence: the stage while running, what was found, or why nothing was kept.
     words: str
-    #: Done: the private view saved (ADR-144), opened through `GET …/views/{view.id}`.
-    view: CaseView | None = None
+    #: Done: the counts of the kept result the reader may see now.
     nodes: int | None = Field(default=None, ge=0)
     links: int | None = Field(default=None, ge=0)
     refusal: BatchRefusal | None = None
