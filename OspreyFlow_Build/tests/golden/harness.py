@@ -12,7 +12,8 @@ to approve.
 **What this baseline number is, and what it is not.** `tests/golden/baseline.json`'s numbers
 (currently ~0.75 recall, ~0.53 precision for the one case that exists) are a **regression
 detector scoped specifically to the small, deterministic model `06_DECISIONS.md` ADR-020 pins for
-CI** — `qwen2.5:0.5b-instruct`, chosen there for size, speed and (relative) determinism, not for
+CI** — `qwen2.5:0.5b-instruct` when this baseline was recorded (`granite4:1b` since 0.7.5, ADR-095
+Amendment 4), chosen there for size, speed and (relative) determinism, not for
 extraction quality. They are **not** a measurement of how well OspreyFlow extracts entities in a
 real deployment. `03_CONDUIT_MIDDLEWARE.md` §5.2's own table names the production default as a
 "Qwen/Llama-class 7–14B" model — fourteen to twenty-eight times larger than the CI pin — and this

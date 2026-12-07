@@ -5,8 +5,8 @@ only when every one is there. What a mistake would do, and the case that catches
 
 - ready while the extraction model is still downloading, which is how a first install's extraction
   failed with nothing saying why (`test_not_ready_until_the_extraction_model_is_present`);
-- a model counted present because a different tag of the same name is (`qwen2.5:7b-instruct` is
-  not `qwen2.5:14b-instruct`; a bare `name` means `name:latest`)
+- a model counted present because a different tag of the same name is (`granite4:tiny-h` is
+  not `granite4:small-h`; a bare `name` means `name:latest`)
   (`test_a_model_is_present_only_under_its_own_tag`);
 - ready, or an error, when Ollama does not answer: the real server refuses a connection while it
   starts and answers 500 when it is unwell, so the fake does both
@@ -26,7 +26,7 @@ from services.api.readiness import check_models
 from schemas.domain import Principal
 
 MODELS = DeploymentModels(
-    extraction="qwen2.5:7b-instruct",
+    extraction="granite4:tiny-h",
     vision="moondream:1.8b-v2-q4_K_M",
     transcription="Systran/faster-whisper-tiny.en",
     embedding="all-minilm:22m-l6-v2-fp16",
@@ -55,14 +55,14 @@ async def test_not_ready_until_the_extraction_model_is_present() -> None:
     # Transcription is the Whisper sidecar's, not Ollama's: not reported from Ollama's list.
     assert "transcription" not in by_role
     async with _ollama(
-        ["qwen2.5:7b-instruct", "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
+        ["granite4:tiny-h", "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
     ) as http:
         assert (await check_models(MODELS, http)).ready is True
 
 
 async def test_a_model_is_present_only_under_its_own_tag() -> None:
     async with _ollama(
-        ["qwen2.5:14b-instruct", "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
+        ["granite4:small-h", "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
     ) as http:
         assert (await check_models(MODELS, http)).ready is False
     bare = DeploymentModels(

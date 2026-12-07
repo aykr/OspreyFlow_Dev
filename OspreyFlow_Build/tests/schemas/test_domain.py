@@ -62,7 +62,7 @@ def test_inferred_provenance_may_carry_a_confidence_score() -> None:
     prov = Provenance(
         state=ProvenanceState.INFERRED,
         sources=[_source()],
-        extracted_by="model:qwen2-vl:7b@2026-05-02",
+        extracted_by="model:moondream:1.8b-v2-q4_K_M@2026-05-02",
         extraction_confidence=0.82,
         first_seen=datetime.now(UTC),
     )
@@ -77,7 +77,7 @@ def test_confirming_an_inferred_node_flips_state_and_records_who() -> None:
     prov = Provenance(
         state=ProvenanceState.INFERRED,
         sources=[_source()],
-        extracted_by="model:qwen2-vl:7b@2026-05-02",
+        extracted_by="model:moondream:1.8b-v2-q4_K_M@2026-05-02",
         extraction_confidence=0.97,
         first_seen=datetime.now(UTC),
     )

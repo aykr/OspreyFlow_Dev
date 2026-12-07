@@ -85,7 +85,7 @@ const W = {
   pending: "proposed by the model, not yet reviewed",
   proposed: "Proposed by the model",
   willRead: "Will read: 2 matches found in the case: 1 document whole and 1 other record",
-  answeredBy: "Will be answered by This deployment's own model (qwen2.5-case-test)",
+  answeredBy: "Will be answered by This deployment's own model (granite4-case-test)",
   unusable: "Anthropic: This case holds material that may not leave this deployment.",
   signIn: /sign in again/i,
 };

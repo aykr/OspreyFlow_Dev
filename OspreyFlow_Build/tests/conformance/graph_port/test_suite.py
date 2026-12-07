@@ -3368,7 +3368,7 @@ async def test_supersede_node_retains_each_cloned_edges_original_provenance(
                     SourceRef(document_id="doc-1", locator="p.1", excerpt_hash="a" * 64),
                     SourceRef(document_id="doc-2", locator="p.7", excerpt_hash="b" * 64),
                 ],
-                extracted_by="model:qwen2-vl:7b@2026-05-02",
+                extracted_by="model:moondream:1.8b-v2-q4_K_M@2026-05-02",
                 extraction_confidence=0.82,
                 first_seen=datetime(2026, 1, 1, tzinfo=UTC),
             ),
@@ -3388,7 +3388,7 @@ async def test_supersede_node_retains_each_cloned_edges_original_provenance(
         (cloned_edge,) = subgraph.edges
         assert cloned_edge.id != original_edge_id
         assert cloned_edge.provenance.state == ProvenanceState.INFERRED
-        assert cloned_edge.provenance.extracted_by == "model:qwen2-vl:7b@2026-05-02"
+        assert cloned_edge.provenance.extracted_by == "model:moondream:1.8b-v2-q4_K_M@2026-05-02"
         assert cloned_edge.provenance.extraction_confidence == 0.82
         source_tuples = {
             (s.document_id, s.locator, s.excerpt_hash) for s in cloned_edge.provenance.sources

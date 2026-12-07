@@ -95,14 +95,14 @@ async def test_run_extraction_persists_pending_candidates(store: ExtractionCandi
         profile=profile,
         handling=_handling(),
         principal=ANALYST,
-        extraction_model="qwen2.5:0.5b-instruct",
+        extraction_model="granite4:1b",
         datasets=["case-dataset"],
     )
 
     assert len(records) == 1
     assert records[0].status == CandidateStatus.PENDING
     assert model.requests[0].document_id == document_id
-    assert model.requests[0].model == "qwen2.5:0.5b-instruct"
+    assert model.requests[0].model == "granite4:1b"
     # ADR-114 Amendment 6: the document's handling travels with it, or it is never sent.
     assert model.requests[0].handling == _handling()
     # ADR-136: and its datasets, or a hosted engine is never sent it.
@@ -137,7 +137,7 @@ async def test_run_extraction_persists_the_document_text_the_dossier_later_rende
         profile=profile,
         handling=_handling(),
         principal=ANALYST,
-        extraction_model="qwen2.5:0.5b-instruct",
+        extraction_model="granite4:1b",
     )
 
     assert await store.get_document_text(document_id, ANALYST) == SOURCE_TEXT

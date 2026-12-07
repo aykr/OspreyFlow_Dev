@@ -3,7 +3,7 @@ catalogue (`06_DECISIONS.md` ADR-095 Amendment 3; the owner's brief for landing 
 name left in code outside the catalogue and test fixtures").
 
 **What counts as a model's name.** Every name the catalogue holds (an Ollama tag such as
-`qwen2.5:7b-instruct`, a Hugging Face id such as `Systran/faster-whisper-tiny.en`), and any Ollama
+`granite4:tiny-h`, a Hugging Face id such as `Systran/faster-whisper-tiny.en`), and any Ollama
 tag of a known model family (`granite4:micro`, `llama3.1:8b`), catalogued or not, so a model added
 by hand is found as well as one moved out of the catalogue.
 

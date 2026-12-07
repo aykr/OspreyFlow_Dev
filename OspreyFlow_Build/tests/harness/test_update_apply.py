@@ -402,8 +402,8 @@ def test_an_update_backs_up_moves_the_checkout_pins_by_digest_and_verifies(
     assert "s3cret" not in said
 
 
-OLD_PULLS = ["pull_and_verify qwen2.5:7b-instruct 845dbda0ea48\nexec sleep infinity\n"]
-NEW_PULLS = ["pull_and_verify qwen2.5:14b-instruct 7cdf5a0187d5\nexec sleep infinity\n"]
+OLD_PULLS = ["pull_and_verify granite4:tiny-h 566b725534ea\nexec sleep infinity\n"]
+NEW_PULLS = ["pull_and_verify granite4:small-h 2f8a7367d441\nexec sleep infinity\n"]
 
 
 def _with_the_model_step(fake: _Host) -> None:

@@ -54,7 +54,7 @@ from schemas.domain import Handling, Principal
 from schemas.model import ExtractionRequest, ExtractionResult
 from tests.harness.test_render import FIXTURE_CONFIG
 
-LOCAL = "qwen2.5:7b-instruct"
+LOCAL = "granite4:tiny-h"
 GEMINI_KEY = "AIza-gemini-NEVER-IN-AN-ANSWER"
 ANTHROPIC_KEY = "sk-ant-NEVER-IN-AN-ANSWER"
 

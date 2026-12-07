@@ -144,7 +144,7 @@ CASE = "inv-1"
 BASE = f"/v1/investigations/{CASE}"
 
 LOCAL_MODELS = {
-    "extraction": "qwen-local",
+    "extraction": "granite-local",
     "vision": "vision-local",
     "transcription": "speech-local",
     "embedding": "embed-local",
@@ -820,7 +820,7 @@ def _embedding_through_the_routing(embedding: str, *, hosted: bool = False) -> t
     from adapters.model_litellm.adapter import ModelLiteLLMAdapter
 
     models = DeploymentModels(
-        extraction="qwen-local", vision="vision-local", transcription="speech-local",
+        extraction="granite-local", vision="vision-local", transcription="speech-local",
         embedding=embedding,
     )  # fmt: skip
     client = _EmbedClient()
@@ -972,7 +972,7 @@ async def test_a_cancelled_call_is_recorded_as_interrupted() -> None:
         {
             "job": "ask",
             "engine": "local",
-            "model": "qwen-local",
+            "model": "granite-local",
             "outcome": "interrupted",
             "via": "ask_question",
         }  # fmt: skip

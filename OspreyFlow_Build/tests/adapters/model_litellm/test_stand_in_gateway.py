@@ -30,7 +30,7 @@ def _gateway(clock: Clock | None = None) -> StandInGateway:
         master_key=MASTER,
         salt_key="salt-one",
         providers={"gemini": StandInProvider(GOOD, frozenset({"gemini-2.5-flash"}))},
-        config_models=frozenset({"qwen2.5:7b-instruct"}),
+        config_models=frozenset({"granite4:tiny-h"}),
         clock=clock or Clock(),
     )
 
@@ -122,7 +122,7 @@ async def test_completions_refuse_as_measured() -> None:
         nokey = await _chat(client, "gemini/nokey")
         wrong = await _chat(client, "gemini/wrong")
         notoffered = await _chat(client, "gemini/notoffered")
-        local = await _chat(client, "qwen2.5:7b-instruct")
+        local = await _chat(client, "granite4:tiny-h")
     assert unknown.status_code == 400 and "Invalid model name" in unknown.text
     assert nokey.status_code == 500 and "AuthenticationError" in nokey.text
     assert wrong.status_code == 401 and "sk-PLA****7Q4Z" in wrong.text

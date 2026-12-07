@@ -25,7 +25,7 @@ from schemas.model import ExtractionRequest
 from tests.adapters.extract_laurium.fake_service import FakeLauriumService
 
 MASTER = "sk-planted-master-0001"
-MODEL = "qwen2.5:0.5b-instruct"
+MODEL = "granite4:1b"
 SCHEMA = {
     "type": "object",
     "properties": {"name": {"type": "string"}},

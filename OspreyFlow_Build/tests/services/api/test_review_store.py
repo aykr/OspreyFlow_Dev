@@ -38,7 +38,7 @@ def _candidate(candidate_id: str | None = None, document_id: str = "doc-1") -> E
         entity_type="Person",
         properties={"family_name": "MERCER", "given_names": "Dana"},
         confidence=0.9,
-        model="qwen2.5:0.5b-instruct",
+        model="granite4:1b",
         locator="char span 0-6",
         excerpt_hash="abc123",
         handling=_handling(),

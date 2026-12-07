@@ -202,7 +202,7 @@ class World:
         self.installed = Installed(
             providers=declared or [], defaults={}, key_present=key_present or {},
             local_only=False, sendable=["O"], made=RoutesMade.from_env(environment),
-            locals={"extraction": "qwen2.5:7b-instruct", "vision": None, "transcription": None,
+            locals={"extraction": "granite4:tiny-h", "vision": None, "transcription": None,
                     "embedding": "all-minilm:22m-l6-v2-fp16"},
         )  # fmt: skip
         http = httpx.AsyncClient(base_url="http://litellm:4000", transport=self.gateway.transport(),
@@ -971,7 +971,7 @@ def test_each_kind_s_limits_are_its_own_gateway_key_s(
 # --- an engine declared in osprey.yaml: the render, the install, the Conduit --------------------
 
 
-LOCALS = DeploymentModels("qwen2.5:7b-instruct", None, None, None)
+LOCALS = DeploymentModels("granite4:tiny-h", None, None, None)
 
 
 def _declared() -> OspreyConfig:

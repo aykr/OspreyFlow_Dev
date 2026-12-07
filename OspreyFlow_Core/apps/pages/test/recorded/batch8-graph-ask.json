@@ -52,7 +52,7 @@
         "given_names": "Dana"
        },
        "confidence": 0.82,
-       "model": "qwen2.5-test",
+       "model": "granite4-test",
        "locator": "char span 0-4",
        "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "handling": {
@@ -83,7 +83,7 @@
         "name": "Harbour Holdings"
        },
        "confidence": 0.74,
-       "model": "qwen2.5-test",
+       "model": "granite4-test",
        "locator": "char span 0-4",
        "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "handling": {
@@ -114,7 +114,7 @@
         "name": "Berth four"
        },
        "confidence": 0.31,
-       "model": "qwen2.5-test",
+       "model": "granite4-test",
        "locator": "char span 0-4",
        "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "handling": {
@@ -142,7 +142,7 @@
      "created_at": "2026-09-02T09:30:00Z",
      "graph_citations": [],
      "engine": "local",
-     "model": "qwen2.5-test",
+     "model": "granite4-test",
      "read": {
       "read_from": "selection",
       "documents": 2,
@@ -220,7 +220,7 @@
      "created_at": "2026-10-03T07:10:00Z",
      "graph_citations": [],
      "engine": "local",
-     "model": "qwen2.5-test",
+     "model": "granite4-test",
      "read": {
       "read_from": "selection",
       "documents": 1,
@@ -250,7 +250,7 @@
      "created_at": "2026-11-04T18:20:00Z",
      "graph_citations": [],
      "engine": "local",
-     "model": "qwen2.5-case-test",
+     "model": "granite4-case-test",
      "read": {
       "read_from": "case",
       "documents": 1,
@@ -330,7 +330,7 @@
     },
     "engine": "local",
     "engine_label": "This deployment's own model",
-    "model": "qwen2.5-case-test",
+    "model": "granite4-case-test",
     "unusable": [
      {
       "name": "anthropic",
@@ -365,7 +365,7 @@
        "name": "Harbour Holdings"
       },
       "confidence": 0.67,
-      "model": "qwen2.5-case-test",
+      "model": "granite4-case-test",
       "locator": "char span 40-56",
       "excerpt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "handling": {
@@ -393,7 +393,7 @@
     "created_at": "2026-11-29T09:00:00Z",
     "graph_citations": [],
     "engine": "local",
-    "model": "qwen2.5-case-test",
+    "model": "granite4-case-test",
     "read": {
      "read_from": "case",
      "documents": 1,

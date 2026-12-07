@@ -33,8 +33,8 @@ def _core(tmp_path: Path, files: dict[str, str]) -> Path:
     [
         (
             "packages/schemas/deployment.py",
-            'EXTRACTION_MODELS: dict[str, str] = {\n    "qwen2.5:7b-instruct": "845dbda0ea48",\n}\n',
-            "qwen2.5:7b-instruct",
+            'EXTRACTION_MODELS: dict[str, str] = {\n    "granite4:tiny-h": "566b725534ea",\n}\n',
+            "granite4:tiny-h",
         ),
         (
             "harness/render.py",
@@ -76,8 +76,8 @@ def test_a_model_named_in_code_is_found(
 def test_a_comment_or_a_docstring_naming_a_model_is_not_code(tmp_path: Path) -> None:
     files = {
         "harness/history.py": (
-            '"""Measured on qwen2.5:14b-instruct, 4 November 2026."""\n'
-            "# the 14b (qwen2.5:14b-instruct) used 12 GiB\n"
+            '"""Measured on granite4:small-h, 4 November 2026."""\n'
+            "# the 14b (granite4:small-h) used 12 GiB\n"
             "X = 1\n"
         ),
         "apps/pages/server/notes.ts": "// granite4:tiny-h replaced the 7b\nexport const X = 1;\n",
@@ -90,9 +90,9 @@ def test_the_catalogue_tests_and_the_developer_stack_are_not_scanned(
     tmp_path: Path,
 ) -> None:
     files = {
-        "apps/pages/test/govuk/askWorld.json": '{"model": "qwen2.5:7b-instruct"}\n',
-        "services/api/test_x.py": 'M = "qwen2.5:7b-instruct"\n',
-        "deploy/compose/dev.yaml": "command: pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701\n",
+        "apps/pages/test/govuk/askWorld.json": '{"model": "granite4:tiny-h"}\n',
+        "services/api/test_x.py": 'M = "granite4:tiny-h"\n',
+        "deploy/compose/dev.yaml": "command: pull_and_verify granite4:1b 26e4cb132798\n",
     }
     assert gate.findings(_core(tmp_path, files)) == []
 

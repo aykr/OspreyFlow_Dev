@@ -72,7 +72,7 @@ def _installed(
         key_present={},
         local_only=local_only,
         sendable=["O"],
-        locals={"extraction": "qwen2.5:7b-instruct", "vision": None, "transcription": None,
+        locals={"extraction": "granite4:tiny-h", "vision": None, "transcription": None,
                 "embedding": "all-minilm:22m-l6-v2-fp16"},
     )  # fmt: skip
 

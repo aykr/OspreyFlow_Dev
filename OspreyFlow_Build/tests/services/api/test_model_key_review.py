@@ -110,7 +110,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
 REAL_NAMES = [
     "gemini-3.8-flash", "gemini-2.5-flash", "gpt-6.1-sol", "gpt-4o-mini", "gpt-4o-mini-2024-07-18",
     "claude-sonnet-5-5", "amazon.nova-pro-v1:0", "anthropic.claude-3-haiku-20240307-v1:0",
-    "my-deployment-2024-08-06", "acme-chat", "acme_chat", "qwen2.5:7b-instruct",
+    "my-deployment-2024-08-06", "acme-chat", "acme_chat", "granite4:tiny-h",
     "Systran/faster-whisper-tiny.en", "models/gemini-pro", "publishers/google/models/gemini@001",
     "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16", "g-flash",
 ]  # fmt: skip

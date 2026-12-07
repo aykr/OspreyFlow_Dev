@@ -38,7 +38,7 @@ def _client(handler) -> tuple[LiteLLMClient, list[httpx.Request]]:  # type: igno
 
 def _extract(client: LiteLLMClient) -> object:
     return asyncio.run(
-        client.extract_json(model="qwen2.5:7b-instruct", text="t", response_schema=SCHEMA)
+        client.extract_json(model="granite4:tiny-h", text="t", response_schema=SCHEMA)
     )
 
 
@@ -46,12 +46,12 @@ def test_a_model_the_proxy_cannot_serve_is_unavailable_and_is_asked_once() -> No
     """The real proxy's answer while Ollama has not got the model: 404 with a JSON error."""
     client, seen = _client(
         lambda r: httpx.Response(
-            404, json={"error": {"message": "model 'qwen2.5:7b-instruct' not found"}}
+            404, json={"error": {"message": "model 'granite4:tiny-h' not found"}}
         )
     )
     with pytest.raises(ModelUnavailableError) as refused:
         _extract(client)
-    assert "qwen2.5:7b-instruct" in str(refused.value)
+    assert "granite4:tiny-h" in str(refused.value)
     assert "3 attempt" not in str(refused.value)
     assert len(seen) == 1
     assert isinstance(refused.value, ExtractionFailedError)  # existing callers still catch it

@@ -344,7 +344,7 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
         json={
             "document_id": "doc-1",
             "profile": {"entity_types": ["Person"]},
-            "model": "qwen2.5:0.5b-instruct",
+            "model": "granite4:1b",
         },
     )
 

@@ -1149,7 +1149,7 @@ def test_the_rendered_model_pull_matches_the_developer_stacks() -> None:
     local-lite runs "LLM + VLM, quantised". The pull script is now the developer stack's own,
     carried verbatim.
 
-    Byte-identity is the assertion, not "both mention qwen": ADR-020 pins these weights by
+    Byte-identity is the assertion, not "both mention granite": ADR-020 pins these weights by
     manifest digest and the script *verifies* the digest at startup. Two copies that drifted
     would mean a developer and a deployment silently running different models — and the
     deployment's own would be the one nobody had looked at.

@@ -34,7 +34,7 @@ class ExtractionRequest(BaseModel):
     #: guaranteed to validate against it, not merely asked to. Named `json_schema`, not `schema`,
     #: since the latter shadows `BaseModel`'s own method of that name.
     json_schema: dict[str, Any]
-    #: Which model to route to, e.g. `"qwen2.5:0.5b-instruct"` — the LiteLLM proxy resolves this
+    #: Which model to route to, e.g. `"granite4:1b"` — the LiteLLM proxy resolves this
     #: name to a backend (`06_DECISIONS.md` ADR-020 pins the one the conformance suite runs
     #: against; a deployment's own `osprey.yaml` may point extraction at a larger model instead).
     model: str
