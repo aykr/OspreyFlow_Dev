@@ -208,7 +208,7 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
     from schemas.model_catalogue import ModelCatalogue, load_catalogue
 
     document = load_catalogue().model_dump()
-    common = {"source": "ollama", "download_bytes": 1, "publisher": "x", "origin": "x"}
+    common = {"source": "ollama", "download_bytes": 1, "publisher": {"name": "x", "country": "US"}, "origin": {"name": "x", "country": "US"}}
     document["models"] = [
         *document["models"],
         {**common, "name": "vision-two:1b", "digest": "a" * 12, "licence": "MIT", "jobs": ["vision"]},
@@ -250,8 +250,8 @@ def _catalogue_with_an_ask_model(monkeypatch: pytest.MonkeyPatch) -> None:
             "source": "ollama",
             "digest": "c" * 12,
             "download_bytes": 1,
-            "publisher": "x",
-            "origin": "x",
+            "publisher": {"name": "x", "country": "US"},
+            "origin": {"name": "x", "country": "US"},
             "licence": "MIT",
             "context_tokens": 8192,
             "jobs": ["ask"],

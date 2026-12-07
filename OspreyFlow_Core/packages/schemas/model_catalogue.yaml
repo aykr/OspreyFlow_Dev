@@ -10,8 +10,10 @@
 #                   to each other
 #   download_bytes  the download, read from the manifest's layers (Ollama) or the commit's files (Hugging Face), 6 December 2026
 #   publisher, origin, licence
-#                   who made the weights, where, and under what licence (the register's); "not yet confirmed" until M step 3
-#                   fills the register's rows for the owner to confirm
+#                   ADR-154: the publisher released the weights fetched; the origin made the model they were made from (the
+#                   publisher, where it trained them itself); each a name and an ISO 3166-1 alpha-2 country, null until read.
+#                   The licence register's row for the model holds the same, with where each was read; the licence is its
+#                   SPDX id. `tools/model_allow_check.py` holds both to the allow list and to each other
 #   context_tokens  the context the model is served with, where the deployment sets one (ADR-095 decision 2); else Ollama's own
 #   needs_gpu_gb    the GPU memory below which the model is not run on the GPU (doctor warns), where there is one
 #   jobs            what it may be chosen for: ask (Ask the case and Ask to search), extraction, vision, embedding, transcription;
@@ -22,8 +24,8 @@ models:
     source: ollama
     digest: 89962fcc7523
     download_bytes: 2099520968
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
     licence: Apache-2.0
     context_tokens: 32768
     jobs: [ask, extraction]
@@ -32,8 +34,8 @@ models:
     source: ollama
     digest: 566b725534ea
     download_bytes: 4230994792
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
     licence: Apache-2.0
     context_tokens: 32768
     jobs: [ask, extraction]
@@ -42,8 +44,8 @@ models:
     source: ollama
     digest: 2f8a7367d441
     download_bytes: 19476640424
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
     licence: Apache-2.0
     context_tokens: 32768
     needs_gpu_gb: 24
@@ -53,8 +55,8 @@ models:
     source: ollama
     digest: c865c80afc38
     download_bytes: 1828103883
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "M87 Labs", country: US}
+    origin: {name: "M87 Labs", country: US}
     licence: Apache-2.0
     jobs: [vision]
 
@@ -62,8 +64,8 @@ models:
     source: ollama
     digest: 1b226e2802db
     download_bytes: 45960589
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "sentence-transformers (Hugging Face)", country: US}
+    origin: {name: "Microsoft", country: null}
     licence: Apache-2.0
     jobs: [embedding]
 
@@ -71,8 +73,8 @@ models:
     source: huggingface
     digest: 0d3d19a32d3338f10357c0889762bd8d64bbdeba
     download_bytes: 78093394
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "SYSTRAN", country: FR}
+    origin: {name: "OpenAI", country: US}
     licence: MIT
     jobs: [transcription]
 
@@ -80,8 +82,8 @@ models:
     source: ollama
     digest: 26e4cb132798
     download_bytes: 3267419912
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
     licence: Apache-2.0
     jobs: [conformance]
 
@@ -89,8 +91,8 @@ models:
     source: ollama
     digest: 297281b699fc
     download_bytes: 725565951
-    publisher: not yet confirmed
-    origin: not yet confirmed
+    publisher: {name: "Hugging Face", country: US}
+    origin: {name: "Hugging Face", country: US}
     licence: Apache-2.0
     jobs: [ci_pipeline]
 

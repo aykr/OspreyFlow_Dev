@@ -42,6 +42,16 @@ JOBS: tuple[Job, ...] = (
 CHOSEN_JOBS: tuple[Job, ...] = ("ask", "extraction", "vision", "embedding", "transcription")
 
 
+class Party(BaseModel):
+    """A model's publisher or origin (ADR-154 decision 3): who, and the country they are seated
+    in, an ISO 3166-1 alpha-2 code; null until it is read (the register says what to read)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1)
+    country: str | None = Field(pattern=r"^[A-Z]{2}$")
+
+
 class CatalogueModel(BaseModel):
     """One permitted model (the file's header says what each field is)."""
 
@@ -51,8 +61,8 @@ class CatalogueModel(BaseModel):
     source: Literal["ollama", "huggingface"]
     digest: str = Field(pattern=r"^[0-9a-f]{12}$|^[0-9a-f]{40}$")
     download_bytes: int = Field(gt=0)
-    publisher: str = Field(min_length=1)
-    origin: str = Field(min_length=1)
+    publisher: Party
+    origin: Party
     licence: str = Field(min_length=1)
     context_tokens: int | None = Field(default=None, gt=0)
     needs_gpu_gb: int | None = Field(default=None, gt=0)

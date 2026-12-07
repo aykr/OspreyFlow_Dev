@@ -75,6 +75,34 @@ def test_the_reader_refuses_an_entry_without_a_field(missing: str) -> None:
         _read(document)
 
 
+@pytest.mark.parametrize(
+    "party",
+    [
+        "IBM",  # the string Amendment 3 held, before ADR-154
+        {"name": "IBM", "country": "USA"},
+        {"name": "IBM", "country": "us"},
+        {"name": "", "country": "US"},
+        {"name": "IBM"},
+        {
+            "name": "IBM",
+            "country": "US",
+            "read": "a page",
+        },  # the register's, not the catalogue's
+    ],
+)
+def test_a_party_is_a_name_and_a_two_letter_country(party: object) -> None:
+    """ADR-154 decision 3: a model's publisher and origin are each `{name, country}`, the country an ISO
+    3166-1 alpha-2 code or null (not yet read)."""
+    for role in ("publisher", "origin"):
+        document = _shipped()
+        document["models"][0][role] = party
+        with pytest.raises(ValidationError):
+            _read(document)
+    document = _shipped()
+    document["models"][0]["origin"] = {"name": "Someone", "country": None}
+    _read(document)
+
+
 def test_the_reader_refuses_a_key_nobody_reads() -> None:
     document = _shipped()
     document["models"][0]["offered_to_analysts"] = True
