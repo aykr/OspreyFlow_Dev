@@ -1,5 +1,6 @@
 /**
- * Add a site, step 2 (SITE-STEP2, ADR-010 Amendment 3), with scripts off: the plan a PDF (its page by number), a PNG or JPEG or a
+ * Add a site, step 2 (SITE-STEP2, ADR-010 Amendment 3), with scripts off: the plan a PDF (its page chosen from a list of its titles
+ * after the file is sent: the conductor's C-0137b, decision 7), a PNG or JPEG or a
  * GeoTIFF, up to 50 MB; the page's own cap for this upload checked before the Conduit is called, at the size a person's upload
  * really has; *Page, for a PDF* checked and sent on; a plan the Conduit placed from its own coordinates opening at step 4 (Check),
  * one it could not opening at step 3 with the reason; the Conduit's refusal of a plan said at step 2's field, in its own words.
@@ -23,6 +24,13 @@ afterEach(closeAll);
 const ADD = "/cases/sites?case=c-harbour&add=1";
 const PIN = "/cases/sites?case=c-harbour&site=site-new&pin=1";
 const CHECK = "/cases/sites?case=c-harbour&site=site-new&check=1";
+const CHOOSE = "/cases/sites?case=c-harbour&site=site-new&choose=1";
+const CHOSEN = "PATCH /v1/investigations/c-harbour/sites/site-new/page";
+/** C-0137b: the plan's pages as the Conduit lists them for a PDF of two pages sent with no page. */
+const PAGES = [
+  { page: 1, title: "Site layout" },
+  { page: 2, title: null },
+];
 const CREATE = "POST /v1/investigations/c-harbour/sites";
 const SITE = "GET /v1/investigations/c-harbour/sites/site-new";
 const PDF = Buffer.from("%PDF-1.4\n% a plan of two pages\n", "latin1");
@@ -57,29 +65,27 @@ async function stepTwo(rec: Recording): Promise<OpenedPage> {
 }
 
 describe("Add a site, step 2 (SITE-STEP2)", () => {
-  it("SS1: step 2 says what a plan may be, as the prototype words it, and offers Page, for a PDF, 1 by default", async () => {
+  it("SS1: step 2 says what a plan may be, as the prototype words it, and asks no page: a PDF's page is chosen from its list after it is sent (C-0137b)", async () => {
     const named = await stepTwo(recording("b2-maps-sites"));
     const main = doc(named.html).querySelector("main");
     expect(text(main)).toContain("A PDF (choose the page), or a PNG or JPEG image, up to 50 MB.");
     expect(text(main)).toContain("A GeoPDF or GeoTIFF that already holds map coordinates is placed for you; any other plan you pin by three points in the next step.");
-    const page = main?.querySelector("input[name='page']");
-    expect(page?.getAttribute("value")).toBe("1");
-    expect(page?.getAttribute("inputmode")).toBe("numeric");
-    expect(text(main?.querySelector("label[for='site-page']"))).toBe(ADD_WORDS.page);
+    expect(main?.querySelector("input[name='page']")).toBeNull();
     await checkPage({ html: named.html, url: ADD });
   }, 30_000);
 
-  it("SS2: the page given is sent on with the plan; a plan placed from its own coordinates opens step 4, which says so", async () => {
+  it("SS2: the plan is sent with no page; a plan placed from its own coordinates opens step 4, which says so", async () => {
     const rec = withAnswers([
       { request: CREATE, status: 201, body: created({ control_points: CORNERS, placed_from_file: true }) },
       { request: SITE, status: 200, body: created({ control_points: CORNERS }) },
     ]);
     const named = await stepTwo(rec);
-    const sent = await submitUpload(named, ADD_WORDS.continue, { page: "2" }, { field: "image", name: "plan.pdf", data: PDF });
+    const sent = await submitUpload(named, ADD_WORDS.continue, {}, { field: "image", name: "plan.pdf", data: PDF });
     expect(sent.status).toBe(303);
     expect(sent.location).toBe(CHECK);
+    // C-0137b: no page is sent with the file; a PDF of more than one page comes back with its list.
     const body = named.conduit.sent.find((s) => s.request === CREATE)?.body ?? "";
-    expect(body).toMatch(/name="page"\r\n\r\n2\r\n/);
+    expect(body).not.toMatch(/name="page"/);
     const check = await openPage(CHECK, { recording: rec });
     expect(check.status).toBe(200);
     expect(text(doc(check.html).querySelector("main"))).toContain(ADD_WORDS.placedFromFile);
@@ -120,27 +126,60 @@ describe("Add a site, step 2 (SITE-STEP2)", () => {
     expect(text(doc(again.text).querySelector("main"))).toContain(ADD_WORDS.notPlaced);
   }, 30_000);
 
-  it("SS4: a page that is not a whole number from 1 is said at its field, and the Conduit is not asked", async () => {
-    for (const given of ["0", "two", "1.5", "-3"]) {
-      const named = await stepTwo(recording("b2-maps-sites"));
-      const sent = await submitUpload(named, ADD_WORDS.continue, { page: given }, { field: "image", name: "plan.pdf", data: PDF });
-      expect(sent.status, given).toBe(422);
-      expect(doc(sent.html).querySelector(".govuk-error-summary a[href='#site-page']")?.textContent, given).toContain(ADD_WORDS.badPage);
-      expect(named.conduit.sent.filter((s) => s.request === CREATE), given).toEqual([]);
-    }
-  }, 60_000);
-
-  it("SS5: the Conduit's refusal of a plan is said at step 2's field in its own words: a page past the end at the page", async () => {
-    const words = "This PDF has 2 pages: give a page from 1 to 2.";
-    const rec = withAnswers([{ request: CREATE, status: 422, body: { error: "no_such_page", detail: words } }]);
+  it("SS4: a PDF of more than one page opens step 2's list of its pages, each by its title, its number behind it (C-0137b)", async () => {
+    const waiting = created({ plan_pages: PAGES, image_width_px: 0, image_height_px: 0 });
+    const rec = withAnswers([
+      { request: CREATE, status: 201, body: waiting },
+      { request: SITE, status: 200, body: waiting },
+    ]);
     const named = await stepTwo(rec);
-    const sent = await submitUpload(named, ADD_WORDS.continue, { page: "3" }, { field: "image", name: "plan.pdf", data: PDF });
-    expect(sent.status).toBe(422);
-    expect(doc(sent.html).querySelector(".govuk-error-summary a[href='#site-page']")?.textContent).toContain(words);
-    // Step 2 again, carrying the name and the marking, the page as given.
-    expect(doc(sent.html).querySelector("main input[name='label']")?.getAttribute("value")).toBe("Harbour Road depot");
-    expect(doc(sent.html).querySelector("main input[name='page']")?.getAttribute("value")).toBe("3");
+    const sent = await submitUpload(named, ADD_WORDS.continue, {}, { field: "image", name: "plan.pdf", data: PDF });
+    expect(sent.status).toBe(303);
+    expect(sent.location).toBe(CHOOSE);
+    const choose = await openPage(CHOOSE, { recording: rec });
+    expect(choose.status).toBe(200);
+    const main = doc(choose.html).querySelector("main");
+    // Still step 2 of Add a site.
+    expect(Array.from(main?.querySelectorAll("ol.maps-steps li") ?? []).map((li) => li.getAttribute("aria-current"))).toEqual([null, "step", null, null]);
+    const radios = Array.from(main?.querySelectorAll("input[type='radio'][name='page']") ?? []) as HTMLInputElement[];
+    expect(radios.map((r) => r.value)).toEqual(["1", "2"]);
+    expect(radios.map((r) => text(main?.querySelector(`label[for='${r.id}']`)))).toEqual(["Page 1: Site layout", "Page 2"]);
+    expect(text(main?.querySelector("legend"))).toBe(ADD_WORDS.pagesLegend);
+    // Nothing to read, pin or draw yet: no picture of the plan is asked for.
+    expect(choose.conduit.sent.filter((s) => s.request.endsWith("/image"))).toEqual([]);
+    await checkPage({ html: choose.html, url: CHOOSE });
+    // A waiting site opened by its own address shows the same list.
+    const plain = await openPage("/cases/sites?case=c-harbour&site=site-new", { recording: rec });
+    expect(Array.from(doc(plain.html).querySelectorAll("main input[type='radio'][name='page']")).map((r) => (r as HTMLInputElement).value)).toEqual(["1", "2"]);
   }, 30_000);
+
+  it("SS5: the page chosen is sent and the plan goes on as an upload does; none chosen is said and nothing sent; the Conduit's refusal at the list", async () => {
+    const waiting = created({ plan_pages: PAGES, image_width_px: 0, image_height_px: 0 });
+    const drawn = created({ plan_pages: null, not_placed_why: "The file holds no map coordinates." });
+    const rec = withAnswers([
+      { request: SITE, status: 200, body: waiting },
+      { request: CHOSEN, status: 200, body: drawn },
+    ]);
+    // None chosen: said at the list, and the Conduit is not asked.
+    const empty = await submit(await openPage(CHOOSE, { recording: rec }), { button: ADD_WORDS.continue }, {});
+    expect(empty.status).toBe(422);
+    expect(doc(empty.html).querySelector(".govuk-error-summary a[href='#site-plan-page']")?.textContent).toContain(ADD_WORDS.noPageChosen);
+    expect(empty.conduit.sent.filter((s) => s.request === CHOSEN)).toEqual([]);
+    // Page 2 chosen: sent as its number, and on to step 3, which says why the plan was not placed.
+    const chosen = await submit(await openPage(CHOOSE, { recording: rec }), { button: ADD_WORDS.continue }, { page: "2" });
+    expect(chosen.status).toBe(303);
+    expect(chosen.location).toBe(`${PIN}&unplaced=1`);
+    expect(JSON.parse(chosen.conduit.sent.find((s) => s.request === CHOSEN)?.body ?? "{}")).toEqual({ page: 2 });
+    // A page the PDF lacks (a forged post), refused by the Conduit: said at the list in its words.
+    const words = "This PDF has 2 pages: give a page from 1 to 2.";
+    const refusing = withAnswers([
+      { request: SITE, status: 200, body: waiting },
+      { request: CHOSEN, status: 422, body: { error: "no_such_page", detail: words } },
+    ]);
+    const forged = await submit(await openPage(CHOOSE, { recording: refusing }), { button: ADD_WORDS.continue }, { page: "9" });
+    expect(forged.status).toBe(422);
+    expect(doc(forged.html).querySelector(".govuk-error-summary a[href='#site-plan-page']")?.textContent).toContain(words);
+  }, 60_000);
 
   it("SS6: no plan, an unreadable PDF and a TIFF it cannot draw are said at the plan's field in the Conduit's words", async () => {
     for (const [error, words] of [
