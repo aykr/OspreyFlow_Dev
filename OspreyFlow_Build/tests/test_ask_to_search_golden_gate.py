@@ -17,7 +17,13 @@ What a mistake in the gate would be, and the case that catches it (rule 12):
 - a golden set whose own expected pattern the ontology would refuse, which no model could ever
   match (`test_every_expected_pattern_passes_the_conduits_own_validation`);
 - a baseline that has no recall yet being read as a pass
-  (`test_a_baseline_with_no_recall_is_not_yet_measured_and_never_a_pass`).
+  (`test_a_baseline_with_no_recall_is_not_yet_measured_and_never_a_pass`);
+- ADR-129 Amendment 7 (R129 Q4): the 0.05 margin above the best constant answer reported and not
+  failing in 0.7.5 letting through an answer that ignores the question — one at the best constant's
+  F1 still fails (`test_an_f1_no_higher_than_the_best_constants_fails_whatever_the_margin`), one
+  above it but within the margin is told apart from a pass
+  (`test_within_the_margin_is_reported_and_never_a_plain_pass`), and the switch that makes the
+  margin fail again in 0.7.6 works (`test_with_the_margin_failing_within_it_fails`).
 """
 
 from __future__ import annotations
@@ -55,7 +61,9 @@ ONTOLOGY = load_deployment_ontology()
 VOCABULARY = vocabulary_of(ONTOLOGY)
 UNDIRECTED = {e.name for e in ONTOLOGY.edge_types if not e.directed}
 BASELINE = json.loads((Path(__file__).parent / "golden" / "baseline.json").read_text())
-MEASURED = BASELINE[CASE_ID][PATTERN_CATEGORY]  # the first measured model: recall 0.568
+#: Re-recorded from granite4:micro (ADR-129 Amendment 7): the mean of two runs of three, recall
+#: 0.370 and precision 0.927. The first measured model (qwen2.5:7b-instruct) had 0.568 and 0.884.
+MEASURED = BASELINE[CASE_ID][PATTERN_CATEGORY]
 
 #: Brief 3's table, verbatim, so the cases cannot drift from what the owner asked.
 BRIEF_QUESTIONS = (
@@ -337,10 +345,13 @@ async def test_the_best_constant_answer_fails_the_gate_at_the_committed_baseline
 
 
 def test_the_measured_model_still_passes_the_gate_at_the_committed_baseline() -> None:
-    """Green half: the first measured model (recall 0.568, precision 0.884) is above both floors,
-    so the plants above are red because of the answers and not because the gate refuses all."""
+    """Green half: the measured model (micro: recall 0.370, precision 0.927, F1 0.53) is above the
+    recall floor and above the best constant answer's F1 (0.50), so the plants above are red
+    because of the answers and not because the gate refuses all. It is within the 0.05 margin, which
+    0.7.5 reports and does not fail (ADR-129 Amendment 7)."""
     result = _gate(MEASURED["recall"], MEASURED["precision"])
-    assert result.status == "passed", result.message
+    assert result.status == "margin_short", result.message
+    assert "within the margin" in result.message
 
 
 async def test_refusing_everything_fails_the_gate() -> None:
@@ -377,9 +388,42 @@ def test_the_floor_is_the_baseline_less_the_tolerance_and_the_edge_is_inclusive(
 
 def test_the_second_floor_is_the_best_constants_f1_plus_the_margin() -> None:
     constant = PatternScore(precision=0.5, recall=0.5)  # F1 0.5
-    low = _gate(0.9, 0.5, margin=0.25, best_constant=constant)  # F1 0.643 < 0.75
+    low = _gate(0.9, 0.5, margin=0.25, best_constant=constant, margin_fails=True)  # F1 0.643 < 0.75
     assert low.status == "failed" and "constant-answer floor" in low.message
     assert _gate(0.9, 0.9, margin=0.25, best_constant=constant).status == "passed"  # F1 0.9
+
+
+def test_within_the_margin_is_reported_and_never_a_plain_pass() -> None:
+    """ADR-129 Amendment 7 (R129 Q4): in 0.7.5 the margin is reported, not failed. An F1 above the
+    best constant's but within the margin is its own status, so it is never read as a plain pass."""
+    constant = PatternScore(precision=0.5, recall=0.5)  # F1 0.5
+    within = _gate(0.9, 0.5, margin=0.25, best_constant=constant)  # F1 0.643 < 0.75
+    assert within.status == "margin_short", within.message
+    assert "within the margin" in within.message and "0.75" in within.message
+
+
+def test_an_f1_no_higher_than_the_best_constants_fails_whatever_the_margin() -> None:
+    """The margin relaxed must not let an answer that ignores the question through: an F1 at the
+    best constant answer's fails even with no margin at all, and so does one below it."""
+    constant = PatternScore(precision=0.5, recall=0.5)  # F1 0.5
+    for margin in (0.0, 0.05):
+        at = _gate(0.5, 0.5, margin=margin, best_constant=constant)  # F1 0.5, exactly
+        assert at.status == "failed" and "constant-answer floor" in at.message, at.message
+        below = _gate(0.45, 0.5, margin=margin, best_constant=constant)
+        assert below.status == "failed", below.message
+
+
+def test_with_the_margin_failing_within_it_fails() -> None:
+    """The switch 0.7.6 turns back on with its own baseline (Amendment 7): the margin fails again."""
+    constant = PatternScore(precision=0.5, recall=0.5)
+    result = _gate(0.9, 0.5, margin=0.25, best_constant=constant, margin_fails=True)
+    assert result.status == "failed" and "constant-answer floor" in result.message
+
+
+def test_in_0_7_5_the_margin_does_not_fail() -> None:
+    from tests.golden.harness import PATTERN_CONSTANT_MARGIN, PATTERN_MARGIN_FAILS
+
+    assert (PATTERN_CONSTANT_MARGIN, PATTERN_MARGIN_FAILS) == (0.05, False)
 
 
 def test_a_baseline_with_no_recall_is_not_yet_measured_and_never_a_pass() -> None:
