@@ -140,6 +140,9 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "menu-arrows-home-and-end-move-through-it",
   "menu-offers-the-selections-actions-in-the-bars-words",
   "menu-folds-types-with-no-links-and-opens-them-in-place",
+  // FC9 (R94 (2)): the item's own entries to a board, to a holder of Submit data (the GOV.UK live graph).
+  "menu-item-add-to-a-board",
+  "menu-item-attach-evidence",
   "undo-select-what-is-lit-from-the-selections-menu",
   // 26 October 2026 (ADR-128 decision 2, B3): a window set by Set exact dates lights part of the
   // canvas; Select what is lit replaces the selection with it, Save as a view then keeps

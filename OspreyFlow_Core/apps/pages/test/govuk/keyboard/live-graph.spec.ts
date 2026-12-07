@@ -494,6 +494,45 @@ test.describe("the live graph's selection by keyboard", () => {
     registerCovered("CANVAS_ACTIONS", "menu-folds-types-with-no-links-and-opens-them-in-place");
   }));
 
+  // FC9 (R94 (2); rule 13): to a holder of Submit data, the item's menu offers Add to a board and Attach evidence…, each the chooser's
+  // address for that item; anyone else is offered neither. Item a is the line's first: no Play on the map before them in this world.
+  const asSubmitter = (body: (page: Page) => Promise<void>) => async ({ page }: { page: Page }) =>
+    withLive(
+      assets,
+      async ({ base }) => {
+        await live(page, base);
+        await body(page);
+      },
+      { snapshots: [LINE], level: "editor", rights: ["investigate", "submit_data"] },
+    );
+  test("LB1: Add to a board from the item's menu by keyboard opens the chooser for that item", asSubmitter(async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const add = page.getByRole("menuitem", { name: "Add to a board" });
+    await expect(add).toBeVisible();
+    while (!(await add.evaluate((e) => e === document.activeElement))) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/cases\/boards\?case=[^&]+&place=a$/);
+    registerCovered("CANVAS_ACTIONS", "menu-item-add-to-a-board");
+  }));
+  test("LB2: Attach evidence… from the item's menu by keyboard opens the chooser for that item's evidence", asSubmitter(async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const attach = page.getByRole("menuitem", { name: "Attach evidence…" });
+    await expect(attach).toBeVisible();
+    while (!(await attach.evaluate((e) => e === document.activeElement))) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/cases\/boards\?case=[^&]+&evidence=a$/);
+    registerCovered("CANVAS_ACTIONS", "menu-item-attach-evidence");
+  }));
+  test("LB3: without Submit data, the item's menu offers neither", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Add to a board" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Attach evidence…" })).toHaveCount(0);
+  }));
+
   test("LS6: Delete hides the link L reached, and Show hidden links brings it back", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
     await page.keyboard.press("l");
