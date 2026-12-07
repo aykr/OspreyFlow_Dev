@@ -1,5 +1,5 @@
 /**
- * A fixture Conduit for Review submitted data (FC11 step 4; R94; scenario RS): the Studio pages' fake Conduit (`test/support/fakeConduit.ts`,
+ * A fixture Conduit for Review submitted data (FC11 step 4; R94; scenario RV): the Studio pages' fake Conduit (`test/support/fakeConduit.ts`,
  * which answers the frame's reads and refuses what the real one refuses) with the three routes of Load data's queue put in front of it,
  * each answered as `services/api/app.py` and `submitted_merge.py` answer it, in their order, and refusing what they refuse (rule 15: a
  * fixture models the refusals, not only the grants). Every other path goes through to the fake, unchanged.

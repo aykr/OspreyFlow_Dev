@@ -63,3 +63,4 @@ routes:
   - /cases/assessment
   - /cases/history
   - /cases/submitted
+  - /studio/review-submitted
