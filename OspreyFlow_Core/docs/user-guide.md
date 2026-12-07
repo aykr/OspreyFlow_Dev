@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.89** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.90** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.90 | 2026-12-07 | §6: the deployment's own model is IBM's Granite (the owner's R129): an answer's line reads "(granite4:micro)", with a GPU or without, unless your administrator chose another. |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
@@ -1179,7 +1180,7 @@ changes yours, every question is answered by the deployment's own model.
 
 **"Answered by …".** Under each answer, a small line says which engine and model produced it, for
 example "Answered by Gemini (gemini/gemini-2.5-flash)" or "Answered by this deployment's own model
-(qwen2.5:7b-instruct)". It is what the deployment says it used, not what you chose. An answer kept
+(granite4:micro)". It is what the deployment says it used, not what you chose. An answer kept
 before engines were named has no such line. **Ask to search** shows the same choice and line, and the
 choice applies there too: your question is about the case, so it goes under the case's handling and
 from the case's datasets, through the same two checks as Ask & Chat. It reaches the engine you chose
@@ -1187,9 +1188,9 @@ only when the case's material, as you see it, may leave the deployment and every
 allows that engine; otherwise the deployment's own model answers, and its line says so.
 
 **On a deployment with a GPU.** Where your administrator has given the deployment's own model an
-NVIDIA graphics card (GPU), that model answers much faster than on a computer's processors alone,
-and it is a larger one: its line then reads "(qwen2.5:14b-instruct)" instead of
-"(qwen2.5:7b-instruct)", unless your administrator chose the smaller model. Nothing else changes:
+NVIDIA graphics card (GPU), that model answers much faster than on a computer's processors alone.
+It is the same model, so its line reads "(granite4:micro)" as before, unless your administrator chose
+another. Nothing else changes:
 the same material stays in the deployment, and the same checks decide which engine answers.
 
 To ask in words for a pattern rather than an answer, use **Ask to search** in the query builder (section
