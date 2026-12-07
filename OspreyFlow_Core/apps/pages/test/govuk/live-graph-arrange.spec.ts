@@ -197,7 +197,7 @@ test.describe("arranging the live graph", () => {
     await bar(page).getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
-    expect(((writesOf(server)[0]!.body as { node_ids: string[] }).node_ids)).toEqual(["a"]);
+    expect(writesOf(server).map((w) => ({ method: w.method, path: w.path, body: w.body }))).toEqual([{ method: "DELETE", path: `/v1/investigations/${CASE}/nodes`, body: { node_ids: ["a"] } }]);
     await canvasOf(page).focus();
     await walkTo(page, "Sketched contact");
     await bar(page).getByRole("button").first().waitFor();

@@ -1431,7 +1431,9 @@ the settled nodes where they were.
 2026).** A case has no saved views. Items are **added to** or **removed from the case**, and never touch the dataset.
 - **The selection bar and the selection's menu** offer *Remove from the case* (to an Editor, while the selection holds
   an item not drawn on a board). It sends one `DELETE …/nodes` with exactly the selected ids, as *Remove from view* did.
-  They offer no *Save as a view*: nothing on the graph sends `POST …/views`.
+  They offer no *Save as a view*: nothing the selection offers sends `POST …/views`. The one exception on the graph is the
+  over-cap form's *Save as a view*, the cap's third option, which still posts to `/cases/views` while it is held for the owner
+  (Q2, below).
   Tests: `live-graph-select.spec.ts` GW66, GW69, GW72; `live-graph-arrange.spec.ts` GW77, GW79, GW80; `live-lit.spec.ts`
   GW113; `keyboard/live-graph.spec.ts` LS7, LS8, LT1 (`remove-selected-from-the-case-from-the-selection-bar`,
   `remove-selected-from-the-case-from-a-selected-nodes-menu`, `select-what-is-lit-then-remove-from-the-case-by-keyboard`).

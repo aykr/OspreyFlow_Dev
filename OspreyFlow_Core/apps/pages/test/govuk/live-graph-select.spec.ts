@@ -155,7 +155,7 @@ test.describe("the live graph's selection", () => {
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
   }));
 
-  test("GW69: FC1 (R96, C-0154): with twelve selected the bar offers Remove from the case and no Save as a view; no save form on the page; nothing on the graph sends POST …/views", run(async (page, server) => {
+  test("GW69: FC1 (R96, C-0154): with twelve selected the bar offers Remove from the case and no Save as a view; no save form on the page; nothing the selection offers sends POST …/views (the over-cap form's is held for the owner, C-0154 Q2)", run(async (page, server) => {
     for (let i = 1; i < 12; i += 1) {
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Space");

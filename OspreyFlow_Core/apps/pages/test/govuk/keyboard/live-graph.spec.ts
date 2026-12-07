@@ -523,7 +523,7 @@ test.describe("the live graph's selection by keyboard", () => {
     await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
-    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, body: w.body }))).toEqual([{ method: "DELETE", body: { node_ids: ["a"] } }]);
     registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-the-selection-bar");
   }));
 
@@ -535,7 +535,7 @@ test.describe("the live graph's selection by keyboard", () => {
     await expect(remove).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
-    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, body: w.body }))).toEqual([{ method: "DELETE", body: { node_ids: ["a"] } }]);
     registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-a-selected-nodes-menu");
   }));
 });
@@ -794,8 +794,8 @@ test("LT1: Select what is lit by Tab and Enter, then Remove from the case from t
   await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
   await page.keyboard.press("Enter");
   await expect.poll(() => writes.filter((w) => w.path.endsWith("/nodes")).length).toBe(1);
-  const sent = writes.filter((w) => w.path.endsWith("/nodes")).map((w) => [...(w.body as { node_ids: string[] }).node_ids].sort());
-  expect(sent).toEqual([["lo", "ls"]]);
+  const sent = writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, ids: [...(w.body as { node_ids: string[] }).node_ids].sort() }));
+  expect(sent).toEqual([{ method: "DELETE", ids: ["lo", "ls"] }]);
   registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-remove-from-the-case-by-keyboard");
 }));
 
