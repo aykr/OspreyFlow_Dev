@@ -734,3 +734,55 @@ def test_the_case_list_names_each_item_its_type_and_its_people(subs: InMemorySub
     assert (row["label"], row["type"]) == ("Unknown male “Tall”", "Person")
     assert (row["added_by_name"], row["verified_by_name"]) == ("alice", "bob")
     assert row["rejected_by_name"] is None and row["merged_by_name"] is None
+
+
+# --- FC11 step 4a: what Review submitted data needs from Load data's queue ------------------------------------------------
+
+
+def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(subs: InMemorySubmissionStore) -> None:
+    """FC11 (the final prototype's Review submitted data): each queued row says what the item is (as the board names it)
+    and its type, the case it came from by name, who added and verified it by name, whether the merger added or verified
+    it themselves ("You added or verified it", never a checkbox), and, for a link whose end is not yet verified, that end
+    by name ("Waits for <end> to be verified"). Read as the merger: an item they may not read is still not listed, and
+    the case list's own reads are unchanged (rule 3)."""
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    assert _verify(one["item_id"], "bob")[0] == 200
+    assert _verify(link, "bob")[0] == 200
+    hidden = _drawn(marking="OFFICIAL-SENSITIVE")
+    asyncio.run(subs.verify(hidden, by="carol", comment="Matches the custody record"))
+    case_name = _as("erin").get(f"/v1/investigations/{K}").json()["name"]
+    rows = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
+    node, edge = rows[one["item_id"]], rows[link]
+    assert (node["label"], node["type"]) == ("Unknown male “Tall”", "Person")
+    assert (edge["label"], edge["type"]) == ("seen together", "ASSOCIATE_OF")
+    assert node["case_name"] == edge["case_name"] == case_name
+    assert (node["added_by_name"], node["verified_by_name"]) == ("alice", "bob")
+    assert node["own"] is False and node["waits_for"] is None
+    # The link rests on "Unknown female", still Added: it waits for her, named as the board names her.
+    assert edge["waits_for"] == "Unknown female"
+    # Erin, cleared, has the hidden one too (who may not read it never has it: the queue's own rule-3 tests).
+    assert hidden in rows and rows[hidden]["label"] == "Unknown male “Tall”"
+    # Once "Unknown female" is verified, the link waits for nothing.
+    assert _verify(two["item_id"], "carol")[0] == 200
+    again = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
+    assert again[link]["waits_for"] is None
+
+
+def test_the_queue_marks_the_mergers_own_items(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """An item the merger added or verified is theirs: the queue says so (`own`), so the page offers no choice for it."""
+    # Erin both draws (as an analyst) and merges (as a Data engineer) here.
+    monkeypatch.setitem(PEOPLE, "erin", ERIN.model_copy(update={"roles": ["data_engineer", "analyst"]}))
+    mine = _drawn("erin")
+    asyncio.run(subs.verify(mine, by="bob", comment="Matches the custody record"))
+    theirs = _drawn()
+    asyncio.run(subs.verify(theirs, by="erin", comment="Matches the custody record"))
+    other = _drawn()
+    asyncio.run(subs.verify(other, by="bob", comment="Matches the custody record"))
+    rows = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
+    assert (rows[mine]["own"], rows[theirs]["own"], rows[other]["own"]) == (True, True, False)
