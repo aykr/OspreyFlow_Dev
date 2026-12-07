@@ -20545,17 +20545,17 @@ async def change_menu_route(
                     error, 422 if error.error == "level_not_offered" else 409
                 ) from None
         changed = {
-            rid: rights
-            for rid, rights in wanted.items()
-            if rights != frozenset(current[rid].rights)
+            rid: new_rights
+            for rid, new_rights in wanted.items()
+            if new_rights != frozenset(current[rid].rights)
         }
         checked: dict[str, list[Right]] = {}
         try:
             names = await custom_roles.names()
-            for rid, rights in changed.items():
+            for rid, new_rights in changed.items():
                 checked[rid] = role_refusal(
                     current[rid].name,
-                    sorted(rights, key=lambda r: r.value),
+                    sorted(r.value for r in new_rights),
                     giver_rights=rights_for(principal.roles),
                     names_taken=[n for n in names if n != current[rid].name],
                 )
@@ -20566,9 +20566,9 @@ async def change_menu_route(
             leaves_no_organisation_manager(everyone, held, everyone, changed_to)
         except RoleRefused as error:
             raise _role_refused(error) from None
-        for rid, rights in checked.items():
+        for rid, checked_rights in checked.items():
             before_role, after_role = await custom_roles.update(
-                rid, current[rid].name, rights, by=principal.id
+                rid, current[rid].name, checked_rights, by=principal.id
             )
             await audit.record(
                 principal=principal,
@@ -21818,7 +21818,10 @@ async def dataset_provenance_route(
     ]
     sources += [
         ItemsFromSource(kind=kind, items=n)
-        for kind, n in (("merged", merged), ("other", other), ("none", unloaded))
+        for kind, n in cast(
+            "tuple[tuple[Literal['merged', 'other', 'none'], int], ...]",
+            (("merged", merged), ("other", other), ("none", unloaded)),
+        )
         if n > 0
     ]
     runs = [
