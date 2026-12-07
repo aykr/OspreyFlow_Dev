@@ -81,7 +81,7 @@ from schemas.model_catalogue import load_catalogue
 from . import model_catalogue
 from .config import DeploymentModels
 from .gateway_tokens import NOT_SET_UP_WORDS, UNCONFIRMED_WORDS, EngineToken, TokensUnreadable
-from .model_routing import LOCAL, ROUTED_ROLES, Engine, ModelRoutes, Role
+from .model_routing import LOCAL, ROUTED_ROLES, SHOWN_ROLES, Engine, ModelRoutes, Role
 
 log = logging.getLogger(__name__)
 
@@ -1226,6 +1226,7 @@ class ModelAdmin:
             },
             ask=self._ask_view(current),
             on_this_service=self._on_this_service(current),
+            effective_defaults={r: self.routes().default_for(r) for r in SHOWN_ROLES},
             keys_to_enter_again=(
                 [
                     p.name

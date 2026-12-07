@@ -207,6 +207,9 @@ class ModelsAdminView(BaseModel):
     ask: AskLocalView | None = None
     #: ADR-135 Amendment 18 decision 4: each model that runs on this deployment's own server.
     on_this_service: list[LocalModelEntry] = Field(default_factory=list)
+    #: Review2's S2 of step 5b: each shown role's default engine as the router reads it, beside
+    #: `defaults`, the configured one: a configured engine with no key runs here (`local`).
+    effective_defaults: dict[str, str] = Field(default_factory=dict)
     #: Decision 5: while the models file is not yet written, each engine whose key only
     #: `deployment.env` declares, which a first change leaves needing its key entered again.
     keys_to_enter_again: list[str] = Field(default_factory=list)

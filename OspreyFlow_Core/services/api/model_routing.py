@@ -529,6 +529,25 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
     return ModelRoutes(locals=locals_, engines=engines, defaults=defaults, sendable=codes)
 
 
+def what_leaves(routes: ModelRoutes) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """What may leave (ADR-135 decision 5, Amendment 18): each engine with a key, for the shown
+    roles it serves (embeddings never leave): "is sent" where it is the role's default as the router
+    reads it (`default_for`), "may be sent" where an analyst may name it.
+    `test_model_admin_catalogue.py` holds both to `RoutedModel.choose` (review2's S1 of step 5b)."""
+    sent: dict[str, list[str]] = {}
+    may: dict[str, list[str]] = {}
+    for e in routes.engines.values():
+        if not e.key_present:
+            continue
+        # Ask's material is named wherever it goes (Amendment 18, review2's S1).
+        for role in SHOWN_ROLES:
+            if role == "embedding" or hosted_model(e, role) is None:
+                continue
+            target = sent if routes.default_for(role) == e.name else may
+            target.setdefault(e.name, []).append(role)
+    return sent, may
+
+
 def model_status(
     routes: ModelRoutes,
 ) -> tuple[list[ModelRoleStatus], list[EngineStatus], str | None]:
@@ -575,19 +594,7 @@ def model_status(
             for e in routes.engines.values()
         ),
     ]
-    # What may leave: each engine with a key, for the roles it has a model for (embeddings never
-    # leave) — "is sent" where it is the role's default, "may be sent" where an analyst may name it.
-    sent: dict[str, list[str]] = {}
-    may: dict[str, list[str]] = {}
-    for e in routes.engines.values():
-        if not e.key_present:
-            continue
-        # Ask's material is named wherever it goes (Amendment 18, review2's S1).
-        for role in SHOWN_ROLES:
-            if role == "embedding" or hosted_model(e, role) is None:
-                continue
-            target = sent if routes.default_for(role) == e.name else may
-            target.setdefault(e.name, []).append(role)
+    sent, may = what_leaves(routes)
     if not sent and not may:
         return statuses, engines, None
     codes = ", ".join(sorted(routes.sendable)) or "none"

@@ -101,6 +101,7 @@ export interface ModelsAdminView {
   checks?: Checks;
   ask?: AskLocalView | null;
   on_this_service?: OnThisService;
+  effective_defaults?: EffectiveDefaults;
   keys_to_enter_again?: KeysToEnterAgain;
   [k: string]: unknown;
 }
@@ -229,4 +230,7 @@ export interface LocalModelEntry {
 export interface Party {
   name: Name2;
   country: Country;
+}
+export interface EffectiveDefaults {
+  [k: string]: string;
 }
