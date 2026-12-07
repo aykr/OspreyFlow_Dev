@@ -716,3 +716,21 @@ def test_a_verified_item_is_not_withdrawn_until_it_is_sent_back(
     _sent_back_first(_as("alice").post(f"/v1/investigations/{K}/board-items/{item}/withdraw"))
     assert subs.items[item].state == "verified"
 
+
+
+# --- FC11 step 3a: what the Submitted data tab needs from the case's list -------------------------------------------------
+
+
+def test_the_case_list_names_each_item_its_type_and_its_people(subs: InMemorySubmissionStore) -> None:
+    """FC11 (the final prototype's Submitted data tab): each row says what the item is, as the board names it (its drawn
+    label), its type, and who added and verified it by name (the directory's, or the account's own where none answers),
+    so the page shows no identifier. Read as the reader: an item they may not read is still not listed (rule 3)."""
+    item = _drawn()
+    assert _verify(item, "bob")[0] == 200
+    hidden = _drawn(marking="OFFICIAL-SENSITIVE")
+    rows = {r["item_id"]: r for r in _as("bob").get(f"/v1/investigations/{K}/submissions").json()}
+    assert hidden not in rows
+    row = rows[item]
+    assert (row["label"], row["type"]) == ("Unknown male “Tall”", "Person")
+    assert (row["added_by_name"], row["verified_by_name"]) == ("alice", "bob")
+    assert row["rejected_by_name"] is None and row["merged_by_name"] is None
