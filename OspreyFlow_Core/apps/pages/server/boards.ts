@@ -156,7 +156,7 @@ async function readBoard(conduit: Conduit, res: Response, caseId: string, boardI
   const opened = await ask(conduit, { path: v1("investigations", caseId, "boards", boardId) });
   if (opened === undefined) return void unreadable();
   if (opened.status === 401) return void ended(opened.json);
-  // The cap's typed refusal is a 409 with its own body: said with its three options, never a 404 and never a part of the board.
+  // The cap's typed refusal is a 409 with its own body: said with its two options (R146), never a 404 and never a part of the board.
   if (opened.status === 409 && typeof opened.json === "object" && opened.json !== null && (opened.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = limitView(opened.json);
     if (limit === undefined) return void unreadable();

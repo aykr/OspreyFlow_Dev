@@ -163,7 +163,7 @@ async function historyPost(req: Request, res: Response): Promise<void> {
     return;
   }
   // Past the working-set cap the route refuses with its typed `limit_exceeded` and writes nothing (rule 2): said with its figures and its
-  // three options, never a 404 and never a restore done.
+  // two options (R146), never a 404 and never a restore done.
   if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = restoreLimitOf(reply.json);
     if (limit === undefined) return failed();

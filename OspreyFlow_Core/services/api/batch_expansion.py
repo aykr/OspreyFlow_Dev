@@ -389,7 +389,9 @@ async def _expand_and_keep(
             justification=payload.get("justification"),
         )
     # The ids alone (rule 3): the status route reads them again as its reader is then.
-    return {"outcome": "done", "node_ids": node_ids, "nodes": len(node_ids), "links": len(links)}
+    # No count is kept (review2's S1): one kept for a day is a figure a reader, after a clearance
+    # drop, must never be told; `read` counts again as its reader is then.
+    return {"outcome": "done", "node_ids": node_ids}
 
 
 async def _release(valkey: Valkey, case_id: str, requester: str, job_id: str) -> None:

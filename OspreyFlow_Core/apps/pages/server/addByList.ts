@@ -14,8 +14,8 @@
  * Bounded (rule 2, never cut): a list of more than 5,000 identifiers, split at line breaks and commas as `split_identifiers` first splits
  * them, is refused on the page with the figure before any call, and nothing is kept; the route's own 413 is said the same way. A list the
  * page's form reader will not take (its 32 kB limit, `app.ts`) is refused before this handler (see the slice's report). The copy is dropped
- * after the add, after any refusal, and when the form is reached afresh. The cap's 409 is the canvas's refusal, in its words, with *Save a
- * smaller view…*; the route's 403 is said in the page's words; a case the reader may not open is the 404 page of a path nothing serves.
+ * after the add, after any refusal, and when the form is reached afresh. The cap's 409 is the canvas's refusal, in its words, with no smaller
+ * view offered (R146); the route's 403 is said in the page's words; a case the reader may not open is the 404 page of a path nothing serves.
  */
 import type { Request, Response } from "express";
 

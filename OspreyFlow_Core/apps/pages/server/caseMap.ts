@@ -26,7 +26,7 @@
  * What the page answers:
  *  - a refusal of the case or its working set (a 404 or a 403), any `view`, and a `case` or `graph` that is missing, empty, repeated, a
  *    dot segment or holds a slash: a 404 with the page of a path nothing serves, with none of the Conduit's words;
- *  - the working set past the cap: its typed refusal, a 409 page with its three options in words, and no map and no table (rule 2);
+ *  - the working set past the cap: its typed refusal, a 409 page with its two options in words, and no map and no table (rule 2);
  *  - the geometries route's refusal of the right (a 403): the graph's items listed, and in words why no place is drawn (R68);
  *  - a 401 from any read: the Studio's words, to sign in again;
  *  - the working set, the ontology or the geometries failing, not answering, or answering what the page cannot read: could not be read (a 502),
@@ -276,7 +276,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (name === undefined) throw new Unreadable();
       const members = await call({ path: v1("investigations", caseId, "working-set", "members") });
       if (members.status === 401) throw new Ended();
-      // The reader's own view past the cap (ADR-124 decision 2; the review's M1): the cap's own words and its three options, as a view's
+      // The reader's own view past the cap (ADR-124 decision 2; the review's M1): the cap's own words and its two options, as a view's
       // map says them (rule 2), and nothing more is asked.
       if (members.status === 409) {
         const limit = limitView(members.json);

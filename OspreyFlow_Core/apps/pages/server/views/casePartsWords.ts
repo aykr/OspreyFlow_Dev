@@ -98,7 +98,6 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
 ];
 
 export const ONE_THING_PAGES: readonly OneThingPage[] = [
-  { path: "/cases/views", needs: "a saved view", linkedFrom: "/cases" },
   { path: "/cases/map/near", needs: "a boundary drawn on the case map", linkedFrom: "/cases/map" },
   { path: "/cases/risk", needs: "an item", linkedFrom: "/cases/graph" },
   { path: "/cases/document", needs: "a document", linkedFrom: "/cases/graph" },
@@ -121,6 +120,8 @@ export const OTHER_PLACES: readonly OtherPlace[] = [
   { path: "/alert-queue", reachedFrom: "the navigation's Rules and alerts" },
   { path: "/alerts", reachedFrom: "the alert queue" },
   { path: "/studio/", reachedFrom: "the Load data frame's places" },
+  // R146 (review2's S3): no page links a saved view's page now; it answers its own address alone until FC1-C removes it.
+  { path: "/cases/views", reachedFrom: "no page: a saved view's own address alone, until FC1-C removes it" },
 ];
 
 const PARTS: readonly CasePart[] = CASE_PART_GROUPS.flatMap((g) => g.parts);

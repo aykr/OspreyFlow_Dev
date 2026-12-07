@@ -45,7 +45,7 @@
  *    `export_override` when the originator's sign-off is all that blocks it; any other 422: the page's words for the whole form;
  *  - a save or an export that fails, or is not answered, or a read before it unread: nothing was saved, or exported (a 502);
  *  - rights that cannot be read: no form, and it is said; the yardstick or the case's graph unread: no form, and it is said;
- *  - the case's graph past the working-set cap (the members route's 409 `limit_exceeded`): its figure and the three options in words, no
+ *  - the case's graph past the working-set cap (the members route's 409 `limit_exceeded`): its figure and the two options in words, no
  *    evidence listed and nothing to export (rule 2);
  *  - the lists failing, not answered, or answered in a shape the page cannot read (the strict reader, `views/assessmentWords.ts`):
  *    could not be read (a 502), with no table and no form (rule 2).
@@ -337,7 +337,7 @@ async function formsOf(res: Response, conduit: Conduit, caseId: string, lists: L
     if (bands === undefined) return undefined;
   }
   // The case's graph now, as the person may see it (`working_set_members`, behind the case's level and `investigate`): past the cap, its
-  // typed 409 said with the three options (rule 2); a refusal is the route's (the right named, or the page of a path nothing serves).
+  // typed 409 said with the two options (rule 2; R146); a refusal is the route's (the right named, or the page of a path nothing serves).
   const reply = await ask(conduit, { path: v1("investigations", caseId, "working-set", "members") });
   if (reply?.status === 401) {
     ended(res, caseId);

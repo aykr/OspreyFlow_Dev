@@ -16,7 +16,7 @@
  * `not_shown` above 0, the same `303` and a message that the hit could not be added, that nothing has changed and that there is nothing
  * to do (REQ-028). The message is kept in the session by the node and the outcome alone, and its words are made when the search is drawn
  * again, from that search's own answer: a node the answer does not name is "This result", and no id is ever drawn. The route's 403 (a Viewer, or no right to investigate), its words for it (a 403); its 404 (another unit's case, no level, none),
- * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Save a smaller view…* and *Cancel*;
+ * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Cancel* alone (R146: no smaller view);
  * any other 409, "It could not be added just now. Try again."; a 401, sign in again; anything else, could not be carried out (a 502). A
  * post that is not this form's (another field, an empty or dotted node) is the 404 page and nothing is asked.
  */

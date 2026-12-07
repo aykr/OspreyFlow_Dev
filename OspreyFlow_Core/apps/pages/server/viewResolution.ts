@@ -2,7 +2,7 @@
  * Two items of a saved view linked as the same, or marked as not the same, with scripts off (slice GG2h3; ADR-080; scenario GV42 to GV47):
  * two forms drawn on the saved view's own page (`savedView.ts`, `tree-govuk/saved-view.njk`), where both items are listed by name already
  * (the brief's question 2 (a)), and posted to that page's own path: one page, one row of FUNCTIONS.yaml (`saved-view`). The page's POST is
- * this when its `kind` is `link` or `split`, and *Save a smaller view*'s otherwise (`viewOverCap.ts`, whose kinds are the cap's).
+ * this when its `kind` is `link` or `split`, and the page of a path nothing serves otherwise (R146 took *Save a smaller view*).
  *
  *   POST /cases/views   _csrf, case, view, kind (`link` or `split`), node_a, node_b, reason
  *       the view read again as the person (`GET /v1/investigations/{id}/views/{view_id}`), both items checked to be the view's own, then

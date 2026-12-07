@@ -6479,7 +6479,7 @@ async def add_by_ids_route(
     """*Show all on graph* under an Ask & Chat answer (v0.6.0 #5): the answer's nodes and links put
     on the canvas by id, as the case's reader may see them (`WorkingSetService.add_by_ids`, `seed`'s
     own by-id reading; rule 3), and how many are not, never which. Past the working set's cap it is
-    refused with the typed `limit_exceeded` and its three choices, as any add is (rule 2)."""
+    refused with the typed `limit_exceeded` and its two choices, as any add is (rule 2)."""
     added = await working_set.add_by_ids(investigation.id, body.node_ids, body.link_ids, principal)
     await publish_delta(valkey, investigation.id, added.outcome.delta)
     await _record_history_step(

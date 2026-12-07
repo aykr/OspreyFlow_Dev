@@ -521,6 +521,26 @@ def test_a_batch_result_read_after_a_clearance_drop_hides_what_was_lost(
     assert "secret" not in str(now)
 
 
+def _kept_problems(result: dict[str, Any] | None) -> list[str]:
+    """What the job's record keeps beyond the ids (review2's S1): a count kept for a day is a figure a
+    later reader, after a clearance drop, must never be told."""
+    if result is None:
+        return ["nothing kept"]
+    return [f"the record keeps {key!r}" for key in sorted(set(result) - {"outcome", "node_ids"})]
+
+
+def test_the_record_keeps_the_ids_alone(world: _World) -> None:
+    job_id = _started("alice")
+    world.run_queued()
+    record = asyncio.run(world.jobs.get_status(job_id))
+    assert record is not None
+    assert _kept_problems(record.result) == []
+    # The plant, in the shape a regression would take (rule 15): the job-time counts kept beside the
+    # ids, as the record kept them before review2's S1.
+    planted = {**(record.result or {}), "nodes": 3, "links": 2}
+    assert _kept_problems(planted) == ["the record keeps 'links'", "the record keeps 'nodes'"]
+
+
 def test_the_clearance_drop_check_fails_with_the_stored_counts_returned(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
