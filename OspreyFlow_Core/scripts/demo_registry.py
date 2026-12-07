@@ -202,6 +202,7 @@ REGISTRY: tuple[DemoManifest, ...] = (
             "packages/demo_fixtures/pid_names.py",
             "packages/demo_fixtures/pid_pictures.py",
             "packages/demo_fixtures/pid_plan.py",
+            "packages/demo_fixtures/pid_site_plan_files.py",
             "packages/demo_fixtures/pid_writes.py",
             "packages/demo_fixtures/pid_anpr_cameras_recipe.yaml",
             "packages/demo_fixtures/pid_anpr_reads_recipe.yaml",
