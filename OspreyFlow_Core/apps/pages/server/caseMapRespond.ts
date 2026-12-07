@@ -30,8 +30,8 @@ export interface PlaceDetail {
   where: string;
   events: number | null;
   links: string[];
-  /** FC4 (C-2237b): the place's Provenance, the map's own address with the place's index among the map's places as the server numbers
-   * them (`placedOf`, before a boundary keeps only those inside), never an id; absent for a place whose item is not known here. */
+  /** FC4 (C-2237b, C-0057): the place's Provenance, the map's own address with a check of the place's item, never its id nor its index;
+   * absent for a place whose item is not known here. */
   provenance?: string;
 }
 
@@ -111,19 +111,15 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   const nodeAt = nodesOfPlaces(places, input.indexOf, labelOf);
   const links = linksByPlace(input, nodeAt);
   // Each place's events, where the page read them (batch 6's hotspot histogram, after A1); `null` where it read none.
-  const ownIndex = (i: number): number | undefined => {
-    const id = nodeAt[i];
-    return id === undefined ? undefined : input.indexOf.get(id);
-  };
   const details: PlaceDetail[] = places.map((p, i) => {
-    const own = ownIndex(i);
+    // FC4 (C-0057): the place's Provenance is its item's check alone; no index, which would count what is hidden before it.
     const id = nodeAt[i];
     const check = id === undefined ? undefined : input.itemCheck?.(id);
     return {
       where: p.where,
       events: input.events === undefined ? null : (input.events.get(p) ?? 0),
       links: links[i] ?? [],
-      ...(own === undefined || check === undefined ? {} : { provenance: placeProvenanceHref(mapHref, own, check) }),
+      ...(check === undefined ? {} : { provenance: placeProvenanceHref(mapHref, check) }),
     };
   });
   // A row's link keeps what numbers the places: the boundary and whether only the places inside are shown.

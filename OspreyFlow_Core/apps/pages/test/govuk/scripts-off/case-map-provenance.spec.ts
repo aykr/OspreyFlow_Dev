@@ -1,5 +1,5 @@
 // FC4 on the map (the conductor's rulings C-2135 and C-2237b; rule 13) with no script: a place chosen by its row in the places table is the
-// server's panel, which offers Provenance, a plain link to the map's own address with the place's index; Enter follows it, the server
+// server's panel, which offers Provenance, a plain link to the map's own address with its item's check; Enter follows it, the server
 // answers with a 303, and the item's Provenance page is drawn whole. No node id is on the map.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -38,8 +38,8 @@ test("MO1: with no script, a place's row opens its panel; Provenance there, by E
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/[?&]place=4(&|$)/);
       const link = page.locator("#case-map-detail").getByRole("link", { name: "Provenance", exact: true });
-      // The place's index and its item's check, never its id (the review of C-2237b, M1).
-      await expect(link).toHaveAttribute("href", /^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&place=4&item=[A-Za-z0-9_-]{43}$/);
+      // Its item's check alone: never its id, nor its index (the review of C-2237b, M1; C-0057).
+      await expect(link).toHaveAttribute("href", /^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&item=[A-Za-z0-9_-]{43}$/);
       expect(await page.content()).not.toMatch(/k-depot-\d/);
       await tabTo(page, '#case-map-detail a[data-respond="provenance"]');
       await expect(link).toBeFocused();
