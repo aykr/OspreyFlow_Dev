@@ -156,13 +156,14 @@ def test_the_glass_is_told_entras_sign_in() -> None:
     assert "identity_provider" not in settings and "realm" not in settings
 
 
+#: (The marking is OFFICIAL, not the scheme's lowest: ADR-115 decision 2 as amended by R104.)
 #: Every other profile's `deployment.json` for the development fixture as a Small, byte for byte as
 #: main's `harness/site.py` rendered it before P10 part 2 (its version pinned): generated from
 #: main's own module, not from the code under test (the lane-reviewer's finding 9).
 KEYCLOAK_DEPLOYMENT_JSON = """{
   "identity_provider": "https://id.ospreyflow.localhost",
   "realm": "osprey",
-  "marking": "PUBLIC",
+  "marking": "OFFICIAL",
   "organisation_sign_in": null,
   "organisation_label": null,
   "welcome": {
