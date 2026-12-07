@@ -393,3 +393,32 @@ def test_a_link_of_a_new_type_waits_for_its_type(
     assert "MET_AT_NIGHT" in refused.json()["detail"]["message"]
     assert subs.items[drawn["link"]].state == "verified"
     assert not _in_src(pw, drawn["one"]["element_id"])
+
+
+def test_a_new_types_merge_still_refuses_a_link_outside_the_model(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The model check is relieved only for the links of the types this merge makes live (rule 15: a relief wider than that
+    stayed green until this case). Chosen with a new type, a verified link of an ontology type outside the dataset's model
+    is refused as the promotion's check refuses it, the dry run too, and nothing is written."""
+    import asyncio
+
+    # Drawn while src has no live model (the case reads the ontology), then left outside the version made live next.
+    board = _board()
+    x, y = _item(board, "alice", label="Co-defendant one"), _item(board, "alice", label="Co-defendant two")
+    linked = _link(board, x["element_id"], y["element_id"], type="CO_DEFENDANT_OF")
+    assert linked.status_code == 201, linked.text
+    outside = str(linked.json()["item_id"])
+    drawn = _new_type_drawn(pw, monkeypatch)
+    for item in (x["item_id"], y["item_id"], outside):
+        _verify(item)
+    # The type is outside src's live model: a merge of that link and its ends alone is refused by the model's check.
+    alone = _merge([x["item_id"], y["item_id"], outside], confirm=False)
+    assert alone.status_code == 422, alone.text
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"], x["item_id"], y["item_id"], outside]
+    for confirm in (False, True):
+        refused = _merge(chosen, confirm=confirm)
+        assert refused.status_code == 422, refused.text
+        assert "CO_DEFENDANT_OF" in refused.text
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
+    assert all(subs.items[i].state == "verified" for i in chosen)
