@@ -6,7 +6,7 @@ runs, and scored by `harness.score_pattern`.
 name the deployment points Ask at (`OSPREY_ASK_MODEL`; `granite4:micro` by default since R129,
 ADR-135 Amendment 16), not the conformance suite's pin: that model is chosen for speed, and what
 ADR-129 says a local model will sometimes get wrong is the thing measured here. The baseline was
-first recorded from `qwen2.5:7b-instruct` and re-recorded from micro (ADR-129 Amendment 7). The calls go
+first recorded from `llama3.1:8b` and re-recorded from micro (ADR-129 Amendment 7). The calls go
 to the LiteLLM proxy `LITELLM_HOST`/`LITELLM_PORT` name (default `localhost:4000`), so it needs the
 dev stack. `OSPREY_GOLDEN_ASK_RUNS` (default 3) is how many times each question is asked.
 

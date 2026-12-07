@@ -62,7 +62,7 @@ VOCABULARY = vocabulary_of(ONTOLOGY)
 UNDIRECTED = {e.name for e in ONTOLOGY.edge_types if not e.directed}
 BASELINE = json.loads((Path(__file__).parent / "golden" / "baseline.json").read_text())
 #: Re-recorded from granite4:micro (ADR-129 Amendment 7): the mean of two runs of three, recall
-#: 0.370 and precision 0.927. The first measured model (qwen2.5:7b-instruct) had 0.568 and 0.884.
+#: 0.370 and precision 0.927. The first measured model (llama3.1:8b, 27 October) had 0.568 and 0.884.
 MEASURED = BASELINE[CASE_ID][PATTERN_CATEGORY]
 
 #: Brief 3's table, verbatim, so the cases cannot drift from what the owner asked.

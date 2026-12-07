@@ -43346,8 +43346,8 @@ re-recorded from micro, and Amendment 3's 0.05 margin is reported and does not f
 again with 0.7.6's baseline. The measurement's place and limits were approved by the conductor, 7 December 2026,
 04:15 (C-0415).*
 
-**Why.** The baseline (recall 0.568, precision 0.884) was measured on `qwen2.5:7b-instruct`, which this release no
-longer ships (ADR-095 Amendment 4). Ask to search now runs on `granite4:micro` (ADR-135 Amendment 16). Measured on
+**Why.** The baseline (recall 0.568, precision 0.884) was measured on `llama3.1:8b` (27 October 2026), which the
+product has never shipped (R129 Q4). Ask to search now runs on `granite4:micro` (ADR-135 Amendment 16). Measured on
 micro, the old floor (0.568 less 0.15) fails, and micro's F1 is above the best constant answer's, but by less than the
 margin.
 
