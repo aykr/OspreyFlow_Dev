@@ -49,7 +49,7 @@ export type Region = string | null;
  */
 export type Providers = ModelProviderConfig[];
 /**
- * The local model that answers Ask the case and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask.
+ * The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask.
  */
 export type Ask = string;
 /**

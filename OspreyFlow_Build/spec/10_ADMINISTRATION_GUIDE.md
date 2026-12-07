@@ -560,7 +560,7 @@ into its own case with `admin` as its Author (section 1a says what that means fo
 **The local models.** Once every service is healthy, the install waits for the deployment's own
 models to finish downloading and pass their digest checks, and says so on screen, naming the
 extraction model (`models.extraction`) and its size: about 4.2 GB for `granite4:tiny-h`, the default
-with a GPU and without one. Ask the case and Ask to search run on `models.ask`, `granite4:micro` by
+with a GPU and without one. Ask & Chat and Ask to search run on `models.ask`, `granite4:micro` by
 default (about 2.1 GB), fetched in the same step. Only then does it go on and say it is installed, so
 Ask works from the start. Every model a deployment may use, with its pinned digest, size, publisher,
 origin and licence, is listed in one file shipped with the release, the model catalogue
@@ -747,8 +747,7 @@ gives a container no NVIDIA GPU.
 **What changes.** The model server alone reserves every NVIDIA GPU on the server; its image, the
 models' pinned weights and the gateway are the same. Image descriptions and embeddings run in the
 same model server, so they use the GPU too; transcription stays on the processors. The
-models are the same as without one: `granite4:tiny-h` extracts and `granite4:micro` answers Ask the
-case and Ask to search, unless `osprey.yaml` names others under `models.extraction` and `models.ask`,
+models are the same as without one: `granite4:tiny-h` extracts and `granite4:micro` answers Ask & Chat and Ask to search, unless `osprey.yaml` names others under `models.extraction` and `models.ask`,
 which always win. `granite4:small-h` (about 19.5 GB, downloaded once) is in the catalogue for a GPU of
 24 GB or more and is never chosen by default; name it under `models.extraction` to use it (Ask follows
 a named extraction model unless `models.ask` names its own). `ospreyflow apply` fetches a newly chosen
@@ -3215,7 +3214,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `models.providers.auth` | `key` \| `iam_role` or none | none | ADR-135 Amendments 4 and 7: key (entered in Admin › Models, kept by the model gateway alone), or at profile: cloud-platform only, iam_role (the gateway's own IAM role: no key is stored). Default: iam_role for bedrock, else key. |
 | `models.providers.region` | str or none | none | Bedrock's region (profile: cloud-platform): eu-west-2 (London) only, and the default for bedrock. |
 | `models.defaults` | mapping | — | Each role's default engine, `local` or an enabled provider's name. A role not named runs on `local` (for the single `provider`, on it). |
-| `models.ask` | str | `granite4:micro` | The local model that answers Ask the case and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask. |
+| `models.ask` | str | `granite4:micro` | The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask. |
 | `models.extraction` | str | `granite4:tiny-h` | The local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default. |
 | `models.vision` | str | `moondream:1.8b-v2-q4_K_M` | The local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's. |
 | `models.transcription` | str | `Systran/faster-whisper-tiny.en` | The local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's. |
