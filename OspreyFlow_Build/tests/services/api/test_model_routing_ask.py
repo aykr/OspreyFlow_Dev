@@ -138,3 +138,42 @@ def test_the_conduit_reads_asks_model_and_an_engines_ask_route() -> None:
     assert routes.locals["ask"] == ASK  # type: ignore[index]
     assert routes.engines["openai"].models["ask"] == "openai/y"  # type: ignore[index]
     assert routes.defaults["ask"] == "openai"  # type: ignore[index]
+
+
+def _with_defaults(inner: _Inner, defaults: dict[str, str], *, keyed: bool = True) -> RoutedModel:
+    """Extraction's default a hosted engine; Ask's as `defaults` names it (review2's M1, 00:00)."""
+    openai = Engine(name="openai", label="OpenAI", models={"extraction": PROVIDER}, key_present=True)  # type: ignore[arg-type]
+    keyless = Engine(name="keyless", label="Keyless", models={"extraction": "keyless/x"}, key_present=keyed and False)  # type: ignore[arg-type]
+    return RoutedModel(
+        inner,  # type: ignore[arg-type]
+        egress=STORE,
+        routes=ModelRoutes(
+            locals={"extraction": EXTRACTION, "ask": ASK, "vision": None, "transcription": None, "embedding": None},  # type: ignore[arg-type]
+            engines={"openai": openai, "keyless": keyless},
+            defaults={"extraction": "openai", **defaults},  # type: ignore[dict-item]
+            sendable=frozenset({"P"}),
+        ),
+    )
+
+
+async def test_an_explicit_local_default_for_ask_sends_nothing_out() -> None:
+    """`models.defaults.ask: local` with extraction on a hosted engine: Ask stays on this deployment,
+    even for sendable material from a dataset that allows the engine."""
+    inner = _Inner()
+    routed = _with_defaults(inner, {"ask": "local"})
+    assert await _reached(routed, inner, "ask", "P") == ASK
+    assert await _reached(routed, inner, "extraction", "P") == PROVIDER
+
+
+async def test_an_ask_default_naming_an_unusable_engine_falls_back_to_local_never_another() -> None:
+    """A named default that is missing, has no key, or no model for the role falls back to local, as
+    every role's does; it never follows extraction's engine."""
+    for named in ("keyless", "no-such-engine"):
+        inner = _Inner()
+        routed = _with_defaults(inner, {"ask": named})
+        assert await _reached(routed, inner, "ask", "P") == ASK, named
+
+
+async def test_only_an_absent_ask_default_follows_extractions() -> None:
+    inner = _Inner()
+    assert await _reached(_with_defaults(inner, {}), inner, "ask", "P") == PROVIDER
