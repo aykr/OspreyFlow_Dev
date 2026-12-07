@@ -279,9 +279,12 @@ from schemas.dataset_load import (
     DatasetLoadStarted,
 )
 from schemas.dataset_model import (
+    DatasetAccess,
+    DatasetAccessRole,
     DatasetModelView,
     DatasetOwners,
     DatasetOwnerSetting,
+    DatasetWork,
     DrawnDatasetInput,
     HomeCase,
     MadeLive,
@@ -968,6 +971,7 @@ from .list_connector import (
     created_lists,
     import_list,
     import_own_list,
+    looked_up_by,
     offered_lists,
     own_list_ids,
 )
@@ -1184,6 +1188,7 @@ from .sources import (
     default_marking_problems,
     governance_marking_problems,
     marking_problems,
+    received_code_problems,
 )
 from .store_commands import describe_load_of
 from .strength_influencers import (
@@ -9459,7 +9464,6 @@ async def reject_email_candidate_route(
     return RejectedResponse()
 
 
-
 # --- the case's purpose and questions (R97; FS5) -------------------------------------------------
 #
 # Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
@@ -9616,6 +9620,7 @@ async def set_case_question_status_route(
         audit, history, principal, investigation.id, action, step=False, question_id=question_id
     )
     return held
+
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
@@ -12933,28 +12938,47 @@ async def read_dataset_reference_lists(
     lists: ListStoreDep,
     rows_kept: ListRowsDep,
     models: TargetModelsDep,
+    studio_recipes: StudioRecipesDep,
     audit: AuditDep,
 ) -> list[DatasetOwnListView]:
     """IS2c2 (ADR-152 X6): the dataset's own reference lists, each created without a Make live or
     named by its live domain model, with its key column and the highest version of its rows kept
     (none before its first rows). Behind the right and the dataset's own gate that change the
-    model, never another dataset's. Audited as a read."""
+    model, never another dataset's. Audited as a read.
+
+    R125 (the prototype's Rows, Used by and Changed): each kept list's row count and when its
+    version was kept, read from the file alone; and the labels of the dataset's pipelines that
+    look it up, from the recipe store's listing as it reads for the reader (its own `WHERE`, rule
+    3), so no pipeline the reader may not read is named or counted. A reader without
+    `edit_pipelines` reads no pipeline at all: Used by is withheld (`None`), never empty."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
     kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
     created = {r.id: r for r in await created_lists(lists, dataset_id)}
-    found = [
-        DatasetOwnListView(
-            id=list_id,
-            name=(kept[list_id].name if list_id in kept else created[list_id].name),
-            key_column=(
-                kept[list_id].key_column if list_id in kept else created[list_id].key_column
-            ),
-            version=kept[list_id].version if list_id in kept else None,
+    pipelines = (
+        pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+        if Right.EDIT_PIPELINES in rights_for(principal.roles)
+        else None
+    )
+    found = []
+    for list_id in named:
+        if list_id not in kept and list_id not in created:
+            continue
+        name = kept[list_id].name if list_id in kept else created[list_id].name
+        summary = rows_kept.summary(kept[list_id]) if list_id in kept else None
+        found.append(
+            DatasetOwnListView(
+                id=list_id,
+                name=name,
+                key_column=(
+                    kept[list_id].key_column if list_id in kept else created[list_id].key_column
+                ),
+                version=kept[list_id].version if list_id in kept else None,
+                rows=summary[0] if summary is not None else None,
+                changed_at=summary[1] if summary is not None else None,
+                used_by=None if pipelines is None else looked_up_by(pipelines.values(), name),
+            )
         )
-        for list_id in named
-        if list_id in kept or list_id in created
-    ]
     found.sort(key=lambda r: r.name.casefold())
     await audit.record(principal=principal, action="read_reference_lists",
                        investigation_id=None, resolved_query={"dataset_id": dataset_id},
@@ -13489,6 +13513,49 @@ _COMPOSITE_NEVER_MERGED = (
     "A composite case's layer is never merged into a dataset, only deleted: its items were drawn "
     "over several datasets at once."
 )
+
+
+#: R125: the work a role does on a dataset, and the right that says it does: a role whose own
+#: rights hold the right does the work.
+_DATASET_WORK: tuple[tuple[DatasetWork, Right], ...] = (
+    ("load", Right.EDIT_PIPELINES),
+    ("cases", Right.WORK_CASES),
+    ("reports", Right.READ_REPORTS),
+)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/access",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_access(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+) -> DatasetAccess:
+    """Who can work on this dataset (R125): its owning unit and, for each built-in role that
+    opens it, the work the role does there, read from the role's own rights. Access is by unit
+    and role, so no person is named or counted. Behind Edit pipelines, as Load data's other
+    reads. The dataset is read through the store's `list_for`, which asks the reader's units in
+    its own `WHERE`, so another unit's dataset is answered as none, byte for byte, even past the
+    gate (rule 3). Audited as a read."""
+    held = [d for d in await datasets.list_for(principal) if d.id == dataset_id]
+    if not held:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    roles = [
+        DatasetAccessRole(role=role, works=works)
+        for role in ROLE_RIGHTS
+        if (works := [work for work, right in _DATASET_WORK if right in rights_for([role])])
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_dataset_access",
+        investigation_id=None,
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(roles),
+    )
+    return DatasetAccess(dataset_id=dataset_id, unit=held[0].owning_unit, roles=roles)
 
 
 @app.get("/v1/datasets/{dataset_id}/removed-cases")
@@ -14775,6 +14842,7 @@ async def register_dataset_source(
     clearance or above the deployment's highest marking (batch 1 of 0.7.5: until then only a later
     edit was judged)."""
     marking = body.handling.get("classification")
+    problems: list[str] = []
     if marking is not None:
         problems = (
             marking_problems(
@@ -14793,10 +14861,14 @@ async def register_dataset_source(
                 "classifications"
             ]  # fmt: skip
         )
-        if problems:
-            return JSONResponse(  # type: ignore[return-value]
-                status_code=422, content={"error": "source_marking_refused", "problems": problems}
-            )
+    # ADR-140 Amendment 28 (ruling Q2, C-2237): a code the registrant could not read.
+    code = body.handling.get("handling_code")
+    if code is not None and code != "":
+        problems = problems + received_code_problems(body.handling, principal, handling_scheme)
+    if problems:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=422, content={"error": "source_marking_refused", "problems": problems}
+        )
     try:
         connection = await sources.connection(body.connection_id)
     except UnknownConnectionError as exc:
@@ -17202,7 +17274,11 @@ async def _case_report(
         reader=principal,
         today=datetime.now(UTC).date(),
         period_weeks=period_weeks,
-        show_held=level is not None and level.rank >= AccessLevel.EDITOR.rank,
+        # The conductor's C-0137a (R128, ADR-112 Amendment 13): held rows are data engineers'
+        # work, so the figure is an Editor's who also holds `read_held_rows`. It narrows only.
+        show_held=level is not None
+        and level.rank >= AccessLevel.EDITOR.rank
+        and Right.READ_HELD_ROWS in rights_for(principal.roles),
     )
 
 
@@ -17261,7 +17337,8 @@ async def read_case_report(
     weeks: Annotated[int, Query(ge=1, le=52)] = 12,
 ) -> ReportFigures:
     """The Reports view (ADR-111): the case's figures, every one counted as the reader (rule 3);
-    held rows only for Editors and above; past its bound, `limit_exceeded` (rule 2). The figures
+    held rows only for an Editor who holds `read_held_rows` (a data engineer: R128); past its
+    bound, `limit_exceeded` (rule 2). The figures
     are handed to the Glass, which prints and saves them, so the read is in the export ledger as
     the feed's is (the owner's ruling of 21 November 2026)."""
     figures, withheld = await _case_report(

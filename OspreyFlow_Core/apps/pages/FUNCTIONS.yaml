@@ -59,7 +59,7 @@ functions:
     name: "Studio frame: tabs, readiness strip, rights gate, dataset switch, Needs-you reminder"
     where: "apps/workspace/src/ingest/IngestStudio.tsx (tabs :44–51), studio/{ReadinessStrip,rightsGate,useStudioData,datasets,vocabulary}"
     slice: "IS5a"
-    scenario: "SF1, SF2, SF3, SF4, SF5, SF6, SF7, SF8, SF9, SF10, SF11, SF12, SF13, SF14, SF15, SF16, SF17, SF18, SF19"
+    scenario: "SF1, SF2, SF3, SF4, SF5, SF6, SF7, SF8, SF9, SF10, SF11, SF12, SF13, SF14, SF15, SF16, SF17, SF18, SF19, SF20, SF21"
     route: ""
     status: "planned"
   - id: studio-sources

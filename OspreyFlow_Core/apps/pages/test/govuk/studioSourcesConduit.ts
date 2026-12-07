@@ -169,7 +169,8 @@ export function answerSources(res: ServerResponse, asked: SourcesAsked): boolean
   // 3. the Source author role.
   if (!asked.has("edit_pipelines")) return json(res, 403, { detail: ROLE_WORDS });
   const all = asked.sources ?? [];
-  if (route === "list") return json(res, 200, all.map(asTable));
+  // The list is the dataset's own sources, as the route lists them (`WHERE dataset_id = …`): another dataset's is never in it (rule 15). A seed naming no dataset is this one's.
+  if (route === "list") return json(res, 200, all.filter((s) => (s["dataset_id"] ?? asked.dataset) === asked.dataset).map(asTable));
   // 4. the source: one of this dataset's, or not found, alike for another dataset's and none.
   const found = all.find((s) => s["id"] === parts[0] && s["dataset_id"] === asked.dataset);
   if (found === undefined) return json(res, 404, { detail: "not_found" });

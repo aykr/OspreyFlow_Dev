@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.89** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.90** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.90 | 2026-12-07 | §9: the Figures count held rows for a data engineer who is the case's Editor or Author, not for every Editor; an Analyst sees none (ADR-112 Amendment 13; the owner's ruling R128; the conductor's C-0137a). |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
@@ -1715,7 +1716,8 @@ verifying documents. All of it is worked out as you read, from what you can see,
 shows the case's own counts over a **Period** of the last 4, 12, 26 or 52 weeks: an **Alerts** panel
 (open alerts by source and age, and the newest), alerts raised each week, open alerts by age,
 outcomes (open, claimed, each closing reason, and closed with no outcome), customers by KYC status, a
-summary of the case's people, objects, locations and events, and held rows (for Editors and above).
+summary of the case's people, objects, locations and events, and held rows (for a data engineer who is
+the case's Editor or Author; an Analyst does not see them).
 **Download the figures (CSV)** is there for whoever may read the case's feed. Every figure is
 **counted for you**: anything you cannot see is in no figure. A period too long to count says to
 choose a shorter one; it never shows part of a chart. *Coming:* a **Drawing** panel (drawn, promoted,

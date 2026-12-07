@@ -1,0 +1,28 @@
+{#- R125's Sources leaves (the prototype's `loaddata`, 6 December 2026): **A source and its settings** (the record pattern) and **Profile of
+    a source** (a record with findings), each a view of one source's page, drawn by `server/studioSources.ts` (`showLeaf`, `showChooser`)
+    with the words of `server/views/sourceLeavesWords.ts`. With no source chosen, "Choose a source" and the dataset's sources, each a link
+    to the same view. The pack's named components alone. A refusal is the source page's own (`studio/source.njk`), never drawn here. -#}
+{% extends "studio/frame.njk" %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
+{% block place %}
+{% set lw = leafWords %}
+{% if lv.kind == "choose" %}
+<h2 id="source-leaf-heading">{{ lw.choose }}</h2>
+{% if lv.problem %}<p role="alert">{{ lv.problem }}</p>
+{% elif lv.sources.length %}<p>{{ lv.lede }}</p>
+<ul id="source-choices">{% for s in lv.sources %}<li><a href="{{ s.href }}">{{ s.name }}</a></li>{% endfor %}</ul>
+{% else %}<p>{{ lw.noSources }}</p>{% endif %}
+{% elif lv.kind == "settings" %}
+<h2 id="source-leaf-heading">{{ lv.name }}</h2>
+{{ summaryList({ id: "source-settings", rows: lv.rows }) }}
+<p><a href="{{ lv.profileHref }}">{{ lw.seeProfile }}</a> · <a href="{{ lv.markingsHref }}">{{ lw.seeMarkings }}</a></p>
+{% elif lv.kind == "profile" %}
+<h2 id="source-leaf-heading">{{ lw.profileHeading(lv.name) }}</h2>
+{% if lv.profile %}<p>{{ lv.readFrom }} {{ lw.profileLede }}</p>
+{% set rows = [] %}{% for c in lv.columns %}{% set rows = (rows.push([{ text: c.name }, { text: c.looks }, { text: c.empty }, { text: c.distinct }, { text: c.finding }]), rows) %}{% endfor %}
+<div id="source-profile">{{ table({ caption: lw.profileCaption, head: [{ text: lw.profileHeaders.column }, { text: lw.profileHeaders.looks }, { text: lw.profileHeaders.empty }, { text: lw.profileHeaders.distinct }, { text: lw.profileHeaders.finding }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p role="alert">{{ lw.unreadableProfile }}</p>{% endif %}
+<p><a href="{{ lv.settingsHref }}">{{ lw.backToSettings }}</a></p>
+{% endif %}
+{% endblock %}

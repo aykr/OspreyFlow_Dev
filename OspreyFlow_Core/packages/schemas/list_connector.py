@@ -176,12 +176,20 @@ class DatasetOwnList(BaseModel):
 class DatasetOwnListView(BaseModel):
     """`GET /v1/datasets/{dataset_id}/reference-lists` (IS2c2): one of the dataset's own lists,
     created without a Make live or named by its live domain model, with the highest version of
-    its rows kept, `None` before its first rows."""
+    its rows kept, `None` before its first rows. R125 (the prototype's Reference lists: Rows, Used
+    by, Changed): `rows` the rows of that version and `changed_at` when it was kept, both `None`
+    before its first rows (a list's rows carry no marking of their own and are read by whoever
+    reads the dataset, so the count is the reader's whole); `used_by` the labels of the dataset's
+    pipelines that look it up, as the recipe store lists them for the reader (its own `WHERE`),
+    and `None`, withheld, for a reader who may not read pipelines (no `edit_pipelines`)."""
 
     id: str
     name: str
     key_column: str | None = None
     version: int | None = None
+    rows: int | None = None
+    changed_at: datetime | None = None
+    used_by: list[str] | None = None
 
 
 class OfferedList(BaseModel):

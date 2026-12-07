@@ -333,6 +333,10 @@ export interface FakeOwnList {
   version: number | null;
   /** The file text its highest version was read from, so the same rows again change nothing. */
   rows?: string;
+  /** When its highest version was kept (R125's Changed); set by an import. */
+  changed_at?: string;
+  /** The labels of the dataset's pipelines that look it up, as the recipe store lists them for the reader (R125's Used by). */
+  used_by?: string[];
 }
 
 /** One of the dataset's own files in the ingest folder, as `GET …/source-files` lists it. */
@@ -394,7 +398,14 @@ export function answerLists(res: ServerResponse, asked: Ask & { lists: FakeLists
   }
   const lists = asked.lists.own.get(dataset) ?? [];
   if (own && method === "GET") {
-    json(res, 200, [...lists].sort((a, b) => a.name.localeCompare(b.name)).map((l) => ({ id: l.id, name: l.name, key_column: l.key_column, version: l.version })));
+    // R125 (`DatasetOwnListView`): the version's rows (its file's lines, the header row aside) and when it was kept, none before
+    // its first rows; Used by withheld (null) from a reader without edit_pipelines, as the route withholds it (rule 15).
+    const counted = (l: FakeOwnList): number | null => (l.version === null || l.rows === undefined ? null : l.rows.split("\n").filter((line) => line !== "").length - 1);
+    json(res, 200, [...lists].sort((a, b) => a.name.localeCompare(b.name)).map((l) => ({
+      id: l.id, name: l.name, key_column: l.key_column, version: l.version,
+      rows: counted(l), changed_at: l.version === null ? null : (l.changed_at ?? null),
+      used_by: asked.has("edit_pipelines") ? [...(l.used_by ?? [])] : null,
+    })));
     return true;
   }
   if (offered) {
@@ -463,6 +474,7 @@ export function answerLists(res: ServerResponse, asked: Ask & { lists: FakeLists
   }
   list.version = (list.version ?? 0) + 1;
   list.rows = file.text;
+  list.changed_at = new Date().toISOString();
   json(res, 200, { list_id: list.id, outcome: "updated", version: list.version, words: LIST_WORDS.updated(list.name, list.version) });
   return true;
 }

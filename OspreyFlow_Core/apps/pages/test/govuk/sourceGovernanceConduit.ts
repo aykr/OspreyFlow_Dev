@@ -31,11 +31,28 @@ import type { Person } from "../support/fakeConduit.js";
 export const SCHEME = {
   name: "synthetic",
   classification: ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"],
-  handling_codes: { "HC-1": { label: "Share within the team" }, "HC-2": { label: "Named people only" } },
+  // As the real scheme answers them: HC-1 open (any reader cleared may read its rows), HC-2 restricted (ADR-140 Amendment 28, C-2237).
+  handling_codes: { "HC-1": { label: "Share within the team", dissemination: "permitted" }, "HC-2": { label: "Named people only", dissemination: "restricted" } },
   action_codes: {},
   sanitisation_codes: {},
 };
 const CEILING = "SECRET";
+
+/**
+ * ADR-140 Amendment 28 as the conductor's C-2237 corrected it, word for word (`received_code_problems`): a code judged as reading judges
+ * it. One the scheme does not hold is refused; an open one passes; a restricted one must be the person's own, with the rows' unit theirs
+ * (the fake's every person is of unit-1, as its `GET /v1/me` says).
+ */
+export function codeProblems(code: string, handling: Record<string, unknown>, person: Person): string[] {
+  const held = (SCHEME.handling_codes as Record<string, { dissemination: string }>)[code];
+  if (held === undefined) return [`the handling code ${code} is not one of the ${SCHEME.name} handling scheme's codes`];
+  if (held.dissemination !== "restricted") return [];
+  // Where a column names a unit part, every unit a cell may name (`units`) must be the person's too (the M1 re-check's S1).
+  const columns = (handling["handling_columns"] ?? {}) as Record<string, unknown>;
+  const cellUnits = "owning_unit" in columns || "originator" in columns ? (Array.isArray(handling["units"]) ? (handling["units"] as unknown[]) : [null]) : [];
+  if ((person.receivableCodes ?? []).includes(code) && [handling["owning_unit"], handling["originator"]].includes("unit-1") && cellUnits.every((u) => u === "unit-1")) return [];
+  return [`the handling code ${code} is restricted to those who receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person declaring it could not read`];
+}
 
 /** What a write answers beside the source: the deployed pipelines reading it, by label, and a race to answer instead. */
 const EXTRA = new WeakMap<Person, { needsAttention: string[]; raceOn?: Set<string> }>();
@@ -126,6 +143,17 @@ export function answerGovernance(res: ServerResponse, asked: GovernanceAsked): b
           : typeof marking !== "string"
             ? [`the marking must be one of the ${SCHEME.name} handling scheme's classifications`]
             : markingProblems(marking, current, asked.clearance, "the marking", "an edit never lowers a marking", "current");
+    }
+    // ADR-140 Amendment 28, word for word (`handling_code_problems`): a code the edit changes, or whose units it changes, judged as reading judges it.
+    const code = handling["handling_code"];
+    const currentCode = (found["handling"] as Record<string, unknown>)["handling_code"];
+    if ((code === undefined || code === null || code === "") && typeof currentCode === "string" && currentCode !== "") {
+      // The conductor's ruling S-R1: an edit never removes a source's code.
+      problems.push(`the handling code is left out, which would remove the source's code ${currentCode}: an edit never removes a handling code`);
+    } else if (typeof code === "string" && code !== "") {
+      const kept = found["handling"] as Record<string, unknown>;
+      const moved = ["owning_unit", "originator", "units", "handling_columns"].some((u) => JSON.stringify(handling[u]) !== JSON.stringify(kept[u]));
+      if (code !== currentCode || moved) problems.push(...codeProblems(code, handling, person));
     }
     if (problems.length > 0) return json(res, 422, { error: "governance_marking_refused", problems });
     if (extra.raceOn?.has(asked.sourceId)) {

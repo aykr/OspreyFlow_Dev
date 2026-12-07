@@ -72,7 +72,8 @@ function answers(over: Record<string, string> = {}): Record<string, string> {
     "take-2": "yes",
     "name-2": "Visits",
     "classification-2": "OFFICIAL-SENSITIVE",
-    "handling_code-2": "HC-2",
+    // The open code HC-1: the registrant receives no code, and another unit's rows may be given an open one (ADR-140 Amendment 28, C-2237).
+    "handling_code-2": "HC-1",
     "originator-2": "Gate team",
     "owning_unit-2": "unit-2",
     "legal_basis-2": "Another synthetic basis",
@@ -90,7 +91,7 @@ const body = (name: string, location: string, classification: string, code: stri
   refresh: { trigger: "manual", pattern: null, mode: "snapshot", dropped_rows: "keep", watermark_column: null },
 });
 const CALLS_BODY = body("Call records 2026", "ingest/calls_2026.csv", "OFFICIAL", "HC-1", "Harbour team", "unit-1", "Synthetic test basis");
-const VISITS_BODY = body("Visits", "ingest/visits.csv", "OFFICIAL-SENSITIVE", "HC-2", "Gate team", "unit-2", "Another synthetic basis");
+const VISITS_BODY = body("Visits", "ingest/visits.csv", "OFFICIAL-SENSITIVE", "HC-1", "Gate team", "unit-2", "Another synthetic basis");
 
 describe("the files loaded but not registered, registered in one step (batch 1, slice 7b; gaps row 14a)", () => {
   it("SN47: the list names each file in the dataset's folder that no source reads, and offers to register them in one step", async () => {

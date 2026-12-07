@@ -562,7 +562,10 @@ interface ListRow {
   id: string;
   name: string;
   key: string;
-  version: string;
+  /** R125's columns, in words: the rows kept, the pipelines that look it up (or withheld), when it was last given rows. */
+  rowCount: string;
+  usedBy: string;
+  changed: string;
   /** No rows kept yet: its first import sends its name and key column. */
   first: boolean;
 }
@@ -590,6 +593,10 @@ interface OwnListRead {
   name: string;
   key_column: string | null;
   version: number | null;
+  /** R125: the version's rows and when it was kept (none before its first rows), and the pipelines that look it up, `null` withheld. */
+  rows: number | null;
+  changed_at: string | null;
+  used_by: string[] | null;
 }
 
 const ownListsPath = (datasetId: string): string => v1("datasets", datasetId, "reference-lists");
@@ -607,8 +614,18 @@ function readOwnLists(json: unknown): OwnListRead[] | undefined {
     if (r === null || typeof r !== "object" || typeof r["id"] !== "string" || typeof r["name"] !== "string") return undefined;
     const key = r["key_column"];
     const version = r["version"];
+    const rows = r["rows"];
+    const changed = r["changed_at"];
+    const usedBy = r["used_by"];
     if ((key !== null && key !== undefined && typeof key !== "string") || (version !== null && version !== undefined && typeof version !== "number")) return undefined;
-    out.push({ id: r["id"], name: r["name"], key_column: typeof key === "string" ? key : null, version: typeof version === "number" ? version : null });
+    if ((rows !== null && rows !== undefined && typeof rows !== "number") || (changed !== null && changed !== undefined && typeof changed !== "string")) return undefined;
+    if (usedBy !== null && usedBy !== undefined && (!Array.isArray(usedBy) || !usedBy.every((u) => typeof u === "string"))) return undefined;
+    out.push({
+      id: r["id"], name: r["name"], key_column: typeof key === "string" ? key : null, version: typeof version === "number" ? version : null,
+      rows: typeof rows === "number" ? rows : null, changed_at: typeof changed === "string" ? changed : null,
+      // Absent or null is withheld: never drawn as "no pipeline" (rule 3).
+      used_by: Array.isArray(usedBy) ? (usedBy as string[]) : null,
+    });
   }
   return out;
 }
@@ -669,7 +686,15 @@ async function listsView(req: Request, frame: Frame, over: ListsOver): Promise<{
   return {
     view: {
       kind: "lists",
-      rows: own.map((l) => ({ id: l.id, name: l.name, key: l.key_column ?? "", version: l.version === null ? LIVE_WORDS.noRows : LIVE_WORDS.versionName(l.version), first: l.version === null })),
+      rows: own.map((l) => ({
+        id: l.id,
+        name: l.name,
+        key: l.key_column ?? "",
+        rowCount: l.version === null || l.rows === null ? LIVE_WORDS.noRows : String(l.rows),
+        usedBy: l.used_by === null ? LIVE_WORDS.usedByWithheld : LIVE_WORDS.usedBy(l.used_by),
+        changed: l.changed_at === null ? LIVE_WORDS.notChanged : LIVE_WORDS.changedOn(l.changed_at),
+        first: l.version === null,
+      })),
       subscribed: subscribed ?? null,
       subscribedNote,
       files: files === undefined || files.length === 0 ? null : files.map((f) => f.name),
@@ -690,7 +715,7 @@ async function showLists(req: Request, res: Response, frame: Frame, over: ListsO
   res.status(status).render(
     "studio/model-reference-lists",
     context(req, frame, {
-      title: MODEL_WORDS.title,
+      title: LIVE_WORDS.listsTitle,
       rv: shown.view,
       liveWords: LIVE_WORDS,
       problem: shown.view.kind === "refused" ? null : (over.problem ?? null),
@@ -703,7 +728,7 @@ function listsRefused(req: Request, res: Response, frame: Frame, status: number)
   const datasetId = frame.datasetId as string;
   res.status(status).render(
     "studio/model-reference-lists",
-    context(req, frame, { title: MODEL_WORDS.title, rv: { kind: "refused", words: refusedWords(status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ dataset: datasetId }).toString()}` }),
+    context(req, frame, { title: LIVE_WORDS.listsTitle, rv: { kind: "refused", words: refusedWords(status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ dataset: datasetId }).toString()}` }),
   );
 }
 

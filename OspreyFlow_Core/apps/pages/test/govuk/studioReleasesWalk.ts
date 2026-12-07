@@ -29,7 +29,8 @@ export async function press(target: Locator, key = "Enter"): Promise<void> {
 }
 
 /** Reaches a control by Tab alone, from where focus is, or says it cannot be reached. */
-export async function tabTo(page: Page, target: Locator, limit = 40): Promise<void> {
+// 60: R125's three leaves added three stops to the side navigation before the page's own.
+export async function tabTo(page: Page, target: Locator, limit = 60): Promise<void> {
   for (let i = 0; i < limit; i += 1) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((el) => el === document.activeElement)) return;

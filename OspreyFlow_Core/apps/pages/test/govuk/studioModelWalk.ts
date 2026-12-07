@@ -67,7 +67,8 @@ export async function focusedName(page: Page): Promise<string> {
 
 export async function modelTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 60; i += 1) {
+  // 80: R125's three leaves added three stops to the side navigation.
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     const name = await focusedName(page);
     // The page wrapped round to its first stop, or left: two stops may share a name (the link form's two ends both start with

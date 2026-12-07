@@ -37,15 +37,22 @@ export const LEAF_STOPS: readonly string[] = [
   "a: The dataset map ↗",
   "a: Connect a source",
   "a: Cloud storage and other services",
+  // R125: the prototype's two source leaves.
+  "a: A source and its settings",
+  "a: Profile of a source",
   "a: Pipeline editor ↗",
   "a: Test before loading",
   "a: Load rules",
+  // R125: the prototype's markings leaf.
+  "a: Markings and handling codes",
   "a: Deploy and run now",
   "a: Runs",
   "a: Held rows",
   "a: Releases",
   "a: Reference lists",
   "a: Screening lists",
+  // R125: the prototype's This dataset group.
+  "a: Who can work on it",
   "a: Promotions from cases",
   "a: Drawn merges",
 ];
