@@ -543,10 +543,21 @@ CREATE TABLE IF NOT EXISTS submission_events (
     at TIMESTAMPTZ NOT NULL,
     words TEXT
 );
--- FC11: a table made before the merge gains its one new action, a claim given back.
-ALTER TABLE submission_events DROP CONSTRAINT IF EXISTS submission_events_action_check;
-ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check
-    CHECK (action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back'));
+-- FC11: a table made before the merge gains its one new action, a claim given back; once, where
+-- the check lacks it (review3's S2: widening locks the table and re-checks every row), as the
+-- promotions table's own check is widened.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+        WHERE t.relname = 'submission_events' AND t.relnamespace = current_schema()::regnamespace
+        AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%merge_given_back%'
+    ) THEN
+        ALTER TABLE submission_events DROP CONSTRAINT IF EXISTS submission_events_action_check;
+        ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check
+            CHECK (action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back'));
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS submission_events_by_item ON submission_events (item_id, id);
 """
 
