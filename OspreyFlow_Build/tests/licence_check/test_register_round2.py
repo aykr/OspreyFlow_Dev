@@ -317,6 +317,12 @@ def test_the_release_check_command_goes_on_with_a_settled_register(
     for row in rows:
         if row["status"] == "unconfirmed":
             row.update(status="confirmed", licence="MIT", where_read="read", must_read=None)
+        # ADR-154: a settled register has every weight's publisher and origin read too.
+        for role in ("publisher", "origin"):
+            party = row.get(role)
+            if isinstance(party, dict) and party.get("country") is None:
+                party.update(country="US", read="read")
+                party.pop("must_read", None)
     monkeypatch.setattr(reg, "load_register", lambda *a, **k: rows)
     monkeypatch.setattr(reg, "HELD_FOR_OWNER", frozenset())
     assert reg.main(["release-check"]) == 0

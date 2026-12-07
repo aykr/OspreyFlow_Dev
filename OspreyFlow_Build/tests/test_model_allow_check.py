@@ -340,3 +340,22 @@ def test_the_shipped_catalogues_parties_are_adr_154s() -> None:
         (pub, pub_c), (org, org_c) = PARTIES[model["name"]]
         assert model["publisher"] == {"name": pub, "country": pub_c}, model["name"]
         assert model["origin"] == {"name": org, "country": org_c}, model["name"]
+
+
+def test_both_release_paths_wait_for_an_unread_seat() -> None:
+    """ADR-154 decision 5: an unread seat holds a release as an unconfirmed licence does, through the register's
+    own `release_refusal`, which `release-check` (the publish script) and `tools/release_local.py` both call."""
+    from tools import licence_register
+
+    catalogue = _catalogue_document()
+    rows = [
+        r for r in _register_document(catalogue)["rows"] if r.get("kind") == "weight"
+    ]
+    refusal = licence_register.release_refusal(rows, held=frozenset())
+    assert refusal is not None and "all-minilm" in refusal and "Microsoft" in refusal, (
+        refusal
+    )
+    minilm = _row({"rows": rows}, "all-minilm:22m-l6-v2-fp16")["origin"]
+    minilm.update({"country": "US", "read": "planted"})
+    minilm.pop("must_read")
+    assert licence_register.release_refusal(rows, held=frozenset()) is None

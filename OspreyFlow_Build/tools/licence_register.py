@@ -731,6 +731,10 @@ def release_refusal(
             )
     for name in sorted(held):
         lines.append(f"  held for the owner: {name!r} — its licence does not pass the definition")
+    # ADR-154 decision 5: a model's publisher or origin whose seat is not read yet holds a release too.
+    from tools.model_allow_check import unread_seats
+
+    lines.extend(f"  unread seat: {line}" for line in unread_seats(rows))
     if not lines:
         return None
     return "the licence register (spec/LICENCE_REGISTER.yaml) is not settled:\n" + "\n".join(lines)

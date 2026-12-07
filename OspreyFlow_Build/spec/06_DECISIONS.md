@@ -43708,7 +43708,9 @@ licence other than the two the owner named.
    unconfirmed. The gate allows it and `--release` refuses it, as the register gate already treats an unconfirmed
    licence (PL11, the owner's rulings of 21 November 2026, `00_ARCHITECTURE.md` §7; `tools/licence_register.py`'s
    `release_refusal`). An allow list never passes what it has
-   not read: it says so, and a release waits for it.
+   not read: it says so, and a release waits for it. The register's own `release_refusal` names each unread seat,
+   so both release paths (`python -m tools.licence_register release-check`, which the publish script runs, and
+   `tools/release_local.py`) wait for it with no step of their own.
 6. **Shown red before it is trusted** (rule 15). `tests/test_model_allow_check.py` plants each violation in the
    shape the check reads:
    - a catalogue entry and its register row;

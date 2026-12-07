@@ -43,6 +43,12 @@ def _settled(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in settled:
         if row["status"] == "unconfirmed":
             row.update(status="confirmed", licence="MIT", where_read="read", must_read=None)
+        # ADR-154: a settled register has every weight's publisher and origin read too.
+        for role in ("publisher", "origin"):
+            party = row.get(role)
+            if isinstance(party, dict) and party.get("country") is None:
+                party.update(country="US", read="read")
+                party.pop("must_read", None)
     return settled
 
 

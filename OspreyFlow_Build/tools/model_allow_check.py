@@ -146,6 +146,18 @@ def _party_key(party: object) -> tuple[object, object]:
     )
 
 
+def unread_seats(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Each weight row's publisher or origin whose seat is not read yet (ADR-154 decision 5), one line each:
+    what `tools/licence_register.py`'s `release_refusal` names, so both release paths wait for it."""
+    result = Result()
+    for row in rows:
+        if row.get("kind") == "weight":
+            label = f"{row.get('id', '?')} {row.get('name', '?')}"
+            for role in ROLES:
+                _party_said(label, role, row.get(role), result, register=True)
+    return result.unconfirmed
+
+
 def check(catalogue: Path = CATALOGUE, register: Path = REGISTER) -> Result:
     from schemas.model_catalogue import read_catalogue
 
