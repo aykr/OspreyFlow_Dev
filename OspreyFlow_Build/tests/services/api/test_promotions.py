@@ -110,8 +110,8 @@ class _InFlight(InMemorySubmissionStore):
     items held then (`migrated`). A test about the closed route sets a plain store of its own
     (`test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_one_in_flight`)."""
 
-    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Any:
-        made = await super().add(item_id, case_id=case_id, dataset_id=dataset_id, by=by)
+    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str, handlings: Any) -> Any:
+        made = await super().add(item_id, case_id=case_id, dataset_id=dataset_id, by=by, handlings=handlings)
         self.items[item_id] = replace(made, migrated=True)
         return self.items[item_id]
 

@@ -61,6 +61,7 @@ class BoardItemStore(Protocol):
     async def in_case(self, case_id: str) -> list[BoardItem]: ...
     async def get(self, case_id: str, item_id: str) -> BoardItem | None: ...
     async def by_element(self, case_id: str, element_id: str) -> BoardItem | None: ...
+    async def resting_on(self, element_ids: Sequence[str]) -> list[BoardItem]: ...
     async def withdraw(
         self, case_id: str, item_ids: Sequence[str], by: str, at: datetime
     ) -> int: ...
@@ -151,6 +152,20 @@ class InMemoryBoardItemStore:
             if item.case_id == case_id and item.element_id == element_id:
                 return item
         return None
+
+    async def resting_on(self, element_ids: Sequence[str]) -> list[BoardItem]:
+        """The live items, of any case, whose element or either end is one of `element_ids`: for
+        the submission rows' refresh after a node's handling is raised outside the board's edit
+        (`submission_handlings.refresh_resting_on`). The Conduit's own read, never a reader's."""
+        wanted = set(element_ids)
+        return sorted(
+            (
+                i
+                for i in self.items.values()
+                if i.withdrawn_at is None and wanted & {i.element_id, i.source, i.target}
+            ),
+            key=lambda i: (i.created_at, i.item_id),
+        )
 
     async def withdraw(self, case_id: str, item_ids: Sequence[str], by: str, at: datetime) -> int:
         wanted = set(item_ids)
@@ -312,6 +327,18 @@ class PostgresBoardItemStore:
                 item_id,
             )
         return item_from_row(row) if row is not None else None
+
+    async def resting_on(self, element_ids: Sequence[str]) -> list[BoardItem]:
+        if not element_ids:
+            return []
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {ITEM_COLUMNS} FROM board_items WHERE withdrawn_at IS NULL AND "  # noqa: S608
+                "(element_id = ANY($1::text[]) OR source = ANY($1::text[]) "
+                "OR target = ANY($1::text[])) ORDER BY created_at, item_id",
+                list(element_ids),
+            )
+        return [item_from_row(r) for r in rows]
 
     async def by_element(self, case_id: str, element_id: str) -> BoardItem | None:
         async with self._pool.acquire() as conn:

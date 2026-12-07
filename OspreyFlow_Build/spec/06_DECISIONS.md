@@ -37410,6 +37410,15 @@ Conduit's pools are not changed.**
   the formula (the reserve refused), with the ceiling below the measured maximum, and with a pool hidden from the
   record (the at-rest check), `gates/pg_two_conduits_red*.txt`.
 
+
+**Note of 6 December 2026 (land-f1 round 2, CI run 47668921822), as decision 1 directs.** F1 added two
+Conduit stores, FS1's submissions (a pool of 4) and FS5's case purpose (5), and the measuring test
+(`tests/harness/test_postgres_connections_live.py`) found one Conduit's pools at **221, with Entra ID's 4
+more**, past the ceiling of 220. The pools are left as they are (decision 3). `CONDUIT_POOL_CEILING` is
+raised to **240**, the same room (15) over the measured 225 as 220 had over 205, so the number is **700**
+(2 × (240 + 20) + 100 + 10 + 50 + 20) and Amendment 49's floor **440** (1 × (240 + 20) + 180). The
+cloud platform's own copy (`harness/cloud_platform/connections.py`) follows, and its managed database's
+parameter group (1000) still covers the least it must allow (978 for production).
 ### ADR-114, Amendment 46 (13 November 2026) — The cloud-platform profile's RDS: `db.t4g.large` in every shape, `max_connections` 1000 in its parameter group
 
 **The finding** (R1 on kind, finding 15; the orchestrator's review of 4b, 13 November 2026): the install runbook asked

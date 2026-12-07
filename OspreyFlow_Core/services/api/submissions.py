@@ -11,13 +11,23 @@ table holds it as checks too, so no caller can write an item verified or merged 
 state changes only from the state it was read in, so of two people acting at once one wins and the
 other is refused (the same rule as `promotion_store.py`'s decisions).
 
-The store keeps states and history only. Who may act on which case (rules 3 and 4) is the Conduit's
-gate before it calls here: Load data's queue is the Conduit's, which reads each case of the caller's
-own case list (`of_case`) and each item through the graph as the caller (`app.py`'s `_queued`).
+Rule 3 (review3's M1, the conductor's word of 6 December 2026, 22:13): which submissions a reader
+gets is decided in this store's query, as the reader. Each row keeps its element's handlings as its
+adder wrote them (`add`), refreshed when the element is edited (`set_handlings`); `get` and
+`of_case` take the reader and the scheme and filter with `viewable_handlings_sql` in their `WHERE`,
+so a submission the reader may not view is never handed to the Conduit, and a hidden one is answered
+exactly as a missing one. A row whose handlings are not known yet (one made before this, until the
+start-up fill reads its element: `submission_handlings.py`) is viewable by no one: fail closed. The
+graph read as the reader stays the second line (`boards.readable_content`): it catches an element
+reclassified since, and the case's datasets. `state_of` is the store's own unscoped read, for the
+board's and the promotions' write-side checks alone: never passed to a reader.
+
+Who may act on which case (rule 4's routes) is the Conduit's gate before it calls here.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -25,8 +35,20 @@ from typing import Literal, Protocol
 
 import asyncpg
 
+from ontology.errors import HandlingSchemeError
+from ontology.handling import HandlingScheme, principal_may_view
+from schemas.domain import Handling, Principal
+
+from .handling_sql import viewable_handlings_sql
+
 SubmissionStateName = Literal["added", "verified", "merged"]
 SubmissionAction = Literal["added", "verified", "rejected", "merged"]
+#: What a submission's id names (B6's FC8 part 2 question, B3's answer (a), 6 December 2026): a
+#: graph element drawn on a board, or a case's link type proposal (`LinkTypeService`). Both are
+#: filtered in the store's query by the handlings they rest on (a proposal resting on nothing gives
+#: `[]`); the kind says which second line the Conduit reads as the reader: the graph, or the
+#: proposal service.
+SubmissionKind = Literal["element", "type_proposal"]
 RefusalCode = Literal[
     "exists", "not_found", "own_item", "wrong_state", "words_required", "too_long"
 ]
@@ -60,6 +82,7 @@ class Submission:
     rejected_reason: str | None = None
     #: Made by FS1's migration: an item held before submitted data began (M2's switch reads it).
     migrated: bool = False
+    kind: SubmissionKind = "element"
 
 
 @dataclass(frozen=True)
@@ -147,15 +170,56 @@ def _not_waiting(held: Submission, to: str) -> str:
     return "This item is not waiting to be verified. Someone may have acted on it already."
 
 
+def handlings_visible(
+    handlings: Sequence[Handling] | None, reader: Principal, scheme: HandlingScheme
+) -> bool:
+    """The Python rule the store's query is held to (`packs.item_visible`'s): the reader may view
+    every handling the element rests on; a handling the scheme does not know is not viewable, and
+    handlings not known yet (`None`) are viewable by no one (fail closed)."""
+    if handlings is None:
+        return False
+    try:
+        return all(principal_may_view(h, reader, scheme) for h in handlings)
+    except HandlingSchemeError:
+        return False
+
+
 class SubmissionStore(Protocol):
-    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Submission: ...
-    async def get(self, item_id: str) -> Submission | None: ...
+    async def add(
+        self,
+        item_id: str,
+        *,
+        case_id: str,
+        dataset_id: str,
+        by: str,
+        handlings: Sequence[Handling] | None,
+        kind: SubmissionKind = "element",
+    ) -> Submission: ...
+    async def get(
+        self, item_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> Submission | None: ...
+    async def state_of(self, item_id: str) -> Submission | None: ...
+    async def set_handlings(self, item_id: str, handlings: Sequence[Handling]) -> None: ...
+    async def unfilled(self) -> list[tuple[str, str]]: ...
+    async def fill_handlings(self, item_id: str, handlings: Sequence[Handling]) -> bool: ...
+    async def handlings_of(self, item_id: str) -> list[Handling] | None: ...
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]: ...
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool: ...
     async def verify(self, item_id: str, *, by: str, comment: str) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
     async def sent_back(self, item_id: str, *, by: str, words: str) -> bool: ...
-    async def of_case(self, case_id: str) -> list[Submission]: ...
+    async def of_case(
+        self,
+        case_id: str,
+        reader: Principal,
+        scheme: HandlingScheme,
+        *,
+        state: SubmissionStateName | None = None,
+    ) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
 
 
@@ -166,6 +230,8 @@ class InMemorySubmissionStore:
     def __init__(self) -> None:
         self.items: dict[str, Submission] = {}
         self.events: list[SubmissionEvent] = []
+        #: Each item's element's handlings; absent is not known yet (fail closed).
+        self.handlings: dict[str, list[Handling]] = {}
 
     def _held(self, item_id: str) -> Submission:
         held = self.items.get(item_id)
@@ -185,7 +251,16 @@ class InMemorySubmissionStore:
             SubmissionEvent(item_id=item_id, action=action, by=by, at=at, words=words)
         )
 
-    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Submission:
+    async def add(
+        self,
+        item_id: str,
+        *,
+        case_id: str,
+        dataset_id: str,
+        by: str,
+        handlings: Sequence[Handling] | None,
+        kind: SubmissionKind = "element",
+    ) -> Submission:
         if item_id in self.items:
             raise SubmissionRefused("exists", "This item has already been added.")
         now = datetime.now(UTC)
@@ -196,13 +271,70 @@ class InMemorySubmissionStore:
             state="added",
             added_by=by,
             added_at=now,
+            kind=kind,
         )
         self.items[item_id] = made
+        if handlings is not None:  # `None` is not known yet: viewable by no one
+            self.handlings[item_id] = list(handlings)
         self._record(item_id, "added", by, now)
         return made
 
-    async def get(self, item_id: str) -> Submission | None:
+    async def get(
+        self, item_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> Submission | None:
+        held = self.items.get(item_id)
+        if held is None or not handlings_visible(self.handlings.get(item_id), reader, scheme):
+            return None
+        return held
+
+    async def state_of(self, item_id: str) -> Submission | None:
+        """The store's own unscoped read, for write-side checks alone: never passed to a reader."""
         return self.items.get(item_id)
+
+    async def set_handlings(self, item_id: str, handlings: Sequence[Handling]) -> None:
+        """The element was edited: its handlings as now written."""
+        if item_id in self.items:
+            self.handlings[item_id] = list(handlings)
+
+    async def unfilled(self) -> list[tuple[str, str]]:
+        """The elements whose handlings are not known yet, `(item_id, case_id)`, for the start-up
+        fill (which reads the graph, so a type proposal is never among them)."""
+        return sorted(
+            (i, s.case_id)
+            for i, s in self.items.items()
+            if i not in self.handlings and s.kind == "element"
+        )
+
+    async def fill_handlings(self, item_id: str, handlings: Sequence[Handling]) -> bool:
+        """The start-up fill: an item's handlings, only where not known yet. Whether it wrote."""
+        if item_id not in self.items or item_id in self.handlings:
+            return False
+        self.handlings[item_id] = list(handlings)
+        return True
+
+    async def handlings_of(self, item_id: str) -> list[Handling] | None:
+        """The row's handlings, unscoped: for the board's refresh and the sync alone, never passed
+        to a reader. `None` for an item not held, or one whose handlings are not known yet."""
+        held = self.handlings.get(item_id)
+        return None if held is None else list(held)
+
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]:
+        """Each element's row, `(item_id, case_id, handlings or None)`, for the start-up sync."""
+        return sorted(
+            (i, s.case_id, None if i not in self.handlings else list(self.handlings[i]))
+            for i, s in self.items.items()
+            if s.kind == "element"
+        )
+
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool:
+        """The row's handlings replaced, only while it still holds `expected` (what its writer
+        read), so a change made since is never written over. Whether it wrote."""
+        if self.handlings.get(item_id) != list(expected):
+            return False
+        self.handlings[item_id] = list(handlings)
+        return True
 
     async def verify(self, item_id: str, *, by: str, comment: str) -> Submission:
         held = self._held(item_id)
@@ -272,9 +404,22 @@ class InMemorySubmissionStore:
             moved += 1
         return moved
 
-    async def of_case(self, case_id: str) -> list[Submission]:
+    async def of_case(
+        self,
+        case_id: str,
+        reader: Principal,
+        scheme: HandlingScheme,
+        *,
+        state: SubmissionStateName | None = None,
+    ) -> list[Submission]:
         return sorted(
-            (s for s in self.items.values() if s.case_id == case_id),
+            (
+                s
+                for s in self.items.values()
+                if s.case_id == case_id
+                and (state is None or s.state == state)
+                and handlings_visible(self.handlings.get(s.item_id), reader, scheme)
+            ),
             key=lambda s: (s.added_at, s.item_id),
         )
 
@@ -299,6 +444,10 @@ CREATE TABLE IF NOT EXISTS submission_states (
     rejected_at TIMESTAMPTZ,
     rejected_reason TEXT CHECK (char_length(rejected_reason) <= {COMMENT_MAX}),
     migrated BOOLEAN NOT NULL DEFAULT false,
+    -- The element's handlings as its adder wrote them (rule 3: the reader's filter is this
+    -- table's query). NULL is not known yet, viewable by no one.
+    handlings JSONB,
+    kind TEXT NOT NULL DEFAULT 'element' CHECK (kind IN ('element', 'type_proposal')),
     -- R94's two-person rule, held by the table whatever writes to it.
     CONSTRAINT submission_verified_by_another CHECK (
         state <> 'verified'
@@ -313,6 +462,11 @@ CREATE TABLE IF NOT EXISTS submission_states (
 -- A table made before M2's switch (the FS1 review) gains its column; a row it holds is not the
 -- migration's, which is the safe reading with the switch closed.
 ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS migrated BOOLEAN NOT NULL DEFAULT false;
+-- A table made before the reader's filter moved into the query (review3's M1) gains its column; a
+-- row it holds is not known (NULL, viewable by no one) until the start-up fill reads its element.
+ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS handlings JSONB;
+ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'element'
+    CHECK (kind IN ('element', 'type_proposal'));
 CREATE INDEX IF NOT EXISTS submission_states_by_case ON submission_states (case_id);
 CREATE INDEX IF NOT EXISTS submission_states_queue ON submission_states (dataset_id)
     WHERE state = 'verified';
@@ -355,12 +509,27 @@ SELECT item_id, 'merged', merged_by, merged_at FROM made WHERE state = 'merged'
 _COLUMNS = (
     "item_id, case_id, dataset_id, state, added_by, added_at, "
     "verified_by, verified_at, verified_comment, "
-    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated"
+    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated, kind"
 )
 
 
 def _row(record: asyncpg.Record) -> Submission:
     return Submission(**dict(record))
+
+
+def _handlings_json(handlings: Sequence[Handling]) -> str:
+    return json.dumps([h.model_dump(mode="json") for h in handlings])
+
+
+def _handlings_from(held: str | list[object]) -> list[Handling]:
+    raw = json.loads(held) if isinstance(held, str) else held
+    return [Handling.model_validate(h) for h in raw]
+
+
+def _viewable(reader: Principal, scheme: HandlingScheme, position: int) -> tuple[str, list[object]]:
+    """The reader's filter for this table's `WHERE`: handlings known, and every one viewable."""
+    sql, params = viewable_handlings_sql("handlings", reader, scheme, position)
+    return f"handlings IS NOT NULL AND {sql}", params
 
 
 class PostgresSubmissionStore:
@@ -394,32 +563,84 @@ class PostgresSubmissionStore:
             raise _not_found()
         return _row(record)
 
-    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Submission:
+    async def add(
+        self,
+        item_id: str,
+        *,
+        case_id: str,
+        dataset_id: str,
+        by: str,
+        handlings: Sequence[Handling] | None,
+        kind: SubmissionKind = "element",
+    ) -> Submission:
         now = datetime.now(UTC)
         async with self._pool.acquire() as conn, conn.transaction():
             record = await conn.fetchrow(
                 "INSERT INTO submission_states "
-                "(item_id, case_id, dataset_id, state, added_by, added_at) "
-                "VALUES ($1, $2, $3, 'added', $4, $5) ON CONFLICT (item_id) DO NOTHING "
+                "(item_id, case_id, dataset_id, state, added_by, added_at, handlings, kind) "
+                "VALUES ($1, $2, $3, 'added', $4, $5, $6::jsonb, $7) "
+                "ON CONFLICT (item_id) DO NOTHING "
                 f"RETURNING {_COLUMNS}",  # noqa: S608
                 item_id,
                 case_id,
                 dataset_id,
                 by,
                 now,
+                None if handlings is None else _handlings_json(handlings),
+                kind,
             )
             if record is None:
                 raise SubmissionRefused("exists", "This item has already been added.")
             await self._record(conn, item_id, "added", by, now)
         return _row(record)
 
-    async def get(self, item_id: str) -> Submission | None:
+    async def get(
+        self, item_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> Submission | None:
+        viewable, params = _viewable(reader, scheme, 2)
+        async with self._pool.acquire() as conn:
+            record = await conn.fetchrow(
+                f"SELECT {_COLUMNS} FROM submission_states "  # noqa: S608
+                f"WHERE item_id = $1 AND {viewable}",
+                item_id,
+                *params,
+            )
+        return None if record is None else _row(record)
+
+    async def state_of(self, item_id: str) -> Submission | None:
+        """The store's own unscoped read, for write-side checks alone: never passed to a reader."""
         async with self._pool.acquire() as conn:
             record = await conn.fetchrow(
                 f"SELECT {_COLUMNS} FROM submission_states WHERE item_id = $1",  # noqa: S608
                 item_id,
             )
         return None if record is None else _row(record)
+
+    async def set_handlings(self, item_id: str, handlings: Sequence[Handling]) -> None:
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE submission_states SET handlings = $2::jsonb WHERE item_id = $1",
+                item_id,
+                _handlings_json(handlings),
+            )
+
+    async def unfilled(self) -> list[tuple[str, str]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT item_id, case_id FROM submission_states "
+                "WHERE handlings IS NULL AND kind = 'element' ORDER BY item_id"
+            )
+        return [(r["item_id"], r["case_id"]) for r in rows]
+
+    async def fill_handlings(self, item_id: str, handlings: Sequence[Handling]) -> bool:
+        async with self._pool.acquire() as conn:
+            done = await conn.fetchval(
+                "UPDATE submission_states SET handlings = $2::jsonb "
+                "WHERE item_id = $1 AND handlings IS NULL RETURNING item_id",
+                item_id,
+                _handlings_json(handlings),
+            )
+        return done is not None
 
     async def _record(
         self,
@@ -562,12 +783,60 @@ class PostgresSubmissionStore:
                 )
         return len(rows)
 
-    async def of_case(self, case_id: str) -> list[Submission]:
+    async def handlings_of(self, item_id: str) -> list[Handling] | None:
+        async with self._pool.acquire() as conn:
+            held = await conn.fetchval(
+                "SELECT handlings FROM submission_states WHERE item_id = $1", item_id
+            )
+        return None if held is None else _handlings_from(held)
+
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT item_id, case_id, handlings FROM submission_states "
+                "WHERE kind = 'element' ORDER BY item_id"
+            )
+        return [
+            (
+                r["item_id"],
+                r["case_id"],
+                None if r["handlings"] is None else _handlings_from(r["handlings"]),
+            )
+            for r in rows
+        ]
+
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool:
+        async with self._pool.acquire() as conn:
+            done = await conn.fetchval(
+                "UPDATE submission_states SET handlings = $2::jsonb "
+                "WHERE item_id = $1 AND handlings = $3::jsonb RETURNING item_id",
+                item_id,
+                _handlings_json(handlings),
+                _handlings_json(expected),
+            )
+        return done is not None
+
+    async def of_case(
+        self,
+        case_id: str,
+        reader: Principal,
+        scheme: HandlingScheme,
+        *,
+        state: SubmissionStateName | None = None,
+    ) -> list[Submission]:
+        """The case's submissions the reader may view, decided in this query (rule 3); with
+        `state`, those in it alone (the merger's queue: `verified`), in the same query."""
+        viewable, params = _viewable(reader, scheme, 3)
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 f"SELECT {_COLUMNS} FROM submission_states "  # noqa: S608
-                "WHERE case_id = $1 ORDER BY added_at, item_id",
+                f"WHERE case_id = $1 AND ($2::text IS NULL OR state = $2) AND {viewable} "
+                "ORDER BY added_at, item_id",
                 case_id,
+                state,
+                *params,
             )
         return [_row(r) for r in rows]
 
