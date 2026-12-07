@@ -203,18 +203,35 @@ class Boards:
     #: board is built without one (the unit tests); the app always gives one.
     submissions: SubmissionStore | None = None
 
-    async def _register(self, item: BoardItem, watch: DrawnWatch | None) -> None:
+    async def _register(
+        self, item: BoardItem, watch: DrawnWatch | None, handling: Handling, principal: Principal
+    ) -> None:
         """The board's registry and, for R94, the submission store: each item drawn is *Added* by
-        its drawer.
+        its drawer, with what it rests on (rule 3: the store's query filters on it, review3's M1):
+        its element's handling as written, and for a link, "same as" or picture each end's too, as
+        its drawer reads them now (review3's second S1). An end not read leaves the row unknown,
+        viewable by no one until the start-up sync reads it (`submission_handlings.py`).
 
         Two writes, not one (the FS1 review, S5): should the second fail, the item is held with no
         submission until the next start, whose migration gives it one, *Added* by its drawer, and
         not marked as held before submitted data began (`submissions.py`'s `connect`)."""
         await self.items.add(item, watch)
-        if self.submissions is not None:
-            await self.submissions.add(
-                item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author
-            )
+        if self.submissions is None:
+            return
+        handlings: list[Handling] | None = [handling]
+        if item.kind != "node":
+            ends = [e for e in (item.source, item.target) if e is not None]
+            read = {n.id: n.handling for n in await self.graph.get_nodes(ends, principal)}
+            known = len(ends) == 2 and all(e in read for e in ends)
+            handlings = [handling, *(read[e] for e in ends)] if known else None
+        # `None` (an end not read) is not known: the row is shown to no one until the sync reads it.
+        await self.submissions.add(
+            item.item_id,
+            case_id=item.case_id,
+            dataset_id=item.dataset_id,
+            by=item.author,
+            handlings=handlings,
+        )
 
     async def readable_items(self, case_id: str, principal: Principal) -> dict[str, BoardItem]:
         """The case's live items whose element the reader may read, by item id: each element read
@@ -657,7 +674,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch)
+        await self._register(item, watch, write.handling, principal)
         await self.views.update_board(
             board.case_id, board.id, principal.id,
             layout={node_id: NodePosition(x=given.x, y=given.y)},
@@ -733,7 +750,7 @@ class Boards:
             source=given.source, target=given.target,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch)
+        await self._register(item, watch, write.handling, principal)
         return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
 
     async def move(
@@ -813,6 +830,26 @@ class Boards:
                 words="Changed while it was being verified: verify it again.",
             )
 
+    async def _raise_in_rows(self, case_id: str, item: BoardItem, handling: Handling) -> None:
+        """Review3's M1 and its re-check: the store's query filters on what each row rests on, so
+        an element's raised handling reaches its own row and each row resting on it, **by
+        position** (`submission_handlings.rests_on`'s order: 0 the element itself, 1 its source
+        end, 2 its target end), never by matching values, so a later raise of another entry is
+        still found. Each row is written only while it holds what was read (`replace_handlings`);
+        a row not known yet is left to the start-up sync."""
+        assert self.submissions is not None
+        rows = [(item, 0)] + [
+            (other, 1 if other.source == item.element_id else 2)
+            for other in await self._resting_on(case_id, item)
+        ]
+        for each, position in rows:
+            held = await self.submissions.handlings_of(each.item_id)
+            if held is None or position >= len(held):
+                continue
+            raised = [*held[:position], handling, *held[position + 1 :]]
+            if raised != held:
+                await self.submissions.replace_handlings(each.item_id, held, raised)
+
     async def _not_while_verified(self, case_id: str, item: BoardItem) -> None:
         """R94 (the FS1 review, M1): what reaches the merger is what its verifier saw. An item
         *Verified* is not changed, nor is an item a *Verified* link, "same as" or picture rests on
@@ -820,13 +857,14 @@ class Boards:
         may change it again. Refused in words, nothing written."""
         if self.submissions is None:
             return
-        if (held := await self.submissions.get(item.item_id)) and held.state == "verified":
+        if (held := await self.submissions.state_of(item.item_id)) and held.state == "verified":
             raise DrawingRefused(
                 "sent_back_first",
                 "this item has been verified: ask for it to be sent back before changing it",
             )
         for other in await self._resting_on(case_id, item):
-            if (held := await self.submissions.get(other.item_id)) and held.state == "verified":
+            held = await self.submissions.state_of(other.item_id)
+            if held is not None and held.state == "verified":
                 raise DrawingRefused(
                     "sent_back_first",
                     "a verified link or “same as” rests on this item: ask for it to be sent back "
@@ -923,6 +961,8 @@ class Boards:
                     created_at=now, datasets=[item.dataset_id],
                 )],
             )  # fmt: skip
+        if self.submissions is not None and handling != element.handling:
+            await self._raise_in_rows(case_id, item, handling)
         await self._sent_back_if_verified_meanwhile(case_id, item, principal)
         return DrawnItemMade(element_id=element.id, item_id=item.item_id)
 
@@ -1125,6 +1165,8 @@ class Boards:
                 target=loaded.id,
             ),
             None,
+            edges[0].handling,
+            principal,
         )  # fmt: skip
         return ids[0]
 
@@ -1204,7 +1246,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, source=document_id,
             target=subject.element_id,
         )  # fmt: skip
-        await self._register(item, None)
+        await self._register(item, None, link.handling, principal)
         return DrawnItemMade(element_id=edge_id, item_id=item.item_id)
 
     async def _no_verified_picture(
@@ -1217,7 +1259,7 @@ class Boards:
             return
         current = await self._current_picture(case_id, subject.element_id, principal)
         shown = await self.items.by_element(case_id, current) if current is not None else None
-        if shown is not None and (held := await self.submissions.get(shown.item_id)):
+        if shown is not None and (held := await self.submissions.state_of(shown.item_id)):
             if held.state == "verified":
                 raise DrawingRefused(
                     "sent_back_first",
