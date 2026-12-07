@@ -226,7 +226,7 @@ const documentsTable = (html: string): Table | undefined => tablesOf(html).find(
 /** The due diligence's summary list: each key and its value's text (and its list items, for the factors). */
 function summaryOf(html: string): { key: string; value: string; items: string[] }[] {
   // The pack's summary list (0.7.5 batch 3, slice O1): its own classes and spacing between a key and its value.
-  const list = /<dl class="govuk-summary-list[^"]*">([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
+  const list = /<dl class="govuk-summary-list[^"]*"[^>]*>([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
   return [...list.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>\s*<dd\b[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => ({
     key: textOf(m[1] as string),
     value: textOf(m[2] as string),
