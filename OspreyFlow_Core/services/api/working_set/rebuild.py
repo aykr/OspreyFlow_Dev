@@ -113,6 +113,7 @@ async def rebuild_case(
     cache: _Cache,
     graph: GraphPort,
     scheme: HandlingScheme,
+    units: Sequence[str],
     audit: _Audit | None,
     book: RebuildBook | None = None,
 ) -> RebuildOutcome:

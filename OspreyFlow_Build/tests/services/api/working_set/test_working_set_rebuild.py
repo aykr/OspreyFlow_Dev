@@ -30,7 +30,15 @@ What a mistake here would do, and the case that catches it (rule 12):
 - the count of what was not read back told to anyone but an administrator, or naming a case or an
   item (the conductor's C-1009): `test_the_rebuilds_book_says_its_counts_to_administrators_alone`;
 - the record not filled from a cache an older Conduit left, or filled twice over:
-  `test_the_migration_fills_the_record_from_the_cache_and_is_idempotent`.
+  `test_the_migration_fills_the_record_from_the_cache_and_is_idempotent`;
+- (C-1010) a restricted item of a unit the deployment holds left out of the rebuilt cache, or one of
+  a unit it does not hold read back: `test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_not`;
+- a unit's read asking for more than the ids still unread, or the units asked after none are left,
+  red with the plant beside it: `test_each_unit_is_asked_only_for_the_ids_still_unread`;
+- a case with no restricted item asking any unit at all:
+  `test_a_case_with_no_restricted_item_asks_no_unit`;
+- a restricted reader shown more, or less, after a per-unit rebuild than before:
+  `test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_their_projection_before`.
 """
 
 from __future__ import annotations
@@ -71,10 +79,14 @@ class _Audit:
         self.records.append(kwargs)
 
 
-def _restricted(node_id: str) -> Node:
+def _restricted(node_id: str, unit: str = "unit-1") -> Node:
     held = node(node_id)
     return held.model_copy(
-        update={"handling": held.handling.model_copy(update={"handling_code": "R"})}
+        update={
+            "handling": held.handling.model_copy(
+                update={"handling_code": "R", "owning_unit": unit, "originator": unit}
+            )
+        }
     )
 
 
@@ -90,10 +102,16 @@ class _World:
     """The cache (the fake Valkey store), the record, the graph and the audit, behind the store the
     service is given."""
 
-    def __init__(self, record: InMemoryWorkingSetRecord | None = None) -> None:
+    def __init__(
+        self,
+        record: InMemoryWorkingSetRecord | None = None,
+        *,
+        units: tuple[str, ...] = (),
+        graph: FakeGraphPort | None = None,
+    ) -> None:
         self.cache = FakeWorkingSetStore()
         self.record = record or InMemoryWorkingSetRecord()
-        self.graph = _graph()
+        self.graph = graph or _graph()
         self.audit = _Audit()
         # Its own book: the Conduit's `REBUILDS` is the System screen's, never a test's.
         self.book = RebuildBook()
@@ -105,6 +123,7 @@ class _World:
                 cache=self.cache,
                 graph=self.graph,
                 scheme=SCHEME,
+                units=units,
                 audit=self.audit,
                 book=self.book,
             )
@@ -295,7 +314,14 @@ async def test_the_rebuilds_book_says_its_counts_to_administrators_alone() -> No
     assert book.health() == (True, None)
     w = await _recorded_world()
     await rebuild_case(
-        CASE, record=w.record, cache=w.cache, graph=w.graph, scheme=SCHEME, audit=None, book=book
+        CASE,
+        record=w.record,
+        cache=w.cache,
+        graph=w.graph,
+        scheme=SCHEME,
+        units=(),
+        audit=None,
+        book=book,
     )
     ok, said = book.health()
     assert ok is False
@@ -320,3 +346,131 @@ async def test_the_rebuilds_book_says_its_counts_to_administrators_alone() -> No
     assert app_source.count("REBUILDS") == route.count("REBUILDS") == 1
     assert not re.search(r"\bnot_read\b", app_source)
     assert SYSTEM_LINE in (api / "working_set/rebuild.py").read_text(encoding="utf-8")
+
+
+# --- C-1010: the per-unit rebuild ---------------------------------------------------------------
+# A restricted item is readable only by a principal holding its code and of its owning unit or its
+# originator (`principal_may_view`). The record holds ids alone, so the rebuild cannot learn an
+# unread item's unit from the item: it tries each unit the deployment declares (`OrgUnitStore.names()`),
+# as `system:working-set-rebuild` of that unit holding the scheme's restricted codes, over only the ids
+# still unread, and stops when none are left.
+
+UNITS = ("unit-1", "unit-2", "unit-4")
+WIDE_NODES = [
+    node("n-open"),
+    _restricted("n-r1", "unit-1"),
+    _restricted("n-r2", "unit-2"),
+    _restricted("n-r3", "unit-3"),  # a unit the deployment does not hold: an outside originator
+]
+# An open link whose far end is unit-2's restricted node: readable only once both ends are.
+WIDE_EDGES = [edge("e-to-r2", "n-open", "n-r2")]
+
+
+def _wide_graph() -> FakeGraphPort:
+    return FakeGraphPort(
+        Subgraph(nodes=WIDE_NODES, edges=WIDE_EDGES), graph_nodes=WIDE_NODES, graph_edges=WIDE_EDGES
+    )
+
+
+async def _wide_recorded(units: tuple[str, ...] = UNITS) -> _World:
+    before = _World(graph=_wide_graph())
+    await before.store.add_nodes(CASE, WIDE_NODES)
+    await before.store.add_edges(CASE, WIDE_EDGES)
+    return _World(before.record, units=units, graph=_wide_graph())
+
+
+async def test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_not() -> None:
+    w = await _wide_recorded()
+    assert await w.store.node_ids(CASE) == {"n-open", "n-r1", "n-r2"}
+    assert await w.cache.edge_ids(CASE) == {"e-to-r2"}
+    # unit-3's stays in the record, unread, counted and never named.
+    assert "n-r3" in (await w.record.ids(CASE))[0]
+    (done,) = [r for r in w.audit.records if r["action"] == "working_set_rebuilt"]
+    assert done["result_cardinality"] == 4
+    assert done["resolved_query"] == {"not_read": 1}
+    assert done["principal"].id == REBUILD_PRINCIPAL_ID
+    assert w.book.not_read == 1
+    # Every read was the rebuild's own identity, and a unit's read held the scheme's restricted codes.
+    asked = [*w.graph.get_nodes_requests, *w.graph.get_edges_requests]
+    assert {p.id for _, p in asked} == {REBUILD_PRINCIPAL_ID}
+    restricted = sorted(c for c, d in SCHEME.handling_codes.items() if d.dissemination == "restricted")
+    for _, p in asked:
+        if p.org_unit != REBUILD_PRINCIPAL_ID:
+            assert p.org_unit in UNITS and sorted(p.receivable_handling_codes) == restricted
+
+
+def _unit_reads(graph: FakeGraphPort) -> list[tuple[str, str, list[str]]]:
+    """Each read after the first, unit-less one: (kind, unit, ids asked)."""
+    return [
+        (kind, p.org_unit, sorted(ids))
+        for kind, requests in (("nodes", graph.get_nodes_requests), ("edges", graph.get_edges_requests))
+        for ids, p in requests
+        if p.org_unit != REBUILD_PRINCIPAL_ID
+    ]
+
+
+async def test_each_unit_is_asked_only_for_the_ids_still_unread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await _wide_recorded()
+    await w.store.node_ids(CASE)
+    # unit-1 is asked for the three unread nodes and the unread link; it reads n-r1. unit-2 is asked
+    # for what is left and reads n-r2 and the link; unit-4 is asked for n-r3 alone, and reads nothing.
+    assert _unit_reads(w.graph) == [
+        ("nodes", "unit-1", ["n-r1", "n-r2", "n-r3"]),
+        ("nodes", "unit-2", ["n-r2", "n-r3"]),
+        ("nodes", "unit-4", ["n-r3"]),
+        ("edges", "unit-1", ["e-to-r2"]),
+        ("edges", "unit-2", ["e-to-r2"]),
+    ]
+    # Once nothing is left unread, no further unit is asked: without unit-3's item, unit-4 never is.
+    before = _World(graph=_wide_graph())
+    await before.store.add_nodes(CASE, WIDE_NODES[:3])
+    await before.store.add_edges(CASE, WIDE_EDGES)
+    done_early = _World(before.record, units=UNITS, graph=_wide_graph())
+    await done_early.store.node_ids(CASE)
+    assert {unit for _, unit, _ in _unit_reads(done_early.graph)} == {"unit-1", "unit-2"}
+    # The plant (rule 15): a rebuild that asks every unit for every recorded id, not the unread ones.
+    widened = await _wide_recorded()
+    real = rebuild_module._read_bodies
+
+    async def every_id(graph: Any, node_ids: Any, edge_ids: Any, principal: Principal) -> Any:
+        recorded = await widened.record.ids(CASE)
+        return await real(graph, recorded[0], recorded[1], principal)
+
+    monkeypatch.setattr(rebuild_module, "_read_bodies", every_id)
+    await widened.store.node_ids(CASE)
+    assert _unit_reads(widened.graph) != _unit_reads(w.graph)
+
+
+async def test_a_case_with_no_restricted_item_asks_no_unit() -> None:
+    before = _World()
+    await before.store.add_nodes(CASE, NODES[:2])
+    await before.store.add_edges(CASE, EDGES[:1])
+    w = _World(before.record, units=UNITS)
+    assert await w.store.node_ids(CASE) == {"n-open", "n-near"}
+    assert _unit_reads(w.graph) == []
+
+
+async def test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_their_projection_before() -> None:
+    readers = [
+        OFFICIAL_READER,
+        Principal(id="r-1", clearance="OFFICIAL", org_unit="unit-1", receivable_handling_codes=["R"]),
+        Principal(id="r-2", clearance="OFFICIAL", org_unit="unit-2", receivable_handling_codes=["R"]),
+    ]
+    before = _World(graph=_wide_graph())
+    await before.store.add_nodes(CASE, WIDE_NODES[:3])
+    await before.store.add_edges(CASE, WIDE_EDGES)
+    seen = {r.id: await before.service.visible_membership(CASE, r) for r in readers}
+    after = _World(before.record, units=UNITS, graph=_wide_graph())
+
+    def bodies(xs: Any) -> list[str]:
+        return sorted(x.model_dump_json() for x in xs)
+
+    for r in readers:
+        nodes, edges = await after.service.visible_membership(CASE, r)
+        assert bodies(nodes) == bodies(seen[r.id][0]), r.id
+        assert bodies(edges) == bodies(seen[r.id][1]), r.id
+    # Each restricted reader sees their own unit's item and not the other's.
+    assert "n-r2" not in [n.id for n in seen["r-1"][0]]
+    assert "n-r1" in [n.id for n in seen["r-1"][0]]
