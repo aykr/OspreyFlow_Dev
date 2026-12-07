@@ -88,6 +88,14 @@ def _start_build(directory: Path, capsys: pytest.CaptureFixture[str]) -> tuple[i
     return code, capsys.readouterr().out
 
 
+#: ADR-095 Amendment 4 (C-0320): the v0.4.12 install's osprey.yaml names the 7b, which this release
+#: no longer ships; every upgrade case says so, and runs on.
+RETIRED = (
+    "refresh: models.extraction names qwen2.5:7b-instruct, which this release no longer ships; it "
+    "runs granite4:tiny-h."
+)
+
+
 def test_start_build_shows_the_gateway_database_refusal_reworded(
     deployment: Path,  # noqa: F811
     capsys: pytest.CaptureFixture[str],
@@ -99,6 +107,7 @@ def test_start_build_shows_the_gateway_database_refusal_reworded(
     assert HIDDEN not in said, said
     assert "ospreyflow backup --name osprey-upg" in said
     assert "ospreyflow apply --name osprey-upg" in said
+    assert RETIRED in said
 
 
 def test_start_build_shows_the_unset_required_refusal_naming_the_variable(
@@ -113,6 +122,7 @@ def test_start_build_shows_the_unset_required_refusal_naming_the_variable(
     assert HIDDEN not in said, said
     assert "requires OSPREY_POSTGRES_PASSWORD, which deployment.env does not hold" in said
     assert "ospreyflow apply --name osprey-upg" in said
+    assert RETIRED in said
     # Names, never a value: none of the secrets deployment.env holds is in what was shown.
     held = [
         line.split("=", 1)[1]
@@ -140,6 +150,7 @@ def test_update_shows_the_files_step_s_refusal_naming_the_variable(
         env={**os.environ, **_child_env(deployment)},
     )
     assert code == 1
+    assert RETIRED in child_said
     with pytest.raises(update.UpdateFailed) as failed:
         update._ok_real(lambda _argv: (code, child_said), [], "bring the files up to date")
     refused = failed.value

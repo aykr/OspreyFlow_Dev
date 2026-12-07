@@ -723,3 +723,20 @@ def test_the_doctors_mirrors_of_the_backups_rules_are_the_backups_own(
                      "external": {"postgres": {"host": "db"}}},
                 {"deployment": {"name": "acme"}}):  # fmt: skip
         assert doctor.deployment_name_of(raw) == generated_folder(OspreyConfig.model_validate(raw))
+
+
+def test_a_retired_model_named_in_osprey_yaml_is_said_as_a_warning(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR-095 Amendment 4 (C-0320): an `osprey.yaml` an earlier install wrote names a model this
+    release no longer ships; doctor says so in one line, a warning, and fails nothing for it."""
+    path = rig.product / "osprey.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    config.setdefault("models", {})["extraction"] = "qwen2.5:7b-instruct"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    assert rig("doctor") == 0
+    out = capsys.readouterr().out
+    assert (
+        "models.extraction names qwen2.5:7b-instruct, which this release no longer ships; it runs "
+        "granite4:tiny-h. Remove the line from osprey.yaml to stop this notice."
+    ) in out

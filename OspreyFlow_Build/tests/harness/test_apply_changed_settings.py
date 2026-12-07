@@ -612,7 +612,10 @@ def _moved_into_the_gateway(deployment: Deployment, key: str = "") -> None:
         assert deployment.compose.inputs[-1] == f"gemini={key}\n"
 
 
-FOURTEEN = "qwen2.5:14b-instruct"
+#: R129 (landing M step 2): a model chosen by hand that no default pulls (micro is Ask's, pulled
+#: from the start). A GPU alone no longer changes the extraction model (its default is tiny-h too),
+#: so every newly chosen model is named.
+FOURTEEN = "granite4:small-h"
 
 
 def test_the_stand_in_compose_leaves_a_one_shot_step_alone_as_compose_does(
@@ -628,7 +631,7 @@ def test_the_stand_in_compose_leaves_a_one_shot_step_alone_as_compose_does(
     fake([*compose, "up", "-d", "--no-deps", "ollama-models"], stage="up")
     assert fake.events == ["started litellm"]
     # Its command changed, unnamed: still not touched.
-    text = compose_file.read_text("utf-8").replace("qwen2.5:7b-instruct", FOURTEEN)
+    text = compose_file.read_text("utf-8").replace("granite4:tiny-h", FOURTEEN)
     compose_file.write_text(text, "utf-8")
     fake([*compose, "up", "-d", "--no-deps", "litellm"], stage="up")
     assert FOURTEEN not in fake.models
@@ -647,8 +650,11 @@ def test_the_stand_in_compose_leaves_a_one_shot_step_alone_as_compose_does(
 
 @pytest.mark.parametrize(
     "change",
-    [{"resources": {"gpu": "nvidia"}}, {"models": {"extraction": FOURTEEN}}],
-    ids=["a-gpu-chooses-the-14b", "named-by-hand"],
+    [
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": FOURTEEN}},
+        {"models": {"extraction": FOURTEEN}},
+    ],
+    ids=["named-on-a-gpu", "named-by-hand"],
 )
 def test_a_newly_chosen_extraction_model_is_fetched_before_its_users_start_again(
     deployment: Deployment, change: dict[str, Any], capsys: pytest.CaptureFixture[str]
@@ -688,7 +694,7 @@ def test_a_failed_download_changes_nothing_and_says_so(
     fake.as_installed(deployment.folder / "compose.yaml")
     fake.download_fails = True
     before = deployment.snapshot()
-    deployment.write_config(None, resources={"gpu": "nvidia"})
+    deployment.write_config({"extraction": FOURTEEN})
     assert deployment.reapply() == 1
     said = capsys.readouterr().err
     assert "ollama-models" in said and "Nothing was changed" in said
@@ -961,7 +967,7 @@ def test_a_changed_certificate_restarts_only_the_proxy(
 
 # ---- Build order step 25 (a): an install waits for its extraction model -------------------------
 
-SEVEN = "qwen2.5:7b-instruct"
+SEVEN = "granite4:tiny-h"
 
 
 def _install_to_the_end(
@@ -985,8 +991,9 @@ def _install_to_the_end(
 
 @pytest.mark.parametrize(
     ("settings", "model", "size"),
-    [({}, SEVEN, "4.7 GB"), ({"resources": {"gpu": "nvidia"}}, FOURTEEN, "9.0 GB")],
-    ids=["the-shipped-7b", "a-gpus-14b"],
+    # R129: tiny-h, shipped and the GPU's default alike, 4,230,994,792 bytes (the catalogue's).
+    [({}, SEVEN, "4.2 GB"), ({"resources": {"gpu": "nvidia"}}, SEVEN, "4.2 GB")],
+    ids=["the-shipped-tiny-h", "a-gpus-tiny-h"],
 )
 def test_an_install_is_not_ready_until_the_extraction_model_is_downloaded(
     tmp_path: Path,
@@ -1174,3 +1181,20 @@ def test_joining_by_email_turned_on_or_off_reaches_the_identity_provider(
     monkeypatch.setattr(register_sign_in, "main", lambda argv: 1)
     deployment.write_config(**_organisation_settings(HOST, files, trust_email=True))
     assert deployment.reapply() == 1
+
+
+def test_apply_says_each_retired_model_its_osprey_yaml_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR-095 Amendment 4 (C-0320): `apply`, a first apply or a reapply, says once each model the
+    file names that this release no longer ships, before anything else, and rewrites nothing."""
+    from harness import apply
+
+    config = tmp_path / "osprey.yaml"
+    text = yaml.safe_dump({"models": {"extraction": "qwen2.5:7b-instruct"}})
+    config.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(apply, "reapply_main", lambda *_a, **_k: 0)
+    assert apply.main(["--reapply", "--config", str(config)], environ={}) == 0
+    out = capsys.readouterr().out
+    assert out.count("apply: models.extraction names qwen2.5:7b-instruct") == 1
+    assert config.read_text(encoding="utf-8") == text

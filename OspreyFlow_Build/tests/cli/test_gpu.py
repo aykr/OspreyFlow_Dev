@@ -12,8 +12,8 @@ What a mistake would do, and the case that catches it:
   `test_an_install_without_the_toolkit_is_refused_with_nothing_changed`;
 - a GPU asked for on macOS or Windows, where Docker Desktop gives a container none — the same case;
 - the Container Toolkit configured for CDI alone refused — `test_a_cdi_nvidia_device_is_enough`;
-- a GPU too small for the 14b refusing the install rather than naming the 7b —
-  `test_a_gpu_below_fourteen_gib_is_a_warning_naming_the_7b`;
+- a GPU too small for the model it will run refusing the install rather than naming the smaller
+  one — `test_a_gpu_below_what_its_model_needs_is_a_warning_naming_the_smaller_model`;
 - `apply` turning the GPU on past the same checks —
   `test_apply_onto_a_gpu_is_refused_with_nothing_changed_when_the_driver_is_not_loaded`;
 - the command and the schema disagreeing on the extraction model a GPU runs —
@@ -37,11 +37,13 @@ from schemas.deployment import OspreyConfig
 
 from .conftest import NVIDIA_SMI_NO_DRIVER, RUNTIMES_WITHOUT_TOOLKIT, FakeProbes, Rig
 
-FOURTEEN = GpuPlan("qwen2.5:14b-instruct")
-SEVEN = GpuPlan("qwen2.5:7b-instruct")
+# R129 (landing M step 2): the GPU's default model is tiny-h, which fits the 16 GB card it was
+# measured on and asks for no memory check; small-h, named, needs a GPU of 24 GB or more.
+TINY = GpuPlan("granite4:tiny-h")
+SMALL_H = GpuPlan("granite4:small-h")
 
 
-def _gpu_checks(probes: FakeProbes, tmp_path: Path, plan: GpuPlan = FOURTEEN) -> dict[str, Check]:
+def _gpu_checks(probes: FakeProbes, tmp_path: Path, plan: GpuPlan = TINY) -> dict[str, Check]:
     checks = run_doctor("lite", probes, product=tmp_path, gpu=plan)
     return {c.name: c for c in checks if c.name.startswith("gpu")}
 
@@ -51,13 +53,14 @@ def test_a_gpu_server_with_its_driver_and_toolkit_passes_and_names_its_gpu(
 ) -> None:
     probes = FakeProbes()
     checks = _gpu_checks(probes, tmp_path)
-    assert sorted(checks) == ["gpu", "gpu-docker", "gpu-memory"]
+    assert sorted(checks) == ["gpu", "gpu-docker"]
     assert all(c.ok and not c.warn for c in checks.values())
     # The doctor prints the GPU's name and memory (16311 MiB is 15.9 GiB).
     assert "NVIDIA GeForce RTX 5060 Ti" in checks["gpu"].says
     assert "15.9 GiB" in checks["gpu"].says
     assert "595.99.02" in checks["gpu"].says
-    assert "qwen2.5:14b-instruct" in checks["gpu-memory"].says
+    # tiny-h, the default, asks for no memory check (the M-GATE: 4.6 GB loaded, all on 16 GB).
+    assert "gpu-memory" not in checks
 
 
 def _no_toolkit(probes: FakeProbes) -> None:
@@ -111,24 +114,27 @@ def test_a_cdi_nvidia_device_is_enough(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("gpu", "mib", "shown"),
     [
-        ("NVIDIA GeForce RTX 3060 Ti", 8192, "8.0 GiB"),
         ("NVIDIA GeForce RTX 3060", 12288, "12.0 GiB"),
+        ("NVIDIA GeForce RTX 5060 Ti", 16311, "15.9 GiB"),
     ],
 )
-def test_a_gpu_below_fourteen_gib_is_a_warning_naming_the_7b(
+def test_a_gpu_below_what_its_model_needs_is_a_warning_naming_the_smaller_model(
     tmp_path: Path, gpu: str, mib: int, shown: str
 ) -> None:
-    """ADR-135 Amendment 1, as measured 4 November 2026: the 14b at 32k context with a q8_0 KV
-    cache used 12.0 GiB of the GPU; 14 GiB is asked for, so a 12 GB card is a warning too."""
+    """R129 and the M-GATE (6 December 2026): small-h ran 27% on the CPU on a 16 GB card, so it
+    asks for 24 GiB (the model catalogue's `needs_gpu_gb`); named on a smaller card it is a
+    warning naming tiny-h, the default. A 24 GiB card passes."""
     probes = FakeProbes()
     probes.gpus = [(gpu, mib, "595.99.02")]
-    checks = _gpu_checks(probes, tmp_path)
-    memory = checks["gpu-memory"]
+    memory = _gpu_checks(probes, tmp_path, SMALL_H)["gpu-memory"]
     assert memory.ok and memory.warn
-    assert shown in memory.says and "14 GiB" in memory.says
-    assert "qwen2.5:7b-instruct" in memory.fix
-    # Named, the 7b asks for no memory check at all.
-    assert "gpu-memory" not in _gpu_checks(probes, tmp_path, SEVEN)
+    assert shown in memory.says and "granite4:small-h" in memory.says and "24 GB" in memory.says
+    assert "granite4:tiny-h" in memory.fix
+    probes.gpus = [("NVIDIA GeForce RTX 4090", 24564, "595.99.02")]
+    enough = _gpu_checks(probes, tmp_path, SMALL_H)["gpu-memory"]
+    assert enough.ok and not enough.warn
+    # The default, tiny-h, asks for no memory check at all.
+    assert "gpu-memory" not in _gpu_checks(probes, tmp_path, TINY)
 
 
 def test_without_a_gpu_nothing_of_it_is_asked(tmp_path: Path) -> None:
@@ -144,7 +150,7 @@ def test_without_a_gpu_nothing_of_it_is_asked(tmp_path: Path) -> None:
         {},
         {"resources": {"gpu": "none"}},
         {"resources": {"gpu": "nvidia"}},
-        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "qwen2.5:7b-instruct"}},
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "granite4:micro"}},
         {"resources": {"gpu": "nvidia"}, "models": {"local_only": True}},
     ],
 )
@@ -235,7 +241,8 @@ def test_an_install_on_a_small_gpu_warns_and_writes_the_gpu(
 ) -> None:
     rig.probes.gpus = [("NVIDIA GeForce RTX 3060 Ti", 8192, "595.99.02")]
     assert rig("install", "--mode", "small", "--config", str(_answers(tmp_path)), "--force") == 0
-    assert "qwen2.5:7b-instruct" in capsys.readouterr().out
+    # tiny-h, the GPU's default, fits a small card: nothing to warn of.
+    assert "partly on the CPU" not in capsys.readouterr().out
     assert rig.config()["resources"] == {"gpu": "nvidia"}
 
 

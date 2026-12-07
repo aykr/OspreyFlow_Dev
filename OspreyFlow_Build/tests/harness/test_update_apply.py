@@ -1106,3 +1106,29 @@ def test_a_rebuild_that_fails_rolls_the_update_back_in_words(
     assert "rebuild the search index" in said and "rolled back" in said
     assert set(fake.running.values()) == {OLD}
 
+
+
+def test_an_update_echoes_its_files_steps_notice_of_a_retired_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR-095 Amendment 4 (C-0320): the files step's child, this release's own code, says each
+    retired model the deployment's osprey.yaml names on stdout before its one JSON line; `update`
+    echoes those lines, reads the JSON as before, and shows nothing else of the child's."""
+    directory = tmp_path / "deploy" / "generated" / "local-lite"
+    directory.mkdir(parents=True)
+    notice = (
+        "refresh: models.extraction names qwen2.5:7b-instruct, which this release no longer "
+        "ships; it runs granite4:tiny-h. Remove the line from osprey.yaml to stop this notice."
+    )
+
+    def subprocess_(
+        argv: Sequence[str], cwd: Path | None = None, env: Any = None, pass_fds: Any = ()
+    ) -> tuple[int, str]:
+        assert "--files-only" in argv
+        return 0, f"{notice}\nsome other line\n" + '{"proxy_changed": false, "theme_changed": true}'
+
+    monkeypatch.setattr(update, "_subprocess", subprocess_)
+    changed = update.real_host(directory, tmp_path).files_up_to_date()
+    assert changed == {"proxy_changed": False, "theme_changed": True}
+    out = capsys.readouterr().out
+    assert notice in out and "some other line" not in out
