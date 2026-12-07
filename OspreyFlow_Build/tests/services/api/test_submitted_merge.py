@@ -567,3 +567,76 @@ def test_rule_3_the_graphs_line_alone_hides_an_element_reclassified_above_the_me
     answer = _merge([made["item_id"]], confirm=False, who="erin", tokens=tokens)
     assert (answer.status_code, answer.json()) == (404, {"detail": MISSING})
     assert _merge([made["item_id"]], confirm=False, who="dana", tokens=tokens).status_code == 200
+
+
+# --- review3's second pass: M1 (undo by state, each step its own) and M2 (the types pending again) ---------------------------
+
+
+class _LearnFails:
+    """A deployment's dataset-types seam whose `learn` fails once, after the store has made the version live (the window
+    review3 names: `learn`, the pipeline flags, the pauses or the audit)."""
+
+    def __init__(self) -> None:
+        self.failed = False
+
+    def refuse_a_clash(self, dataset_id: str, extensions: Any) -> None:
+        return None
+
+    async def learn(self, dataset_id: str, extensions: Any) -> None:
+        if not self.failed:
+            self.failed = True
+            raise RuntimeError("the graph refused the new types")
+
+
+def _in_force(pw: SimpleNamespace) -> list[str]:
+    import asyncio
+
+    live = asyncio.run(pw.models.live("src"))
+    return sorted(e.name for e in live.extensions if e.retired_in is None)
+
+
+def test_make_live_failing_after_the_store_made_it_live_is_undone_by_its_state(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """*Make live* raised after the store had made the version live: the undo reads the state, not a flag. The version
+    found is in force again, no draft is left, every item and type is *Verified*, and the original error is the one
+    raised."""
+    import asyncio
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    before = _in_force(pw)
+    monkeypatch.setattr(app.state, "dataset_types", _LearnFails(), raising=False)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    with pytest.raises(RuntimeError, match="the graph refused the new types"):
+        _merge(chosen, confirm=True)
+    assert _in_force(pw) == before and "MET_AT_NIGHT" not in before
+    assert asyncio.run(pw.models.draft("src")) is None
+    assert all(subs.items[i].state == "verified" for i in chosen)
+    assert not _in_src(pw, drawn["one"]["element_id"])
+
+
+def test_a_failed_merge_gives_its_types_back_to_pending_so_they_merge_after(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review3's M2: the accepts are undone with the rest. A failed merge leaves its type proposal pending (not accepted,
+    which no merge could take again), and the same merge, tried again once nothing fails, goes through."""
+    from services.api.link_types import ProposalStatus
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    real = pw.models.make_live
+    calls = {"n": 0}
+
+    async def fails_once(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("the store refused to make the version live")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(pw.models, "make_live", fails_once)
+    with pytest.raises(RuntimeError):
+        _merge(chosen, confirm=True)
+    assert drawn["service"]._store.rows[drawn["proposal"]].status is ProposalStatus.PENDING
+    again = _merge(chosen, confirm=True)
+    assert again.status_code == 201, again.text
+    assert all(subs.items[i].state == "merged" for i in chosen)
