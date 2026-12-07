@@ -736,6 +736,34 @@ def test_the_case_list_names_each_item_its_type_and_its_people(subs: InMemorySub
     assert row["rejected_by_name"] is None and row["merged_by_name"] is None
 
 
+def test_an_undrawn_links_label_never_carries_a_proposal_id(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Rule 7 (the FC11 clearance's S3): a link of a pending new type is stored as `<name>__<proposal id>`. With no drawn
+    label, its row's label falls back to its type, which must be the type's name alone, as `type` is."""
+    graph = world.graph
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    real_get_edges = graph.get_edges
+
+    async def undrawn_of_a_pending_type(edge_ids: Any, principal: Principal) -> list[Any]:
+        edges = await real_get_edges(edge_ids, principal)
+        return [
+            e.model_copy(
+                update={"type": "SEEN_WITH__proposal-7f3a", "provenance": e.provenance.model_copy(update={"drawn": None})}
+            )
+            for e in edges
+        ]
+
+    monkeypatch.setattr(graph, "get_edges", undrawn_of_a_pending_type)
+    rows = {r["item_id"]: r for r in _as("bob").get(f"/v1/investigations/{K}/submissions").json()}
+    assert (rows[link]["label"], rows[link]["type"]) == ("SEEN_WITH", "SEEN_WITH")
+    assert all("proposal-7f3a" not in str(r) for r in rows.values())
+
+
 # --- FC11 step 4a: what Review submitted data needs from Load data's queue ------------------------------------------------
 
 
