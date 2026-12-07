@@ -340,6 +340,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/sites"): E,
     ("GET", P + "/sites/{site_id}"): V,
     ("GET", P + "/sites/{site_id}/image"): V,
+    # C-0137b (ADR-010 Amendment 3 decision 7): choosing a held PDF's page draws the site, as its siblings write it.
+    ("PATCH", P + "/sites/{site_id}/page"): E,
     ("PATCH", P + "/sites/{site_id}/control-points"): E,
     ("POST", P + "/sites/{site_id}/grid"): E,
     # Stage 2: naming, and reading and changing who holds what. Reading needs only Viewer because
@@ -513,6 +515,25 @@ def test_a_viewer_is_refused_a_route_that_changes_the_case_with_a_403_and_an_aud
     client, store = _client(AccessLevel.VIEWER, audit)
 
     response = client.post("/v1/investigations/inv-1/link-types/p-1/withdraw")
+
+    assert response.status_code == 403
+    assert store.asked == [AccessLevel.EDITOR]
+    assert [r["action"] for r in audit.records] == ["access_denied"]
+
+
+def test_a_viewer_is_refused_the_choice_of_a_site_plan_s_page_with_a_403_and_an_audit_record(
+    audit: _Audit,
+) -> None:
+    """C-0137b's `PATCH …/sites/{site_id}/page` writes the case's site, as its siblings do: a Viewer is
+    refused at the case's gate, before the site is read or the held PDF opened."""
+    from services.api.app import get_site_image_storage, get_sites
+
+    client, store = _client(AccessLevel.VIEWER, audit)
+    # The route's other dependencies, answered so the case's gate is what refuses: a store that fails any read.
+    app.dependency_overrides[get_sites] = lambda: object()
+    app.dependency_overrides[get_site_image_storage] = lambda: object()
+
+    response = client.patch("/v1/investigations/inv-1/sites/site-1/page", json={"page": 1})
 
     assert response.status_code == 403
     assert store.asked == [AccessLevel.EDITOR]

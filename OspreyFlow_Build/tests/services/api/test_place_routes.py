@@ -104,6 +104,10 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
      "Load data's provenance report (apps/pages/server/provenance.ts)"),
     # ADR-140 Amendment 24 (B1): a dataset's own ontology, read by the Studio's pipeline editor and dataset map with the map's
     # right (`edit_pipelines`). Without this row the catch-all put it in the Glass, offering `edit_pipelines` alone the Glass.
+    # R125: Who can work on this dataset, Load data's read of a dataset's unit and each role's work there (`edit_pipelines`,
+    # the Studio's right; R86 and WP-DS: Load data asks no case). Without this row the catch-all put it in the Glass, offering
+    # `edit_pipelines` alone the Glass (run 47827533002).
+    (r"^/v1/datasets/\{dataset_id\}/access$", frozenset({"ingest"}), "Load data's Who can work on this dataset (R125)"),
     (r"^/v1/datasets/\{dataset_id\}/ontology$", frozenset({"ingest"}),
      "the Studio's pipeline editor and dataset map (apps/pages/server/datasetMap.ts)"),
     # ADR-003 Amendment 2: the database commands tab of the dataset map's pipeline panel (`read_store_commands`, with the

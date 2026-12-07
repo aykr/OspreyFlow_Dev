@@ -577,6 +577,58 @@ rows:
   # ---- base images --------------------------------------------------------------------------------
   # Each image's licence is the PROJECT's own, read from its licence file or label at the pin. A tag
   # pin is read as the tag resolved on 21 November 2026 and the index digest it gave is in where_read.
+
+  - id: P3
+    kind: package
+    name: "pypdfium2"
+    pin: "pypdfium2 5.15.2"
+    ships: >-
+      A run-time Python package of the Conduit (`pyproject.toml`, `uv.lock`; R106, the owner's ruling of 6 December 2026):
+      it renders a site plan's PDF page to an image on the server, for Add a site's step 2 (SITE-STEP2, ADR-010 Amendment 3).
+      It ships in the Conduit's image, as every package of `uv.lock` does. Its wheel (manylinux_2_17_x86_64) carries one
+      native library, `pypdfium2_raw/libpdfium.so` (8.3 MB), which links only the system's C runtime (`ldd`: libc, libm,
+      libpthread, libgcc_s), so the libraries PDFium carries are built into it. Read in that build on 6 December 2026
+      (`strings`): no V8 and no XFA (0 `v8::`, 0 `CXFA_` symbols), so the wheel's `v8_xfa/` licences do not apply, nor its
+      `android/`, `cibw_musl/` and `pbin_musl/` ones (another platform's build). Built in, each licence as the wheel's
+      `BUILD_LICENSES/` gives it: PDFium (BSD-3-Clause), pdfium-binaries (MIT), Abseil (Apache-2.0), AGG 2.3 (its own
+      permissive notice), LLVM libc (Apache-2.0 WITH LLVM-exception), dragonbox (Apache-2.0 WITH LLVM-exception, or BSL-1.0),
+      fast_float (MIT or Apache-2.0), FreeType (FTL, the FreeType Project licence), HarfBuzz (MIT), Highway (Apache-2.0 or
+      BSD-3-Clause), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo (IJG, BSD-3-Clause and Zlib), OpenJPEG
+      (BSD-2-Clause), libpng (libpng-2.0), simdutf (Apache-2.0 or MIT), zlib (Zlib), and, as a pdfium-binaries build, Brotli
+      (MIT) and libyuv (BSD-3-Clause). The release's licence list names each beside the package's own.
+    named_in: [pyproject.toml]
+    licence: BSD-3-Clause OR Apache-2.0
+    where_read: >-
+      The installed wheel's own metadata and licence files at 5.15.2, the version `uv.lock` resolves:
+      `pypdfium2-5.15.2.dist-info/METADATA` ("License: BSD-3-Clause, Apache-2.0, dependency licenses", its License-File
+      lines) and `licenses/LICENSES/BSD-3-Clause.txt` and `licenses/LICENSES/Apache-2.0.txt`; the built-in libraries'
+      terms in `licenses/BUILD_LICENSES/`, read on 6 December 2026.
+    test: osi-software
+    status: confirmed
+    note: >-
+      The owner's ruling R119 (6 December 2026, OWNER_DECISIONS_2026-12-06_1500.md item 4): R106 covers the libraries
+      libpdfium.so carries, FreeType's FTL and libjpeg-turbo's IJG terms among them (permissive; FTL is taken, not
+      FreeType's GPL-2.0 alternative). The code gate (`tools/licence_check.py`) admits pypdfium2 5.15.2 by its declared
+      text, "BSD-3-Clause, Apache-2.0, dependency licenses", which its parser does not read, through
+      `RECORDED_DECLARED_TEXTS`, at that version and that text alone.
+
+  - id: P4
+    kind: package
+    name: "tifffile"
+    pin: "tifffile 2026.11.26"
+    ships: >-
+      A run-time Python package of the Conduit (`pyproject.toml`, `uv.lock`; R106): it reads a GeoTIFF site plan's raster
+      and its placement tags for Add a site's step 2 (SITE-STEP2, ADR-010 Amendment 3), in place of GDAL. Pure Python, on
+      numpy (already in `uv.lock`); installed without its optional `imagecodecs`, so a TIFF is read uncompressed or with
+      Deflate (zlib, the standard library), and any other compression is refused in words.
+    named_in: [pyproject.toml]
+    licence: BSD-3-Clause
+    where_read: >-
+      The installed wheel's own metadata and licence file at 2026.11.26, the version `uv.lock` resolves:
+      `tifffile-2026.11.26.dist-info/METADATA` ("License: BSD-3-Clause", "License-File: LICENSE") and `licenses/LICENSE`,
+      "Copyright (c) 2008-2026, Christoph Gohlke", the three-clause BSD text, read on 6 December 2026.
+    test: osi-software
+    status: confirmed
   - id: B1
     kind: image
     name: arcadedata/arcadedb
