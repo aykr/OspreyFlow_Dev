@@ -601,7 +601,9 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   const loadedWithdrawn = options.items.find((i) => i.withdrawn === true && i.drawn === undefined);
   if (loadedWithdrawn) throw new Error(`the fixture's ${loadedWithdrawn.id} is a loaded item marked withdrawn, which the real route cannot hold`);
   // The fixture's own copy, which a write changes: the test's constants stay as they were.
-  options.boards = options.boards.map((b) => ({ ...b }));
+  // Its lists too: FC9's Add to the board pushes onto `references`, which a spread alone left shared with the constant, so BK16's
+  // Tom Mann stayed on Quay sketch for every later test in the worker (BO1 counted three items where two are drawn).
+  options.boards = options.boards.map((b) => ({ ...b, references: [...b.references], drawn: [...b.drawn] }));
   // Its own items and links too, which drawing changes (slice GG4d).
   options.items = options.items.map((i) => ({ ...i }));
   options.links = options.links.map((l) => ({ ...l }));
