@@ -1679,8 +1679,37 @@ bounded by the caps below (`working_set/models.py` `MAX_NODES`, `MAX_EDGES`; `wo
 two cap cases), not by time. Tests: `test_valkey_store.py`
 (`test_the_index_keys_stay_with_the_case_and_clear_removes_them`,
 `test_a_write_keeps_every_key_in_its_own_script_and_needs_no_second_trip`,
-`test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire`). Durable storage of a case's
-items in PostgreSQL, with Valkey as their cache, is FC1's (R96).
+`test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire`).
+
+**The durable record (Q4, 7 December 2026: the owner's word of 05:45; the conductor's C-0956b, C-1009
+and C-1010).** PostgreSQL is the record of a case's set and Valkey its cache, so a restart that loses
+Valkey's snapshot, or a restore (which carries no Valkey data), loses no case's items.
+- **The record holds ids alone** (`working_set/record.py`): `working_set_items (case_id, kind, item_id,
+  added_at)` and `working_set_thresholds (case_id, tau)`, in the Conduit's own database, which the
+  backup dumps whole. No body, no handling and no name.
+- **Every write records first** (`working_set/recorded.py`, `RecordedWorkingSetStore`): adding,
+  removing, clearing and the threshold write the record, then the cache. A write the record refuses
+  raises and leaves the cache untouched, so the cache never holds what the record does not. Reads stay
+  on the cache, filtered by each reader's projection as below (rule 3).
+- **A cold cache is rebuilt once** (`working_set/rebuild.py`): the first time a Conduit is asked about a
+  case whose cache holds nothing while its record holds ids, the bodies of exactly the recorded ids are
+  read by `system:working-set-rebuild`, the Conduit's own identity, which no token can name and no
+  route hands out, and written into the cache alone. It reads first with no restricted handling code;
+  then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs), as
+  that unit holding the scheme's restricted codes, over only the ids still unread, asking no unit once
+  none are left. An item neither of whose units the deployment declares stays in the record, unread,
+  counted in the audit's `working_set_rebuilt` and on the System screen to administrators alone
+  (`GET /v1/admin/system`), never named and never told to a reader.
+- **One way to open it** (`working_set/wiring.py`): the Conduit's start and every script that writes a
+  case's set (`seed_pid`, `revert_load`, `revert_promotion`, `remark_alert_nodes`) build the store
+  there. The start fills the record once from what the cache already holds (`migrate_from_cache`,
+  idempotent), in the same background task as the expiry sweep, so it never waits on Valkey.
+- **Tests:** `working_set/test_working_set_record.py` (the record's suite, in memory and on Postgres,
+  rule 1), `test_working_set_rebuild.py` (record first; the rebuild once, of exactly the recorded ids,
+  unit by unit; projection equality; the audit; the identity), `test_working_set_wiring.py` (no writer
+  builds the Valkey store bare) and `test_working_set_restore.py` (the record in the dumped database;
+  its rows alone rebuild a cold cache). A real `pg_dump`/`pg_restore` round trip is not yet run on
+  this host (Q-1).
 
 **Caps.** 50,000 nodes, 250,000 edges. On breach the service does not truncate; it returns a
 `limit_exceeded` response naming the two options the Glass offers the analyst (`filter`,
