@@ -238,3 +238,70 @@ def test_a_pdf_of_one_page_is_drawn_at_once_as_before(world: _World) -> None:  #
     assert response.json()["plan_pages"] is None
     (stored,) = world.images.values()
     assert image_content_type(stored) == "image/png"
+
+
+
+def test_two_choices_at_once_leave_the_winners_page_whole(
+    world: _World,  # noqa: F811
+    deletions: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The page list's review, M1: two editors choosing different pages at once. The store's claim
+    (its `UPDATE … WHERE plan_pages IS NOT NULL`) waits for a second plan image to be written, or
+    half a second, so a route that writes the image before it claims lets the loser's image land
+    over the winner's. Exactly one choice is taken (200, the other 409), and the image kept is the
+    winner's page: its size the size the site records."""
+    import asyncio
+
+    import httpx
+    from services.api.app import app
+
+    two_sizes = pdf([(144, 72, None), (72, 144, None)])  # page 1 drawn 300 by 150, page 2 150 by 300
+    site_id = _send(world, two_sizes).json()["id"]
+    written: list[str] = []
+    second_write = asyncio.Event()
+    real_write = world.images.__setitem__
+
+    def write_image(data: bytes, *, storage: object, object_key: str) -> None:
+        real_write(object_key, data)
+        written.append(object_key)
+        if len(written) >= 2:
+            second_write.set()
+
+    monkeypatch.setattr("services.api.app.write_site_image", write_image)
+    real_fetchrow = world.pool.fetchrow
+    # The claims go through in the order they arrived, as a row lock grants them.
+    queue: list[object] = []
+
+    async def fetchrow(sql: str, *args: Any) -> Any:
+        if not (sql.lstrip().startswith("UPDATE sites SET") and "plan_pages" in sql):
+            return await real_fetchrow(sql, *args)
+        me = object()
+        queue.append(me)
+        try:
+            await asyncio.wait_for(second_write.wait(), timeout=0.5)
+        except TimeoutError:
+            pass
+        while queue[0] is not me:
+            await asyncio.sleep(0.01)
+        try:
+            return await real_fetchrow(sql, *args)
+        finally:
+            queue.pop(0)
+
+    monkeypatch.setattr(world.pool, "fetchrow", fetchrow)
+    world.reader = SECRET
+
+    async def both() -> list[httpx.Response]:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+            return list(await asyncio.gather(
+                client.patch(f"{_BASE}/{site_id}/page", json={"page": 1}),
+                client.patch(f"{_BASE}/{site_id}/page", json={"page": 2}),
+            ))  # fmt: skip
+
+    answers = asyncio.run(both())
+    assert sorted(a.status_code for a in answers) == [200, 409], [a.text for a in answers]
+    (won,) = [a.json() for a in answers if a.status_code == 200]
+    stored = world.images[won["image_object_key"]]
+    assert image_dimensions(stored) == (won["image_width_px"], won["image_height_px"])
+    assert held_plan_key_for(site_id) not in world.images
