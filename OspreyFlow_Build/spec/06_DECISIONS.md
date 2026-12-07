@@ -42718,14 +42718,13 @@ and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType'
 
 **Decisions.**
 
-1. **One upload, as the prototype draws it.** Step 2's form has the plan and *Page, for a PDF*. With scripts off the page
-   cannot list a PDF's pages before the file is sent, so the page is a whole number, 1 by default, in place of the
-   prototype's list of page titles; a page past the end is refused in words ("This PDF has 2 pages: give a page from 1 to
-   2."). This is a difference from the prototype, put to the owner in C3's report with the cost of the list (once the file
-   is sent, step 2 shows its pages to choose from).
+1. **One upload.** Step 2's form has the plan; a PDF's page is chosen from a list of its titles (decision 7). *Superseded
+   in part by decision 7:* the page was first a whole number, 1 by default, in place of the prototype's list. The route
+   still takes `page`, a whole number from 1, from a caller that names it, and a page past the end is refused in words
+   ("This PDF has 2 pages: give a page from 1 to 2.").
 2. **What is kept.** One image per site, as before: the plan as drawn. A PNG or JPEG is kept as sent; a PDF's chosen page
    and a TIFF are drawn on the server and kept as a PNG (`geo.png_write`, the standard library's `zlib`). The file as sent
-   is not kept, so a site is still one object in its own bucket and R107's purge is unchanged.
+   is not kept once the plan is drawn; the one exception, a PDF held until its page is chosen, is decision 7's.
 3. **Checked by its bytes, refused in words before anything is stored.** The kind is read from the file's first bytes,
    never its name or the content type sent: PDF, PNG, JPEG or TIFF (`not_a_plan` otherwise). The caps:
    - **50 MB a plan** (`plan_too_large`, 413). Two limits hold it, and the page's is checked first:
@@ -42758,8 +42757,33 @@ and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType'
    points it knows from the plan's own frame; and *Harwood Grange Prison: the site plan*, a GeoTIFF of an invented prison in
    open country, placed by the seed through the same reader as an upload.
 
+7. **A PDF's page is chosen from its titles, after the upload** (the conductor's C-0137b, 7 December 2026, on C3's
+   question). The prototype draws *Page, for a PDF* as a select of the PDF's page titles ("Page 1: Site layout") beside the
+   file. A page the server draws cannot know a PDF's pages before the file is sent, so the list comes after it:
+   - **The upload.** A PDF of more than one page, sent with no `page`, makes the site with its plan to come: its pages and
+     their titles (`plan_pages`), its image not yet drawn. The PDF as sent is held under the site's own key
+     (`sites/{id}/plan.pdf`, `held_plan_key_for`) in the site's bucket, so it is marked and reached as the site is. A PDF of
+     one page, any other plan, and a PDF sent with its page are drawn at once, as before.
+   - **The titles** (`geo.site_plan_file.plan_pages`). A page's title is the outline (bookmark) entry pointing at it, as a
+     CAD export names its sheets; else the page's first line of text; else none. A title is one line of at most 120
+     characters, ended with an ellipsis when cut (rule 2). Step 2 shows "Page 2: Wing F, ground floor", or "Page 2" for a
+     page with no title, as radios for fewer than seven pages and a select for more (REQ-006); the value behind each title
+     is its page number.
+   - **The choice.** `PATCH …/sites/{site_id}/page` with `{"page": n}`, behind `add_site_plans` and the case's Editor gate,
+     the site read as the reader through the store's own `WHERE` (another unit's site, or one above the reader's
+     clearance, is no site at all). It draws the chosen page as decision 2 draws one sent with the file, places it as
+     decision 4 does, keeps its size, clears `plan_pages`, and deletes the held PDF. It is chosen once: a second choice is
+     `plan_page_chosen` (409); a page past the end is decision 3's `no_such_page`, and nothing changes. Audited as
+     `choose_site_plan_page`.
+   - **Until it is chosen** the site has no image to read, pin or grid: those routes answer `plan_page_not_chosen` (409).
+     The case's list says `page_to_choose`, so the page sends the site back to step 2's list.
+   - **The purge** (R107) takes a held PDF with its site, beside its image.
+   - **The one difference from the prototype that stays:** the list comes after the file, not beside it, since a page the
+     server draws cannot know a PDF's pages earlier (the conductor's ruling: named as a difference, the owner rules only
+     if something is left out).
+
 **Not changed.** The routes' rights and levels (`add_site_plans` with the case's Editor level, ADR-112 Amendment 11), the
-marking rules of Amendment 2, the one object a site keeps, the purge, the grid.
+marking rules of Amendment 2, the grid.
 
 **Tests that would fail** (rules 1, 4, 12; each shown red against a planted fault at the real call site, rule 15):
 - `tests/geo/test_png_write.py` (decision 2); `tests/geo/test_geotiff_placement.py` (decision 4, each way a file is not
@@ -42772,6 +42796,13 @@ marking rules of Amendment 2, the one object a site keeps, the purge, the grid.
   each at the real size; *Page, for a PDF* sent; a placed plan opening at step 4; an unplaced one at step 3 with its reason;
   the keyboard and scripts-off walks of each.
 - `tests/licence_check/test_recorded_declared_text.py` (R119's gate entry).
+- Decision 7: `tests/geo/test_site_plan_file.py` (each page's title from the outline, else the first line, else none; a
+  plan not a PDF has no list; a long title cut and said); `tests/services/api/test_site_plan_upload.py` (a PDF of two pages
+  sent with no page waits, held at its key, nothing drawn and its image, points and grid refused; the choice draws the page
+  and deletes the held PDF, once; a page past the end refused and nothing changed; rule 4: the right, then another unit's
+  reader and one below the marking meeting no site, byte for byte as a site never made; a PDF of one page drawn at once);
+  `tests/services/api/test_site_marking.py` (the route in the site routes' access sweep); `test_site_plan_purge_store.py`
+  (a removed site's held PDF purged); the page's tests and its keyboard and scripts-off walks of the list.
 
 ### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
 
