@@ -137,10 +137,8 @@ def test_every_model_is_in_the_register_at_its_pin() -> None:
 def test_the_shipped_defaults_are_the_catalogues() -> None:
     catalogue = load_catalogue()
     models = ModelsConfig()
-    # Step 1 changes no behaviour: Ask runs on the extraction model, as before. `models.ask` comes with
-    # Ask's own route (M step 4); R129's micro for Ask with the swap.
-    assert catalogue.defaults["ask"] == catalogue.defaults["extraction"]
-    assert catalogue.gpu_defaults["ask"] == catalogue.gpu_defaults["extraction"]
+    # R129 (step 2): Ask has a model of its own, and the settings take each job's from the catalogue.
+    assert models.ask == catalogue.defaults["ask"]
     assert models.extraction == catalogue.defaults["extraction"]
     assert models.vision == catalogue.defaults["vision"]
     assert models.embedding == catalogue.defaults["embedding"]
@@ -159,11 +157,11 @@ def test_a_setting_off_the_catalogue_is_refused(field: str) -> None:
 @pytest.mark.parametrize(
     ("field", "model"),
     [
-        ("embedding", "qwen2.5:7b-instruct"),
+        ("embedding", "granite4:micro"),
         ("transcription", "moondream:1.8b-v2-q4_K_M"),
         ("extraction", "moondream:1.8b-v2-q4_K_M"),
-        ("vision", "qwen2.5:7b-instruct"),
-        ("extraction", "qwen2.5:0.5b-instruct"),
+        ("vision", "granite4:tiny-h"),
+        ("extraction", "granite4:1b"),
         ("extraction", "smollm2:360m"),
     ],
 )
@@ -260,3 +258,95 @@ def test_the_developer_stack_is_the_catalogues() -> None:
     )
     routed = [entry["model_name"] for entry in gateway["model_list"]]
     assert routed and set(routed) <= set(pins), routed
+
+
+def test_the_catalogue_is_r129s() -> None:
+    """The owner's R129 (landing M step 2): Ask and Ask to search default to granite4:micro,
+    extraction to granite4:tiny-h, on the CPU and on an NVIDIA GPU alike; the small slot (the model
+    port's proof) is granite4:1b; granite4:small-h is catalogued as needing a GPU of 24 GB or more and
+    is never a default; Qwen is gone, and 350m was never catalogued."""
+    catalogue = load_catalogue()
+    assert catalogue.defaults["ask"] == "granite4:micro"
+    assert catalogue.defaults["extraction"] == "granite4:tiny-h"
+    assert catalogue.gpu_defaults["extraction"] == "granite4:tiny-h"
+    assert (
+        catalogue.gpu_defaults.get("ask", catalogue.defaults["ask"]) == "granite4:micro"
+    )
+    assert catalogue.defaults["conformance"] == "granite4:1b"
+    small = catalogue.get("granite4:small-h")
+    assert small is not None and small.needs_gpu_gb == 24
+    defaults = {*catalogue.defaults.values(), *catalogue.gpu_defaults.values()}
+    assert "granite4:small-h" not in defaults
+    names = {m.name for m in catalogue.models}
+    assert not any(n.startswith("qwen") for n in names), names
+    assert "granite4:350m" not in names
+    pins = {m.name: m.digest for m in catalogue.models}
+    assert pins["granite4:micro"] == "89962fcc7523"
+    assert pins["granite4:tiny-h"] == "566b725534ea"
+    assert pins["granite4:1b"] == "26e4cb132798"
+    assert pins["granite4:small-h"] == "2f8a7367d441"
+
+
+# --- ADR-095 Amendment 4 (C-0320): retired models -------------------------------------------------
+
+
+def test_each_retired_model_names_a_catalogued_successor_and_is_never_a_model() -> None:
+    catalogue = load_catalogue()
+    names = {m.name for m in catalogue.models}
+    assert catalogue.retired == {
+        "qwen2.5:7b-instruct": "granite4:tiny-h",
+        "qwen2.5:14b-instruct": "granite4:tiny-h",
+        "qwen2.5:0.5b-instruct": "granite4:1b",
+    }
+    assert not set(catalogue.retired) & names
+    assert set(catalogue.retired.values()) <= names
+
+
+def test_a_retired_name_still_a_model_or_with_an_uncatalogued_successor_is_refused() -> (
+    None
+):
+    document = _shipped()
+    document["retired"] = {"granite4:micro": "granite4:tiny-h"}
+    with pytest.raises(ValidationError, match="retired"):
+        _read(document)
+    document["retired"] = {"qwen2.5:7b-instruct": "nowhere:1b"}
+    with pytest.raises(ValidationError, match="not in the model catalogue"):
+        _read(document)
+
+
+def test_a_retired_name_reads_as_not_named_and_says_so() -> None:
+    catalogue = load_catalogue()
+    models = ModelsConfig(extraction="qwen2.5:7b-instruct")
+    assert models.extraction == catalogue.defaults["extraction"]
+    assert "extraction" not in models.model_fields_set
+    (notice,) = models.retired_notices
+    assert notice == (
+        "models.extraction names qwen2.5:7b-instruct, which this release no longer ships; it runs "
+        "granite4:tiny-h. Remove the line from osprey.yaml to stop this notice."
+    )
+    assert ModelsConfig().retired_notices == []
+
+
+def test_an_old_v0_4_12_file_reaches_micro_for_ask() -> None:
+    """The v0.4.12 install's own `osprey.yaml` (every model named, the 7b for extraction): read
+    today, extraction runs tiny-h and Ask micro, as R129 means, and one notice is said."""
+    from schemas.deployment import OspreyConfig
+
+    from tools.layout import BUILD
+
+    raw = yaml.safe_load(
+        (BUILD / "tests/fixtures/deployment_v0_4_12/osprey.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    config = OspreyConfig.model_validate(raw)
+    assert config.extraction_model == "granite4:tiny-h"
+    assert config.ask_model == "granite4:micro"
+    assert [n.split(",")[0] for n in config.models.retired_notices] == [
+        "models.extraction names qwen2.5:7b-instruct"
+    ]
+
+
+def test_a_name_never_catalogued_is_still_refused() -> None:
+    with pytest.raises(ValidationError, match="not in the model catalogue"):
+        ModelsConfig(extraction="llama3.1:8b")
