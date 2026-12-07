@@ -1716,3 +1716,58 @@ def test_a_link_type_whose_model_requires_a_property_is_not_offered_nor_drawn(
     drawn = _link(board, person, incident, type="ROLE_IN")
     assert drawn.status_code == 422, drawn.text
     assert drawn.json()["error"] == "not_in_the_model"
+
+
+# --- FC8 part 2: a type proposal's submission, read through LinkTypeService as the reader --------
+
+
+def test_a_type_proposal_row_is_read_as_the_reader_and_verified_like_any_submission(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new link type drawn on a board is submitted data (R94; the conductor's 15:27 answer 1), kept as a `type_proposal` row
+    (B3's `kind` column) resting on nothing (`handlings=[]`). Its second line is `LinkTypeService.case_types` as the reader: the
+    case's own proposal is offered to its readers, so the row is listed with its kind and a content token, and verified with
+    it like any submitted item. Red: a `type_proposal` row was never shown."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _with_a_proposal(world, monkeypatch)
+    asyncio.run(store.add("proposal-k1", case_id=K, dataset_id="src", by="bob", handlings=[], kind="type_proposal"))
+    listed = _as("alice").get(f"/v1/investigations/{K}/submissions")
+    assert listed.status_code == 200, listed.text
+    rows = [(s["item_id"], s["kind"], s["state"]) for s in listed.json()]
+    assert rows == [("proposal-k1", "type_proposal", "added")]
+    content = listed.json()[0]["content"]
+    assert content
+    verified = _as("alice").post(
+        f"/v1/investigations/{K}/submissions/proposal-k1/verify", json={"comment": "A real kind of link.", "content": content}
+    )
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["state"] == "verified"
+
+
+def test_a_type_proposal_whose_case_the_readers_case_is_not_offered_is_a_missing_one(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 3, the conductor's test (22:40): a `type_proposal` row held in case B whose proposal `LinkTypeService` offers in case
+    K alone passes the store's filter (it rests on nothing) but not its second line, so B's reader is told of it exactly as of an
+    item that does not exist: not listed, and verifying it is the same 404."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _with_a_proposal(world, monkeypatch)
+    asyncio.run(store.add("proposal-k1", case_id=B, dataset_id="src", by="bob", handlings=[], kind="type_proposal"))
+    assert _as("carol").get(f"/v1/investigations/{B}/submissions").json() == []
+    body = {"comment": "x", "content": "x"}
+    hidden = _as("carol").post(f"/v1/investigations/{B}/submissions/proposal-k1/verify", json=body)
+    missing = _as("carol").post(f"/v1/investigations/{B}/submissions/no-such-item/verify", json=body)
+    assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
+    assert store.items["proposal-k1"].state == "added"
