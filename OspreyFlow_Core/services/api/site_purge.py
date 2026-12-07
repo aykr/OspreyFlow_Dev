@@ -35,6 +35,8 @@ _CLAIM = "osprey:site-plan-purge:"
 
 class _RemovedRows(Protocol):
     async def purge_removed(self, *, now: datetime) -> list[str]: ...
+    async def held_plans_left(self) -> list[str]: ...
+    async def held_plan_deleted(self, site_id: str) -> None: ...
 
 
 @dataclass
@@ -68,6 +70,17 @@ async def purge_site_plans(
                 continue
             if always or gone:
                 said.deleted.append(key)
+    # The race re-check's S2: a live site's held PDF whose delete failed after its page was drawn.
+    for site_id in await sites.held_plans_left():
+        key = f"sites/{site_id}/plan.pdf"
+        try:
+            await asyncio.to_thread(delete, storage=storage, object_key=key, fs=fs)
+        except Exception:  # noqa: BLE001 - one file's failure is said, and the rest still go
+            log.exception("a site plan's held PDF could not be deleted: %s", key)
+            said.failed.append(key)
+            continue
+        await sites.held_plan_deleted(site_id)
+        said.deleted.append(key)
     return said
 
 

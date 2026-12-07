@@ -187,6 +187,12 @@ async def test_the_row_goes_before_the_file_and_a_failed_delete_is_said() -> Non
             events.append("rows")
             return ["sites/a/image", "sites/b/image"]
 
+        async def held_plans_left(self) -> list[str]:
+            return []
+
+        async def held_plan_deleted(self, site_id: str) -> None:
+            return None
+
     def delete(*, storage: Any, object_key: str, fs: Any = None) -> bool:
         events.append(f"file {object_key}")
         if object_key == "sites/b/image":

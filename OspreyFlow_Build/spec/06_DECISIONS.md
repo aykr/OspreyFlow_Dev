@@ -42772,13 +42772,18 @@ and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType'
    - **The choice.** `PATCH …/sites/{site_id}/page` with `{"page": n}`, behind `add_site_plans` and the case's Editor gate,
      the site read as the reader through the store's own `WHERE` (another unit's site, or one above the reader's
      clearance, is no site at all). **It claims the choice before anything is written** (one `UPDATE … WHERE plan_pages
-     IS NOT NULL`, the page list's review M1): of two choices made at once exactly one claims it, and the other is
-     `plan_page_chosen` (409) having written nothing. The claim's holder draws the chosen page as decision 2 draws one sent
-     with the file, places it as decision 4 does, keeps its size, and deletes the held PDF. A draw that fails (a page past
-     the end is decision 3's `no_such_page`, a read or a write that fails) gives the claim back, so the page can be chosen
-     again, and nothing else changes. Audited as `choose_site_plan_page`.
-   - **No held PDF is left without its purpose** (the review's S1): one whose site cannot be made is deleted at once; one
-     whose delete fails after its page is drawn is logged, and goes with the site at the purge.
+     IS NOT NULL` setting the claim's id and time, the page list's review M1): of two choices made at once exactly one
+     claims it, and the other is `plan_page_chosen` (409) having written nothing. The pages stay until the page is drawn,
+     so the site lists them meanwhile. The claim's holder draws the chosen page as decision 2 draws one sent with the
+     file, writes it under the claim's own key, and makes it the site's image, with its size, only while the claim is
+     still its own; it places it as decision 4 does and deletes the held PDF. A draw that fails (a page past the end is
+     decision 3's `no_such_page`, a read or a write that fails) gives the claim back, so the page can be chosen again, and
+     nothing else changes. **A claim never finished** (its process died) is taken by the next choice once it is more than
+     a minute old (`STALE_CLAIM`), so the site is never lost; a holder slower than that, whose claim was taken, is told it
+     is chosen and its image is not the site's (the race re-check's S1). Audited as `choose_site_plan_page`.
+   - **No held PDF is left without its purpose** (the review's S1, its re-check's S2): one whose site cannot be made is
+     deleted at once; one whose delete fails after its page is drawn is logged and kept on record (the claim's id stays),
+     and the daily purge deletes it beside the live site, once.
    - **Until it is chosen** the site has no image to read, pin or grid: those routes answer `plan_page_not_chosen` (409).
      The case's list says `page_to_choose`, so the page sends the site back to step 2's list.
    - **The purge** (R107) takes a held PDF with its site, beside its image.
@@ -42804,11 +42809,13 @@ marking rules of Amendment 2, the grid.
   plan not a PDF has no list; a long title cut and said); `tests/services/api/test_site_plan_upload.py` (a PDF of two pages
   sent with no page waits, held at its key, nothing drawn and its image, points and grid refused; the choice draws the page
   and deletes the held PDF, once; two choices at once, one taken and the image kept the winner's page (the review's M1,
-  red with the claim after the write); a page past the end refused, the claim given back; a site that cannot be made
-  leaving no held PDF (S1); rule 4: the right, then another unit's
+  red with the claim after the write); a claim never finished taken again after a minute, and the pages listed during a
+  draw (the re-check's S1); a page past the end refused, the claim given back; a site that cannot be made leaving no held
+  PDF (S1); rule 4: the right, then another unit's
   reader and one below the marking meeting no site, byte for byte as a site never made; a PDF of one page drawn at once);
   `tests/services/api/test_site_marking.py` (the route in the site routes' access sweep); `test_site_plan_purge_store.py`
-  (a removed site's held PDF purged); the page's tests and its keyboard and scripts-off walks of the list.
+  (a removed site's held PDF purged; a live site's held PDF left after its draw purged once, its image kept: the
+  re-check's S2); the page's tests and its keyboard and scripts-off walks of the list.
 
 ### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
 

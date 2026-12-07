@@ -11317,18 +11317,32 @@ async def choose_site_plan_page(
         raise chosen_already
     # The page list's review, M1: claimed before anything is written, so of two choices at once one
     # draws and the other writes nothing; given back if the draw fails, so it can be chosen again.
+    # The image is written under the claim's own key (its re-check's S1), and becomes the site's
+    # only while the claim is still this one's.
     try:
-        pages = await sites.claim_plan_page(site.id, principal)
+        claim = await sites.claim_plan_page(site.id, principal)
     except PlanPageChosenError:
         raise chosen_already from None
     held = held_plan_key_for(site.id)
+    image_key = f"{object_key_for(site.id)}-{claim.lower()}"
+    written = False
     try:
         data = read_site_image(storage=storage, object_key=held)
         plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
-        write_site_image(plan.image, storage=storage, object_key=site.image_object_key)
-        drawn = await sites.set_plan_size(site.id, principal, width=plan.width, height=plan.height)
+        write_site_image(plan.image, storage=storage, object_key=image_key)
+        written = True
+        drawn = await sites.finish_plan(
+            site.id, principal, claim, image_object_key=image_key, width=plan.width,
+            height=plan.height,
+        )  # fmt: skip
+    except PlanPageChosenError:
+        # Overtaken: a claim older than a minute was taken by another choice, which drew its page.
+        delete_site_image(storage=storage, object_key=image_key)
+        raise chosen_already from None
     except BaseException:
-        await sites.restore_plan_pages(site.id, pages)
+        if written:
+            delete_site_image(storage=storage, object_key=image_key)
+        await sites.release_claim(site.id, claim)
         raise
     placed = isinstance(plan.placement, PlacedFromFile)
     if isinstance(plan.placement, PlacedFromFile):
@@ -11340,10 +11354,11 @@ async def choose_site_plan_page(
                 for c in plan.placement.corners
             ),
         )
-    # The page list's review, S1: the held PDF goes once the page is drawn; a delete that fails is
-    # logged, and the purge takes it with the site (`site_purge`).
+    # The page list's review, S1, and its re-check's S2: the held PDF goes once the page is drawn; a
+    # delete that fails is logged, and the purge takes it (`site_purge`, the site's claim kept).
     try:
         delete_site_image(storage=storage, object_key=held)
+        await sites.held_plan_deleted(site.id)
     except Exception:  # noqa: BLE001 - the plan is drawn; the copy left is said, not the choice
         logger.exception("a site plan's held PDF could not be deleted: %s", held)
     await audit.record(

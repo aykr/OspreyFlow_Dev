@@ -58,7 +58,16 @@ ALTER TABLE sites ADD COLUMN IF NOT EXISTS removed_by TEXT;
 -- C-0137b (ADR-010 Amendment 3 decision 7): a PDF plan of more than one page, sent with no page, is
 -- held until its page is chosen; its pages and their titles, as JSON, until then, and NULL after.
 ALTER TABLE sites ADD COLUMN IF NOT EXISTS plan_pages TEXT;
+-- The race re-check's S1 and S2: the choice of the page claimed (its id and when), so a claim never
+-- finished is taken again after a minute; kept after the draw until the held PDF is deleted, so the
+-- purge takes one whose delete failed.
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS claim_id TEXT;
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
 """
+
+#: The race re-check's S1: a claim on a held plan's page older than this was never finished (its
+#: process died), and the next choice takes it.
+STALE_CLAIM = timedelta(minutes=1)
 
 #: How long a removed site plan's file is kept before the purge takes it (the prototype's words).
 KEEP_REMOVED_DAYS = 30
@@ -196,6 +205,9 @@ def _row_to_site(row: asyncpg.Record) -> Site:
     # The removal's own columns (M2) are the store's: a removed plan is never read as a site.
     data.pop("removed_at", None)
     data.pop("removed_by", None)
+    # The claim's own columns (C-0137b) are the store's, never the site's.
+    data.pop("claim_id", None)
+    data.pop("claimed_at", None)
     pages_raw = data.pop("plan_pages", None)
     data["plan_pages"] = (
         [PlanPageRecord(**p) for p in json.loads(pages_raw)] if pages_raw is not None else None
@@ -286,51 +298,91 @@ class SiteStore:
             )
         return site
 
-    async def claim_plan_page(self, site_id: str, principal: Principal) -> list[PlanPageRecord]:
-        """C-0137b, the page list's review M1: the right to choose the held plan's page, claimed
-        before anything is drawn or written. Read as the reader first (`get_authorized`, its own
-        WHERE); then one `UPDATE … WHERE plan_pages IS NOT NULL RETURNING`, so of two choices made
-        at once exactly one claims it and the other is told it is chosen
-        (`PlanPageChosenError`), having written nothing. Answers the pages claimed, for
-        `restore_plan_pages` should the draw fail."""
-        site = await self.get_authorized(site_id, principal)
+    async def claim_plan_page(self, site_id: str, principal: Principal) -> str:
+        """C-0137b, the page list's review M1 and its re-check's S1: the right to choose the held
+        plan's page, claimed before anything is drawn or written. Read as the reader first
+        (`get_authorized`, its own WHERE); then one `UPDATE … WHERE plan_pages IS NOT NULL` that
+        takes the claim when none is held, or when the one held is older than `STALE_CLAIM` (a
+        choice whose process died). Of two choices made at once exactly one claims it and the
+        other is told it is chosen (`PlanPageChosenError`), having written nothing. The pages stay
+        until the page is drawn, so the site lists them meanwhile. Answers the claim's id."""
+        await self.get_authorized(site_id, principal)
+        claim = new_id()
+        now = datetime.now(UTC)
         async with self._pool.acquire() as conn:
-            # `RETURNING` answers the row as updated, so the pages given back are the ones read.
             row = await conn.fetchrow(
-                "UPDATE sites SET plan_pages = NULL WHERE id = $1 AND plan_pages IS NOT NULL "
-                "AND removed_at IS NULL RETURNING id",
+                "UPDATE sites SET claim_id = $1, claimed_at = $2 WHERE id = $3 "
+                "AND plan_pages IS NOT NULL AND removed_at IS NULL "
+                "AND (claimed_at IS NULL OR claimed_at < $4) RETURNING id",
+                claim,
+                now,
                 site_id,
+                now - STALE_CLAIM,
             )
-        if row is None or site.plan_pages is None:
+        if row is None:
             raise PlanPageChosenError(site_id)
-        return site.plan_pages
+        return claim
 
-    async def restore_plan_pages(self, site_id: str, pages: list[PlanPageRecord]) -> None:
-        """A claimed page whose draw failed (a page the PDF lacks, a read or write that failed) is
-        given back, so it can be chosen again; only while no other claim has drawn it."""
-        payload = json.dumps([p.model_dump() for p in pages])
+    async def release_claim(self, site_id: str, claim: str) -> None:
+        """A claim whose draw failed (a page the PDF lacks, a read or write that failed) is given
+        back, so the page can be chosen again; only while it is still this claim's."""
         async with self._pool.acquire() as conn:
             await conn.execute(
-                "UPDATE sites SET plan_pages = $1 WHERE id = $2 AND plan_pages IS NULL "
-                "AND image_width_px = 0",
-                payload,
+                "UPDATE sites SET claim_id = NULL, claimed_at = NULL WHERE id = $1 "
+                "AND claim_id = $2 AND plan_pages IS NOT NULL",
                 site_id,
+                claim,
             )
 
-    async def set_plan_size(
-        self, site_id: str, principal: Principal, *, width: int, height: int
+    async def finish_plan(
+        self,
+        site_id: str,
+        principal: Principal,
+        claim: str,
+        *,
+        image_object_key: str,
+        width: int,
+        height: int,
     ) -> Site:
-        """The claimed page drawn: its size kept. Called only by the claim's holder, after the image
-        is written (`claim_plan_page`)."""
+        """The claimed page drawn: the image the claim's holder wrote (under its own key), its size,
+        and the pages cleared, only while the claim is still this one's. A holder slower than
+        `STALE_CLAIM`, whose claim was taken, is told it is chosen (`PlanPageChosenError`), and its
+        image is not the site's. The claim's id stays until the held PDF is deleted
+        (`held_plan_deleted`), so the purge can take a held PDF whose delete failed."""
         await self.get_authorized(site_id, principal)
         async with self._pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE sites SET image_width_px = $1, image_height_px = $2 WHERE id = $3",
+            row = await conn.fetchrow(
+                "UPDATE sites SET image_object_key = $1, image_width_px = $2, "
+                "image_height_px = $3, plan_pages = NULL WHERE id = $4 AND claim_id = $5 "
+                "AND plan_pages IS NOT NULL RETURNING id",
+                image_object_key,
                 width,
                 height,
                 site_id,
+                claim,
             )
+        if row is None:
+            raise PlanPageChosenError(site_id)
         return await self.get_authorized(site_id, principal)
+
+    async def held_plan_deleted(self, site_id: str) -> None:
+        """The drawn site's held PDF is deleted: nothing more waits on it."""
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE sites SET claim_id = NULL, claimed_at = NULL WHERE id = $1 "
+                "AND plan_pages IS NULL",
+                site_id,
+            )
+
+    async def held_plans_left(self) -> list[str]:
+        """The race re-check's S2: the live sites drawn from a held PDF whose delete failed, for the
+        purge (`site_purge`)."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT id FROM sites WHERE plan_pages IS NULL AND claim_id IS NOT NULL "
+                "AND removed_at IS NULL ORDER BY id"
+            )
+        return [row["id"] for row in rows]
 
     async def get(self, site_id: str) -> Site:
         """No authorization check here — this is the raw record lookup.
