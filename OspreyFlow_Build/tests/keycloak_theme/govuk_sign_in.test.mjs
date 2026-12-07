@@ -113,8 +113,9 @@ function card(brand) {
   return dom.window.document.body.textContent;
 }
 
-test("under GOV.UK the card's words name no product; without it they say OspreyFlow", () => {
-  assert.ok(card().includes("Ask your OspreyFlow administrator"), "the OspreyFlow card is unchanged");
+// R102 (FC17 part 3, ee9337124): the card's words name no product under either brand.
+test("the card's words name no product, under GOV.UK and without it", () => {
+  assert.ok(card().includes("Ask your administrator") && !card().includes("OspreyFlow"), "the plain card names no product");
   const govuk = card("govuk");
   assert.ok(govuk.includes("Ask your administrator"));
   assert.ok(!govuk.includes("OspreyFlow"));

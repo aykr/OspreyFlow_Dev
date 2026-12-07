@@ -102,14 +102,14 @@ test("nothing is said while typing, only on submit", () => {
 test("with no mail server, the way back is the administrator, said where the link would be", () => {
   const help = (w) => w.document.querySelector(".osprey-no-reset")?.textContent ?? null;
   assert.equal(help(page(LOGIN.replace("__FORGOT__", ""), { resetByEmail: false })),
-    "Forgot your password? Ask your OspreyFlow administrator to reset your sign-in. They'll give you a one-time code.");
+    "Forgot your password? Ask your administrator to reset your sign-in. They'll give you a one-time code."); // R102: no product name
   assert.equal(help(page(LOGIN.replace("__FORGOT__", FORGOT))), null);
 });
 
 test("the card ends with how accounts are made", () => {
   const w = page(LOGIN.replace("__FORGOT__", FORGOT));
   assert.equal(w.document.querySelector(".osprey-card-foot").textContent,
-    "No account yet? Your OspreyFlow administrator invites people and assigns roles.");
+    "No account yet? Your administrator invites people and assigns roles."); // R102: no product name
 });
 
 test("the reset page checks the address or username, and its button says what it sends", () => {
@@ -122,7 +122,7 @@ test("the reset page checks the address or username, and its button says what it
 });
 
 test("after a reset is sent, the card says to check your email, with a way back to sign in", () => {
-  const sent = `<div class="pf-v5-c-alert pf-m-success"><span class="kc-feedback-text">If an OspreyFlow account matches what you entered, a reset link is on its way.</span></div>`;
+  const sent = `<div class="pf-v5-c-alert pf-m-success"><span class="kc-feedback-text">If an account matches what you entered, a reset link is on its way.</span></div>`;
   const window = page(sent + LOGIN.replace("__FORGOT__", FORGOT));
   const doc = window.document;
   assert.equal(doc.getElementById("kc-page-title").textContent, "Check your email");
