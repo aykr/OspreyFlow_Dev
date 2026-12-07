@@ -952,6 +952,80 @@ def _drawn_link(world: SimpleNamespace) -> tuple[str, str, str]:
     return board, made["item_id"], made["element_id"]
 
 
+
+# --- FC9 (R94 (2)): Add to the board, from a right-click on the graph or the map ---------------
+
+
+def _place(board: str, who: str = "alice", **body: Any) -> Any:
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/references", json=body)
+
+
+def _placed(board: str, who: str = "alice") -> list[str]:
+    return [n["id"] for n in _as(who).get(f"/v1/investigations/{K}/boards/{board}").json()["nodes"]]
+
+
+def test_an_item_on_the_graph_is_added_to_the_board_as_a_reference(world: SimpleNamespace) -> None:
+    """R94 (2): *Add to the board* places an existing item on one of the person's own boards as a live reference: the item is
+    untouched (rule 6), the board shows it, and placing it again adds nothing. Red: the board had no such route."""
+    board = _board()
+    writes = len(world.graph.node_writes) + len(world.graph.edge_writes)
+    placed = _place(board, node_id="p-loaded")
+    assert placed.status_code == 200, placed.text
+    assert placed.json() == {"added": ["p-loaded"]}
+    assert "p-loaded" in _placed(board)
+    again = _place(board, node_id="p-loaded")
+    assert (again.status_code, again.json()) == (200, {"added": []})
+    assert _placed(board).count("p-loaded") == 1
+    assert len(world.graph.node_writes) + len(world.graph.edge_writes) == writes
+    (audited,) = [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert audited["resolved_query"] == {"board_id": board, "node_ids": ["p-loaded"]}
+
+
+def test_a_link_on_the_graph_is_added_to_the_board_by_its_two_ends(world: SimpleNamespace) -> None:
+    """A relationship right-clicked: both its ends placed, so the board draws the link between them."""
+    _, _, link = _drawn_link(world)
+    (drawn_end,) = [e.source for e in world.graph.edge_writes if e.id == link]
+    board = _board(name="Second board")
+    placed = _place(board, edge_id=link)
+    assert placed.status_code == 200, placed.text
+    assert sorted(placed.json()["added"]) == sorted([drawn_end, "p-loaded"])
+    opened = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
+    assert link in [e["id"] for e in opened["edges"]]
+
+
+def test_what_the_reader_cannot_see_is_placed_as_a_missing_one(world: SimpleNamespace) -> None:
+    """Rule 3: an item above the reader, a link they may not see, and one that does not exist answer alike, byte for byte, and
+    nothing is placed or audited. Red with the route reading unscoped."""
+    _, _, link = _drawn_link(world)
+    hidden_on = _board(start="selection", node_ids=["p-loaded"])
+    secret_link = _link(hidden_on, _item(hidden_on)["element_id"], "p-loaded", marking="OFFICIAL-SENSITIVE")
+    board = _board("bob")
+    answers = [
+        _place(board, "bob", node_id="p-secret"),
+        _place(board, "bob", node_id="no-such-item"),
+        _place(board, "bob", edge_id=secret_link.json().get("element_id", "x")),
+        _place(board, "bob", edge_id="no-such-link"),
+    ]
+    assert secret_link.status_code == 201, secret_link.text
+    assert [a.status_code for a in answers] == [404, 404, 404, 404]
+    assert answers[0].json()["detail"] == answers[1].json()["detail"].replace("no-such-item", "p-secret")
+    assert answers[2].json()["detail"] == answers[3].json()["detail"].replace("no-such-link", secret_link.json()["element_id"])
+    assert _placed(board, "bob") == []
+    assert not [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert link  # the visible link exists; only the hidden one is refused
+
+
+def test_only_the_boards_creator_places_and_only_one_thing_at_a_time(world: SimpleNamespace) -> None:
+    """Another person's board is the board's own refusal, as for drawing; a Viewer is refused by the board's rights; the body
+    names exactly one item or one link."""
+    board = _board()
+    assert _place(board, "bob", node_id="p-loaded").status_code == 404
+    assert _place(board, "rita", node_id="p-loaded").status_code == 403
+    for body in ({}, {"node_id": "p-loaded", "edge_id": "e"}, {"node_id": "p-loaded", "extra": 1}):
+        refused = _place(board, **body)
+        assert refused.status_code == 422, (body, refused.text)
+    assert _placed(board) == []
+
 def test_a_drawn_links_marking_is_kept_and_no_second_link_is_left(
     world: SimpleNamespace,
 ) -> None:
