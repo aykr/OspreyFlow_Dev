@@ -422,3 +422,112 @@ def test_a_new_types_merge_still_refuses_a_link_outside_the_model(
         assert "CO_DEFENDANT_OF" in refused.text
     assert asyncio.run(pw.models.live("src")).version == drawn["live"]
     assert all(subs.items[i].state == "verified" for i in chosen)
+
+
+# --- C-0919: all or nothing is literal; a merge that fails leaves the model exactly as it found it ---------------------------
+
+
+def _model_names(pw: SimpleNamespace) -> str:
+    import asyncio
+
+    return str(asyncio.run(pw.models.live("src")).extensions)
+
+
+def test_a_make_live_that_fails_after_the_accepts_leaves_no_draft_and_nothing_live(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The accepts go into a draft the merge opens itself; a *Make live* that fails after them discards it: no draft is
+    left open, the types and the items are *Verified* again, and the live model is the one the merge found."""
+    import asyncio
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    before = _model_names(pw)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+
+    async def refused(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("the store refused to make the version live")
+
+    monkeypatch.setattr(pw.models, "make_live", refused)
+    with pytest.raises(RuntimeError):
+        _merge(chosen, confirm=True)
+    assert asyncio.run(pw.models.draft("src")) is None
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
+    assert _model_names(pw) == before and "MET_AT_NIGHT" not in before
+    assert all(subs.items[i].state == "verified" for i in chosen)
+    assert not _in_src(pw, drawn["one"]["element_id"])
+
+
+def test_a_load_that_fails_after_make_live_restores_the_previous_version(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """*Make live* ran, then the load failed: the merge makes the previous version live again through *Make live*'s own
+    path (a copy of the earlier version, made live), audited as restored after a failed merge. Every claim goes back."""
+    import asyncio
+
+    from services.api.promotions import Promotions
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    before = _model_names(pw)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+
+    async def fails(self: Promotions, record: Any, *, by: str | None) -> Any:
+        raise RuntimeError("the load failed before it wrote")
+
+    monkeypatch.setattr(Promotions, "_commit", fails)
+    with pytest.raises(RuntimeError):
+        _merge(chosen, confirm=True)
+    live = asyncio.run(pw.models.live("src"))
+    assert live.version == drawn["live"] + 2  # the merge's version, then the restored copy of the one it found
+    assert _model_names(pw) == before and "MET_AT_NIGHT" not in before
+    assert asyncio.run(pw.models.draft("src")) is None
+    made = [r for r in pw.audit.records if r["action"] == "make_model_live"]
+    assert [r["resolved_query"].get("restored_after") for r in made][-2:] == [None, "a failed merge"]
+    assert all(subs.items[i].state == "verified" for i in chosen)
+    assert not _in_src(pw, drawn["one"]["element_id"])
+
+
+def test_a_load_that_committed_and_then_raised_keeps_its_claims(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review3's S4: a `_commit` whose graph transaction committed and which then raises (a later write of its own) leaves
+    the load in the dataset, so the claims stand: nothing is given back to be merged twice, and the model stays live."""
+    import asyncio
+
+    from services.api.promotions import Promotions
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    real = Promotions._commit
+
+    async def writes_then_raises(self: Promotions, record: Any, *, by: str | None) -> Any:
+        await real(self, record, by=by)
+        raise RuntimeError("a write after the load's commit failed")
+
+    monkeypatch.setattr(Promotions, "_commit", writes_then_raises)
+    with pytest.raises(RuntimeError):
+        _merge(chosen, confirm=True)
+    assert _in_src(pw, drawn["one"]["element_id"])
+    assert all(subs.items[i].state == "merged" for i in chosen)
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"] + 1
+    assert "MET_AT_NIGHT" in _model_names(pw)
+
+
+def test_a_new_type_is_not_merged_into_a_dataset_with_no_live_model(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A merge never makes a dataset's first version live (that asks who answers for it, on the Model tab): refused in
+    words, the dry run too, and nothing written."""
+    import asyncio
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+
+    async def none(dataset_id: str) -> Any:
+        return None
+
+    monkeypatch.setattr(pw.models, "live", none)
+    for confirm in (False, True):
+        refused = _merge([drawn["proposal"]], confirm=confirm)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["error"] == "no_live_model"
+    assert asyncio.run(pw.models.draft("src")) is None
+    assert subs.items[drawn["proposal"]].state == "verified"
