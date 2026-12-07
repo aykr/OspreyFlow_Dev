@@ -305,7 +305,8 @@ describe("the sweep: nothing a reader without the right to investigate is offere
   });
 
   it("B8S3: the graph that could not be read offers no way to About this case: its way on opens the graph again", async () => {
-    const failed: Answer = { request: `GET /v1/investigations/${CASE}/views`, status: 503, body: { detail: "unavailable" } };
+    // FC1 (C-0154 Q1): the graph no longer reads the saved views; the case's own read failing is what leaves the graph unread.
+    const failed: Answer = { request: `GET /v1/investigations/${CASE}`, status: 503, body: { detail: "unavailable" } };
     const page = await openPage(`/cases/graph?case=${CASE}`, { recording: { answers: [NO_INVESTIGATE, failed, ...recording("graph").answers] } });
     expect(page.status).toBe(502);
     const hrefs = Array.from(new JSDOM(page.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");

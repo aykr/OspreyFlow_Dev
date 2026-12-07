@@ -321,7 +321,7 @@
 {% elif part == "connections" and analyse %}{{ analysePanel(analyse, view.caseId, csrfToken) }}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
-<p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
+<p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.mapHref }}">{{ words.openMap }}</a> {{ words.mapLists }}</p>
 {#- Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph, each the pack's fold, drawn open; *Hide this
     section* is a link to this page with `&below=hidden`, which draws none of them (scripts off), and the module folds them in place. -#}
 <section class="live-graph__below" id="graph-below" aria-label="{{ words.belowLabel }}">
@@ -359,12 +359,7 @@
 <p id="match-strictness-changed" role="status" aria-live="polite"></p>
 </section>
 {% endset %}{{ details({ summary: (matchWords.heading + ": " + s.setting) if s.setting else matchWords.heading, html: strictHtml, open: true, id: "graph-below-strictness" }) }}
-{% set viewsHtml %}{% if view.views.length %}<ul class="live-graph__views">
-{% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>
-{% endfor %}</ul>
-{% else %}<p>{{ words.noViews }}</p>
-{% endif %}
-{% endset %}{{ details({ summary: words.viewsCaption + ": " + words.viewsHolds(view.views.length), html: viewsHtml, open: true, id: "graph-below-views" }) }}
+{#- FC1 (R96, C-0154 Q1): the case's saved views are not listed: a case has none. -#}
 {% endif %}</section>
 {#- About this case, offered to a holder of the right to investigate alone (the R54 review's M1); the case bar says why not. -#}
 {% if view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>

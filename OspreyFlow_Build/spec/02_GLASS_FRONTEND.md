@@ -1437,10 +1437,24 @@ the settled nodes where they were.
   Tests: `live-graph-select.spec.ts` GW66, GW69, GW72; `live-graph-arrange.spec.ts` GW77, GW79, GW80; `live-lit.spec.ts`
   GW113; `keyboard/live-graph.spec.ts` LS7, LS8, LT1 (`remove-selected-from-the-case-from-the-selection-bar`,
   `remove-selected-from-the-case-from-a-selected-nodes-menu`, `select-what-is-lit-then-remove-from-the-case-by-keyboard`).
-- **The routes, pages and links for saved views go** (C-0154, Q1 (a)). A stored view that is not a board stays where it is,
-  unread and untouched: nothing is deleted, so no analyst's work is lost.
+- **No way to list or open a saved view on the case's working screens** (C-0154, Q1 (a), narrowed at 02:52 on 7 December
+  2026). A stored view that is not a board stays where it is, unread and untouched: nothing is deleted, so no analyst's work
+  is lost.
   - Boards stay. They are rows of the same `case_views` table (`drawing=true`).
+  - **The graph page** reads no saved view: its scripts-off sentence links to the case's map, which lists every item on its
+    graph by name (R68); there is no *Saved views* section under the graph and no *Saved views* in More tools. R103's gate is
+    the page's one `GET /v1/me/rights` read, the same role right the graph's routes take (`require_right(Right.INVESTIGATE)`):
+    rights read without `investigate` are the right-needed page with the way Home; rights that cannot be read draw the graph,
+    its tools saying the rights are unread, and the Conduit's graph routes refuse all the same (rule 4). Tests:
+    `live-graph.test.ts` GW1, GW8, GW8b, GW9, GW10; `scripts-off/live-graph.spec.ts` GL1, GL2; `live-frame.test.ts` GW138,
+    GW144; `batch8/open-case.test.ts` B8O9, B8O12; `batch8/sweep.test.ts` B8S3, B8S6; `analyse.test.ts` AN5, AN13.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
+  - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
+    else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller
+    view…* and the search's cap page open), `/cases/views` with its POST (the over-cap form's *Save as a view*), and the page
+    a saved view opens on (`/cases/views?case=…&view=…`), so a view the cap saves can be opened from the sentence that says it
+    was saved. The cap's option never points at a page that is gone: a test follows each of the cap's three links and lands
+    on a live page.
 - **Held for the owner (C-0154, Q2):** the working-set cap's third option (`save_as_view`, rule 2's "three options") and
   ADR-151's batch result, saved as a private view of the case, stand as they are until the owner rules. The
   recommendation put to the owner: the batch result becomes a saved result (FS3), and the cap offers `filter` and

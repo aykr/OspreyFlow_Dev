@@ -83,17 +83,20 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     expect(more?.hasAttribute("open")).toBe(false);
     expect(words(more?.querySelector("summary"))).toBe("More tools");
     const hrefs = Array.from(more?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
-    // The graph's tools that no case page names already, after the case's own: Saved views, the risk, Connection strength.
-    expect(hrefs).toEqual(expect.arrayContaining(["/cases/views?case=c-harbour", "/cases/risk?case=c-harbour", "/connection-strength?case=c-harbour"]));
+    // The graph's tools that no case page names already, after the case's own: the risk, Connection strength (FC1, C-0154 Q1: no Saved
+    // views).
+    expect(hrefs).toEqual(expect.arrayContaining(["/cases/risk?case=c-harbour", "/connection-strength?case=c-harbour"]));
+    expect(hrefs.filter((h) => h.startsWith("/cases/views"))).toEqual([]);
     // Each address once: Find paths, Explore and the history are the case's own links already, not again.
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    // A reader without the right to investigate: Saved views is still there, the tools that ask the right are not, and the sentence says why.
+    // A reader without the right to investigate: the graph is R103's page for them (its rights read; FC1, C-0154 Q1), which says the
+    // right and offers none of the tools.
     const without = await openPage(GRAPH, { recording: withRights() });
+    expect(without.status).toBe(403);
     const theirs = docOf(without.html);
-    const theirHrefs = Array.from(theirs.querySelectorAll("main nav[aria-label='This case'] a")).map((a) => a.getAttribute("href") ?? "");
-    expect(theirHrefs).toContain("/cases/views?case=c-harbour");
-    for (const asks of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour"]) expect(theirHrefs).not.toContain(asks);
-    expect(words(theirs.querySelector("main .live-graph__tools-say"))).toContain("need the right to investigate, which your account does not hold.");
+    expect(words(theirs.querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
+    const theirHrefs = Array.from(theirs.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    for (const asks of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour", "/cases/views?case=c-harbour"]) expect(theirHrefs).not.toContain(asks);
   });
 
   it("GL3: the timeline is open when the case has dated events, and folded when it has none", async () => {
@@ -117,6 +120,7 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     const summaries = Array.from(doc.querySelectorAll("#graph-below details > summary")).map((s) => words(s));
-    expect(summaries).toEqual(["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced", "Saved views of this case: 2 saved views"]);
+    // FC1 (R96, C-0154 Q1): no saved views section under the graph.
+    expect(summaries).toEqual(["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced"]);
   });
 });

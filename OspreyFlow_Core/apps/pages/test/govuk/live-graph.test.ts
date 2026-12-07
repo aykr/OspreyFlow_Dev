@@ -68,10 +68,10 @@ interface World {
   cookie: string;
 }
 
-async function world(options: { tree?: "govuk"; conduitUrl?: string; views_answer?: { status: number; body: unknown } } = {}): Promise<World> {
+async function world(options: { tree?: "govuk"; conduitUrl?: string; views_answer?: { status: number; body: unknown }; rights?: string[]; rights_answer?: { status: number; body: unknown } } = {}): Promise<World> {
   const token = bearer();
-  const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer", "c-empty": "author" } };
-  const conduit = await casesConduit(byRole({ readers: [reader], cases: CASES, views: VIEWS, ...(options.views_answer ? { views_answer: options.views_answer } : {}) }));
+  const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: { [CASE]: "viewer", "c-empty": "author" } };
+  const conduit = await casesConduit(byRole({ readers: [reader], cases: CASES, views: VIEWS, ...(options.views_answer ? { views_answer: options.views_answer } : {}), ...(options.rights_answer ? { rights_answer: options.rights_answer } : {}) }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -177,7 +177,8 @@ describe("the live graph page (scenario GW)", () => {
     // read and asks no more; `match-strictness.test.ts` RS1 holds its reads, the reader's level among them).
     // FC2: the fixture answers the working set's members as the Conduit does (an empty case's `Subgraph`), so what the graph draws is
     // read and the strip asks no `GET /v1/me` (it did only while the fixture answered no members, which the real route never does).
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", "GET /v1/me/rights", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
+    // FC1 (R96, C-0154 Q1): the case's saved views are not read; R103's gate is the rights read, made once, straight after the case.
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
     // Batch 8 (R50 D): the timeline under the canvas reads the case's histogram; this fixture answers none, so nothing more is read.
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     // The R54 fixes' review (N2): and whether the reader holds the right to investigate, which the expansion's routes need.
@@ -282,24 +283,37 @@ describe("the live graph page (scenario GW)", () => {
     expect(said.options).toEqual(Object.values(LIVE_MODULE_WORDS.options));
   });
 
-  it("GW8: scripts off, the sentence and the case's saved views as links by name; none says so", async () => {
+  // FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): the graph lists and links no saved view, and reads none; with scripts off
+  // its sentence points at the case's map, which lists every item on the graph by name (R68).
+  it("GW8: scripts off, the sentence points at the case's map; no saved view is listed, linked or read", async () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     const text = mainText(res.text);
-    expect(text).toContain(LIVE_WORDS.needsScripts);
+    expect(text).toContain("The live graph needs scripts switched on.");
+    expect(text).toContain("Without scripts, the case's map lists every item on its graph by name.");
     const links = [...mainOf(res.text).matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [unescape(m[1] as string), unescape(m[2] as string)]);
-    expect(links).toContainEqual([`/cases/views?case=${CASE}&view=v-quay`, "Quay sketch"]);
-    expect(links).toContainEqual([`/cases/views?case=${CASE}&view=v-night`, "Night crossings"]);
-    expect(text).not.toContain("Someone else's");
-    const empty = await getAs(w, `${PATH}?case=c-empty`);
-    expect(mainText(empty.text)).toContain("This case has no saved views.");
-    expect(empty.text).not.toContain("<ul class=\"live-graph__views\">");
-    // A views list that cannot be read is the page's could-not-be-read, never an empty list.
-    const broken = await world({ views_answer: { status: 200, body: [{ id: "v-x" }] } });
-    expect((await getAs(broken, `${PATH}?case=${CASE}`)).status).toBe(502);
+    expect(links).toContainEqual([`/cases/map?case=${CASE}&graph=now`, "the case's map"]);
+    expect(links.filter(([href]) => (href as string).startsWith("/cases/views"))).toEqual([]);
+    expect(text).not.toMatch(/saved view/i);
+    expect(res.text).not.toContain("graph-below-views");
+    expect(calls(w.conduit).filter((c) => c.includes("/views"))).toEqual([]);
   });
 
-  it("GW9: a case the reader may not open, another unit's, none, a malformed address: the 404 page; the views not asked; no module", async () => {
+  // R103 (REQ-044) on the rights read (FC1, C-0154 Q1): a reader without the right to investigate is told the right, with the way Home,
+  // and nothing more of the case is asked; rights that cannot be read are the page's could-not-be-read, never a missing right (rule 4).
+  it("GW8b: without the right to investigate, the right and the way Home, nothing more asked; rights unread, the graph drawn and no right said missing", async () => {
+    const w = await world({ rights: ["read_cases"] });
+    const res = await getAs(w, `${PATH}?case=${CASE}`);
+    expect(res.status).toBe(403);
+    expect(mainText(res.text)).toContain("You need the right “Investigate” to open the case's graph.");
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights"]);
+    const unread = await world({ rights_answer: { status: 500, body: { detail: "boom" } } });
+    const broken = await getAs(unread, `${PATH}?case=${CASE}`);
+    expect(broken.status).toBe(200);
+    expect(mainText(broken.text)).not.toContain("You need the right “Investigate” to open the case's graph.");
+  });
+
+  it("GW9: a case the reader may not open, another unit's, none, a malformed address: the 404 page; the rights not asked; no module", async () => {
     const w = await world();
     const nowhere = withoutNonce((await getAs(w, NOWHERE)).text);
     for (const path of [`${PATH}?case=c-nolevel`, `${PATH}?case=c-elsewhere`, `${PATH}?case=c-missing`]) {
@@ -320,10 +334,10 @@ describe("the live graph page (scenario GW)", () => {
     expect((await getAs(closed, `${PATH}?case=${CASE}`)).status).toBe(502);
   });
 
-  it("GW10: no internal id in the markup: a view's id only in its link's query; the canvas names an item by its label, never its id", async () => {
+  it("GW10: no internal id in the markup: no saved view's id anywhere, in a link or not; the canvas names an item by its label, never its id", async () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
-    expect(res.text.replace(/href="[^"]*"/g, "").replace(dataBlockOf(res.text), "")).not.toMatch(/\bv-quay\b|\bv-night\b/);
+    expect(res.text.replace(dataBlockOf(res.text), "")).not.toMatch(/\bv-quay\b|\bv-night\b/);
     const source = read(PAGES_DIR, "modules", "graph", "live-graph.page.ts");
     expect(source).toContain("labelOf: (id) =>");
     expect(source).not.toMatch(/labelOf: \(id\) => id\b/);

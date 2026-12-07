@@ -17,7 +17,7 @@ export const LIVE_WORDS = {
   rightDoing: "open the case's graph",
   // Batch 2 (0.7.5, REQ-052): what a person can do here, in place of where they are. The workspace is gone, so it is not named.
   lede: "See the people, things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change to the case appears here without reloading the page.",
-  needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
+  needsScripts: "The live graph needs scripts switched on.",
   // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
   toolsHeading: "Work with this case's graph",
   // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
@@ -36,7 +36,6 @@ export const LIVE_WORDS = {
     connections: "Find connections between two items",
     paths: "Find paths between two items",
     add: "Add many items to the graph by their identifiers",
-    views: "Saved views, each with its matrix view",
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
     history: "History and restore",
@@ -66,21 +65,20 @@ export const LIVE_WORDS = {
   starterGone: "That starter question is no longer offered for this case, so nothing was put on the graph.",
   starterEditor: "You need to be an Editor of this case to put a question's answer on the graph.",
   starterFailed: "The starter question could not be run just now, so nothing was put on the graph. Try again in a few minutes.",
+  // FC1 (R96, C-0154 Q1): no saved views; the case's map lists every item on the graph by name with scripts off (R68).
   withoutScripts: "Without scripts,",
-  openSaved: "open a saved view",
-  asTables: "to see it as tables.",
-  viewsCaption: "Saved views of this case",
+  openMap: "the case's map",
+  mapLists: "lists every item on its graph by name.",
   // Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph fold, and one control hides them all.
   belowLabel: "Under the graph",
   hideBelow: "Hide this section",
   hideBelowSays: "hides everything but the graph and its side column; each section below also folds on its own.",
   showBelow: "Show the sections under the graph",
   showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
-  matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Each saved view below has its own matrix view, as tables.",
-  noViews: "This case has no saved views.",
+  // FC1 (R96, C-0154 Q1): no saved views; the case's map lists the graph's items by name with scripts off.
+  matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Without scripts, the case's map lists every item on the graph by name.",
   // G4 GRAPH (d, E): each fold under the graph says what it holds, folded or open.
   matrixHolds: "the graph's items and links, as two tables",
-  viewsHolds: (count: number): string => (count === 0 ? "none yet" : count === 1 ? "1 saved view" : `${count} saved views`),
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
   // GG2e2: the read-only actions, the legend and the live Matrix.

@@ -3,8 +3,9 @@
  * scenario GW), with its *Match strictness* section (slice GG4i3; scenario RS):
  *
  *   GET  /cases/graph?case=<id>
- *       the case (`GET /v1/investigations/{id}`, its own gate) and its saved views (`GET /v1/investigations/{id}/views`), read once each per
- *       render, as the person: the case's name, a sentence that the live graph needs scripts, and each saved view as a link to its own page,
+ *       the case (`GET /v1/investigations/{id}`, its own gate) and the person's rights (`GET /v1/me/rights`, R103's gate: the right to
+ *       investigate), read once each per render, as the person: the case's name, a sentence that the live graph needs scripts and that the
+ *       case's map lists its items without them (FC1, the owner's R96, the conductor's ruling C-0154 Q1: a case has no saved views),
  *       and *History and restore*, a link to the case's history page (slice GR1e2, `caseHistory.ts`), drawn here so it is there with scripts off.
  *       Then the case's match strictness (`GET .../resolution/threshold`) and, when it is read, the reader's level on it from their case
  *       list (`GET /v1/investigations`), once each: the setting in words and, for an Editor or Author, the form that changes it.
@@ -50,7 +51,7 @@ import { askTries, graphNames } from "./askTry.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { provenanceHref } from "./views/itemProvenanceWords.js";
-import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
+import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf } from "./views/liveGraphWords.js";
 import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
 import { MATCH_WORDS, editsIn, outcomeOf, stopAt, stopNamed, strictnessView, thresholdOf } from "./views/matchStrictnessWords.js";
 import type { Strictness } from "./views/matchStrictnessWords.js";
@@ -102,7 +103,7 @@ const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComp
  * review (N1) and the sweep (B8S1): every tool whose page reads, or whose one action sends, a route that needs the right to investigate
  * (Where to start, the query builder, Explore, Find connections, Find paths, Add many items, Connection strength, History and restore)
  * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
- * page (CS7). Saved views, the risk, and Define a new link type are answered on the case's level or their own right alone. */
+ * page (CS7). The risk and Define a new link type are answered on their own right alone. FC1 (R96, C-0154 Q1): no saved views. */
 export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): Tool[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
@@ -111,7 +112,6 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
     // REQ-035 (the owner's R24): Where to start, first, on every case (to a holder of the right).
     ...(holder ? [{ text: t.whereToStart, href: `/cases/explore${q}#starters` }, { text: t.patterns, href: `/cases/patterns${q}` }, { text: t.explore, href: `/cases/explore${q}` }] : []),
     ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }, { text: t.add, href: `/cases/graph/add${q}` }] : []),
-    { text: t.views, href: `/cases/views${q}` },
     ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
     ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
     ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
@@ -203,7 +203,7 @@ declare module "express-session" {
 const unreadable = (res: Response, caseId: string, status = 502): void =>
   void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", retry: graphHref(caseId) }));
 const ended = (res: Response): void => void res.status(401).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
-// R103 (REQ-044): the case's views, which the graph reads first, ask the right to investigate; a reader without it is told the right,
+// R103 (REQ-044): the graph's reads ask the right to investigate (read first, from the person's rights); a reader without it is told the right,
 // which is true of them whatever the case (rule 3), with the way Home, never the graph again.
 const needsRight = (res: Response, right: string): void =>
   void res.status(403).render("live-graph", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, LIVE_WORDS.rightDoing, { text: LIVE_WORDS.back, href: "/" }) }));
@@ -309,7 +309,7 @@ export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: str
   return { hide: `/cases/graph?${kept.toString()}#graph-below`, show: `${shown}#graph-below` };
 }
 
-/** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
+/** The page, read and drawn: the case, the person's rights, the inspector's reads, its match strictness; the banner said once. */
 async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, drawn: Drawn = {}): Promise<void> {
   // FC2 (R96, R97): the Analyse panel's tab, from the graph's own address; a value it has none of is the one 404, before anything is read.
   const analyseTab = req.method === "GET" ? analyseTabOf(req.query as Record<string, unknown>) : null;
@@ -321,13 +321,15 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   if (refused(found)) return notFound(res);
   const name = found.status === 200 ? caseNameOf(caseId, found.json) : undefined;
   if (name === undefined) return unreadable(res, caseId);
-  const listed = await ask(conduit, { path: v1("investigations", caseId, "views") });
-  if (listed === undefined) return unreadable(res, caseId);
-  if (listed.status === 401) return ended(res);
-  const right = rightRequired(listed.status, listed.json);
-  if (right !== undefined) return needsRight(res, right);
-  const views = listed.status === 200 ? viewLinksOf(caseId, listed.json) : undefined;
-  if (views === undefined) return unreadable(res, caseId);
+  // R103 (REQ-044) on the person's rights (FC1, C-0154 Q1: the saved views, which the graph read first, are gone): the graph's reads take
+  // the right to investigate (`CASE_GRAPH_READS`, a role right, `require_right(Right.INVESTIGATE)`), so a reader whose rights are read
+  // without it is told the right, with the way Home. Rights that cannot be read are never said as a missing right: the graph is drawn as
+  // before, its tools saying the rights are unread (R54's N1), and the stream and members routes refuse all the same (rule 4). Read once;
+  // the tools below use the same answer.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res);
+  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  if (Array.isArray(held) && !held.includes("investigate")) return needsRight(res, "investigate");
   const asked = drawn.window;
   // GG3d1: the inspector's id reads, as the person, each once, nothing kept between renders or readers (rule 4). A 403 (no
   // `INVESTIGATE`) is the case's own 404 page, as every refusal of the case is; a link the reader may not see, or one not in the case's
@@ -422,9 +424,6 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const spoken = [banner, shownSays, startedSays].filter((part): part is string => part !== undefined).join(" ");
   // Batch 2 (0.7.5): the graph's own pages, each with the case. Neighbourhood risk is offered only to a holder of `trace_ownership`
   // (`GET /v1/me/rights`, as the person; a read that fails offers it to no one): the route refuses anyone else all the same.
-  const rights = await ask(conduit, { path: v1("me", "rights") });
-  if (rights?.status === 401) return ended(res);
-  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
   // 0.7.5 group 4 (f): the strip says the highest marking of what the graph draws for this person (ADR-115 decision 2), read as they
   // read it: the working set's members (R69 (b), the stream's own projection), so an item they are not sent moves nothing (rule 3).
   // Past the cap (409), or on a read that fails, what the graph draws is unread, and the strip is never the floor (the owner, 5 December
@@ -499,7 +498,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", markings, markingsUnread, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", markings, markingsUnread, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, name, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, mapHref: graphMapHref(caseId) };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.

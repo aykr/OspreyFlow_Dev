@@ -25,7 +25,8 @@ afterEach(closeAll);
 
 const GRAPH = "/cases/graph?case=c-harbour";
 // G4 GRAPH (d, E): each fold says what it holds.
-const SECTIONS = ["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced", "Saved views of this case: 2 saved views"];
+// FC1 (R96, C-0154 Q1): no saved views section under the graph.
+const SECTIONS = ["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced"];
 
 const docOf = (html: string): Document => new JSDOM(html).window.document;
 const summaries = (doc: Document): string[] =>

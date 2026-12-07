@@ -51,7 +51,6 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
       "/cases/explore?case=c-harbour#starters",
       "/cases/connections?case=c-harbour",
       "/cases/paths?case=c-harbour",
-      "/cases/views?case=c-harbour",
       "/cases/patterns?case=c-harbour",
       "/cases/explore?case=c-harbour",
       "/cases/graph/add?case=c-harbour",
@@ -61,6 +60,8 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     ]) {
       expect(hrefs.filter((h) => h === href), href).toHaveLength(1);
     }
+    // FC1 (R96, C-0154 Q1): no saved views, so no way to them among the graph's tools.
+    expect(hrefs.filter((h) => h.startsWith("/cases/views")), "saved views").toEqual([]);
   });
 
   it("B2L2: neighbourhood risk is offered only to a holder of trace_ownership; the rest are offered to every reader", async () => {
@@ -100,8 +101,9 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
   it("B2L4: with scripts off, the page says how to see the case's graph as tables, and links there", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const said = mainOf(page.html).querySelector("#live-graph-scripts-off");
-    expect(said?.textContent).toContain("Without scripts, open a saved view to see it as tables.");
-    expect(linksIn(said)).toContainEqual(["open a saved view", "/cases/views?case=c-harbour"]);
+    // FC1 (R96, C-0154 Q1): no saved views; the case's map lists every item on the graph by name with no script (R68).
+    expect(said?.textContent).toContain("Without scripts, the case's map lists every item on its graph by name.");
+    expect(linksIn(said)).toContainEqual(["the case's map", "/cases/map?case=c-harbour&graph=now"]);
   });
 });
 

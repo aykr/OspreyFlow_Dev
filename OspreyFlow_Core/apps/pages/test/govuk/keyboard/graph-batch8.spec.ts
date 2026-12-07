@@ -84,7 +84,6 @@ test("B8K2: Hide this section by Tab and Enter folds the sections under the grap
   await page.keyboard.press("Enter");
   await expect(page.locator("#graph-below-matrix")).toBeHidden();
   await expect(page.locator("#graph-below-strictness")).toBeHidden();
-  await expect(page.locator("#graph-below-views")).toBeHidden();
   await expect(page).toHaveURL(/[?&]below=hidden/);
   // In place: the same page, its one stream still open, the focus kept on the control, which now brings them back.
   expect(streams).toHaveLength(1);

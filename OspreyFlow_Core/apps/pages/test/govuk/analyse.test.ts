@@ -216,21 +216,22 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect((await open(w, `${GRAPH}&analyse=elsewhere`)).status).toBe(404);
   });
 
-  it("AN5: a reader without the right to investigate, the paths route's only right, is told which right; no form, nothing asked", async () => {
+  it("AN5: a reader without the right to investigate, the paths route's only right, is told which right (the graph's R103 page); no form, nothing asked", async () => {
     // The review of FC2, M2: the paths route declares `require_right(Right.INVESTIGATE)` alone (`app.py`), and the members route
     // `CASE_GRAPH_READS` (investigate, R103). An Editor by their role holding no right; a Viewer holding `read_cases` alone; and a
     // Reports viewer with the role's own rights (R100, R103, R121): each is refused by both routes, so each is told the right.
     for (const [rights, level] of [[[], "editor"], [["read_cases"], "viewer"], [REPORTS_VIEWER_RIGHTS, "viewer"]] as const) {
       const w = await world([...rights], level);
+      // FC1 (C-0154 Q1): the graph itself is R103's page for them (its rights read, as the views read was), which the real Conduit has
+      // answered since R103; the panel is never drawn, and nothing of the graph is asked.
       const { status, d } = await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`);
-      expect(status, rights.join(",")).toBe(200);
-      const panel = panelOf(d);
-      expect(panel?.querySelector("form#analyse-connected"), rights.join(",")).toBeNull();
-      expect(words(panel), rights.join(",")).toContain("You need the right to investigate cases to analyse this graph.");
+      expect(status, rights.join(",")).toBe(403);
+      expect(words(d.querySelector("main")), rights.join(",")).toContain("You need the right “Investigate” to open the case's graph.");
+      expect(d.querySelector("form#analyse-connected"), rights.join(",")).toBeNull();
       expect(pathCalls(w), rights.join(",")).toEqual([]);
-      const metrics = panelOf((await open(w, `${GRAPH}&analyse=metrics`)).d);
-      expect(words(metrics), rights.join(",")).toContain("You need the right to investigate cases to analyse this graph.");
-      expect(metrics?.querySelector("[data-analyse-most]"), rights.join(",")).toBeNull();
+      const metrics = await open(w, `${GRAPH}&analyse=metrics`);
+      expect(metrics.status, rights.join(",")).toBe(403);
+      expect(metrics.d.querySelector("[data-analyse-most]"), rights.join(",")).toBeNull();
     }
   });
 
@@ -407,8 +408,9 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
       expect(panel?.querySelector("[data-analyse-via]"), String(status)).toBeNull();
     }
     // A reader without investigate is told the right, as without via.
-    const viewer = panelOf((await open(await world(["read_cases"]), `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
-    expect(viewer?.querySelector("[data-analyse-via]")).toBeNull();
+    const viewer = await open(await world(["read_cases"]), `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`);
+    expect(viewer.status).toBe(403);
+    expect(viewer.d.querySelector("[data-analyse-via]")).toBeNull();
   });
 
   // The FC3 review's S2, each way a hand-made `via=ai` address could claim the label, its own case and its own plant (the review of S2).
