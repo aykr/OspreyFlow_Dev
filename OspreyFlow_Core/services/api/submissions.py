@@ -83,6 +83,9 @@ class Submission:
     #: Made by FS1's migration: an item held before submitted data began (M2's switch reads it).
     migrated: bool = False
     kind: SubmissionKind = "element"
+    #: R127 Q4's review, M1 (b): the node's pictures its verifier read at *Verify*, by item id,
+    #: sorted; only these ride into its merge. Cleared with the verification.
+    verified_pictures: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -100,6 +103,13 @@ class SubmissionEvent:
 #: recorded, which is decided as before: the switch is asked when a load is recorded). The one
 #: switch; `promotable` is the one check that reads it (the FS1 review, M2).
 NEW_ITEMS_MAY_BE_PROMOTED = False
+
+
+def registers(kind: str) -> bool:
+    """The owner's R127, Q4 (R94, "each with its artefact"): whether a board item of this kind is
+    submitted data of its own. A picture is not: it goes with its drawn node, verified and merged
+    with it, and makes no submission. Every other kind, those to come included, is its own."""
+    return kind != "picture"
 
 
 def promotable(held: Submission | None) -> bool:
@@ -207,7 +217,9 @@ class SubmissionStore(Protocol):
     async def replace_handlings(
         self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
     ) -> bool: ...
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission: ...
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
@@ -337,13 +349,20 @@ class InMemorySubmissionStore:
         self.handlings[item_id] = list(handlings)
         return True
 
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission:
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission:
         held = self._held(item_id)
         _check_verify(held, by)
         words = _words(comment, required="Say why the item is right: a comment is required.")
         now = datetime.now(UTC)
         done = replace(
-            held, state="verified", verified_by=by, verified_at=now, verified_comment=words
+            held,
+            state="verified",
+            verified_by=by,
+            verified_at=now,
+            verified_comment=words,
+            verified_pictures=tuple(sorted(set(pictures))),
         )
         self.items[item_id] = done
         self._record(item_id, "verified", by, now, words)
@@ -360,6 +379,7 @@ class InMemorySubmissionStore:
             verified_by=None,
             verified_at=None,
             verified_comment=None,
+            verified_pictures=(),
             rejected_by=by,
             rejected_at=now,
             rejected_reason=words,
@@ -386,7 +406,12 @@ class InMemorySubmissionStore:
             return False
         now = datetime.now(UTC)
         self.items[item_id] = replace(
-            held, state="added", verified_by=None, verified_at=None, verified_comment=None
+            held,
+            state="added",
+            verified_by=None,
+            verified_at=None,
+            verified_comment=None,
+            verified_pictures=(),
         )
         self._record(item_id, "rejected", by, now, words)
         return True
@@ -467,6 +492,7 @@ CREATE TABLE IF NOT EXISTS submission_states (
     -- table's query). NULL is not known yet, viewable by no one.
     handlings JSONB,
     kind TEXT NOT NULL DEFAULT 'element' CHECK (kind IN ('element', 'type_proposal')),
+    verified_pictures TEXT[] NOT NULL DEFAULT '{{}}',
     -- R94's two-person rule, held by the table whatever writes to it.
     CONSTRAINT submission_verified_by_another CHECK (
         state <> 'verified'
@@ -486,6 +512,9 @@ ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS migrated BOOLEAN NOT NULL
 ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS handlings JSONB;
 ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'element'
     CHECK (kind IN ('element', 'type_proposal'));
+-- R127 Q4's review, M1 (b): a table made before it gains the pictures its verifications read.
+ALTER TABLE submission_states
+    ADD COLUMN IF NOT EXISTS verified_pictures TEXT[] NOT NULL DEFAULT '{{}}';
 CREATE INDEX IF NOT EXISTS submission_states_by_case ON submission_states (case_id);
 CREATE INDEX IF NOT EXISTS submission_states_queue ON submission_states (dataset_id)
     WHERE state = 'verified';
@@ -525,15 +554,28 @@ UNION ALL
 SELECT item_id, 'merged', merged_by, merged_at FROM made WHERE state = 'merged'
 """
 
+#: R127 Q4: a picture makes no submission (`registers`). Run after the migration at every start,
+#: under the same lock, this is the one place that rule is held for the table: it removes the rows
+#: FS1 made for pictures before Q4, and any the migration just made, their events first.
+_DROP_PICTURE_SUBMISSIONS_SQL = """
+DELETE FROM submission_events
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+DELETE FROM submission_states
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+"""
+
 _COLUMNS = (
     "item_id, case_id, dataset_id, state, added_by, added_at, "
     "verified_by, verified_at, verified_comment, "
-    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated, kind"
+    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated, kind, "
+    "verified_pictures"
 )
 
 
 def _row(record: asyncpg.Record) -> Submission:
-    return Submission(**dict(record))
+    held = dict(record)
+    held["verified_pictures"] = tuple(held.get("verified_pictures") or ())
+    return Submission(**held)
 
 
 def _handlings_json(handlings: Sequence[Handling]) -> str:
@@ -568,6 +610,7 @@ class PostgresSubmissionStore:
             await conn.execute(_BOOTSTRAP_SQL)
             if await conn.fetchval("SELECT to_regclass('board_items')") is not None:
                 await conn.execute(_MIGRATE_BOARD_ITEMS_SQL, first)
+                await conn.execute(_DROP_PICTURE_SUBMISSIONS_SQL)
         return cls(pool)
 
     async def close(self) -> None:
@@ -731,15 +774,18 @@ class PostgresSubmissionStore:
             await self._record(conn, item_id, action, by, now, words)
         return _row(record)
 
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission:
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission:
         words = _words(comment, required="Say why the item is right: a comment is required.")
         return await self._move(
             item_id,
             by,
             _check_verify,
             ("added",),
-            "state = 'verified', verified_by = $3, verified_at = $4, verified_comment = $5",
-            (words,),
+            "state = 'verified', verified_by = $3, verified_at = $4, verified_comment = $5, "
+            "verified_pictures = $6",
+            (words, sorted(set(pictures))),
             "verified",
             words,
         )
@@ -752,7 +798,7 @@ class PostgresSubmissionStore:
             _check_reject,
             ("added", "verified"),
             "state = 'added', verified_by = NULL, verified_at = NULL, verified_comment = NULL, "
-            "rejected_by = $3, rejected_at = $4, rejected_reason = $5",
+            "verified_pictures = '{}', rejected_by = $3, rejected_at = $4, rejected_reason = $5",
             (words,),
             "rejected",
             words,
@@ -776,7 +822,7 @@ class PostgresSubmissionStore:
         async with self._pool.acquire() as conn, conn.transaction():
             moved = await conn.fetchval(
                 "UPDATE submission_states SET state = 'added', verified_by = NULL, "
-                "verified_at = NULL, verified_comment = NULL "
+                "verified_at = NULL, verified_comment = NULL, verified_pictures = '{}' "
                 "WHERE item_id = $1 AND state = 'verified' RETURNING item_id",
                 item_id,
             )

@@ -5098,9 +5098,7 @@ async def _may_be_the_author(
 ) -> PersonAccount:
     """`account_id` is one of `_author_candidates`; anyone else is refused in words (409
     `cannot_be_the_author`), naming the account only by the id the caller gave."""
-    person = next(
-        (p for p in await _author_candidates(request, case) if p.id == account_id), None
-    )
+    person = next((p for p in await _author_candidates(request, case) if p.id == account_id), None)
     if person is None:
         # The account id as given, never a directory name: another unit's person and an account no
         # directory holds get the same words (rule 3; review S2).
@@ -5667,7 +5665,23 @@ async def verify_submission_route(
             },
         )
     try:
-        done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
+        # R127 Q4's review, M1: a node's pictures are verified with it. Not by whoever added one
+        # (a); and the ones this verifier read are recorded, so only those ride into its merge (b).
+        # (C-0522: C3's `_readable_submission` answers the row's kind, a type proposal being one, so
+        # a node's own board item is read here for its pictures.)
+        pictures: list[str] = []
+        if kind == "node":
+            node = next(
+                (i for i in await boards.items.in_case(investigation.id) if i.item_id == item_id),
+                None,
+            )
+            if node is None:
+                raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+            await boards.refuse_own_picture(investigation.id, node, principal.id, "verify")
+            pictures = await boards.pictures_read(investigation.id, node, principal)
+        done = await submissions.verify(
+            item_id, by=principal.id, comment=body.comment, pictures=pictures
+        )
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
@@ -5982,7 +5996,9 @@ async def draw_link(
             action="link_type_propose",
             investigation_id=investigation.id,
             resolved_query={
-                "proposal_id": proposal.id, "name": proposal.name, "board_id": board_id
+                "proposal_id": proposal.id,
+                "name": proposal.name,
+                "board_id": board_id,
             },
             result_cardinality=1,
             justification=proposal.reason,
@@ -9476,7 +9492,6 @@ async def reject_email_candidate_route(
     return RejectedResponse()
 
 
-
 # --- the case's purpose and questions (R97; FS5) -------------------------------------------------
 #
 # Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
@@ -9633,6 +9648,7 @@ async def set_case_question_status_route(
         audit, history, principal, investigation.id, action, step=False, question_id=question_id
     )
     return held
+
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
@@ -12119,6 +12135,7 @@ async def add_dataset_gazetteer_route(
         resolved_query={"dataset_id": dataset_id, "gazetteer": gazetteer_id},
         result_cardinality=1,
     )
+
     async def on_raised(node_ids: Sequence[str]) -> None:
         await _refresh_submissions_resting_on(graph, scheme, node_ids)
 
@@ -20279,9 +20296,7 @@ async def name_an_author_route(
     grantee = _grantee(account_id)
     await _not_a_home_case(datasets, case)
     await _may_be_the_author(request, case, grantee)
-    before = await investigations.set_author(
-        case.id, grantee, by=principal, action="change_author"
-    )
+    before = await investigations.set_author(case.id, grantee, by=principal, action="change_author")
     await audit.record(
         principal=principal,
         action="name_an_author",

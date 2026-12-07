@@ -647,7 +647,14 @@ class Promotions:
         if self.boards.submissions is None:
             return
         for read in goes:
-            if not promotable(await self.boards.submissions.state_of(read.item.item_id)):
+            # R127 Q4: a picture has no submission of its own; it is its node's to answer for.
+            held_by = read.item
+            if read.item.kind == "picture" and read.item.target is not None:
+                held_by = (
+                    await self.boards.items.by_element(read.item.case_id, read.item.target)
+                    or read.item
+                )
+            if not promotable(await self.boards.submissions.state_of(held_by.item_id)):
                 raise PromotionRefused(
                     "submit_instead",
                     f"{self._label(read)} was drawn after submitted data began: it reaches a "

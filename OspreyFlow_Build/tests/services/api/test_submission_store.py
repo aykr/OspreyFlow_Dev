@@ -127,6 +127,23 @@ async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) 
     await _refused("wrong_state", store.verify("i-1", by="acct-other", comment="Again"))
 
 
+
+async def test_r127_q4_verify_records_the_pictures_its_verifier_read(store: SubmissionStore) -> None:
+    """R127 Q4's review, M1 (b): *Verify* keeps which of the node's pictures its verifier read, and
+    only those ride into the merge; a rejection or a send-back clears them with the verification."""
+    await _added(store)
+    done = await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-2", "p-1"])
+    assert done.verified_pictures == ("p-1", "p-2")
+    held = await store.state_of("i-1")
+    assert held is not None and held.verified_pictures == ("p-1", "p-2")
+    back = await store.reject("i-1", by=VERIFIER, reason="Wrong man")
+    assert back.verified_pictures == ()
+    await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-1"])
+    assert await store.sent_back("i-1", by=ADDER, words="Changed")
+    again = await store.state_of("i-1")
+    assert again is not None and again.verified_pictures == ()
+
+
 async def test_a_rejection_returns_the_item_to_added_with_its_reason(store: SubmissionStore) -> None:
     await _added(store)
     await _refused("own_item", store.reject("i-1", by=ADDER, reason="Mine"))
@@ -325,6 +342,39 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
     finally:
         await again.close()
 
+
+
+@pytest.mark.store
+async def test_r127_q4_the_migration_makes_no_picture_submission_and_removes_one_made_before(
+    dsn: str,
+) -> None:
+    """R127 Q4: a picture goes with its node, so no start gives a picture item a submission, and
+    a start after FS1's first removes the picture rows (and their events) that FS1 made."""
+    at = datetime(2026, 11, 20, tzinfo=UTC)
+    items = await PostgresBoardItemStore.connect(dsn)
+    try:
+        await items.add(BoardItem(item_id="b-node", board_id="b-1", case_id=CASE, kind="node", element_id="e-node",
+                                  author=ADDER, dataset_id=DS, created_at=at), None)  # fmt: skip
+        await items.add(BoardItem(item_id="b-pic", board_id="b-1", case_id=CASE, kind="picture", element_id="e-pic",
+                                  author=ADDER, dataset_id=DS, created_at=at, source="doc-1", target="e-node"), None)  # fmt: skip
+    finally:
+        await items.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await store.state_of("b-node") is not None
+        assert await store.state_of("b-pic") is None
+        # As FS1 made it before Q4: the picture's own row and its event.
+        await store.add("b-pic", case_id=CASE, dataset_id=DS, by=ADDER, handlings=SEEN)
+        assert await store.state_of("b-pic") is not None
+    finally:
+        await store.close()
+    again = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await again.state_of("b-pic") is None
+        assert await again.history("b-pic") == []
+        assert (await again.state_of("b-node")) is not None
+    finally:
+        await again.close()
 
 
 @pytest.mark.store

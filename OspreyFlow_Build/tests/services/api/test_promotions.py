@@ -2024,6 +2024,28 @@ def test_a_picture_goes_with_its_own_node_and_never_with_another(pw: SimpleNames
     assert _depicts(pw) in with_x.edge_ids
 
 
+def test_r127_q4_an_in_flight_node_takes_its_picture_by_the_old_route(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R127 Q4 with Q2: a picture has no submission of its own, so whether the old route takes it
+    is its node's: a node held before submitted data began (the migration's) goes with its picture,
+    which is drawn after; a node drawn now is refused, picture and all."""
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    board = _board()
+    x = _item(board)
+    subs.items[x["item_id"]] = replace(subs.items[x["item_id"]], migrated=True)
+    _picture(board, x["element_id"])
+    went = _promote(board, x["item_id"])
+    assert went.status_code == 201, went.text
+    assert _depicts(pw) in pw.store.records[went.json()["id"]].edge_ids
+    board = _board()
+    y = _item(board, label="Y", properties={"family_name": "Y"})
+    _picture(board, y["element_id"])
+    refused = _promote(board, y["item_id"])
+    assert (refused.status_code, refused.json()["error"]) == (409, "submit_instead")
+
+
 def _picture_follows_any_landed_node(monkeypatch: pytest.MonkeyPatch) -> None:
     real = Promotions.ends_land
 
