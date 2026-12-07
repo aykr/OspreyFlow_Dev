@@ -62,6 +62,7 @@ from schemas.deployment import (
 )
 from schemas.model_admin import (
     AdminEngine,
+    AskLocalView,
     CatalogueEntry,
     ConnectionOutcome,
     ConnectionTestResult,
@@ -231,6 +232,9 @@ class ModelSettings(BaseModel):
 
     providers: list[ModelProviderConfig] = Field(default_factory=list)
     defaults: dict[str, str] = Field(default_factory=dict)
+    #: ADR-135 Amendment 17 decision 3: the installed local model Ask runs on, chosen here; None for
+    #: `osprey.yaml`'s. A choice whose model is no longer installed is kept and not used.
+    ask_model: str | None = None
     keys: dict[str, KeyRecord] = Field(default_factory=dict)
     #: Each engine's limits (ADR-135 Amendment 3); an engine not here has none.
     limits: dict[str, EngineLimits] = Field(default_factory=dict)
@@ -392,6 +396,9 @@ class Installed:
     made: RoutesMade | None = None
     #: ADR-135 Amendment 9: the extraction engine the render chose (`OSPREY_EXTRACTION_ENGINE`).
     extraction_engine: Literal["deep_read", "laurium"] = "deep_read"
+    #: ADR-135 Amendment 17: the installed local models (`OSPREY_LOCAL_MODELS`); empty for the
+    #: extraction and Ask models in `locals`.
+    installed: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls, local: DeploymentModels, environ: Mapping[str, str]) -> Installed:
@@ -439,10 +446,27 @@ class Installed:
             ),
             locals={
                 "extraction": local.extraction,
+                # ADR-135 Amendment 17: Ask's own model (Amendment 16), which this left out, so a
+                # running Conduit routed Ask to the extraction model.
+                "ask": local.ask or local.extraction,
                 "vision": local.vision,
                 "transcription": local.transcription,
                 "embedding": local.embedding,
             },
+            # What the render told the Conduit, in the environment `Installed` reads; the extraction
+            # and Ask models always among them (a render before Amendment 17 has no such line).
+            installed=tuple(
+                dict.fromkeys(
+                    [
+                        *local.installed_models,
+                        *(
+                            name.strip()
+                            for name in environ.get("OSPREY_LOCAL_MODELS", "").split(",")
+                            if name.strip()
+                        ),
+                    ]
+                )
+            ),
         )
 
 
@@ -1153,8 +1177,11 @@ class ModelAdmin:
         }
         if self._installed.local_only:
             engines = {}
+        locals_ = dict(self._installed.locals)
+        if "ask" in locals_:
+            locals_["ask"] = self._ask_runs_on(current)
         return ModelRoutes(
-            locals=cast(dict[Role, str | None], dict(self._installed.locals)),
+            locals=cast(dict[Role, str | None], locals_),
             engines=engines,
             defaults={r: e for r, e in current.defaults.items() if r in ROLES and engines},
             sendable=frozenset(self._installed.sendable),
@@ -1181,7 +1208,9 @@ class ModelAdmin:
                 for p in current.providers
             ],
             defaults=dict(current.defaults),
-            local_models=dict(self._installed.locals),
+            # The shown roles only, until *Admin › Models* shows Ask (landing M step 5).
+            local_models={r: m for r, m in self._installed.locals.items() if r != "ask"},
+            ask=self._ask_view(current),
             local_only=self._installed.local_only,
             sendable_handling_codes=list(self._installed.sendable),
             source="models file" if self._settings is not None else "osprey.yaml",
@@ -2160,6 +2189,59 @@ class ModelAdmin:
 
         await self._change(by, "engine_removed", name, work)
         await self._audited(by, "engine_removed", name)
+
+    def installed_models(self) -> list[str]:
+        """ADR-135 Amendment 17: the installed local models, the extraction and Ask models always
+        among them."""
+        listed = list(self._installed.installed)
+        for role in ("extraction", "ask"):
+            name = self._installed.locals.get(role)
+            if name and name not in listed:
+                listed.append(name)
+        return listed
+
+    def _ask_default(self) -> str:
+        return str(self._installed.locals.get("ask") or self._installed.locals.get("extraction"))
+
+    def _ask_runs_on(self, current: ModelSettings) -> str:
+        """Decision 3: the stored choice where its model is installed; else `osprey.yaml`'s, as a
+        choice no longer installed reads as not chosen (C-0320's rule)."""
+        chosen = current.ask_model
+        return chosen if chosen and chosen in self.installed_models() else self._ask_default()
+
+    def _ask_view(self, current: ModelSettings) -> AskLocalView | None:
+        if "ask" not in self._installed.locals:
+            return None
+        return AskLocalView(
+            installed=self.installed_models(),
+            chosen=current.ask_model,
+            runs_on=self._ask_runs_on(current),
+            default=self._ask_default(),
+        )
+
+    async def set_ask_model(self, by: str, model: str | None) -> None:
+        """ADR-135 Amendment 17 decision 3: Ask's local model, one of the installed ones, or None
+        for `osprey.yaml`'s. A model not installed is refused in words with nothing changed; the
+        change, and a refusal, are audited as `ask_model_changed`. The engine stays `local`: no
+        default, engine or egress changes with it."""
+        before: list[str] = []
+
+        async def work(current: ModelSettings) -> None:
+            if model is not None and model not in self.installed_models():
+                raise ModelAdminRefused(
+                    f"{model or 'That'} is not installed on this deployment, so Ask cannot run on "
+                    f"it. The installed models are {', '.join(self.installed_models())}; one is "
+                    "added with ospreyflow models add. Nothing was changed.",
+                    status=409,
+                )
+            before.append(self._ask_runs_on(current))
+            self._save(current.model_copy(update={"ask_model": model}, deep=True))
+
+        await self._change(by, "ask_model_changed", None, work)
+        after = self._ask_runs_on(self.settings)
+        await self._audited(
+            by, "ask_model_changed", None, {"ask": {"from": before[0], "to": after}}
+        )
 
     async def set_defaults(self, by: str, defaults: Mapping[str, str]) -> None:
         sent = sent_values(dict(defaults))

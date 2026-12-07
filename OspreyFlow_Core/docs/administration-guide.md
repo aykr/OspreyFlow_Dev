@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.60** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 2.61** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.61 | 2026-12-07 | Several local models (ADR-135 Amendment 17): §5's `models.local` installs more models for Ask, each downloaded and named by the install with its size, and an administrator chooses Ask's among them in *Admin › Models*, kept and audited; Appendix A's `models.local`. |
 | 2.60 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): §5 and §5a.4 name `granite4:tiny-h` for extraction and `granite4:micro` for Ask, with or without a GPU, and the model catalogue every named model is checked against; a model this release no longer ships, named in `osprey.yaml`, runs its successor and is said in one line by `apply`, `update`, `start --build` and `doctor`, the file never rewritten; `granite4:small-h` for a GPU of 24 GB or more, never a default, and doctor's GPU check in GB; Appendix A's model settings, `models.ask` among them, written again from the schema. |
 | 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
 | 2.58 | 2026-12-06 | Units are added, as well as removed, only by a holder of *Manage the organisation* (the rights table, §9.1's table); Lite's demo administrator holds it; on Entra ID (§6a.7) the first administrators are given it with Admin when first recorded, a holder gives it from then on (no Entra group gives a right), and the way back in gives it again when nobody holds it (ADR-145 Amendment 25; the owner's ruling R126). The rights table also lists F1's *Submit data* (`submit_data`), *Verify submitted* (`verify_submitted`) and *Merge submitted* (`merge_submitted`), in `roles.ts`' own words (R94). |
@@ -817,6 +818,15 @@ Ask works from the start. Every model a deployment may use, with its pinned dige
 origin and licence, is listed in one file shipped with the release, the model catalogue
 (`packages/schemas/model_catalogue.yaml`); a model named in `osprey.yaml` must be one of them, for a
 job the catalogue gives it, or `apply` refuses it in words.
+
+**More than one model for Ask.** `models.local` in `osprey.yaml` lists more models to install beside the
+extraction and Ask models, each one the catalogue gives Ask or extraction, for example
+`models.local: [granite4:small-h]` on a GPU of 24 GB or more. `apply` downloads and verifies each one, and
+the install names every model it downloads, with its size. An administrator holding the *Models* right (`manage_models`) then
+chooses which installed model Ask & Chat and Ask to search run on, in *Admin › Models*, with no restart. The
+choice is kept with the other model settings and audited (who, when, from which model to which). Until one is
+chosen, and whenever the chosen model is no longer installed, Ask runs on `models.ask`. The engine is still the
+deployment's own: which material may go to a hosted engine is decided as before.
 
 **A model this release no longer ships.** The guided page of earlier releases wrote every model out
 in `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Those Qwen models are no longer
@@ -3480,6 +3490,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `models.providers.region` | str or none | none | Bedrock's region (profile: cloud-platform): eu-west-2 (London) only, and the default for bedrock. |
 | `models.defaults` | mapping | — | Each role's default engine, `local` or an enabled provider's name. A role not named runs on `local` (for the single `provider`, on it). |
 | `models.ask` | str | `granite4:micro` | The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask. |
+| `models.local` | list of str | — | More local models to install, each one the model catalogue gives Ask or extraction, pulled and routed; an administrator chooses which of them Ask uses, in the Admin area's Models section. Default: none beyond the extraction and Ask models, which are always installed. |
 | `models.extraction` | str | `granite4:tiny-h` | The local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default. |
 | `models.vision` | str | `moondream:1.8b-v2-q4_K_M` | The local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's. |
 | `models.transcription` | str | `Systran/faster-whisper-tiny.en` | The local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's. |

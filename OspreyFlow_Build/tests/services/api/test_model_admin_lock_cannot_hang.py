@@ -353,6 +353,8 @@ CHANGES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("PUT", "engines/gemini", {"provider": {**GEMINI, "label": "Another label"}}),
     ("DELETE", "engines/gemini", None),
     ("PUT", "defaults", {"defaults": {"extraction": "gemini"}}),
+    # ADR-135 Amendment 17: Ask's model, one that is installed (the extraction model).
+    ("PUT", "ask", {"model": "granite4:tiny-h"}),
     ("PUT", "engines/gemini/key", {"key": GOOD}),
     ("DELETE", "engines/gemini/key", None),
     ("PUT", "engines/gemini/limits", {"limits": {"requests_per_minute": 3}}),

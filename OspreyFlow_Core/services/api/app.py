@@ -432,6 +432,7 @@ from schemas.mapconfig import (
 )
 from schemas.model import OfferedEngines
 from schemas.model_admin import (
+    AskModelInput,
     ConnectionTestResult,
     DefaultsInput,
     EngineCheckInput,
@@ -23803,6 +23804,20 @@ async def models_admin_defaults_route(
     body = await _model_admin_body(request, DefaultsInput)
     try:
         await admin.set_defaults(principal.id, body.defaults)
+    except model_admin_module.ModelAdminRefused as refused:
+        raise _model_admin_refused(refused) from None
+    return admin.view()
+
+
+@app.put("/v1/admin/models/ask", dependencies=_MANAGE_MODELS)
+async def models_admin_ask_route(
+    request: Request, principal: PrincipalDep, admin: ModelAdminDep
+) -> ModelsAdminView:
+    """ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, or None for
+    `osprey.yaml`'s; audited. The engine stays `local`, and egress is decided as before."""
+    body = await _model_admin_body(request, AskModelInput)
+    try:
+        await admin.set_ask_model(principal.id, body.model)
     except model_admin_module.ModelAdminRefused as refused:
         raise _model_admin_refused(refused) from None
     return admin.view()

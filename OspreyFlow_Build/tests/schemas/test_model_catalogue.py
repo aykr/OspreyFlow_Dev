@@ -257,8 +257,8 @@ def test_an_install_says_each_extraction_models_size_from_the_catalogue() -> Non
     catalogue = load_catalogue()
     for model in catalogue.for_job("extraction"):
         size = f"({model.download_bytes / 1e9:.1f} GB)"
-        assert f"{model.name} {size}" in model_downloads.downloading_words(
-            model.name
+        assert f"{model.name} {size}" in model_downloads.downloading_models_words(
+            [model.name]
         ), model.name
     assert not _string_literals(model_downloads.__file__) & {
         m.name for m in catalogue.models

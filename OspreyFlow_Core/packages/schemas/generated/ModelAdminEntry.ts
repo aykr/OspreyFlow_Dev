@@ -7,6 +7,7 @@ export type Action =
   | "engine_edited"
   | "engine_removed"
   | "default_changed"
+  | "ask_model_changed"
   | "key_set"
   | "key_rotated"
   | "key_removed"

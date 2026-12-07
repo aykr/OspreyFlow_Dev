@@ -100,14 +100,13 @@ def _download_size(model: str) -> str | None:
     return f"{entry.download_bytes / 1e9:.1f} GB" if entry is not None else None
 
 
-def downloading_words(model: str) -> str:
-    """What an install says while the deployment's extraction model downloads (build order step 25
-    (a)): the model by name, with its size where it is known."""
-    size = _download_size(model)
-    named = f"{model} ({size})" if size else model
+def downloading_models_words(models: list[str]) -> str:
+    """ADR-135 Amendment 17 decision 4: every local model the install downloads, each with its size
+    where it is known, in place of the extraction model alone."""
+    named = ", ".join(f"{m} ({size})" if (size := _download_size(m)) else m for m in models)
     return (
-        f"downloading the extraction model, {named}, with the smaller models beside it; a large "
-        "model takes minutes. OspreyFlow is not ready until it is in."
+        f"downloading the local models, {named}, with the smaller models beside them; a large "
+        "model takes minutes. OspreyFlow is not ready until they are in."
     )
 
 

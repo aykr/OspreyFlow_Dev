@@ -215,9 +215,11 @@ def render_ollama_pull_script(config: OspreyConfig) -> str:
     rendered script to exactly that."""
     model = config.extraction_model
     line = f"pull_and_verify {model} {EXTRACTION_MODELS[model]}\n"
-    # R129: Ask's own model, pulled beside the extraction model, and only once when it is the same.
-    if config.ask_model != model:
-        line += _pull_line(config.ask_model)
+    # R129 and ADR-135 Amendment 17: Ask's own model and every other installed model, pulled
+    # beside the extraction model, each once.
+    for other in config.installed_models:
+        if other != model:
+            line += _pull_line(other)
     return _chosen_pulls(config).replace("wait\n", line + "wait\n")
 
 
@@ -552,21 +554,19 @@ def _local_model_table(config: OspreyConfig, extraction: str) -> str:
                         "num_ctx": _context_of(extraction),
                     },
                 },
-                # R129: Ask's own model, with its context; routed once when it is the extraction
-                # model.
+                # R129 and ADR-135 Amendment 17: Ask's own model and every other installed
+                # model, each with its context, each routed once.
                 *(
-                    [
-                        {
-                            "model_name": config.ask_model,
-                            "litellm_params": {
-                                "model": f"ollama_chat/{config.ask_model}",
-                                "api_base": "http://ollama:11434",
-                                "num_ctx": _context_of(config.ask_model),
-                            },
-                        }
-                    ]
-                    if config.ask_model != extraction
-                    else []
+                    {
+                        "model_name": other,
+                        "litellm_params": {
+                            "model": f"ollama_chat/{other}",
+                            "api_base": "http://ollama:11434",
+                            "num_ctx": _context_of(other),
+                        },
+                    }
+                    for other in config.installed_models
+                    if other != extraction
                 ),
                 {
                     "model_name": _CONFORMANCE,
@@ -2204,6 +2204,9 @@ def _render_env(config: OspreyConfig) -> str:
         # R129: Ask's own model (landing M step 2), the extraction model's until the catalogue
         # moves.
         f"OSPREY_ASK_MODEL={config.ask_model}",
+        # ADR-135 Amendment 17: the installed local models, among which Admin > Models chooses
+        # Ask's.
+        f"OSPREY_LOCAL_MODELS={','.join(config.installed_models)}",
         f"OSPREY_VISION_MODEL={config.models.vision}",
         f"OSPREY_TRANSCRIPTION_MODEL={config.models.transcription}",
         f"OSPREY_EMBEDDING_MODEL={config.models.embedding}",

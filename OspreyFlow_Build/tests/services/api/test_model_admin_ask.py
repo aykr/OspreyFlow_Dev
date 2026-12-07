@@ -150,7 +150,7 @@ def test_a_model_not_installed_is_refused_with_nothing_changed(
     answer = client.put("/v1/admin/models/ask", json={"model": model})
     assert answer.status_code in (409, 422), answer.text
     if answer.status_code == 409:
-        body = answer.json()
+        body = answer.json()["detail"]
         assert (
             body["error"] == "model_admin_refused" and "not installed" in body["detail"]
         ), body
@@ -192,9 +192,10 @@ def test_the_choice_is_audited_from_and_to(world: World, client: TestClient) -> 
 def test_the_route_needs_manage_models(world: World, client: TestClient) -> None:
     app.dependency_overrides[get_principal] = lambda: ANALYST
     answer = client.put("/v1/admin/models/ask", json={"model": SMALL_H})
-    assert answer.status_code == 403 and answer.json()["right"] == "manage_models", (
-        answer.text
-    )
+    assert (
+        answer.status_code == 403
+        and answer.json()["detail"]["right"] == "manage_models"
+    ), answer.text
     assert world.ask_model() == MICRO
     assert not world.audit.entries
 

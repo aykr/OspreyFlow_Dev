@@ -171,10 +171,11 @@ def _call(client: TestClient, route: APIRoute) -> httpx.Response:
 # --- rule 4 ------------------------------------------------------------------------------------
 
 
-def test_there_are_thirteen_models_routes() -> None:
-    # P1's nine, ADR-135 Amendment 3's limits and usage, and Amendment 14's check, its Add and its
-    # Cancel; P1's own add is gone (the owner's ruling 18: no engine is added unchecked).
-    assert len(_models_routes()) == 13
+def test_there_are_fourteen_models_routes() -> None:
+    # P1's nine, ADR-135 Amendment 3's limits and usage, Amendment 14's check, its Add and its
+    # Cancel, and Amendment 17's choice of Ask's model; P1's own add is gone (the owner's ruling
+    # 18: no engine is added unchecked).
+    assert len(_models_routes()) == 14
 
 
 @pytest.mark.parametrize(

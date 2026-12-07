@@ -53,6 +53,10 @@ export type Providers = ModelProviderConfig[];
  */
 export type Ask = string;
 /**
+ * More local models to install, each one the model catalogue gives Ask or extraction, pulled and routed; an administrator chooses which of them Ask uses, in the Admin area's Models section. Default: none beyond the extraction and Ask models, which are always installed.
+ */
+export type Local = string[];
+/**
  * ADR-095: the local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default (ADR-135 Amendment 1).
  */
 export type Extraction = string;
@@ -92,6 +96,7 @@ export interface ModelsConfig {
   providers?: Providers;
   defaults?: Defaults;
   ask?: Ask;
+  local?: Local;
   extraction?: Extraction;
   vision?: Vision;
   transcription?: Transcription;

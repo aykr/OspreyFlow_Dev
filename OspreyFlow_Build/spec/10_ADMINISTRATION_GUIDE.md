@@ -567,6 +567,15 @@ origin and licence, is listed in one file shipped with the release, the model ca
 (`packages/schemas/model_catalogue.yaml`); a model named in `osprey.yaml` must be one of them, for a
 job the catalogue gives it, or `apply` refuses it in words.
 
+**More than one model for Ask.** `models.local` in `osprey.yaml` lists more models to install beside the
+extraction and Ask models, each one the catalogue gives Ask or extraction, for example
+`models.local: [granite4:small-h]` on a GPU of 24 GB or more. `apply` downloads and verifies each one, and
+the install names every model it downloads, with its size. An administrator holding the *Models* right (`manage_models`) then
+chooses which installed model Ask & Chat and Ask to search run on, in *Admin › Models*, with no restart. The
+choice is kept with the other model settings and audited (who, when, from which model to which). Until one is
+chosen, and whenever the chosen model is no longer installed, Ask runs on `models.ask`. The engine is still the
+deployment's own: which material may go to a hosted engine is decided as before.
+
 **A model this release no longer ships.** The guided page of earlier releases wrote every model out
 in `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Those Qwen models are no longer
 shipped (0.7.5 moved to IBM's Granite models). A name the catalogue lists as retired is read as though
@@ -3215,6 +3224,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `models.providers.region` | str or none | none | Bedrock's region (profile: cloud-platform): eu-west-2 (London) only, and the default for bedrock. |
 | `models.defaults` | mapping | — | Each role's default engine, `local` or an enabled provider's name. A role not named runs on `local` (for the single `provider`, on it). |
 | `models.ask` | str | `granite4:micro` | The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask. |
+| `models.local` | list of str | — | More local models to install, each one the model catalogue gives Ask or extraction, pulled and routed; an administrator chooses which of them Ask uses, in the Admin area's Models section. Default: none beyond the extraction and Ask models, which are always installed. |
 | `models.extraction` | str | `granite4:tiny-h` | The local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default. |
 | `models.vision` | str | `moondream:1.8b-v2-q4_K_M` | The local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's. |
 | `models.transcription` | str | `Systran/faster-whisper-tiny.en` | The local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's. |

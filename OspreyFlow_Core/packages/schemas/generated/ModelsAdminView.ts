@@ -65,6 +65,10 @@ export type By = string;
 export type At = string;
 export type ExpiresAt = string;
 export type Checks = HeldCheck[];
+export type Installed = string[];
+export type Chosen = string | null;
+export type RunsOn = string;
+export type Default = string;
 
 /**
  * `GET /v1/admin/models`.
@@ -80,6 +84,7 @@ export interface ModelsAdminView {
   extraction_engine?: ExtractionEngine;
   providers?: Providers;
   checks?: Checks;
+  ask?: AskLocalView | null;
   [k: string]: unknown;
 }
 /**
@@ -168,5 +173,15 @@ export interface HeldCheck {
   by: By;
   at: At;
   expires_at: ExpiresAt;
+  [k: string]: unknown;
+}
+/**
+ * ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, and why.
+ */
+export interface AskLocalView {
+  installed: Installed;
+  chosen: Chosen;
+  runs_on: RunsOn;
+  default: Default;
   [k: string]: unknown;
 }

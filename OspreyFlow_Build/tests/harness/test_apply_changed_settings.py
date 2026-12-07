@@ -1013,8 +1013,9 @@ def test_an_install_is_not_ready_until_the_extraction_model_is_downloaded(
     # The model was in the volume before the install went on, not merely by the time it ended.
     assert seen and model in seen[0]
     assert model in compose.models
-    # Said on screen, by name and size, before the wait.
-    assert f"downloading the extraction model, {model} ({size})" in out
+    # Said on screen, by name and size, before the wait: every local model the install downloads
+    # (ADR-135 Amendment 17 decision 4), this one among them.
+    assert "downloading the local models, " in out and f"{model} ({size})" in out
 
 
 def test_an_install_whose_model_download_is_refused_fails_and_says_so(

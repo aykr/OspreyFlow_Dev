@@ -1195,7 +1195,7 @@ def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
     steps = list(model_downloads.commands(compose_file))
     if not steps:
         return "no local model to download"
-    print(f"apply: {model_downloads.downloading_words(config.extraction_model)}", flush=True)
+    print(f"apply: {model_downloads.downloading_models_words(config.installed_models)}", flush=True)
     try:
         for argv in model_downloads.wait_argvs(_compose(compose_file), steps):
             _run(argv, stage="models", timeout=model_downloads.FETCH_TIMEOUT_SECONDS)
@@ -1205,7 +1205,7 @@ def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
             f"{model_downloads.failed_words(steps)}. Everything else is installed; run the install "
             "again once it can be fetched.",
         ) from failed
-    return f"{config.extraction_model} downloaded and verified"
+    return f"{', '.join(config.installed_models)} downloaded and verified"
 
 
 def reapply(

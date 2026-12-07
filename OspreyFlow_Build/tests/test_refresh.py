@@ -51,6 +51,14 @@ class Registrar:
         return 0 if self.ok else 1
 
 
+def _a_model_line(line: str) -> bool:
+    """A `deployment.env` line naming the deployment's models, by the refresh's own list
+    (`scripts/refresh.py`'s `_MODEL_LINES`), which ADR-135 Amendment 17's `OSPREY_LOCAL_MODELS` joined."""
+    from scripts import refresh
+
+    return line.split("=", 1)[0] in refresh._MODEL_LINES
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     out = tmp_path / "deploy" / "generated" / "local-lite"
@@ -207,7 +215,7 @@ def _rendered(repo: Path, extraction: str = "granite4:tiny-h") -> Path:
     assert old != compose  # the old file really lacks the line
     (out / "compose.yaml").write_text(old, encoding="utf-8")
     env = "\n".join(
-        line for line in artefacts["deployment.env"].splitlines() if "_MODEL=" not in line
+        line for line in artefacts["deployment.env"].splitlines() if not _a_model_line(line)
     )
     # Every secret the compose file requires, held as an applied deployment holds them (`render`
     # alone writes none, `harness.apply` mints them): refresh refuses a compose file Compose could
@@ -241,7 +249,7 @@ def test_the_chosen_models_are_brought_up_to_date_and_no_secret_changes(repo: Pa
 
     out = _rendered(repo, "granite4:micro")
     secrets_before = [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
     ]
     run = Recorder()
     refresh.refresh(repo, run=run, register=Registrar())
@@ -252,7 +260,7 @@ def test_the_chosen_models_are_brought_up_to_date_and_no_secret_changes(repo: Pa
     ]
     assert (out / "litellm.yaml").read_text() == render_litellm_config(config)
     env = (out / "deployment.env").read_text().splitlines()
-    assert [line for line in env if "_MODEL=" not in line] == secrets_before
+    assert [line for line in env if not _a_model_line(line)] == secrets_before
     assert "OSPREY_EXTRACTION_MODEL=granite4:micro" in env
     services = yaml.safe_load((out / "compose.yaml").read_text())["services"]
     assert "pull_and_verify granite4:micro" in services["ollama-models"]["command"][0]
@@ -441,8 +449,8 @@ def test_a_service_added_since_the_deployment_was_rendered_is_brought_in_and_not
         assert after["services"][name] == service
     assert (out / "deployment.env").read_text().splitlines()[: len(secrets_before.splitlines())]
     assert [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
-    ] == [line for line in secrets_before.splitlines() if "_MODEL=" not in line]
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
+    ] == [line for line in secrets_before.splitlines() if not _a_model_line(line)]
 
 
 def test_a_new_owned_service_is_built_like_the_deployments_others_when_it_was_rendered_to_build(
@@ -543,8 +551,8 @@ def test_a_third_party_service_moves_to_the_checkouts_pin_with_its_launch_option
     (entry,) = [i for i in lock["images"] if i["service"] == "arcadedb"]
     assert entry["tag"] == wanted["image"].rsplit(":", 1)[1]
     assert [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
-    ] == [line for line in secrets_before.splitlines() if "_MODEL=" not in line]
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
+    ] == [line for line in secrets_before.splitlines() if not _a_model_line(line)]
 
 
 def test_an_operators_edit_to_a_service_on_the_checkouts_pin_stays(repo: Path) -> None:

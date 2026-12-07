@@ -15,6 +15,7 @@ ones. What a mistake would do, and the case that catches it:
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -429,10 +430,24 @@ def test_every_installed_model_is_pulled_routed_and_told_to_the_conduit() -> Non
     assert f"OSPREY_LOCAL_MODELS={TINY},{MICRO}" in shipped
 
 
-def test_a_refresh_rewrites_the_local_models_line() -> None:
+def test_a_refresh_rewrites_the_local_models_line(tmp_path: Path) -> None:
+    """`start --build` brings the line up to date from `osprey.yaml`, as the other model lines. Not
+    merely that the refresh knows the key: a key it strips and never writes back drops the line from
+    every refreshed deployment (found by `test_refresh_plain_lines.py`, 7 December; rule 12)."""
     from scripts import refresh
 
-    assert "OSPREY_LOCAL_MODELS" in refresh._MODEL_LINES
+    rendered = render(OspreyConfig(), allow_unpinned=True).artefacts
+    for name in ("compose.yaml", "deployment.env"):
+        (tmp_path / name).write_text(rendered[name], encoding="utf-8")
+    (tmp_path / "litellm.yaml").write_text(
+        render_litellm_config(OspreyConfig()), encoding="utf-8"
+    )
+    (tmp_path / "osprey.yaml").write_text(
+        f"models:\n  local: [{SMALL_H}]\n", encoding="utf-8"
+    )
+    refresh._models_up_to_date(tmp_path)
+    env = (tmp_path / "deployment.env").read_text(encoding="utf-8").splitlines()
+    assert f"OSPREY_LOCAL_MODELS={TINY},{MICRO},{SMALL_H}" in env, env
 
 
 def test_the_conduit_reads_the_installed_models(

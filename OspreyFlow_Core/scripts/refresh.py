@@ -261,6 +261,7 @@ def _theme_changed(directory: Path, repo_root: Path) -> bool:
 _MODEL_LINES = (
     "OSPREY_EXTRACTION_MODEL",
     "OSPREY_ASK_MODEL",
+    "OSPREY_LOCAL_MODELS",
     "OSPREY_VISION_MODEL",
     "OSPREY_TRANSCRIPTION_MODEL",
     "OSPREY_EMBEDDING_MODEL",
@@ -310,6 +311,8 @@ def _models_up_to_date(directory: Path) -> bool:
     wanted = [
         f"OSPREY_EXTRACTION_MODEL={config.extraction_model}",
         f"OSPREY_ASK_MODEL={config.ask_model}",
+        # ADR-135 Amendment 17: written back with the others, as the render writes it.
+        f"OSPREY_LOCAL_MODELS={','.join(config.installed_models)}",
         f"OSPREY_VISION_MODEL={models.vision}",
         f"OSPREY_TRANSCRIPTION_MODEL={models.transcription}",
         f"OSPREY_EMBEDDING_MODEL={models.embedding}",

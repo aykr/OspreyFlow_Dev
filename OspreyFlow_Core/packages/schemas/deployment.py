@@ -731,6 +731,13 @@ class ModelsConfig(BaseModel):
         "named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default "
         "for Ask.",
     )
+    local: list[str] = Field(
+        default_factory=list,
+        description="More local models to install, each one the model catalogue gives Ask or "
+        "extraction, pulled and routed; an administrator chooses which of them Ask uses, in the "
+        "Admin area's Models section. Default: none beyond the extraction and Ask models, which "
+        "are always installed.",
+    )
     extraction: ExtractionModel = Field(
         default=_CATALOGUE.defaults["extraction"],
         description="ADR-095: the local model that extracts entities from text, one the model "
@@ -781,6 +788,16 @@ class ModelsConfig(BaseModel):
                 if isinstance(named, str) and named in _CATALOGUE.retired:
                     retired.append((job, named, _CATALOGUE.retired[named]))
                     del data[job]
+            # ADR-135 Amendment 17: a retired name in the list of installed models is dropped, so.
+            listed = data.get("local")
+            if isinstance(listed, list):
+                kept = []
+                for named in listed:
+                    if isinstance(named, str) and named in _CATALOGUE.retired:
+                        retired.append(("local", named, _CATALOGUE.retired[named]))
+                    else:
+                        kept.append(named)
+                data["local"] = kept
         model = handler(data)
         model._retired = retired
         return model
@@ -805,6 +822,21 @@ class ModelsConfig(BaseModel):
         if problem is not None:
             raise ValueError(problem)
         return name
+
+    @field_validator("local")
+    @classmethod
+    def _local_models_for_ask(cls, names: list[str]) -> list[str]:
+        """ADR-135 Amendment 17 decision 1: each installed model is one the catalogue holds and
+        gives Ask or extraction; else refused in words, naming it."""
+        for name in names:
+            if _CATALOGUE.get(name) is None:
+                raise ValueError(f"models.local: {name} is not in the model catalogue")
+            if all(_CATALOGUE.refusal(name, job) for job in ("ask", "extraction")):
+                raise ValueError(
+                    f"models.local: {name} cannot do ask or extraction, so it cannot be a local "
+                    "model for Ask"
+                )
+        return names
 
     @property
     def enabled_providers(self) -> list[ModelProviderConfig]:
@@ -2532,6 +2564,16 @@ class OspreyConfig(BaseModel):
         if self.resources.gpu != "nvidia":
             return self.models.ask
         return _CATALOGUE.gpu_defaults.get("ask", self.models.ask)
+
+    @property
+    def installed_models(self) -> list[str]:
+        """ADR-135 Amendment 17 decision 1: the local models this deployment installs, each pulled
+        and routed once: the extraction model and Ask's, always, first, then `models.local`."""
+        installed: list[str] = []
+        for name in (self.extraction_model, self.ask_model, *self.models.local):
+            if name not in installed:
+                installed.append(name)
+        return installed
 
     @property
     def extraction_model(self) -> str:

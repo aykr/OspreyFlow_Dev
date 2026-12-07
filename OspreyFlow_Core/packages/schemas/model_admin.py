@@ -25,6 +25,7 @@ ModelAdminAction = Literal[
     "engine_edited",
     "engine_removed",
     "default_changed",
+    "ask_model_changed",
     "key_set",
     "key_rotated",
     "key_removed",
@@ -128,6 +129,27 @@ class HeldCheck(BaseModel):
     expires_at: datetime
 
 
+class AskLocalView(BaseModel):
+    """ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, and why."""
+
+    #: The installed local models (`OSPREY_LOCAL_MODELS`), among which Ask's is chosen.
+    installed: list[str]
+    #: The administrator's stored choice, or None. Kept while its model is not installed, unused.
+    chosen: str | None
+    #: The model Ask runs on: `chosen` where it is installed, else `default`.
+    runs_on: str
+    #: `osprey.yaml`'s (`OSPREY_ASK_MODEL`).
+    default: str
+
+
+class AskModelInput(BaseModel):
+    """`PUT /v1/admin/models/ask`: one installed model, or None for `osprey.yaml`'s."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str | None
+
+
 class ModelsAdminView(BaseModel):
     """`GET /v1/admin/models`."""
 
@@ -153,6 +175,8 @@ class ModelsAdminView(BaseModel):
     providers: list[CatalogueEntry] = Field(default_factory=list)
     #: ADR-135 Amendment 14: the passed checks not yet added, cancelled or 15 minutes old.
     checks: list[HeldCheck] = Field(default_factory=list)
+    #: ADR-135 Amendment 17: Ask's local model among the installed ones.
+    ask: AskLocalView | None = None
 
 
 class EngineInput(BaseModel):
