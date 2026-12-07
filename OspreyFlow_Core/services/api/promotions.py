@@ -58,13 +58,11 @@ from schemas.promotions import (
     Promotion,
     PromotionCheck,
     PromotionDetails,
-    PromotionSheet,
     SheetItem,
 )
 
 from .board_store import BoardItem
 from .boards import Boards, ItemNotFound
-from .case_views import StoredCaseView
 from .datasets import COMPOSITE, DRAWN, Dataset
 from .document_content import DOCUMENT_TYPE
 from .evidence_brief import display_name
@@ -444,51 +442,11 @@ class Promotions:
             "promotions and reverted like any load."
         )
 
-    async def _warnings(self, board: StoredCaseView, reader: Principal) -> list[str]:
-        found = await self.boards.suggestions(board, reader)
-        drawn = sorted({s.drawn for s in found.suggestions})
-        if not drawn:
-            return []
-        labels = {
-            n.id: (n.provenance.drawn.label if n.provenance.drawn else n.id)
-            for n in await self.boards.graph.get_nodes(drawn, reader)
-        }
-        return [
-            f"{labels.get(d, 'An item')} looks like a loaded item and has no decision yet: decide "
-            "Same or Not the same on the board first, or promote it as a separate item."
-            for d in drawn
-        ]
-
     # --- the sheet ------------------------------------------------------------------------
 
     async def _seen(self, case_id: str, board_id: str | None, reader: Principal) -> list[_Read]:
         reads = await self._read(await self._pending_items(case_id, board_id), reader)
         return [r for r in reads if r.element is not None]
-
-    async def sheet(self, board: StoredCaseView, reader: Principal) -> PromotionSheet:
-        dataset, refused = await self._target(board.case_id)
-        top = self._top()
-        if dataset is None:
-            return PromotionSheet(
-                board_id=board.id, dataset_id=None, dataset_name=None,
-                highest_marking=self.highest_told(top, reader),
-                policy="author_promotes", items=[], checks=[], recorded_as="", refused=refused,
-            )  # fmt: skip
-        # Rule 3: an item the reader may not see now is not on their sheet, as from every read.
-        reads = await self._seen(board.case_id, board.id, reader)
-        problems = await self._problems(reads, dataset, board.case_id, reader)
-        items = [self._sheet_item(r, problems[r.item.item_id]) for r in reads]
-        return PromotionSheet(
-            board_id=board.id,
-            dataset_id=dataset.id,
-            dataset_name=dataset.name,
-            highest_marking=self.highest_told(self.highest(dataset), reader),
-            policy=dataset.promotion_policy,
-            items=items,
-            checks=self._checks(reads, problems, dataset, reader),
-            warnings=await self._warnings(board, reader),
-            recorded_as=self._recorded_as(dataset, "analyst_promotion"),
-        )
 
     # --- what goes ------------------------------------------------------------------------
 
@@ -619,28 +577,6 @@ class Promotions:
             left_out=tuple((x.item_id, x.label, x.why) for x in left), grant_id=grant_id,
         )  # fmt: skip
         await self.store.add(record, matches=matches, copies=copies)
-        return record
-
-    async def promote(
-        self, board: StoredCaseView, ticked: Sequence[str], proposer: Principal
-    ) -> PromotionRecord:
-        """*Promote*: every check again, here (the sheet may have been bypassed); then one load,
-        committed at once or sent for review under the dataset's policy."""
-        dataset, refused = await self._target(board.case_id)
-        if dataset is None:
-            raise PromotionRefused("nothing_to_promote_into", refused or "", status=409)
-        reads = await self._seen(board.case_id, board.id, proposer)
-        problems = await self._problems(reads, dataset, board.case_id, proposer)
-        goes, left = await self._plan(
-            reads, problems, list(dict.fromkeys(ticked)), dataset, proposer
-        )
-        layer = goes[0].item.dataset_id if goes else ""
-        record = await self._record(
-            trigger="analyst_promotion", case_id=board.case_id, board_id=board.id,
-            dataset=dataset, layer_id=layer, proposer=proposer, goes=goes, left=left,
-        )  # fmt: skip
-        if self.commits_at_once(dataset):
-            return await self._commit(record, by=None)
         return record
 
     async def _older_than_submitted_data(self, goes: Sequence[_Read]) -> None:
