@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.89** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.90** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.90 | 2026-12-07 | §5.2: the working set's limit offers two choices, **Expand by one relationship instead** and **Run as a batch job**, and no **Save a smaller view…**; a batch job keeps what it finds with the job, for you alone, for a day, counted again as you are each time you look, and saves no view (the owner's ruling R146: no saved views of any kind in 0.7.5, a slice of a case kept in a dossier; ADR-151 Amendment 1). The graph's scripts-off sentence points to the case's map, the selection bar offers **Remove from the case**, and the case map is the case's own, with no saved view's map (FC1, C-0154). |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
@@ -422,12 +423,12 @@ then the link types, each with its count. **Zoom in**, **Zoom out** and **Fit to
 at its foot. The drawing keeps a margin inside the canvas's edges, so an item is not hidden under them.
 
 **The graph needs scripts.** Without them the page says "The live graph needs scripts switched on." and
-points to the case's saved views, each of which can be read as tables on its own page.
+points to the case's map, which lists every item on the case's graph by name.
 
 **Selecting.** Click an item; Ctrl-click, or Space from the keyboard, adds or removes one. The selection
 bar then says how many are selected and offers, as your level allows: **Expand** (one item, an Editor),
-**Show links** (two or more, an Editor), **Save as a view**, **Remove from view** (an Editor; not for an
-item drawn on a whiteboard), **Clear**, and **Undo select what is lit** after a selection made from the
+**Show links** (two or more, an Editor), **Remove from the case** (an Editor; not for an item drawn on a
+whiteboard; it never touches the dataset), **Clear**, and **Undo select what is lit** after a selection made from the
 timeline. With exactly two selected, someone who may resolve records, at Editor, also has **Link as the
 same** and **Mark as not the same**, each asking "Why?" (required, kept with the change, up to 1,000
 characters). **Remove from view** and **Clear the graph** take items off the case's graph for everyone in
@@ -528,21 +529,9 @@ the keyboard, `L` steps through the focused item's links).
 on a map": "The places among the items on this case's graph now, as you may see them, on the case's basemap. Nothing on
 this page changes the graph." The **Graph** tab goes back. Under the map, **Items on the graph now** lists every item on the
 graph, with its **Type** and whether it is **On the map** ("Yes" or "No map position"). Someone without the right
-**Investigate** sees the items listed and no places drawn, and is told which right draws them. Everything below works
-the same on the graph's map as on a saved view's.
-
-**A saved view's map** shows the places in one saved view of the case instead. Open it
-from a saved view's page (**See this view's places on a map**), from the case's views (**Show ‹view›
-on a map**) or from the case's parts (**The case map**). Opened with no view, the page is **Places on
-a map**: "Choose a view to see its places on a map.", with the case's saved views listed, each marked
-"(Shared with the case)" or "(Only you)". A case with no saved view says so; save a view on the case's
-page first (section 5.13), which needs the right to investigate. On a saved view's map, the tabs mark
-neither Graph nor Map, since it is neither.
-
-The page is headed "‹view›: places on a map": "The places in a saved view of this case that have a
-map position, on the case's basemap. Nothing on this page changes the view." A place you may not see is
-not drawn, not listed and not counted. Seeing places on a map needs the right **Investigate**; without
-it the page says "You cannot see places on a map in this case", and the view stays on its own page.
+**Investigate** sees the items listed and no places drawn, and is told which right draws them. The case map
+is always the case's own: there is no map of a saved view, as there are no saved views (R146). The case's
+parts (**The case map**) open it. A place you may not see is not drawn, not listed and not counted.
 
 **The map.** With scripts on, the map is drawn on the case's basemap, with **Zoom in**, **Zoom out**,
 **Turn left**, **Turn right**, **North up, flat**, **3D** and **Fit to the places**. From the keyboard:

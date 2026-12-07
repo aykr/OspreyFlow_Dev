@@ -1054,9 +1054,9 @@ common complaint about link analysis tools.
 each by keyboard:
 - **Expand by one relationship instead:** each type with what it would add. Not offered for an expansion already
   by one type.
-- **Save a smaller view…:** the over-cap dialog's save form, titled "This expansion is too large", with no *Try
-  again*.
-- **Run as a batch job:** ADR-151.
+- **Run as a batch job:** ADR-151 (Amendment 1: its result kept with the job, never a view).
+
+R146 (no saved views in 0.7.5) took *Save a smaller view…*, the over-cap dialog's save form, from these choices.
 
 Escape puts it away. A node taken out while it is open takes it with it. A 409 that is not the cap's stays
 "Expand failed (409). Try again." (`canvas/CapRefusalPrompt.tsx`, `keyboard/canvas-expand-cap.spec.ts`,
@@ -1428,12 +1428,13 @@ the settled nodes where they were.
 ### 3.1h Save as a view, and the case's views in the Cases drawer (ADR-144, ADR-097)
 
 **Superseded on the GOV.UK pages by FC1 (the owner's R96, "view" dropped; the conductor's ruling C-0154, 7 December
-2026).** A case has no saved views. Items are **added to** or **removed from the case**, and never touch the dataset.
+2026) and R146 (the owner's answer of 7 December 2026: no saved views of any kind in 0.7.5; C-0154 Q2 (b)).** A case has
+no saved views, and no page makes one; a slice of a case is kept in a dossier, and a way to keep one beyond that is a
+future feature (0.7.6 or later). Items are **added to** or **removed from the case**, and never touch the dataset.
 - **The selection bar and the selection's menu** offer *Remove from the case* (to an Editor, while the selection holds
   an item not drawn on a board). It sends one `DELETE …/nodes` with exactly the selected ids, as *Remove from view* did.
-  They offer no *Save as a view*: nothing the selection offers sends `POST …/views`. The one exception on the graph is the
-  over-cap form's *Save as a view*, the cap's third option, which still posts to `/cases/views` while it is held for the owner
-  (Q2, below).
+  They offer no *Save as a view*: nothing the selection offers sends `POST …/views`, and since R146 nothing on the graph
+  does (the over-cap form went, below).
   Tests: `live-graph-select.spec.ts` GW66, GW69, GW72; `live-graph-arrange.spec.ts` GW77, GW79, GW80; `live-lit.spec.ts`
   GW113; `keyboard/live-graph.spec.ts` LS7, LS8, LT1 (`remove-selected-from-the-case-from-the-selection-bar`,
   `remove-selected-from-the-case-from-a-selected-nodes-menu`, `select-what-is-lit-then-remove-from-the-case-by-keyboard`).
@@ -1450,23 +1451,20 @@ the settled nodes where they were.
     GW144; `batch8/open-case.test.ts` B8O9, B8O12; `batch8/sweep.test.ts` B8S3, B8S6; `analyse.test.ts` AN5, AN13.
   - **The case's page** reads no saved view (no `GET …/views`, no `GET /v1/me`) and lists none: no table, no share, no
     delete, no page that asks before a delete (`&delete=` is the 404 page, and a share or a delete posted is too, with
-    nothing sent), no *Ask about this view* and no map link. Its save form stays, under "Save a view of this case" at
-    `#saved-views` (held with Q2, below), and the sentence that says a view was saved names it and links to the page it opens
-    on, from the save's own answer: with no list, it is the one way to the view. **The case's views as a page of their own**
-    (`/cases/views?case=<id>`, batch 2's `viewsList.ts`) is a path nothing serves. The over-cap form's sentence for a view
-    saved and not removed no longer sends the reader to *Saved views*. Tests: `case-views.test.ts` CS45 to CS61 (scenario CS's
-    rows, rewritten); `cases.test.ts` CS8, CS12, CS24, CS25; `keyboard/cases.spec.ts` CK4, CK7; `scripts-off/cases.spec.ts`
-    CO1, CO3, CO5; `batch2/risk-and-views.test.ts` B2V1; `view-over-cap.test.ts`.
+    nothing sent), no *Ask about this view* and no map link. R146 took its save form, the contents' *Save a view* and
+    `#saved-views`: a save posted (`action` save) is the 404 page, and nothing is sent. **The case's views as a page of their
+    own** (`/cases/views?case=<id>`, batch 2's `viewsList.ts`) is a path nothing serves. Tests: `case-views.test.ts` CS45 to
+    CS61 (scenario CS's rows, rewritten); `cases.test.ts` CS8, CS12, CS24, CS25; `cap-links.test.ts` CL2;
+    `keyboard/cases.spec.ts` CK4, CK7; `scripts-off/cases.spec.ts` CO1, CO3, CO5; `batch2/risk-and-views.test.ts` B2V1.
   - **Ask & Chat's view conversation** (slice GA1d, `/cases/ask?case=…&view=…`) goes: nothing links to it once the case's
     page lists no view, so `view` in Ask's address, on a read or any post (an ask, a check, a review, an answer's actions, a
     marker), is the page of a path nothing serves and asks nothing; the case's own conversation never reads `GET …/views`
     and never sends `view_id`. A view's stored conversation stays, unread. Tests: `ask-view.test.ts` AC46 to AC57 (scenario
     AC's rows, rewritten); `ask-actions.test.ts` AC59; `keyboard/ask.spec.ts` AK5; `scripts-off/ask.spec.ts` AO5.
-  - **Ask's *Save as a view* under each answer** (slice GA1e) goes; *Show all on graph* stays alone there. *Save as a view*
-    stays on the cap's refusal page (rule 2's held option, Q2), with the same POST; a name it refuses is said at that answer's
-    own form, drawn there for it alone, where the error summary's link lands. The not-saved page's way to the case's form says
-    "Save a view of this case". Tests: `ask-actions.test.ts` AC59, AC62 to AC64, AC70; `ask-look.test.ts` A1b (the cap page's
-    field); `keyboard/ask.spec.ts` AK3, AK7 (the cap page's save by Tab and Enter); `scripts-off/ask.spec.ts` AO1, AO7.
+  - **Ask's *Save as a view*** (slice GA1e) goes, under each answer (FC1) and on the cap's refusal page (R146); *Show all on
+    graph* stays alone. Past the cap the page says the cap's sentence, that nothing was added, and the way back; an `action`
+    `save` posted by hand is the 404 page, and nothing is sent. Tests: `ask-actions.test.ts` AC59, AC62 to AC64, AC70;
+    `ask-look.test.ts` A1b; `keyboard/ask.spec.ts` AK3, AK7; `scripts-off/ask.spec.ts` AO1, AO7.
   - **A new whiteboard starts blank** (REQ-071's start from a saved view goes): the form reads and offers no saved view, the
     make sends `{name, start: "blank"}` alone, and a `view` posted by hand is the page of a path nothing serves (an empty one,
     as the old form sent for blank, is a blank board). Boards themselves are untouched. Tests: `boards-new.test.ts` NB1 to
@@ -1475,27 +1473,31 @@ the settled nodes where they were.
   - **The assessment's evidence is the case's graph now** (C-0413, adapting the owner's E-1 (a) to R96): the page reads
     `GET …/working-set/members` once, as the person, and says "the items on the case's graph"; there is no chooser, and a
     `view` in its address is the page of a path nothing serves; past the cap, the route's typed `limit_exceeded` is said with
-    its three options and no checkbox (rule 2). AE2's export takes the same set. Tests: `assessment.test.ts` AS5, AS12, AS16,
+    its two options (R146) and no checkbox (rule 2). AE2's export takes the same set. Tests: `assessment.test.ts` AS5, AS12, AS16,
     AS19; `assessment-export.test.ts` AS20, AS22 to AS25; `assessment-ux.test.ts` AX1 to AX4; `keyboard/assessment.spec.ts`.
   - **The case map is the case's own map only** (R68's `graph=now`; C-0154, Q3 (a)). `view=` is the map's 404, with nothing
     asked, on the map, its gazetteer forms, "Who was near" and a place's Provenance address (its check's scope is `"graph"`
     alone). The case alone (`/cases/map?case=…`), and with `play`, is a 303 to `graph=now` (and its Play); batch 6's choice of
     a saved view (`map-choose.njk`, its words) goes. "Who was near" reads the case and its working set as the map does, and is
-    offered from a drawn boundary on the case's own map. The saved view's page (held with Q2) links to no map; the site plans'
+    offered from a drawn boundary on the case's own map. The saved view's page (FC1-C's) links to no map; the site plans'
     page links the case's own map straight. The map's words say "the case's graph" where they said "this view". The places come
     in the members route's id order. Tests: `batch7/graph-map.test.ts` GM9 to GM12 (MP110 to MP113); `batch6/map-choose.test.ts`
     MC1 to MC3; `case-map.test.ts`, `case-map-graph.test.ts`, `case-map-provenance.test.ts` MPV1 to MPV9, `map-places.test.ts`,
     the batch 6 and batch 7 map tests and the map's keyboard and scripts-off specs, each on the case's own map.
-  - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
-    else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller
-    view…* and the search's cap page open), `/cases/views` with its POST (the over-cap form's *Save as a view*), and the page
-    a saved view opens on (`/cases/views?case=…&view=…`), so a view the cap saves can be opened from the sentence that says it
-    was saved. The cap's option never points at a page that is gone: a test follows each of the cap's three links and lands
-    on a live page.
-- **Held for the owner (C-0154, Q2):** the working-set cap's third option (`save_as_view`, rule 2's "three options") and
-  ADR-151's batch result, saved as a private view of the case, stand as they are until the owner rules. The
-  recommendation put to the owner: the batch result becomes a saved result (FS3), and the cap offers `filter` and
-  `promote_to_batch`.
+  - **The working-set cap offers two options** (R146; C-0154 Q2 (b)): `filter` and `promote_to_batch` (`LimitOption`), said
+    in words. *Save a smaller view* goes from every cap and over-cap page: the live graph's over-cap state and a saved view's
+    409 say the two options and *Try again*, with no form, and the over-cap form's post to `/cases/views` is the page of a path
+    nothing serves; the five links to the case page's save form (the expansion cap, Add many items, Ask's cap, the query
+    builder's cap, the search's cap) go. Tests: `cap-links.test.ts` CL1 to CL3; `view-over-cap.test.ts` GV29, GV30, GV35,
+    GV36; `live-graph-over-cap.spec.ts` GW109 to GW111; `add-by-list.test.ts` GW58; `graph-seed.test.ts` GW132;
+    `patterns.test.ts` PQ11; the Python cap tests (`test_the_cap_never_offers_to_save_a_view`).
+  - **A batch expansion keeps its result in its job's own record** (ADR-151 Amendment 1): the ids of what its requester
+    could read, for the job's day, read only by its requester and counted again as they are now (rule 3); no view is saved,
+    no name is asked, and the page says what the job found and links no view. Tests: `test_batch_expansion.py` (the
+    clearance-drop case and its plant), `test_batch_expansion_live.py`; `batch-expansion.test.ts` GW43, GW46 to GW48;
+    `batch-expansion.spec.ts` GW60, GW61.
+  - **Left for FC1-C:** the saved view's own page (`/cases/views?case=…&view=…`), its link and split forms
+    (`viewResolution.ts`), and the Conduit's saved-view routes and store (ADR-144), which no page reaches any more.
 - **Differences from the prototype under R96** (`PROTOTYPE_FINAL_2026-12-06.html`), by C-0154: the account page's
   "Your saved views (3)", and the layer deletion's "2 saved views show items from this layer", are not built; and the graph's title
   row names three tools, not wave2f screen 2's four (*Saved views* is gone).

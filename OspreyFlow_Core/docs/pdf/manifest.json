@@ -12,19 +12,19 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "7d74e636f1942fbdc61495a2327a9a4ebf9f5a176c812a04d63dc13854685130",
+    "pdf": "ab9838b3221ea35a2906d2295708b388df012b683c74d42f4970f1fde0871f6e",
     "source": "5d426bfba09feaf3f9be1023d8a3fca16b2906810f6aad73ee84b94e88a5b6c2",
     "version": "2.59"
   },
   "architecture-guide.md": {
-    "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",
+    "body": "c115e7f131de676fa468c0229b813c369f632ff7abf8319d1fdcf6558492c299",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "4f5c923f8c04f660cb689b00c76b63e0336e2cdc36a81e99b820ecdbdfd17934",
-    "source": "3fd2170299e73bca7feb3f861271ed546554e33daa67f6bb3788d6a29cd1c88b",
-    "version": "1.17"
+    "pdf": "e81f3911eb81a3bf3c769760507dd968233e9681373ba10547d41d3ac18de63b",
+    "source": "c41165b97ef916987724e039600da30456bf25782601b786130f7ecbffa3005c",
+    "version": "1.18"
   },
   "developer-guide.md": {
     "body": "317f4e454d726680ac2bf7f8582da5d46060b18661053109f1d06dd0d0bb2efc",
@@ -45,12 +45,12 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "68318e275b16c65275a2658f4fd358ba7f4655aad25f78c77db6d3e2bf5ac76a",
+    "pdf": "75c35234a2ac0dbebdc5cb1a589a32cb451ba4cf8c690ab405c72d34d38eefaf",
     "source": "989fd2ceb23b00727a0ef1f036a1e233dacc3469870f0ac988d2e88aec39819f",
     "version": "1.50"
   },
   "user-guide.md": {
-    "body": "d3287bb60a8458d8895d9bf42c115248ce0624906e038944ff641b492acd331d",
+    "body": "7467f3f55b1179c43b6d4861f21e3d6d216dba6dbe291fb3b3eb048c51ef1ad6",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "2b01430792dd09f123e5ddc91cb86ccd5bb6757c0f33db10b7edb8c1bed3a5db",
-    "source": "3a450c8a4916830de280cb52bf2c61c14bbcf441a47eacaec5cafadcb7d029dd",
-    "version": "1.89"
+    "pdf": "ca553346a73277a576dbb75ecb08d76f19ac1d3e397e64ecdbc02436cd6bb2ff",
+    "source": "0164e2b5a49416e326e20d57b76afbec5e3e51e73a9dd66842b7f06d8e603074",
+    "version": "1.90"
   }
 }
