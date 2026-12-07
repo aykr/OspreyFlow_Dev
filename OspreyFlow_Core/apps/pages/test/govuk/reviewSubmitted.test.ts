@@ -31,9 +31,11 @@
  *  - RV15: the FUNCTIONS row closes with the page's path, which the GOV.UK route list holds once, at its end.
  */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { batchFiles } from "../../server/gathered.js";
 import { checkPage } from "../kit/pageRules.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
@@ -456,7 +458,9 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
   });
 
   it("RV15: the row closes: studio-review-submitted's route is the page's path, which the GOV.UK route list holds once, at its end", () => {
-    const functions = readFileSync(new URL("../../FUNCTIONS.yaml", import.meta.url), "utf8");
+    // The rows as the build gathers them: FUNCTIONS.yaml, then each batch's own file (this page's row is in functions.d/b3-fc11.yaml).
+    const base = fileURLToPath(new URL("../../FUNCTIONS.yaml", import.meta.url));
+    const functions = [base, ...batchFiles(fileURLToPath(new URL("../../functions.d/", import.meta.url)), [".yaml"])].map((f) => readFileSync(f, "utf8")).join("\n");
     const found = /\n  - id: studio-review-submitted\n(?:    [^\n]*\n)*?    route: "([^"]*)"/.exec(functions);
     expect(found?.[1]).toBe(PATH);
     const routes = readFileSync(new URL("../../tree-govuk/routes.yaml", import.meta.url), "utf8").split("\n").filter((l) => l.trim() !== "");

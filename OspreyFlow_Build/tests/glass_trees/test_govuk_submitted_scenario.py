@@ -22,7 +22,7 @@ module in step:
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
-`OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,06_DECISIONS}.md`, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
+`OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,06_DECISIONS}.md`, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/functions.d/b3-fc11.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/submitted.test.ts`, `apps/pages/test/govuk/keyboard/submitted.spec.ts`,
 `apps/pages/test/govuk/scripts-off/submitted.spec.ts`, `apps/pages/server/{submitted,pageList}.ts`,
 `apps/pages/server/views/submittedWords.ts`, `services/api/app.py`, `packages/schemas/rights.py`.
@@ -52,6 +52,7 @@ SPEC = BUILD / "spec"
 
 SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
+FUNCTIONS_D = PAGES / "functions.d"  # each batch's own rows, gathered after FUNCTIONS.yaml (slice L2); this page's is b3-fc11.yaml
 PAGE_TEST = PAGES / "test" / "govuk" / "submitted.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "submitted.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "submitted.spec.ts"
@@ -104,6 +105,14 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def gathered_functions() -> list[dict[str, str]]:
+    """The function rows as the build gathers them (`apps/pages/server/gathered.ts`): FUNCTIONS.yaml, then each functions.d file in name order."""
+    rows: list[dict[str, str]] = list(yaml.safe_load(read(FUNCTIONS))["functions"])
+    for batch in sorted(FUNCTIONS_D.glob("*.yaml")):
+        rows.extend(yaml.safe_load(read(batch))["functions"])
+    return rows
+
+
 def _find_file(name: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         candidate = base / name
@@ -150,7 +159,7 @@ def inputs() -> dict[str, Any]:
     """Everything `problems` reads, as text or parsed data: a plant changes one entry."""
     return {
         "spec_08": read(SPEC_08),
-        "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
+        "functions": gathered_functions(),
         "routes": tree_parity.govuk_tree_routes(),
         "page_test": read(PAGE_TEST),
         "keyboard_test": read(KEYBOARD_TEST),
@@ -512,3 +521,10 @@ def test_the_check_fails_for_each_planted_fault(
     found = check(data)
     assert found, f"{label}: the check found nothing"
     assert any(expected in message for message in found), (label, found)
+
+
+def test_the_row_check_fails_when_functions_d_is_not_gathered(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The row is kept only in functions.d/b3-fc11.yaml (the owner's founding rule): read FUNCTIONS.yaml alone and it is missing."""
+    assert function_problems(inputs()) == []
+    monkeypatch.setitem(globals(), "FUNCTIONS_D", tmp_path)
+    assert function_problems(inputs()) == [f"the {ROW} row is missing"]
