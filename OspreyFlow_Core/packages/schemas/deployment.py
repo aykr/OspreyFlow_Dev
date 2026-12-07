@@ -726,10 +726,10 @@ class ModelsConfig(BaseModel):
     )
     ask: str = Field(
         default=_CATALOGUE.defaults["ask"],
-        description="R129 (landing M): the local model that answers Ask the case and Ask to "
-        "search, one the model catalogue gives the job. Default: the extraction model where "
-        "models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the "
-        "catalogue's GPU default for Ask.",
+        description="The local model that answers Ask the case and Ask to search, one the "
+        "model catalogue gives the job. Default: the extraction model where models.extraction is "
+        "named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default "
+        "for Ask.",
     )
     extraction: ExtractionModel = Field(
         default=_CATALOGUE.defaults["extraction"],
