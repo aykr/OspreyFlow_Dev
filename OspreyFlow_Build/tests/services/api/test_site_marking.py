@@ -80,6 +80,8 @@ _SITE_ROUTES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", "/image", None),
     ("PATCH", "/control-points", {"control_points": _CONTROL_POINTS}),
     ("POST", "/grid", {"rows": 2, "cols": 2}),
+    # C-0137b: the page of a held PDF plan chosen (a site that is not waiting answers 409, after the gate).
+    ("PATCH", "/page", {"page": 1}),
 ]
 
 
@@ -238,6 +240,19 @@ class _World:
             assert done.status_code == 200, done.text
         return str(site_id)
 
+    def waiting_site(self, marking: str) -> str:
+        """C-0137b: a site whose plan, a PDF of two pages sent with no page, waits for its page."""
+        from tests.geo.test_site_plan_file import titled_pdf
+
+        self.reader = SECRET
+        response = self.client.post(
+            _BASE,
+            data={"label": "North wing plan", "marking": marking},
+            files={"image": ("plan.pdf", titled_pdf([("Site layout", None), ("Wing F", None)]), "application/pdf")},
+        )
+        assert response.status_code == 201 and response.json()["plan_pages"], response.text
+        return str(response.json()["id"])
+
     def stored_before_the_marking(self, site_id: str = "site-old") -> str:
         """A record as it was written before the marking: the insert names no `marking`."""
         self.pool.con.execute(
@@ -308,6 +323,10 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[_World]:
     monkeypatch.setattr("services.ingest.engine._read_staged_rows", lambda path, **k: staged[path])
     monkeypatch.setattr("services.api.app.write_site_image", write_image)
     monkeypatch.setattr("services.api.app.read_site_image", read_image)
+    monkeypatch.setattr(
+        "services.api.app.delete_site_image",
+        lambda *, storage, object_key: made.images.pop(object_key, None) is not None,
+    )
     monkeypatch.delenv("OSPREY_HIGHEST_MARKING", raising=False)
     monkeypatch.delenv("OSPREY_PROFILE", raising=False)
     monkeypatch.setattr(app.state, "deployment_ceiling", None, raising=False)
@@ -350,7 +369,8 @@ def _as_for_a_missing_site(records: list[dict[str, object]], site_id: str) -> li
 def test_each_site_route_answers_a_reader_below_the_marking_as_for_a_missing_site(
     world: _World, method: str, suffix: str, body: dict[str, Any] | None, reader: Principal
 ) -> None:
-    site_id = world.site("SECRET")
+    # C-0137b: choosing a page is a waiting site's, so the cleared reader's answer below is the draw.
+    site_id = world.waiting_site("SECRET") if suffix == "/page" else world.site("SECRET")
     before = world.pool.rows()
     moved = (list(world.graph.node_writes), list(world.graph.edge_writes), world.polygons())
 
@@ -560,7 +580,12 @@ def test_an_upload_keeps_its_marking_and_is_audited_with_it(world: _World) -> No
     assert response.json()["marking"] == "OFFICIAL"
     assert [row["marking"] for row in world.pool.rows()] == ["OFFICIAL"]
     (record,) = [r for r in world.audit.records if r["action"] == "create_site"]
-    assert record["resolved_query"] == {"site_id": response.json()["id"], "marking": "OFFICIAL"}
+    # ADR-010 Amendment 3: whether the plan was placed from the file's own coordinates (a PNG: no).
+    assert record["resolved_query"] == {
+        "site_id": response.json()["id"],
+        "marking": "OFFICIAL",
+        "placed_from_file": False,
+    }
 
 
 # --- sites stored before this (decision 7) -------------------------------------------------------

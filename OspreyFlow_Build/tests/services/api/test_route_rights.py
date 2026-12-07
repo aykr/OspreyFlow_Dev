@@ -37,6 +37,7 @@ ROUTE_RIGHTS = {
     "read_dataset_model": "edit_target_model",
     # B1 (ADR-140 Amendment 24, draft): the dataset's own ontology, behind the map's right and gate.
     "read_dataset_ontology": "edit_pipelines",
+    "read_dataset_access": "edit_pipelines",
     # ADR-003 Amendment 2 (rulings R6 and R22): the database commands view.
     "read_store_commands": "read_store_commands",
     "open_dataset_model_draft": "edit_target_model",
@@ -298,6 +299,7 @@ ROUTE_RIGHTS = {
     "build_basemap_route": "manage_geospatial",
     "verify_map_route": "manage_geospatial",
     "histogram_route": "investigate",
+    "case_events_list_route": "investigate",
     "case_event_holders_route": "investigate",
     "cross_filter_route": "investigate",
     "first_seen_route": "investigate",
@@ -313,6 +315,8 @@ ROUTE_RIGHTS = {
     "get_site": "investigate",
     "get_site_image": "investigate",
     "set_site_control_points": "add_site_plans",
+    # C-0137b: a held PDF plan's page chosen (Add a site, step 2).
+    "choose_site_plan_page": "add_site_plans",
     "set_site_grid": "edit_graph",
     "list_connectors": None,
     "list_domain_packs": None,

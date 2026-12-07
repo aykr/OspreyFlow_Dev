@@ -29,6 +29,8 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { trendFormFields } from "../../server/views/timelineWords.js";
+
 import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
@@ -163,6 +165,20 @@ describe("a trend built on the GOV.UK Trends page", () => {
     expect(writesOf(p)).toEqual([{ method: "POST", url: `/v1/investigations/${CASE}/trends`, json: SAVED }]);
     const opened = await p.get(res.headers["location"] as string);
     expect(words(opened.text)).toContain("Meetings by week");
+  });
+
+  it("TB33: the timeline's Save as a trend (FC6 part 5; R135 (a)) is a save this page takes as it is: one POST, and a 303 to the new trend", async () => {
+    // The very fields the timeline draws (`trendFormFields`), with the title its reader may change: a field renamed on either side is red.
+    const p = await as("trend-timeline-saver");
+    const form: Form = { title: "Met and Called by week" };
+    for (const f of trendFormFields(["MET", "CALLED"], 3)) {
+      const held = form[f.name];
+      form[f.name] = f.name === "types" ? [...(Array.isArray(held) ? held : []), f.value] : f.value;
+    }
+    const res = await p.post(form);
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(`${PAGE}&trend=trend-made-1`);
+    expect(writesOf(p)).toEqual([{ method: "POST", url: `/v1/investigations/${CASE}/trends`, json: { title: "Met and Called by week", source: "events", event_types: ["MET", "CALLED"], measure: "count", measure_field: null, interval: "week", weeks: 3, group_by: "event_type", filters: [] } }]);
   });
 
   it("TB21: a filter value of 201 characters, a 13th event type and a sixth filter are each the error summary, and nothing is sent", async () => {

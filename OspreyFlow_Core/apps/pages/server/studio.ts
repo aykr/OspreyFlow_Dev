@@ -18,6 +18,7 @@
  * page or its data block, never in a URL, a cookie or a log line.
  */
 import type { Request, Response } from "express";
+import { showAccess } from "./datasetAccess.js";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
@@ -450,6 +451,11 @@ export const studioFrame: PageModule = {
       ...(one(req.query["opening"]) === undefined ? {} : { opening: one(req.query["opening"]) as string }),
     });
     if (frame === "sent") return;
+    // R125: Who can work on this dataset, a view of this page (`&view=access`), the leaf of This dataset.
+    if (one(req.query["view"]) === "access") {
+      await showAccess(req, res, frame);
+      return;
+    }
     res.render("studio/index", context(req, frame, { title: STUDIO_WORDS.place }));
   },
 };

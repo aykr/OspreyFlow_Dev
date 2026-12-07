@@ -60,7 +60,7 @@ afterEach(async () => {
 });
 
 const LIST = `/studio/runs/promotions?dataset=${DATASET}`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const sectionOf = (html: string): string => /<section class="studio-removed-layers"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");

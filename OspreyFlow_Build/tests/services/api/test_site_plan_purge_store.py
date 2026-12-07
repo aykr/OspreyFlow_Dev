@@ -121,6 +121,52 @@ async def test_a_recently_removed_plan_keeps_its_row_and_its_file(store: SiteSto
 
 
 @pytest.mark.store
+async def test_a_removed_plan_still_waiting_for_its_page_loses_its_held_pdf(store: SiteStore, tmp_path: Path) -> None:
+    """C-0137b: a PDF held while its page is chosen goes with the site's row, as its image would."""
+    from services.api.site_images import held_plan_key_for
+
+    storage, fs = _local(tmp_path)
+    unit = f"unit-{new_id().lower()}"
+    waiting = await _plan(store, storage, fs, unit, "Waiting plan")
+    held = _room(storage, fs, held_plan_key_for(waiting.id))
+    write_site_image(b"%PDF-1.4 held", storage=storage, object_key=held, fs=fs)
+    await store.remove(waiting.id, Principal(id="admin", clearance="OFFICIAL", org_unit=unit), now=NOW - timedelta(days=31))
+    said = await purge_site_plans(store, storage, now=NOW, fs=fs)
+    assert held in said.deleted
+    assert fs.get_file_info(f"{storage.bucket}/{held}").type == pa_fs.FileType.NotFound
+
+
+@pytest.mark.store
+async def test_a_live_sites_held_pdf_left_after_its_draw_is_purged(store: SiteStore, tmp_path: Path) -> None:
+    """The race re-check's S2: a held PDF whose delete failed after its page was drawn does not stay
+    with the live site for good: the purge takes it, and leaves the site and its image."""
+    from services.api.site_images import held_plan_key_for
+    from services.api.sites import PlanPageRecord
+
+    storage, fs = _local(tmp_path)
+    unit = f"unit-{new_id().lower()}"
+    owner = Principal(id=f"maker-{unit}", clearance="SECRET", org_unit=unit)
+    site_id = new_id()
+    await store.create(
+        owner, investigation_id="case-purge", label="Drawn plan", image_object_key=object_key_for(site_id),
+        image_width_px=0, image_height_px=0, marking="OFFICIAL", site_id=site_id,
+        plan_pages=[PlanPageRecord(page=1, title=None), PlanPageRecord(page=2, title=None)],
+    )  # fmt: skip
+    claim = await store.claim_plan_page(site_id, owner)
+    image_key = _room(storage, fs, f"sites/{site_id}/image-drawn")
+    write_site_image(PNG, storage=storage, object_key=image_key, fs=fs)
+    await store.finish_plan(site_id, owner, claim, image_object_key=image_key, width=800, height=600)
+    held = _room(storage, fs, held_plan_key_for(site_id))
+    write_site_image(b"%PDF-1.4 left", storage=storage, object_key=held, fs=fs)  # its delete failed
+    said = await purge_site_plans(store, storage, now=NOW, fs=fs)
+    assert held in said.deleted
+    assert fs.get_file_info(f"{storage.bucket}/{held}").type == pa_fs.FileType.NotFound
+    assert read_site_image(storage=storage, object_key=image_key, fs=fs) == PNG
+    again = await purge_site_plans(store, storage, now=NOW, fs=fs)
+    assert held not in again.deleted, "taken once, and the site no longer waits on it"
+
+
+@pytest.mark.store
 async def test_another_sites_file_survives_the_purge(store: SiteStore, tmp_path: Path) -> None:
     storage, fs = _local(tmp_path)
     unit = f"unit-{new_id().lower()}"
@@ -141,14 +187,21 @@ async def test_the_row_goes_before_the_file_and_a_failed_delete_is_said() -> Non
             events.append("rows")
             return ["sites/a/image", "sites/b/image"]
 
+        async def held_plans_left(self) -> list[str]:
+            return []
+
+        async def held_plan_deleted(self, site_id: str) -> None:
+            return None
+
     def delete(*, storage: Any, object_key: str, fs: Any = None) -> bool:
         events.append(f"file {object_key}")
         if object_key == "sites/b/image":
             raise OSError("the object store refused")
-        return True
+        # C-0137b: neither site waited for its page, so neither has a held PDF to delete.
+        return object_key.endswith("/image")
 
     said = await purge_site_plans(_Rows(), ObjectStorageConfig(bucket="x"), now=NOW, delete=delete)  # type: ignore[arg-type]
-    assert events == ["rows", "file sites/a/image", "file sites/b/image"]
+    assert events == ["rows", "file sites/a/image", "file sites/a/plan.pdf", "file sites/b/image", "file sites/b/plan.pdf"]
     assert said.deleted == ["sites/a/image"]
     assert said.failed == ["sites/b/image"]
 

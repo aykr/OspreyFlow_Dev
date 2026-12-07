@@ -188,6 +188,9 @@ def test_a_count_adds_nothing_and_confirm_adds(rig: Rig) -> None:
             "read": 4,
             "found": 3,
             "matched_nothing": 1,
+            # G4 GRAPH (46a0c5ccb): of matched_nothing, those whose shape is none of the four kinds,
+            # read from the typed text alone, never from the graph (rule 3: see the next case).
+            "unread": 0,
             "repeated": 1,
             "undecided": 0,
             "records": 2,
@@ -237,6 +240,10 @@ def test_a_list_naming_a_hidden_person_is_answered_as_one_naming_a_made_up_one(r
     assert answers["Z5555ZZ"] == answers["Z6666ZZ"]
     assert "Z5555ZZ" not in answers["Z5555ZZ"][1] + answers["Z5555ZZ"][3]
     assert '"matched_nothing":1' in answers["Z5555ZZ"][1].replace(" ", "")
+    # `unread` is the typed shape's alone: a hidden prison number and a made-up one are both read as
+    # prison numbers, so neither is unread; only text of no kind is.
+    assert '"unread":0' in answers["Z5555ZZ"][1].replace(" ", "")
+    assert rig.post(["Z1234ZZ", "Smith"]).json()["counts"]["unread"] == 1
 
 
 def test_the_audit_entry_holds_counts_and_never_an_identifier(rig: Rig) -> None:
@@ -245,8 +252,8 @@ def test_the_audit_entry_holds_counts_and_never_an_identifier(rig: Rig) -> None:
     assert entry["action"] == "add_by_identifiers"
     assert entry["investigation_id"] == "case-e"
     assert entry["resolved_query"] == {
-        "read": 3, "found": 2, "matched_nothing": 1, "repeated": 0, "undecided": 0, "records": 2,
-        "confirm": True, "with_links": True,
+        "read": 3, "found": 2, "matched_nothing": 1, "unread": 0, "repeated": 0, "undecided": 0,
+        "records": 2, "confirm": True, "with_links": True,
     }  # fmt: skip
     assert entry["result_cardinality"] == 2
     text = repr(entry)
@@ -296,6 +303,7 @@ def test_an_empty_list_is_read_as_nothing(rig: Rig) -> None:
         "read": 0,
         "found": 0,
         "matched_nothing": 0,
+        "unread": 0,
         "repeated": 0,
         "undecided": 0,
         "records": 0,

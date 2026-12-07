@@ -43,6 +43,9 @@ export const GROUPS: readonly LeafGroup[] = [
       { id: "studio-dataset-map", text: "The dataset map", tool: true },
       { id: "studio-connect", text: "Connect a source" },
       { id: "studio-runs-external-orchestration", text: "Cloud storage and other services" },
+      // R125 (B4): the prototype's two source leaves, views of one source's page (`&view=…`); with no source chosen each lists them.
+      { id: "studio-sources", text: "A source and its settings", view: "settings" },
+      { id: "studio-sources", text: "Profile of a source", view: "profile" },
     ],
   },
   {
@@ -51,6 +54,8 @@ export const GROUPS: readonly LeafGroup[] = [
       { id: "studio-pipelines-place", text: "Pipeline editor", tool: true },
       { id: "studio-verify", text: "Test before loading" },
       { id: "studio-checks", text: "Load rules" },
+      // R125 (B4): the prototype's markings leaf, the source's own governance form (`&view=markings`); with no source chosen it lists them.
+      { id: "studio-sources", text: "Markings and handling codes", view: "markings" },
       { id: "studio-publish", text: "Deploy and run now" },
     ],
   },
@@ -60,6 +65,8 @@ export const GROUPS: readonly LeafGroup[] = [
     heading: "Lists",
     leaves: [{ id: "studio-model-text", text: "Reference lists", view: "lists" }, { id: "studio-screening-lists", text: "Screening lists" }],
   },
+  // R125 (B4): the prototype's This dataset group, after Lists: Who can work on it, a view of Load data's own page.
+  { heading: "This dataset", leaves: [{ id: "studio-frame", text: "Who can work on it", view: "access" }] },
   { heading: "From analysts' cases", leaves: [{ id: "studio-runs-promotions", text: "Promotions from cases" }, { id: "studio-runs-drawn-merge", text: "Drawn merges" }] },
 ];
 

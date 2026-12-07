@@ -29,6 +29,12 @@ def object_key_for(site_id: str) -> str:
     return f"sites/{site_id}/image"
 
 
+def held_plan_key_for(site_id: str) -> str:
+    """C-0137b (ADR-010 Amendment 3 decision 7): where a PDF of more than one page, sent with no
+    page, is held under the site's own key until its page is chosen; deleted once it is drawn."""
+    return f"sites/{site_id}/plan.pdf"
+
+
 def write_site_image(
     data: bytes,
     *,

@@ -294,7 +294,7 @@ def test_an_entrys_withheld_words_stay_withheld(world: SimpleNamespace) -> None:
         assert by_action[action]["words_withheld"] is True
         assert by_action[action]["result_cardinality"] is None
         assert "J. Doe" not in str(by_action[action])
-    # People and roles, and Datasets: the words their own sections show this administrator.
+    # People, and Datasets: the words their own sections show this administrator.
     assert by_action["set_person_roles"]["detail"] == {"person": "Name ana-2", "roles": ["analyst"]}
     # Only words named as plain words pass (`egress` is not one); never an account's id.
     assert by_action["set_dataset_egress"]["detail"] == {"dataset_id": "ds-a"}

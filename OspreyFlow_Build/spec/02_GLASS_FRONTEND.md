@@ -1945,7 +1945,7 @@ right; the first built section the person holds, in this order, opens first:
 
 | Group | Section | Right |
 | --- | --- | --- |
-| People | People and roles; Roles | `manage_people` |
+| People | People; Roles | `manage_people` |
 | People | Dashboard identities | `manage_dashboards` |
 | Data | Datasets; Connections | `administer_system` |
 | Data | Proposed types | `manage_ontology` (and the administrator role, at its routes) |

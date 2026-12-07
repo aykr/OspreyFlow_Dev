@@ -127,6 +127,8 @@ NORTH = {
     "marking": "OFFICIAL",
     "calibrated": True,
     "grid_drawn": True,
+    # C-0137b: its plan's page is not waiting to be chosen.
+    "page_to_choose": False,
 }
 QUAY = {
     "id": "site-quay",
@@ -134,6 +136,8 @@ QUAY = {
     "marking": "OFFICIAL-SENSITIVE",
     "calibrated": False,
     "grid_drawn": False,
+    # C-0137b: its plan's page is not waiting to be chosen.
+    "page_to_choose": False,
 }
 
 

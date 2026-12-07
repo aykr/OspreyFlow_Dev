@@ -53,6 +53,8 @@ import { registerPost, showStep } from "./sourceRegister.js";
 import { filesPost, showFiles, takeRegisteredBanner, unregisteredFor } from "./sourceRegisterFiles.js";
 import type { Unregistered } from "./sourceRegisterFiles.js";
 import { REGISTER_FILES_WORDS } from "./views/sourceRegisterFilesWords.js";
+import { SOURCE_LEAF_VIEWS, SOURCE_LEAF_WORDS, emptyWords, findingOf, kindOf, looksLike } from "./views/sourceLeavesWords.js";
+import type { SourceLeafView } from "./views/sourceLeavesWords.js";
 import { REGISTER_WORDS, STEPS, answersFrom } from "./views/sourceRegisterWords.js";
 import type { Step } from "./views/sourceRegisterWords.js";
 
@@ -301,6 +303,105 @@ async function showSource(
   );
 }
 
+// ------------------------------------------------------------------------------------------- R125's Sources leaves
+
+const leafHref = (datasetId: string, view: SourceLeafView | "markings", sourceId?: string): string =>
+  `${PATH}?${new URLSearchParams({ dataset: datasetId, ...(sourceId === undefined ? {} : { source: sourceId }), view }).toString()}`;
+
+function renderLeaf(req: Request, res: Response, frame: Frame, view: SourceLeafView, lv: Record<string, unknown>, status = 200): void {
+  const title = view === "settings" ? SOURCE_LEAF_WORDS.settingsTitle : view === "profile" ? SOURCE_LEAF_WORDS.profileTitle : SOURCE_LEAF_WORDS.markingsTitle;
+  res.status(status).render("studio/source-leaf", context(req, frame, { title, lv, leafWords: SOURCE_LEAF_WORDS }));
+}
+
+/** A leaf opened with no source: the dataset's sources, each a link to the same view. One read, the list's; nothing of a source. */
+async function showChooser(req: Request, res: Response, frame: Frame, view: SourceLeafView): Promise<void> {
+  if (frame.datasetId === null || frame.conduit === undefined) {
+    renderList(req, res, frame, { kind: "none", problem: null, rows: [] });
+    return;
+  }
+  const reply = await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "sources") });
+  const refused = refusedStatus(reply);
+  if (refused !== null) {
+    renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(refused, undefined, SOURCES_WORDS.refusedWhat)), refused);
+    return;
+  }
+  const list = reply?.status === 200 ? readSources(reply.json) : undefined;
+  const datasetId = frame.datasetId;
+  renderLeaf(req, res, frame, view, {
+    kind: "choose",
+    problem: list === undefined ? SOURCES_WORDS.unreadable : null,
+    lede: view === "settings" ? SOURCE_LEAF_WORDS.chooseSettings : view === "profile" ? SOURCE_LEAF_WORDS.chooseProfile : SOURCE_LEAF_WORDS.chooseMarkings,
+    sources: (list ?? []).map((s) => ({ name: s.name, href: leafHref(datasetId, view, s.id) })),
+  }, list === undefined ? 502 : 200);
+}
+
+/**
+ * One source's leaf: its settings (the source and its lineage) or its profile (the source and its profile), each read as the person.
+ * A refusal of any read is the source page's one sentence, with nothing of the source; a source that cannot be read is said.
+ */
+async function showLeaf(req: Request, res: Response, frame: Frame, sourceId: string | null, view: SourceLeafView): Promise<void> {
+  if (frame.datasetId === null || frame.conduit === undefined) {
+    renderList(req, res, frame, { kind: "none", problem: null, rows: [] });
+    return;
+  }
+  if (sourceId === null) {
+    renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(404, undefined, SOURCES_WORDS.refusedWhat)), 404);
+    return;
+  }
+  const base = v1("datasets", frame.datasetId, "sources", sourceId);
+  const [sourceReply, moreReply] = await Promise.all([
+    ask(frame.conduit, { path: base }),
+    ask(frame.conduit, { path: `${base}/${view === "settings" ? "lineage" : "profile"}` }),
+  ]);
+  const refused = [sourceReply, moreReply].map(refusedStatus).find((status) => status !== null);
+  if (refused !== undefined && refused !== null) {
+    renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(refused, undefined, SOURCES_WORDS.refusedWhat)), refused);
+    return;
+  }
+  const s = sourceReply?.status === 200 ? readSource(sourceReply.json) : undefined;
+  if (s === undefined) {
+    renderSource(req, res, frame, bareSource(frame, "unreadable", SOURCE_PAGE_WORDS.unreadableSource), 502);
+    return;
+  }
+  const datasetId = frame.datasetId;
+  if (view === "settings") {
+    const lineage = moreReply?.status === 200 ? readLineage(moreReply.json) : undefined;
+    const k = SOURCE_LEAF_WORDS.keys;
+    const edit = `${sourceHref(datasetId, s.id)}&edit=governance`;
+    const change = (hidden: string) => ({ href: edit, text: SOURCE_LEAF_WORDS.change, hidden });
+    const pipelines = lineage === undefined ? SOURCE_LEAF_WORDS.unreadableLineage : lineage.length === 0 ? SOURCE_LEAF_WORDS.noPipeline : lineage.map((l) => l.label).join(", ");
+    renderLeaf(req, res, frame, view, {
+      kind: "settings",
+      name: s.name,
+      rows: [
+        { key: k.kind, value: kindOf(s) },
+        { key: k.marking, value: fullMarkingOf(s), action: change(SOURCE_LEAF_WORDS.changeWhat.marking) },
+        { key: k.basis, value: basisOf(s), action: change(SOURCE_LEAF_WORDS.changeWhat.basis) },
+        { key: k.refreshed, value: refreshInWords(s.refresh), action: change(SOURCE_LEAF_WORDS.changeWhat.refreshed) },
+        { key: k.pipelines, value: pipelines },
+      ],
+      profileHref: leafHref(datasetId, "profile", s.id),
+      markingsHref: leafHref(datasetId, "markings", s.id),
+    });
+    return;
+  }
+  const profile = moreReply?.status === 200 ? (readProfile(moreReply.json) ?? null) : null;
+  renderLeaf(req, res, frame, view, {
+    kind: "profile",
+    name: s.name,
+    profile: profile !== null,
+    readFrom: profile === null ? "" : SOURCE_LEAF_WORDS.readFrom(profile),
+    columns: (profile?.columns ?? []).map((c) => ({
+      name: c.name,
+      looks: looksLike(c.inferred_type),
+      empty: emptyWords(c.null_count, profile?.rows_sampled ?? 0),
+      distinct: c.distinct_count.toLocaleString("en-GB"),
+      finding: findingOf(c.null_count, profile?.rows_sampled ?? 0),
+    })),
+    settingsHref: leafHref(datasetId, "settings", s.id),
+  });
+}
+
 // ------------------------------------------------------------------------------------------------------- the GET and POST
 
 async function sourcesGet(req: Request, res: Response): Promise<void> {
@@ -329,6 +430,19 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
     return;
   }
   const asked = req.query["source"];
+  // R125: a source's leaves (`&view=settings|profile`); with no source chosen, the dataset's sources to choose from.
+  const leaf = one(req.query["view"]);
+  if (leaf !== undefined && (SOURCE_LEAF_VIEWS as readonly string[]).includes(leaf)) {
+    const chosen = plainId(one(asked));
+    if (asked === undefined) await showChooser(req, res, frame, leaf as SourceLeafView);
+    // The markings leaf is the source's own governance form (IS5b3): the marking and the handling code first, judged by the route;
+    // a source id the page cannot use is the 404, said here and not left to a view that has no markings of its own (the review's S5).
+    else if (leaf === "markings" && chosen === null) renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(404, undefined, SOURCES_WORDS.refusedWhat)), 404);
+    else if (leaf === "markings" && chosen !== null && frame.datasetId !== null && frame.conduit !== undefined)
+      await showEdit(req, res, frame, chosen, "governance", { lede: SOURCE_LEAF_WORDS.markingsLede, leafTitle: SOURCE_LEAF_WORDS.markingsTitle });
+    else await showLeaf(req, res, frame, chosen, leaf as SourceLeafView);
+    return;
+  }
   if (asked === undefined) {
     await showList(req, res, frame);
     return;
@@ -379,7 +493,9 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
   const sourceId = plainId(fields["source"]);
   // A source's governance or default marking (slice IS5b3): posted whatever the page guesses, and said.
   if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
-    await editPost(req, res, frame, sourceId, fields["action"], fields);
+    // R125: the markings leaf's form says so (`view=markings`), and its answer is drawn as the leaf (the leaves re-check's S1).
+    const leaf = fields["action"] === "governance" && fields["view"] === "markings" ? { lede: SOURCE_LEAF_WORDS.markingsLede, leafTitle: SOURCE_LEAF_WORDS.markingsTitle } : null;
+    await editPost(req, res, frame, sourceId, fields["action"], fields, leaf);
     return;
   }
   const action = asAction(fields["action"]);

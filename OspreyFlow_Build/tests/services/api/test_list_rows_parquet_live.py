@@ -11,7 +11,9 @@ What a mistake would do, and the case that catches it:
 - a version's rows replaced, or a list's rows read as another's —
   `test_a_version_is_never_replaced_and_never_read_as_another_list`;
 - a scheduled deployment list's change, or a version file never applied, wedging its imports —
-  `test_a_deployment_list_imports_through_the_real_keeper`.
+  `test_a_deployment_list_imports_through_the_real_keeper`;
+- R125's Rows and Changed miscounted, or read from the rows rather than the file, or a version never
+  kept given a count — `test_a_versions_rows_and_when_it_was_kept_are_read_from_its_file`.
 """
 
 from __future__ import annotations
@@ -99,6 +101,29 @@ def test_a_version_is_never_replaced_and_never_read_as_another_list(
         with pytest.raises(ListConnectorRefused, match="key"):
             import_own_list("ds-a", "rl-b", b"k,v\nX,1\nX,2\n", rows_kept=rows, named=["rl-b"],
                             name="dupes", key_column="k")  # fmt: skip
+
+
+
+def test_a_versions_rows_and_when_it_was_kept_are_read_from_its_file(
+    storage: ObjectStorageConfig,
+) -> None:
+    """R125 (the leaves review's S2): the real keeper and its twin answer the same count, a time
+    within the run, and nothing for a version never kept."""
+    reference = ReferenceList(id="rl-s", dataset_id="ds-a", name="summarised",
+                              kind="reference", key_column="estab_id", version=1)  # fmt: skip
+    for rows in (ParquetListRows(storage), InMemoryListRows()):
+        started = datetime.now(UTC)
+        assert rows.summary(reference) is None, type(rows).__name__
+        rows.write(reference, [{"estab_id": "E1", "estab_name": "One"},
+                               {"estab_id": "E2", "estab_name": "Two"},
+                               {"estab_id": "E3", "estab_name": "Three"}])  # fmt: skip
+        summary = rows.summary(reference)
+        assert summary is not None, type(rows).__name__
+        count, at = summary
+        assert count == 3, type(rows).__name__
+        assert at is not None and at.tzinfo is not None, type(rows).__name__
+        assert abs((at - started).total_seconds()) < 300, type(rows).__name__
+        assert rows.summary(reference.model_copy(update={"version": 2})) is None
 
 
 async def test_a_deployment_list_imports_through_the_real_keeper(

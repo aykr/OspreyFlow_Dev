@@ -23,6 +23,10 @@
  *  - a field neither drawn nor named as left out, a left-out field that changes the page                                    -> TL13
  *  - the page in the Default tree, left out of the lists, the case page's link gone, American spelling, a cut in the code   -> TL14
  *  - a read as anyone but the person, the browser's headers sent on, markup drawn as markup                                 -> TL15
+ *  - FC6 part 3: Play drawn shown without a script, on a page that offers no week by week, or with other speeds or words     -> TL28
+ *  - its end not the window's last day or the count's last day, or taken from an event the reader may not see (rule 3)    -> TL29
+ *  - the player inside the part a step swaps, or a page whose views, window, week and body are not inside that part        -> TL30
+ *  - a step that follows any link but the server's Next week, swaps the player, or plays past the end; a live line misread -> TL31
  * Every planted fault is the real page (or the real view) with one thing changed, run through the same function that finds nothing in
  * the real one (TL16, rule 15).
  */
@@ -32,8 +36,10 @@ import { fileURLToPath } from "node:url";
 
 import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
+import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { firstWeekOf, isPastEnd, nextWeekOf, stepInto, weekSaid, weekStartOf } from "../../modules/timeline/play.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -45,12 +51,12 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { partHrefs } from "../support/caseParts.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, histogramOf, timelineConduit } from "./timelineConduit.js";
+import { EVENTS, FIELD_REQUIRED, HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, eventOf, eventPageOf, histogramOf, timelineConduit } from "./timelineConduit.js";
 import type { Reader, TimelineCase, TimelineConduit, TimelineConduitOptions } from "./timelineConduit.js";
 import { closedAddress } from "./pageChecks.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -109,7 +115,7 @@ const harbour = (events: TimelineCase["events"], over: Partial<TimelineCase> = {
 });
 const CASES_OF = (events: TimelineCase["events"]): TimelineCase[] => [
   harbour(events),
-  { id: "c-ferry", name: "Ferry crossings", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-05T10:00:00Z" }] },
+  { id: "c-ferry", name: "Ferry crossings", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-05T10:00:00Z", id: "ev-ferry" }] },
   { id: "c-pier", name: null, owning_unit: UNIT, datasets: ["ds-harbour", "ds-pier"], events: [{ at: "2026-01-06T10:00:00Z" }] },
   { id: "c-quiet", name: "Quiet reader", owning_unit: UNIT, datasets: ["ds-harbour"], events: [] },
   { id: "c-hidden-holder", name: "A case not shared", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-07T10:00:00Z" }] },
@@ -162,9 +168,15 @@ async function world(options: WorldOptions = {}): Promise<World> {
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+/** FC6 S1: the page's own read of the person's rights, once a render and only where Save as a trend would be drawn (the kinds counted
+ * or chosen), before the frame's reads. The frame's own read of the same path is `FRAME_READ`, within `FRAME_READS`. */
+const RIGHTS_READ = "GET /v1/me/rights";
 const calls = (c: TimelineConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}${call.body === "" ? "" : ` ${call.body}`}`);
 const ask = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number): string =>
   `POST ${HISTOGRAM} ${JSON.stringify(bucketing === "weekday_hour" ? { filter: { investigation_scope: caseId }, bucketing } : { filter: { investigation_scope: caseId }, bucketing, interval_seconds: interval })}`;
+/** FC6 part 4: the kinds' counts, one read a render: the case, and the window and the item when set, in the filter; never the kinds chosen. */
+const kindsAsk = (caseId: string, filter: Record<string, unknown> = {}): string =>
+  `POST ${HISTOGRAM} ${JSON.stringify({ filter: { investigation_scope: caseId, ...filter }, bucketing: "categorical", field: "edge_type" })}`;
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
@@ -188,7 +200,9 @@ interface Stop {
 }
 function focusable(html: string): Stop[] {
   const stops: Stop[] = [];
-  for (const m of strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
+  // FC6 part 3: the player, hidden until the module shows it, adds no stop with scripts off.
+  const shown = strip(html).replace(/<section id="timeline-player"[^>]*\shidden>[\s\S]*?<\/section>/, "");
+  for (const m of shown.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
     const tag = (m[1] ?? m[4]) as string;
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
@@ -280,9 +294,15 @@ function structureProblems(html: string): string[] {
   }
   const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
   // GG3h: the window of dates is the one form the page may hold besides the sign-out, a GET of this page's own path.
-  if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline")) found.push(`a form that is not the sign-out or the window: ${forms.join("; ")}`);
-  const outsideWindow = mainOf(page).replace(/<form method="get" action="\/cases\/timeline"[\s\S]*?<\/form>/, "");
-  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's");
+  // FC6 part 5: Save as a trend posts to the trends page's own save, for this case alone.
+  const trendForm = (f: string): boolean => /^post \/reports\/trends\?case=[^&]+$/.test(f);
+  if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline" && !trendForm(f))) found.push(`a form that is not the sign-out, the window, the kinds or Save as a trend: ${forms.join("; ")}`);
+  // FC6 part 3: the player's controls are the module's, inside its section, which is hidden until the module shows it.
+  const player = /<section id="timeline-player"[^>]*>[\s\S]*?<\/section>/.exec(mainOf(page))?.[0];
+  if (player !== undefined && !/^<section id="timeline-player"[^>]*\shidden>/.test(player)) found.push("the player is shown without a script");
+  // FC6 part 4: the kinds' form is the second GET of this page's own path, labelled by its heading; no other form or control.
+  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-window-heading"[\s\S]*?<\/form>/, "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-kinds-heading"[\s\S]*?<\/form>/, "").replace(/<form method="post" action="\/reports\/trends\?case=[^"]*"[\s\S]*?<\/form>/, "");
+  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's, the kinds' and Save as a trend's");
   return found;
 }
 
@@ -309,10 +329,13 @@ const NEVER = ["investigation_not_found", "right_required", "investigate", "fixe
 /** Every id that may be in the page only as a link's `?case=` query: the case's, and each holder's. */
 function idProblems(html: string, ids: readonly string[]): string[] {
   const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
-  // The case's id in a link's query, and in the window form's own `case` field (GG3h), which sends it as that query does.
+  // The case's id in a link's query, and in the window form's and the kinds' form's own `case` field (GG3h; FC6 part 4), which send it as
+  // that query does.
   const page = strip(html)
-    .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "")
-    .replace(/<input type="hidden" name="case" value="[^"]+">/, "");
+    .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=[^"]*"/g, "")
+    // FC6 part 5: Save as a trend's form sends the case in its address, as a link's query does.
+    .replace(/\saction="\/reports\/trends\?case=[^"]*"/g, "")
+    .replace(/<input type="hidden" name="case" value="[^"]+">/g, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;
 }
@@ -440,6 +463,16 @@ const CHANGES: Record<string, (body: Record<string, unknown>) => void> = {
   "CaseEvents.held_by": (b) => void (b["held_by"] = (b["held_by"] as unknown[]).slice(1)),
   "CaseEventHolder.investigation_id": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["investigation_id"] = "c-other"),
   "CaseEventHolder.name": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["name"] = "Another name"),
+  // FC6 part 2: the List view's page of events and the chosen event (one event, so both reads take the same answer).
+  "CaseEventPage.total": (b) => void (b["total"] = (b["total"] as number) + 1),
+  "CaseEventPage.events": (b) => void (b["events"] = []),
+  "CaseEventRow.event_id": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["event_id"] = "ev-another"),
+  "CaseEventRow.edge_type": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["edge_type"] = "VISITED"),
+  "CaseEventRow.occurred_at": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["occurred_at"] = "1999-01-01T00:00:00Z"),
+  "CaseEventRow.source": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["source"] = { id: "n-else", label: "Someone else" }),
+  "CaseEventRow.target": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["target"] = { id: "n-elsewhere", label: "Somewhere else" }),
+  "CaseEventEnd.id": (b) => void (((b["events"] as Record<string, unknown>[])[0]!["source"] as Record<string, unknown>)["id"] = "n-another"),
+  "CaseEventEnd.label": (b) => void (((b["events"] as Record<string, unknown>[])[0]!["source"] as Record<string, unknown>)["label"] = "Another name"),
 };
 
 /** Which page a field is seen on: the grid for a weekday or an hour, the holders' sentence for theirs, the count over time otherwise. */
@@ -460,9 +493,19 @@ async function pagesFor(worlds: CensusWorlds, field: string, change?: (body: Rec
     worlds.holders.fixture.holders_answer = { status: 200, body: real(body) };
     return (await getAs(worlds.holders, pageOf(CASE))).text;
   }
+  if (model === "CaseEventPage" || model === "CaseEventRow" || model === "CaseEventEnd") {
+    // One event of the case's hundred, chosen on the List view: its row, the count said, and its panel with each item's address.
+    const body = eventPageOf(FORTY.map(eventOf).filter((e) => e.marking <= CLEARANCE), 0, 1);
+    worlds.counts.fixture.events_answer = () => ({ status: 200, body: real(body) });
+    return (await getAs(worlds.counts, `${pageOf(CASE, "list")}&event=ev-0099`)).text;
+  }
   const week = field === "HistogramBucket.weekday" || field === "HistogramBucket.hour";
-  const body = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
-  worlds.counts.fixture.histogram_answer = () => ({ status: 200, body: real(body) });
+  // FC6 part 4: a bucket's label is drawn by the kinds' counts (`categorical`), so it is tried there; every other field on the count or
+  // the grid, the kinds' read then answered as the fixture answers it.
+  const kinds = field === "HistogramBucket.label";
+  const seen = FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE).map(eventOf);
+  const body = histogramOf(seen, kinds ? { bucketing: "categorical" } : week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
+  worlds.counts.fixture.histogram_answer = (_n, asked) => ((asked["bucketing"] === "categorical") === kinds ? { status: 200, body: real(body) } : undefined);
   return (await getAs(worlds.counts, pageOf(CASE, week ? "week" : undefined))).text;
 }
 
@@ -505,13 +548,16 @@ function choosingProblems(sources: readonly { name: string; text: string }[]): s
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
-  it("TL1: by the day, the case alone in the filter; the total said; one row and one bar a day that holds events, and the empty days said", async () => {
+  it("TL1: by the day, the case alone in the filter (the kinds' counts by their own read, the case alone too); the total said; one row and one bar a day that holds events, and the empty days said", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const body = JSON.parse(w.conduit.calls[0]?.body ?? "{}") as { filter: Record<string, unknown> };
     expect(Object.keys(body.filter)).toEqual(["investigation_scope"]);
+    // FC6 part 4: nothing chosen, nothing narrowed: no `edge_types` or `node_ids` in either read.
+    const counts = JSON.parse(w.conduit.calls[1]?.body ?? "{}") as { filter: Record<string, unknown>; bucketing: string; field: string };
+    expect([Object.keys(counts.filter), counts.bucketing, counts.field]).toEqual([["investigation_scope"], "categorical", "edge_type"]);
     const buckets = bucketsOf(FORTY, DAY);
     expect(buckets).toHaveLength(40);
     expect(densityProblems(res.text, buckets)).toEqual([]);
@@ -526,7 +572,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL2: every event on one day is asked again by the hour, and drawn by the hour", async () => {
     const w = await world({ events: ONE_DAY });
     const res = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const buckets = bucketsOf(ONE_DAY, 3600);
     expect(buckets.length).toBeLessThanOrEqual(24);
     expect(densityProblems(res.text, buckets)).toEqual([]);
@@ -543,7 +589,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL3: a span over 400 days is asked again by 7 days, then by 30 and by 365, nothing cut and the total the same", async () => {
     const six = await world({ events: SIX_YEARS });
     const res = await getAs(six, pageOf(CASE));
-    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), ...FRAME_READS]);
+    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const weeks = bucketsOf(SIX_YEARS, 7 * DAY);
     expect(bucketsOf(SIX_YEARS, DAY).length).toBeGreaterThan(400);
     expect(weeks.length).toBeLessThanOrEqual(400);
@@ -555,7 +601,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
 
     const decades = await world({ events: DECADES });
     const long = await getAs(decades, pageOf(CASE));
-    expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), ...FRAME_READS]);
+    expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(bucketsOf(DECADES, 30 * DAY).length).toBeGreaterThan(400);
     expect(densityProblems(long.text, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
     expect(mainText(long.text)).toMatch(/Counted in 365-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ \d{4}\./);
@@ -574,14 +620,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE, "week"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(gridProblems(res.text, FORTY)).toEqual([]);
     expect(mainText(res.text)).toContain("Times are in UTC.");
     expect(tablesOf(res.text)[0]?.caption).toBe("Events by weekday and hour, in UTC");
     // `view=time` is the count over time, as no view is.
     w.conduit.calls.splice(0);
     await getAs(w, pageOf(CASE, "time"));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
   });
 
   it("TL6: whole in structure, no inline style, no script but the data block, its stops in order on both views", async () => {
@@ -591,8 +637,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(res.text), view).toEqual([]);
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
-      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
-      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "/", "/account", "Sign out", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order. FC6: List is the third view; on the
+      // count over time, Show one week at a time follows the forms. FC6 part 4: the kinds' form follows the window's: a box (FORTY's one
+      // kind, Called) and Show these kinds.
+      const weekByWeek = view === "week" ? [] : [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`];
+      // FC6 part 5 and S1: Save as a trend's form is drawn only for a holder of run_analysis, and this file's reader's rights are not
+      // read here (the fixture serves them only where a test asks: TL36 to TL38), so no form and no stop; the walks hold the right.
+      const trend: string[] = [];
+      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, ...trend, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
@@ -601,7 +653,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world({ events: [] });
     const res = await getAs(w, pageOf(CASE));
     expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
-    const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
+    const sentence = /<p class="govuk-body">(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
     expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
     );
@@ -748,6 +800,11 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     for (const view of [undefined, "week"]) expect(idProblems((await getAs(w, pageOf(CASE, view))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
     const none = await world({ events: [] });
     expect(idProblems((await getAs(none, pageOf(CASE))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
+    // FC6: an event's id and its items' ids only in a link's query, on the List view, a week and a chosen event.
+    const ids = [CASE, "ev-0099", "ev-0098", "n-from-99", "n-to-99"];
+    for (const path of [pageOf(CASE, "list"), `${pageOf(CASE, "list")}&event=ev-0099`, `${pageOf(CASE)}&from=2026-06-22&to=2026-06-28&event=ev-0099`]) {
+      expect(idProblems((await getAs(w, path)).text, ids), path).toEqual([]);
+    }
   });
 
   it("TL13: every field of the four models is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
@@ -859,6 +916,10 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(real.replace(TIMELINE_WORDS.tableFollows, ""))).not.toEqual([]);
       expect(structureProblems(real.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
+      // FC6 part 3: the player shown without a script, and one of its controls moved out of it.
+      expect(real).toContain('<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>');
+      expect(structureProblems(real.replace('<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>', '<section id="timeline-player" aria-labelledby="timeline-player-heading">'))).not.toEqual([]);
+      expect(structureProblems(real.replace('<div data-part="stepped">', '<div data-part="stepped"><button type="button">Play</button>'))).not.toEqual([]);
       // A link taken out of the tab order.
       const stops = focusable(real.replace('<a href="/cases?case=', '<span data-href="/cases?case=')).map((s) => s.href);
       expect(stops).not.toContain(`/cases?case=${CASE}`);
@@ -905,7 +966,16 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
         return { ...CENSUS, [model]: to === "drawn" ? { drawn: [...d, field], left: without(l) } : { drawn: without(d), left: [...l, field] } };
       };
       const only = (census: Census, model: keyof typeof CENSUS): Census => ({ [model]: census[model] }) as Census;
-      expect(await censusProblems(only(moved("HistogramBucket", "label", "drawn"), "HistogramBucket"))).toEqual(["HistogramBucket.label is drawn but changes nothing"]);
+      // FC6 part 4: no field is left out now. A drawn field claimed as left out is red; and a drawn one whose change touches nothing the
+      // page draws (the label tried with a change that leaves it as it was) is red as drawn but changing nothing.
+      expect(await censusProblems(only(moved("HistogramBucket", "label", "left"), "HistogramBucket"))).toEqual(["HistogramBucket.label is left out but changes the page"]);
+      const tried = CHANGES["HistogramBucket.label"] as (body: Record<string, unknown>) => void;
+      CHANGES["HistogramBucket.label"] = () => undefined;
+      try {
+        expect(await censusProblems(only(CENSUS, "HistogramBucket"))).toEqual(["HistogramBucket.label is drawn but changes nothing"]);
+      } finally {
+        CHANGES["HistogramBucket.label"] = tried;
+      }
       expect(await censusProblems(only(moved("HistogramBucket", "count", "left"), "HistogramBucket"))).toEqual(["HistogramBucket.count is left out but changes the page"]);
       expect(await censusProblems(only(moved("CaseEventHolder", "name", "left"), "CaseEventHolder"))).toEqual(["CaseEventHolder.name is left out but changes the page"]);
     }, CENSUS_LIMIT_MS);
@@ -942,6 +1012,13 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       const unbucketed = await post2({ filter: { investigation_scope: "c-away" }, bucketing: "fixed_interval" });
       expect(unbucketed.status).toBe(422);
       expect(JSON.stringify(unbucketed.body)).toContain(INTERVAL_REQUIRED);
+      // FC6 part 4: categorical without its field is 422 the same way; by edge_type, one bucket a kind, label alone set, in label order.
+      const unfielded = await post2({ filter: { investigation_scope: "c-away" }, bucketing: "categorical" });
+      expect(unfielded.status).toBe(422);
+      expect(JSON.stringify(unfielded.body)).toContain(FIELD_REQUIRED);
+      const mixed = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour([{ at: "2026-03-02T09:00:00Z", edge_type: "VISITED" }, { at: "2026-03-03T09:00:00Z", edge_type: "CALLED" }, { at: "2026-03-04T09:00:00Z", edge_type: "CALLED" }, { at: "2026-03-05T09:00:00Z", edge_type: "SEIZED", marking: 5 }]) : c)) });
+      const byKind = await fetch(`${mixed.conduit.url}${HISTOGRAM}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${mixed.reader.token}` }, body: JSON.stringify({ filter: { investigation_scope: CASE }, bucketing: "categorical", field: "edge_type" }) });
+      expect(await byKind.json()).toEqual({ bucketing: "categorical", total: 3, buckets: [{ start: null, end: null, weekday: null, hour: null, label: "CALLED", count: 2 }, { start: null, end: null, weekday: null, hour: null, label: "VISITED", count: 1 }] });
       for (const caseId of ["c-unshared", "c-away", "c-no-such-case"]) expect(await post2({ ...good, filter: { investigation_scope: caseId } }), caseId).toEqual({ status: 404, body: NOT_FOUND_CASE });
       // Only periods that hold an event, in order, with the total their sum; the event above the reader not counted.
       const sent = (await post2(good)).body as { buckets: { count: number; start: string }[]; total: number };
@@ -988,7 +1065,8 @@ describe("a window of dates on the timeline (slice GG3h)", () => {
     const w = await world();
     const res = await getAs(w, windowed(CASE, "week"));
     expect(res.status).toBe(200);
-    expect(filters(w.conduit)).toEqual([{ investigation_scope: CASE, window: WINDOW }]);
+    // The grid's one read, then the kinds' counts (FC6 part 4), each with the window.
+    expect(filters(w.conduit)).toEqual([{ investigation_scope: CASE, window: WINDOW }, { investigation_scope: CASE, window: WINDOW }]);
     expect(res.text).toContain(`href="/cases/timeline?case=${CASE}&amp;view=time&amp;from=2026-03-03&amp;to=2026-03-09"`);
     expect(res.text).toContain('name="view" value="week"');
   });
@@ -1033,5 +1111,659 @@ describe("a window of dates on the timeline (slice GG3h)", () => {
     // The event of the 3rd, marked 5, is counted for the reader cleared to see it alone.
     expect(mainText(theirs.text)).toContain("6 events in all.");
     expect(mainText((await getAs(w, windowed(CASE))).text)).toContain("5 events in all.");
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ FC6 part 2: the list, the week, an event
+
+describe("the list, this week and choosing an event (FC6 part 2; R100; the final prototype's timeline screen)", () => {
+  /** The events a reader of `clearance` is listed, as the route sends them: the event and both its ends readable (rule 3). */
+  const listedOf = (events: TimelineCase["events"], clearance = CLEARANCE) =>
+    events.map(eventOf).filter((e) => e.marking <= clearance && (e.source.marking ?? 0) <= clearance && (e.target.marking ?? 0) <= clearance);
+  type Sent = { total: number; events: { event_id: string; edge_type: string; occurred_at: string; source: { id: string; label: string }; target: { id: string; label: string } }[] };
+  const page = (events: TimelineCase["events"], offset = 0, limit = 50, clearance = CLEARANCE): Sent => eventPageOf(listedOf(events, clearance), offset, limit) as unknown as Sent;
+  /** When an event happened, as the page says it, written here from the calendar: "Monday 2 March 2026, 08:00". */
+  const whenWords = (iso: string): string => `${dayWords(iso)}, ${iso.slice(11, 16)}`;
+  const listAsk = (filter: Record<string, unknown>, offset = 0, limit = 50): string => `POST ${EVENTS} ${JSON.stringify({ filter: { investigation_scope: CASE, ...filter }, offset, limit })}`;
+  const eventCalls = (c: TimelineConduit): string[] => calls(c).filter((call) => call.startsWith(`POST ${EVENTS} `));
+  /** The rows of the main landmark's table captioned `caption`, each its cells' words. */
+  const rowsOf = (html: string, caption: string): string[][] => {
+    const table = [...mainOf(html).matchAll(/<table\b[\s\S]*?<\/table>/g)].map((m) => m[0]).find((t) => textOf(t).includes(caption));
+    if (table === undefined) return [];
+    return [...table.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((r) => [...r[0].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)));
+  };
+  /** The address of the main landmark's link whose words are `text`, unescaped; `undefined` when there is none. */
+  const linkTo = (html: string, text: string): string | undefined => {
+    for (const m of mainOf(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) if (textOf(m[2] as string) === text) return unescape(attr(m[1] as string, "href") ?? "");
+    return undefined;
+  };
+  const week = (from: string, to: string, view = "time"): string => `${pageOf(CASE, view)}&from=${from}&to=${to}`;
+  // An event of the case whose far end is above the reader (rule 3): never listed, counted or chosen for them.
+  const HIDDEN_END: TimelineCase["events"] = [
+    { at: "2026-03-04T09:00:00Z", id: "ev-seen", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-number", label: "07700 900418" } },
+    { at: "2026-03-05T21:10:00Z", id: "ev-hidden-end", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-secret", label: "A secret item", marking: 5 } },
+  ];
+  const withHiddenEnd = (): TimelineCase[] => CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour([...FORTY, ...HIDDEN_END]) : c));
+
+  it("TL22: the List view: one read of the case's events, 50 to a page, newest first as sent, the total always said, Previous and Next", async () => {
+    const w = await world();
+    const first = await getAs(w, pageOf(CASE, "list"));
+    expect(first.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([listAsk({}), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    const sent = page(FORTY);
+    expect(sent.total).toBe(100);
+    const rows = rowsOf(first.text, "Events, newest first");
+    expect(rows[0]).toEqual(["When (UTC)", "Kind", "What happened"]);
+    expect(rows.slice(1)).toEqual(sent.events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
+    expect(mainText(first.text)).toContain("Showing 1 to 50 of 100 events.");
+    expect(linkTo(first.text, "Next page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=2`);
+    expect(linkTo(first.text, "Previous page")).toBeUndefined();
+    // Each event's words choose it, on the same page.
+    const newest = sent.events[0] as Sent["events"][number];
+    expect(linkTo(first.text, `${newest.source.label} to ${newest.target.label}`)).toBe(`/cases/timeline?case=${CASE}&view=list&event=${newest.event_id}`);
+    // The three views, the current one not a link.
+    expect(linkTo(first.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    expect(linkTo(first.text, "By weekday and hour")).toBe(`/cases/timeline?case=${CASE}&view=week`);
+    expect(mainOf(first.text)).toContain('<strong aria-current="page">List</strong>');
+    expect(structureProblems(first.text)).toEqual([]);
+    w.conduit.calls.splice(0);
+    const second = await getAs(w, `${pageOf(CASE, "list")}&page=2`);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 50), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    expect(rowsOf(second.text, "Events, newest first").slice(1)).toEqual(page(FORTY, 50).events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
+    expect(mainText(second.text)).toContain("Showing 51 to 100 of 100 events.");
+    expect(linkTo(second.text, "Previous page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=1`);
+    expect(linkTo(second.text, "Next page")).toBeUndefined();
+    // With a window, the read's filter carries it and every link keeps it.
+    w.conduit.calls.splice(0);
+    const windowed = await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-03&to=2026-03-09`);
+    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), kindsAsk(CASE, { window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), RIGHTS_READ, ...FRAME_READS]);
+    expect(mainText(windowed.text)).toContain("Showing 1 to 5 of 5 events.");
+    expect(linkTo(windowed.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-03&to=2026-03-09`);
+    expect(linkTo((await getAs(w, pageOf(CASE))).text, "List")).toBe(`/cases/timeline?case=${CASE}&view=list`);
+    // No events: said, with no table.
+    const none = await world({ events: [] });
+    const empty = await getAs(none, pageOf(CASE, "list"));
+    expect(mainText(empty.text)).toContain(TIMELINE_WORDS.noEvents);
+    expect(mainOf(empty.text)).not.toContain("<table");
+  });
+
+  it("TL23: a week: N events this week or Nothing happened this week, listed; Previous week and Next week step the window by 7 days", async () => {
+    const w = await world();
+    const res = await getAs(w, week("2026-03-02", "2026-03-08"));
+    expect(res.status).toBe(200);
+    expect(eventCalls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-02T00:00:00Z", valid_to: "2026-03-09T00:00:00Z" } })]);
+    const inWeek = page(FORTY.filter((e) => e.at >= "2026-03-02" && e.at < "2026-03-09"));
+    expect(inWeek.total).toBe(6);
+    expect(mainText(res.text)).toContain("6 events this week");
+    for (const e of inWeek.events) expect(mainText(res.text)).toContain(`${whenWords(e.occurred_at)} · Called: ${e.source.label} to ${e.target.label}`);
+    expect(linkTo(res.text, "Previous week")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-02-23&to=2026-03-01`);
+    expect(linkTo(res.text, "Next week")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-09&to=2026-03-15`);
+    // Every view steps the same way, keeping its own view.
+    expect(linkTo((await getAs(w, week("2026-03-02", "2026-03-08", "list"))).text, "Next week")).toBe(`/cases/timeline?case=${CASE}&view=list&from=2026-03-09&to=2026-03-15`);
+    // A week with nothing in it.
+    const quiet = await getAs(w, week("2026-01-05", "2026-01-11"));
+    expect(mainText(quiet.text)).toContain("Nothing happened this week");
+    expect(mainText(quiet.text)).not.toMatch(/\d+ events? this week/);
+    // A window that is not a week is not said as one; its first day starts the week by week.
+    const longer = await getAs(w, week("2026-03-02", "2026-03-20"));
+    expect(mainText(longer.text)).not.toMatch(/this week/);
+    expect(linkTo(longer.text, "Show one week at a time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-08`);
+    // With no window, the count over time starts the week by week at its first period's day.
+    expect(linkTo((await getAs(w, pageOf(CASE))).text, "Show one week at a time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-08`);
+    // More than a page in a week: the total said, the first 50 listed, and the list view named for the rest (rule 2).
+    const BUSY: TimelineCase["events"] = Array.from({ length: 60 }, (_, i) => ({ at: plusDays("2026-03-02T00:00:00Z", i % 7, i % 24) }));
+    const busy = await world({ events: BUSY });
+    const full = await getAs(busy, week("2026-03-02", "2026-03-08"));
+    expect(mainText(full.text)).toContain("60 events this week");
+    expect(mainText(full.text)).toContain("Showing 1 to 50 of 60 events.");
+    expect(linkTo(full.text, "Next page")).toBe(`/cases/timeline?case=${CASE}&view=list&from=2026-03-02&to=2026-03-08&page=2`);
+  });
+
+  it("TL24: choosing an event: one read of it by its id; its kind, when, items each a link to the graph, and Show on the graph with both", async () => {
+    const w = await world();
+    const chosen = page(FORTY).events[3] as Sent["events"][number];
+    const res = await getAs(w, `${pageOf(CASE, "list")}&event=${chosen.event_id}`);
+    expect(res.status).toBe(200);
+    expect(eventCalls(w.conduit)).toContain(listAsk({ event_ids: [chosen.event_id] }, 0, 1));
+    const panel = /<section\b[^>]*aria-labelledby="event-heading"[^>]*>([\s\S]*?)<\/section>/.exec(mainOf(res.text))?.[1] ?? "";
+    expect(textOf(panel)).toContain(`${chosen.source.label} to ${chosen.target.label}`);
+    expect(textOf(panel)).toContain(`Called · ${whenWords(chosen.occurred_at)}`);
+    expect(linkTo(res.text, chosen.source.label)).toBe(`/cases/graph?case=${CASE}&node=${chosen.source.id}`);
+    expect(linkTo(res.text, chosen.target.label)).toBe(`/cases/graph?case=${CASE}&node=${chosen.target.id}`);
+    expect(linkTo(res.text, "Show on the graph")).toBe(`/cases/graph?case=${CASE}&choose=${chosen.source.id}&choose=${chosen.target.id}`);
+    expect(structureProblems(res.text)).toEqual([]);
+    // Named as the reader reads them.
+    const named = await world({ events: HIDDEN_END });
+    const seen = await getAs(named, `${pageOf(CASE, "list")}&event=ev-seen`);
+    expect(linkTo(seen.text, "Vance, Ryan")).toBe(`/cases/graph?case=${CASE}&node=n-vance`);
+    expect(linkTo(seen.text, "07700 900418")).toBe(`/cases/graph?case=${CASE}&node=n-number`);
+  });
+
+  it("TL25: an event not shown to the reader is the one 404, after its one read; a bad event or page asks nothing", async () => {
+    const w = await world({ cases: withHiddenEnd() });
+    const unknown = await getAs(w, NOWHERE);
+    // No such event; one above the reader (FORTY's 101st, marked 5); one with an end above them; another case's.
+    for (const id of ["ev-9999", "ev-0100", "ev-hidden-end", "ev-ferry"]) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${pageOf(CASE, "list")}&event=${id}`);
+      expect(refusalProblems(res, unknown), id).toEqual([]);
+      expect(eventCalls(w.conduit), id).toEqual([listAsk({ event_ids: [id] }, 0, 1)]);
+      expect(res.text).not.toContain("A secret item");
+    }
+    // A page past the last is the same page, after the list's one read.
+    w.conduit.calls.splice(0);
+    expect(refusalProblems(await getAs(w, `${pageOf(CASE, "list")}&page=4`), unknown)).toEqual([]);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 150)]);
+    const queries = ["&event=", "&event=a&event=b", "&event=.", "&page=0", "&page=x", "&page=1.5", "&page=", "&page=1&page=2", "&view=time"];
+    for (const query of queries) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${pageOf(CASE, "list")}${query}`);
+      expect(refusalProblems(res, unknown), query).toEqual([]);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+  });
+
+  it("TL26: the strict reader of CaseEventPage: a body missing a field, of the wrong shape or mis-totalled, or a failed read, is could not be read", async () => {
+    const good = page(FORTY);
+    const one = good.events[0] as unknown as Record<string, unknown>;
+    const without = (o: object, field: string): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== field));
+    const bodies: unknown[] = [
+      ...REQUIRED.CaseEventPage.map((field) => without(good, field)),
+      ...REQUIRED.CaseEventRow.map((field) => ({ ...good, events: [without(one, field)] })),
+      ...REQUIRED.CaseEventEnd.map((field) => ({ ...good, events: [{ ...one, source: without(one["source"] as object, field) }] })),
+      { ...good, total: 3 },
+      { ...good, events: [...good.events, one] },
+      { ...good, events: [{ ...one, occurred_at: "not a time" }] },
+      { ...good, events: [{ ...one, target: "Number 1" }] },
+      { ...good, events: [{ ...one, edge_type: 7 }] },
+    ];
+    expect(bodies.length).toBeGreaterThan(10);
+    for (const body of bodies) {
+      const w = await world({ events_answer: () => ({ status: 200, body }) });
+      const res = await getAs(w, pageOf(CASE, "list"));
+      expect(res.status, JSON.stringify(body).slice(0, 160)).toBe(502);
+      expect(failedProblems(res.text)).toEqual([]);
+    }
+    // The route's own fail-closed 500 (an end the graph did not give), any other failure, and no answer: on the list, an event and a week.
+    const failures: WorldOptions[] = [
+      { events_answer: () => ({ status: 500, body: { detail: "The case's events could not be read just now." } }) },
+      { events_answer: () => ({ status: 422, body: { detail: [] } }) },
+      { no_answer: "events" },
+    ];
+    for (const options of failures) {
+      const w = await world(options);
+      for (const path of [pageOf(CASE, "list"), `${pageOf(CASE, "list")}&event=ev-0003`, week("2026-03-02", "2026-03-08")]) {
+        const res = await getAs(w, path);
+        expect(res.status, path).toBe(502);
+        expect(failedProblems(res.text), path).toEqual([]);
+      }
+    }
+    const ended = await world({ events_answer: () => ({ status: 401, body: { detail: "Not authenticated" } }) });
+    expect((await getAs(ended, pageOf(CASE, "list"))).status).toBe(401);
+  });
+
+  it("TL27: access control (rule 4): each reader is listed their own events; an event with an end above them is neither listed nor counted", async () => {
+    const low = await world({ cases: withHiddenEnd() });
+    const high = await world({ clearance: 5, cases: withHiddenEnd() });
+    expect(mainText((await getAs(low, pageOf(CASE, "list"))).text)).toContain("Showing 1 to 50 of 101 events.");
+    expect(mainText((await getAs(high, pageOf(CASE, "list"))).text)).toContain("Showing 1 to 50 of 103 events.");
+    const lowWeek = await getAs(low, week("2026-03-02", "2026-03-08"));
+    expect(mainText(lowWeek.text)).toContain("7 events this week");
+    expect(mainText(lowWeek.text)).not.toContain("A secret item");
+    expect(mainText((await getAs(high, week("2026-03-02", "2026-03-08"))).text)).toContain("9 events this week");
+    // A case the reader may not open: the list, an event and a week are the one 404.
+    const unknown = await getAs(low, NOWHERE);
+    for (const path of [pageOf("c-unshared", "list"), `${pageOf("c-away", "list")}&event=ev-0003`, `${pageOf("c-no-such-case")}&from=2026-03-02&to=2026-03-08`]) {
+      expect(refusalProblems(await getAs(low, path), unknown), path).toEqual([]);
+    }
+  });
+});
+
+describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the final prototype's timeline screen)", () => {
+  const week = (from: string, to: string, view = "time"): string => `${pageOf(CASE, view)}&from=${from}&to=${to}`;
+  /** The player's section, as drawn, or `undefined`. */
+  const playerOf = (html: string): string | undefined => /<section id="timeline-player"[\s\S]*?<\/section>/.exec(mainOf(html))?.[0];
+  /** The page's data block, read. */
+  const dataOf = (html: string): Record<string, unknown> => JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "{}") as Record<string, unknown>;
+  const docOf = (html: string): Document => new JSDOM(html).window.document;
+
+  it("TL28: a page that offers week by week draws the player hidden, Play, Speed as three radios at the prototype's speeds, and an empty live line", async () => {
+    const w = await world();
+    for (const path of [pageOf(CASE), pageOf(CASE, "time"), week("2026-03-02", "2026-03-20"), week("2026-03-02", "2026-03-20", "list"), week("2026-03-02", "2026-03-20", "week")]) {
+      const html = (await getAs(w, path)).text;
+      const player = playerOf(html) ?? "";
+      expect(player, path).toMatch(/^<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>/);
+      const doc = docOf(html);
+      const section = doc.getElementById("timeline-player") as HTMLElement;
+      expect(section.querySelector("h2")?.textContent).toBe("Play week by week");
+      const play = section.querySelector("button[data-timeline=play]");
+      expect(play?.textContent?.trim()).toBe("Play");
+      expect(play?.getAttribute("type")).toBe("button");
+      expect(play?.getAttribute("aria-pressed")).toBe("false");
+      expect(section.querySelector("legend")?.textContent?.trim()).toBe("Speed");
+      const radios = [...section.querySelectorAll<HTMLInputElement>("input[type=radio][name=timeline_speed]")];
+      expect(radios.map((r) => [r.value, r.checked, section.querySelector(`label[for="${r.id}"]`)?.textContent?.trim()])).toEqual([
+        ["2000", false, "Slow: a week every 2 seconds"],
+        ["1000", true, "Normal: a week a second"],
+        ["400", false, "Fast: a week every 0.4 seconds"],
+      ]);
+      const said = section.querySelector("#timeline-player-said");
+      expect(said?.getAttribute("aria-live")).toBe("polite");
+      expect(said?.textContent).toBe("");
+      // The player comes after the title and the UTC line, before the views: never inside the part a step swaps.
+      expect(doc.querySelector("[data-part=stepped] #timeline-player")).toBeNull();
+      // Its words, for the module's live line, are the data block's; nothing else of the page's is.
+      expect((dataOf(html)["play"] as Record<string, unknown>)["words"]).toEqual({
+        play: "Play",
+        stop: "Stop",
+        playing: "Playing",
+        stopped: "Stopped",
+        finished: "Played to the last week",
+        failed: "The next week could not be shown, so play has stopped.",
+      });
+    }
+    // No week by week to play: a week (its own Previous week and Next week are the way), the grid or the list of the whole case, a case
+    // with no events, a wrong window.
+    const none = await world({ events: [] });
+    for (const [x, path] of [[w, week("2026-03-02", "2026-03-08")], [w, pageOf(CASE, "week")], [w, pageOf(CASE, "list")], [none, pageOf(CASE)], [w, week("2026-03-09", "2026-03-02")]] as const) {
+      const html = (await getAs(x, path)).text;
+      expect(playerOf(html), path).toBeUndefined();
+      expect(dataOf(html)["play"], path).toBeUndefined();
+    }
+  });
+
+  it("TL29: Play starts at the first week the page offers and ends with the window's last day, or with the count's last day", async () => {
+    const w = await world();
+    // The whole case: FORTY's first day is 2 March and its last 27 June (the 40th day, three days apart). The first week is the page's
+    // own Show one week at a time; the data block holds the end alone, and no address (TL12).
+    const whole = (await getAs(w, pageOf(CASE))).text;
+    expect(firstWeekOf(docOf(whole))).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`);
+    expect(Object.keys(dataOf(whole)["play"] as object)).toEqual(["end", "words"]);
+    expect((dataOf(whole)["play"] as Record<string, unknown>)["end"]).toBe("2026-06-27");
+    // A window: its own first and last days, whatever the events in it.
+    const windowed = (await getAs(w, week("2026-03-04", "2026-03-20", "list"))).text;
+    expect(firstWeekOf(docOf(windowed))).toBe(`${pageOf(CASE, "list")}&from=2026-03-04&to=2026-03-10`);
+    expect((dataOf(windowed)["play"] as Record<string, unknown>)["end"]).toBe("2026-03-20");
+    // Access control (rule 3): an event above the reader, after their last, moves nobody's end but the reader who may see it.
+    const later: TimelineCase["events"] = [...FORTY, { at: "2026-09-01T10:00:00Z", marking: 5 }];
+    const cases = (): TimelineCase[] => CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(later) : c));
+    const low = await world({ cases: cases() });
+    const high = await world({ cases: cases(), clearance: 5 });
+    expect((dataOf((await getAs(low, pageOf(CASE))).text)["play"] as Record<string, unknown>)["end"]).toBe("2026-06-27");
+    expect((dataOf((await getAs(high, pageOf(CASE))).text)["play"] as Record<string, unknown>)["end"]).toBe("2026-09-01");
+    // Nothing more is asked for it: the count's own read.
+    low.conduit.calls.splice(0);
+    await getAs(low, pageOf(CASE));
+    expect(calls(low.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+  });
+
+  it("TL30: the part a step swaps holds the views, the window, the week, the chosen event and the body, on every page, and never the player", async () => {
+    const w = await world();
+    for (const path of [pageOf(CASE), week("2026-03-02", "2026-03-08"), week("2026-03-02", "2026-03-08", "list"), `${week("2026-03-02", "2026-03-08")}&event=ev-0003`]) {
+      const doc = docOf((await getAs(w, path)).text);
+      const stepped = doc.querySelectorAll("main [data-part=stepped]");
+      expect(stepped.length, path).toBe(1);
+      const part = stepped[0] as Element;
+      expect(part.querySelector("nav[aria-label='Show the timeline']"), path).not.toBeNull();
+      expect(part.querySelector("form[action='/cases/timeline']"), path).not.toBeNull();
+      expect(part.querySelector("table"), path).not.toBeNull();
+      expect(part.querySelector("#timeline-player"), path).toBeNull();
+      // The ways back stay outside it, as do the title and the UTC line.
+      expect(part.textContent, path).not.toContain("Back to the case");
+      expect(part.querySelector("h1"), path).toBeNull();
+    }
+    const weekDoc = docOf((await getAs(w, week("2026-03-02", "2026-03-08"))).text);
+    expect(weekDoc.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
+    expect(weekDoc.querySelector("[data-part=stepped] a[data-week=next]")?.getAttribute("href")).toBe(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`);
+    expect(weekDoc.querySelector("[data-part=stepped] a[data-week=previous]")?.getAttribute("href")).toBe(`${pageOf(CASE, "time")}&from=2026-02-23&to=2026-03-01`);
+  });
+
+  it("TL31: a step follows the week's own Next week link, swaps the stepped part alone, stops after the end, and says the week in the live line", async () => {
+    const w = await world();
+    const overview = docOf((await getAs(w, pageOf(CASE))).text);
+    const player = overview.getElementById("timeline-player");
+    const first = docOf((await getAs(w, week("2026-03-02", "2026-03-08"))).text);
+    // The first step's address is the page's own Show one week at a time; each later one is the shown week's Next week.
+    expect(firstWeekOf(overview)).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`);
+    expect(firstWeekOf(first)).toBeUndefined();
+    expect(nextWeekOf(first)).toBe(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`);
+    expect(nextWeekOf(overview)).toBeUndefined();
+    expect(weekStartOf(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`)).toBe("2026-03-09");
+    expect(weekStartOf(pageOf(CASE))).toBeUndefined();
+    // Past the end only when the week starts after the end's day.
+    expect(isPastEnd("2026-06-22", "2026-06-27")).toBe(false);
+    expect(isPastEnd("2026-06-27", "2026-06-27")).toBe(false);
+    expect(isPastEnd("2026-06-29", "2026-06-27")).toBe(true);
+    // The swap: the fetched page's stepped part in place of the shown one's, adopted as nodes; the player is the same node, untouched.
+    expect(stepInto(overview, first)).toBe(true);
+    expect(overview.getElementById("timeline-player")).toBe(player);
+    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
+    expect(overview.querySelectorAll("[data-part=stepped]").length).toBe(1);
+    // A page with no stepped part (a refusal, the page of a path nothing serves) is not swapped in.
+    expect(stepInto(overview, docOf((await getAs(w, NOWHERE)).text))).toBe(false);
+    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
+    // The live line: the state, the week as the page says it, and its count.
+    expect(weekSaid(overview, "Playing")).toBe("Playing · From 2 March 2026 to 8 March 2026 · 6 events this week");
+  });
+});
+
+describe("kinds of event and an item (FC6 part 4; R100; the final prototype's timeline screen)", () => {
+  // Three kinds the reader may see (two calls, a meeting, a visit), a call with an end above them and a seizure marked above them: neither
+  // counted, listed, nor a kind of theirs (rule 3, in the adapter's query).
+  const VANCE = { id: "n-vance", label: "Vance, Ryan" };
+  const PRYCE = { id: "n-pryce", label: "Pryce, Jamie" };
+  const NUMBER = { id: "n-number", label: "07700 900418" };
+  const KINDED: TimelineCase["events"] = [
+    { at: "2026-03-02T09:00:00Z", id: "ev-call-1", edge_type: "CALLED", source: VANCE, target: NUMBER },
+    { at: "2026-03-03T10:00:00Z", id: "ev-call-2", edge_type: "CALLED", source: PRYCE, target: NUMBER },
+    { at: "2026-03-04T11:00:00Z", id: "ev-met", edge_type: "MET", source: VANCE, target: PRYCE },
+    { at: "2026-03-05T12:00:00Z", id: "ev-visit", edge_type: "VISITED", source: PRYCE, target: { id: "n-gate", label: "Gate lodge" } },
+    { at: "2026-03-06T13:00:00Z", id: "ev-hidden-end", edge_type: "CALLED", source: VANCE, target: { id: "n-secret", label: "A secret item", marking: 5 } },
+    { at: "2026-03-07T14:00:00Z", id: "ev-seized", edge_type: "SEIZED", marking: 5, source: VANCE, target: NUMBER },
+  ];
+  const kinded = async (): Promise<World> => world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)) });
+  const sentFilter = (extra: Record<string, unknown>) => ({ investigation_scope: CASE, ...extra });
+  const histogramAsk = (extra: Record<string, unknown>, bucketing = "fixed_interval", interval = DAY): string =>
+    `POST ${HISTOGRAM} ${JSON.stringify(bucketing === "weekday_hour" ? { filter: sentFilter(extra), bucketing } : { filter: sentFilter(extra), bucketing, interval_seconds: interval })}`;
+  const eventsAsk = (extra: Record<string, unknown>, offset = 0, limit = 50): string => `POST ${EVENTS} ${JSON.stringify({ filter: sentFilter(extra), offset, limit })}`;
+  /** Each box of the kinds' form: its value, its label's words and whether it is ticked, in the page's order. */
+  const boxesOf = (html: string): [string, string, boolean][] => {
+    const form = /<form\b[^>]*aria-labelledby="timeline-kinds-heading"[\s\S]*?<\/form>/.exec(mainOf(html))?.[0] ?? "";
+    return [...form.matchAll(/<input\b([^>]*)\stype="checkbox"([^>]*)>\s*<label\b[^>]*>([\s\S]*?)<\/label>/g)].map((m) => {
+      const attrs = `${m[1] as string} ${m[2] as string}`;
+      return [unescape(attr(attrs, "value") ?? ""), textOf(m[3] as string), /\schecked\b/.test(attrs)];
+    });
+  };
+  /** The hidden fields of the form labelled by `heading`, as `name=value`. */
+  const hiddenOf = (html: string, heading: string): string[] => {
+    const form = new RegExp(`<form\\b[^>]*aria-labelledby="${heading}"[\\s\\S]*?<\\/form>`).exec(mainOf(html))?.[0] ?? "";
+    return [...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((m) => `${m[1] as string}=${unescape(m[2] as string)}`);
+  };
+  const linkTo = (html: string, text: string): string | undefined => {
+    for (const m of mainOf(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) if (textOf(m[2] as string) === text) return unescape(attr(m[1] as string, "href") ?? "");
+    return undefined;
+  };
+  const docOf = (html: string): Document => new JSDOM(html).window.document;
+
+  it("TL32: the kinds of event, each a box with its count from one categorical read; the kinds chosen are sent in every read, and the counts are not narrowed by them", async () => {
+    const w = await kinded();
+    const all = await getAs(w, pageOf(CASE));
+    expect(all.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    // In the route's order (`GROUP BY label ORDER BY label`), every box ticked when none is chosen; nothing of what is above the reader.
+    expect(boxesOf(all.text)).toEqual([["CALLED", "Called (2)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
+    expect(all.text).not.toMatch(/SEIZED|Seized|A secret item/);
+    expect(hiddenOf(all.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "choose=kinds"]);
+    expect(linkTo(all.text, "Show every kind")).toBeUndefined();
+    expect(structureProblems(all.text)).toEqual([]);
+    // Two kinds chosen: every read of the body is narrowed to them, the counts' read is not, and the boxes say which.
+    w.conduit.calls.splice(0);
+    const two = await getAs(w, `${pageOf(CASE)}&kind=MET&kind=VISITED`);
+    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["MET", "VISITED"] }), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    expect(boxesOf(two.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
+    expect(mainText(two.text)).toContain("2 events in all.");
+    expect(linkTo(two.text, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    // The grid, the list and a week send them too.
+    for (const [path, sent] of [
+      [`${pageOf(CASE, "week")}&kind=MET`, histogramAsk({ edge_types: ["MET"] }, "weekday_hour")],
+      [`${pageOf(CASE, "list")}&kind=MET`, eventsAsk({ edge_types: ["MET"] })],
+      [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08&kind=MET`, eventsAsk({ window: { valid_from: "2026-03-02T00:00:00Z", valid_to: "2026-03-09T00:00:00Z" }, edge_types: ["MET"] })],
+    ] as const) {
+      w.conduit.calls.splice(0);
+      expect((await getAs(w, path)).status, path).toBe(200);
+      expect(calls(w.conduit), path).toContain(sent);
+    }
+    // A kind repeated is sent once; a kind the reader has no event of is sent as asked, matches nothing, and is drawn ticked at 0 so it
+    // can be unticked (it is the reader's own word, so it tells nothing); no holders are asked for a narrowed view.
+    w.conduit.calls.splice(0);
+    await getAs(w, `${pageOf(CASE)}&kind=MET&kind=MET`);
+    expect(calls(w.conduit)[0]).toBe(histogramAsk({ edge_types: ["MET"] }));
+    w.conduit.calls.splice(0);
+    const none = await getAs(w, `${pageOf(CASE)}&kind=ARRESTED`);
+    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["ARRESTED"] }), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    expect(mainText(none.text)).toContain("No events match the kinds and item chosen.");
+    expect(boxesOf(none.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", false], ["VISITED", "Visited (1)", false], ["ARRESTED", "Arrested (0)", true]]);
+    // A kind empty or a dot segment, or more than twenty: the page of a path nothing serves, and nothing is asked.
+    const unknown = await getAs(w, NOWHERE);
+    for (const query of ["&kind=", "&kind=.", "&kind=..", Array.from({ length: 21 }, (_, i) => `&kind=K${i}`).join("")]) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${pageOf(CASE)}${query}`);
+      expect(res.status, query).toBe(404);
+      expect(withoutNonce(strip(res.text)), query).toBe(withoutNonce(strip(unknown.text)));
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+    // Review3's M1: the page's own form never leads to that 404. Every box ticked, sent unchanged, is no narrowing: the counts are read
+    // first and the page goes to the address with no kind.
+    w.conduit.calls.splice(0);
+    const unchanged = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=CALLED&kind=MET&kind=VISITED`);
+    expect([unchanged.status, unchanged.headers["location"]]).toEqual([303, `/cases/timeline?case=${CASE}&view=time`]);
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE)]);
+    // Some boxes ticked: the counts read once, first, and the view narrowed.
+    w.conduit.calls.splice(0);
+    const some = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=MET`);
+    expect(some.status).toBe(200);
+    // (The one meeting is on one day, so it is asked again by the hour: TL2.)
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), histogramAsk({ edge_types: ["MET"] }, "fixed_interval", 3600), RIGHTS_READ, ...FRAME_READS]);
+    expect(boxesOf(some.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", false]]);
+    // Twenty-two kinds: the default form, every box ticked (22 of them), draws the page whole, never the 404.
+    const many: TimelineCase["events"] = Array.from({ length: 22 }, (_, i) => ({ at: `2026-03-${String(2 + (i % 20)).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
+    const wide = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
+    const shown = await getAs(wide, pageOf(CASE));
+    const ticked = boxesOf(shown.text);
+    expect([ticked.length, ticked.every(([, , on]) => on)]).toEqual([22, true]);
+    const everyKind = ticked.map(([value]) => `&kind=${value}`).join("");
+    const sent = await getAs(wide, `${pageOf(CASE)}&choose=kinds${everyKind}`);
+    expect([sent.status, sent.headers["location"]]).toEqual([303, `/cases/timeline?case=${CASE}&view=time`]);
+    expect((await getAs(wide, pageOf(CASE))).status).toBe(200);
+    // Twenty-one of them really chosen: said at the form and in the summary, the boxes as chosen, Show every kind; never the 404.
+    const most = ticked.map(([value]) => `&kind=${value}`).slice(0, 21).join("");
+    wide.conduit.calls.splice(0);
+    const over = await getAs(wide, `${pageOf(CASE)}&choose=kinds${most}`);
+    expect(over.status).toBe(400);
+    expect(mainText(over.text)).toContain("Choose at most twenty kinds, or show every kind");
+    expect(over.text).toMatch(/<a href="#timeline-kind">Choose at most twenty kinds, or show every kind<\/a>/);
+    expect(boxesOf(over.text).filter(([, , on]) => on)).toHaveLength(21);
+    expect(linkTo(over.text, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    // The counts alone, as the window's own refusal draws no case frame either.
+    expect(calls(wide.conduit)).toEqual([kindsAsk(CASE)]);
+    // The summary takes the focus as the page arrives, as the window's does (TL19).
+    expect(over.text).toMatch(/<div tabindex="-1" autofocus data-part="kinds-problem">\s*<div class="govuk-error-summary"/);
+    // A hand-made address of more than twenty, with no form behind it, keeps the 404 above; a `choose` of anything else is that 404.
+    for (const query of ["&choose=other&kind=MET", "&choose=kinds&choose=kinds&kind=MET"]) {
+      w.conduit.calls.splice(0);
+      expect((await getAs(w, `${pageOf(CASE)}${query}`)).status, query).toBe(404);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+  });
+
+  it("TL33: an item: one read of its events first, the one 404 for an item not shown; its name said, every read narrowed to it, and a chosen event's items each offer it", async () => {
+    const w = await kinded();
+    const res = await getAs(w, `${pageOf(CASE)}&item=n-pryce`);
+    expect(res.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([eventsAsk({ node_ids: ["n-pryce"] }, 0, 1), histogramAsk({ node_ids: ["n-pryce"] }), kindsAsk(CASE, { node_ids: ["n-pryce"] }), RIGHTS_READ, ...FRAME_READS]);
+    expect(mainText(res.text)).toContain("Only events with Pryce, Jamie");
+    expect(mainText(res.text)).toContain("3 events in all.");
+    expect(boxesOf(res.text)).toEqual([["CALLED", "Called (1)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
+    expect(linkTo(res.text, "Show events with any item")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    expect(hiddenOf(res.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "item=n-pryce", "choose=kinds"]);
+    expect(structureProblems(res.text)).toEqual([]);
+    // An item unknown, one above the reader, one in no event the reader may see, another case's: the one 404, after that one read.
+    const unknown = await getAs(w, NOWHERE);
+    for (const id of ["n-nobody", "n-secret", "n-from-0"]) {
+      w.conduit.calls.splice(0);
+      const refused = await getAs(w, `${pageOf(CASE)}&item=${id}`);
+      expect(refused.status, id).toBe(404);
+      expect(withoutNonce(strip(refused.text)), id).toBe(withoutNonce(strip(unknown.text)));
+      expect(calls(w.conduit).filter((c) => !(FRAME_READS as readonly string[]).includes(c)), id).toEqual([eventsAsk({ node_ids: [id] }, 0, 1)]);
+      expect(refused.text, id).not.toContain("A secret item");
+    }
+    for (const query of ["&item=", "&item=.", "&item=a&item=b"]) {
+      w.conduit.calls.splice(0);
+      expect((await getAs(w, `${pageOf(CASE)}${query}`)).status, query).toBe(404);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+    // A chosen event's items: each offers its own events, keeping the view, the window and the kinds.
+    // Review3's S2: an event the route gives for the item that names it at neither end (a node a successor replaced) is said as the item
+    // chosen, never "could not be read".
+    const odd = { total: 1, events: [{ event_id: "ev-x", edge_type: "MET", occurred_at: "2026-03-04T11:00:00Z", source: VANCE, target: PRYCE }] };
+    const replaced = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)), events_answer: (n) => (n === 0 ? { status: 200, body: odd } : undefined) });
+    const said = await getAs(replaced, `${pageOf(CASE)}&item=n-old-vance`);
+    expect(said.status).toBe(200);
+    expect(mainText(said.text)).toContain("Only events with the item chosen");
+    const chosen = (await getAs(w, `${pageOf(CASE, "list")}&kind=MET&event=ev-met`)).text;
+    expect(linkTo(chosen, "Only events with Vance, Ryan")).toBe(`/cases/timeline?case=${CASE}&view=list&kind=MET&item=n-vance`);
+    expect(linkTo(chosen, "Only events with Pryce, Jamie")).toBe(`/cases/timeline?case=${CASE}&view=list&kind=MET&item=n-pryce`);
+  });
+
+  it("TL34: the kinds and the item ride every link the page draws, so the views, the window, the weeks and Play keep them", async () => {
+    const w = await kinded();
+    const keep = "&kind=MET&item=n-vance";
+    const windowed = (await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-20${keep}`)).text;
+    expect(linkTo(windowed, "By weekday and hour")).toBe(`/cases/timeline?case=${CASE}&view=week&from=2026-03-02&to=2026-03-20${keep}`);
+    expect(linkTo(windowed, "List")).toBe(`/cases/timeline?case=${CASE}&view=list&from=2026-03-02&to=2026-03-20${keep}`);
+    expect(linkTo(windowed, "Show the whole case")).toBe(`/cases/timeline?case=${CASE}&view=time${keep}`);
+    expect(linkTo(windowed, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-20&item=n-vance`);
+    expect(linkTo(windowed, "Show events with any item")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-20&kind=MET`);
+    expect(hiddenOf(windowed, "timeline-window-heading")).toEqual([`case=${CASE}`, "view=time", "kind=MET", "item=n-vance"]);
+    expect(hiddenOf(windowed, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "from=2026-03-02", "to=2026-03-20", "item=n-vance", "choose=kinds"]);
+    // Play starts at the page's own first week, which keeps them, and each week's Next week keeps them (Play follows those alone).
+    expect(firstWeekOf(docOf(windowed))).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08${keep}`);
+    const first = (await getAs(w, `${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08${keep}`)).text;
+    expect(nextWeekOf(docOf(first))).toBe(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15${keep}`);
+    expect(linkTo(first, "Previous week")).toBe(`${pageOf(CASE, "time")}&from=2026-02-23&to=2026-03-01${keep}`);
+    expect(mainText(first)).toContain("1 event this week");
+    expect(linkTo(first, "Vance, Ryan to Pryce, Jamie")).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08${keep}&event=ev-met`);
+  });
+
+  it("TL35: the strict reader of the kinds' counts: another bucketing, a label missing or not text, a period's field set, or a total not its buckets' sum is could not be read", async () => {
+    const good = { bucketing: "categorical", buckets: [{ start: null, end: null, weekday: null, hour: null, label: "CALLED", count: 2 }], total: 2 };
+    const bucket = good.buckets[0] as Record<string, unknown>;
+    const bad: Record<string, unknown>[] = [
+      { ...good, bucketing: "fixed_interval" },
+      { ...good, buckets: [{ ...bucket, label: null }] },
+      { ...good, buckets: [{ ...bucket, label: 7 }] },
+      { ...good, buckets: [Object.fromEntries(Object.entries(bucket).filter(([k]) => k !== "label"))] },
+      { ...good, buckets: [{ ...bucket, start: "2026-03-02T00:00:00Z" }] },
+      { ...good, total: 3 },
+      { ...good, buckets: [{ ...bucket, count: -1 }] },
+    ];
+    for (const body of bad) {
+      const w = await world({ cases: CASES_OF(FORTY), histogram_answer: (n) => (n === 1 ? { status: 200, body } : undefined) });
+      const res = await getAs(w, pageOf(CASE));
+      expect(res.status, JSON.stringify(body)).toBe(502);
+      expect(mainText(res.text), JSON.stringify(body)).toContain(TIMELINE_WORDS.unreadable);
+      expect(tablesOf(res.text), JSON.stringify(body)).toEqual([]);
+    }
+    const ok = await world({ cases: CASES_OF(FORTY), histogram_answer: (n) => (n === 1 ? { status: 200, body: good } : undefined) });
+    expect((await getAs(ok, pageOf(CASE))).status).toBe(200);
+  });
+});
+
+describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline screen)", () => {
+  const formOf = (html: string): string => /<form method="post" action="\/reports\/trends\?case=[^"]*"[\s\S]*?<\/form>/.exec(mainOf(html))?.[0] ?? "";
+  /** The save form's hidden fields but the anti-forgery token, as `name=value`, in order. */
+  const fieldsOf = (html: string): string[] =>
+    [...formOf(html).matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].filter((m) => m[1] !== "_csrf").map((m) => `${m[1] as string}=${unescape(m[2] as string)}`);
+  const trendSection = (html: string): string => /<section aria-labelledby="timeline-trend-heading">[\s\S]*?<\/section>/.exec(mainOf(html))?.[0] ?? "";
+  const said = (html: string): string => textOf(trendSection(html));
+  const KINDED: TimelineCase["events"] = [
+    { at: "2026-03-02T09:00:00Z", edge_type: "CALLED", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-number", label: "07700 900418" } },
+    { at: "2026-03-04T11:00:00Z", edge_type: "MET", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-pryce", label: "Pryce, Jamie" } },
+  ];
+  /** FC6 S1: the trends page's save asks `run_analysis`, so the form is offered to a holder of it alone, as `GET /v1/me/rights` says. */
+  const HOLDER = { status: 200, body: { rights: ["investigate", "run_analysis"] } };
+
+  it("TL36: Save as a trend posts the kinds shown, by week and split by kind, over the window's length counted back from now, said plainly; nothing more is asked", async () => {
+    const w = await world({ rights_answer: HOLDER });
+    const whole = await getAs(w, pageOf(CASE));
+    // FC6 S1: the person's rights, read once by the page for the save, before the frame's own (which then name the case from the case list).
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...CASE_FRAME_READS]);
+    // FORTY's events run from 2 March to 27 June: 118 days, so 17 weeks.
+    expect(formOf(whole.text)).toMatch(new RegExp(`^<form method="post" action="/reports/trends\\?case=${CASE}"`));
+    expect(formOf(whole.text)).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">/);
+    expect(fieldsOf(whole.text)).toEqual(["action=save", "source=events", "types=CALLED", "measure=count", "interval=week", "weeks=17", "group_by=event_type"]);
+    expect(formOf(whole.text)).toMatch(/name="title"[^>]*value="Called by week"/);
+    expect(said(whole.text)).toContain("This saves the kinds shown here, Called, counted by week and split by kind, over the last 17 weeks counted back from the day the trend is opened.");
+    expect(said(whole.text)).toContain("That is the length of the events shown here, from 2 March 2026 to 27 June 2026: the trend keeps the length, not the dates.");
+    expect(structureProblems(whole.text)).toEqual([]);
+    // The conductor's 00:44: the page's own paragraphs take the pack's body class (the styled shots showed them tight against headings).
+    expect(mainOf(whole.text)).not.toMatch(/<p>|<p id=/);
+    // A window of 2 to 20 March: 19 days, so 3 weeks.
+    const windowed = (await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-20`)).text;
+    expect(fieldsOf(windowed)).toContain("weeks=3");
+    expect(said(windowed)).toContain("over the last 3 weeks counted back from the day the trend is opened.");
+    expect(said(windowed)).toContain("That is the length of this window, from 2 March 2026 to 20 March 2026: the trend keeps the length, not the dates.");
+    // The window's own length, not its events' span: 1 to 31 March is 31 days (5 weeks), its events 2 to 29 March (4 weeks).
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-01&to=2026-03-31`)).text)).toContain("weeks=5");
+    // A week: one week.
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08`)).text)).toContain("weeks=1");
+    // The kinds chosen, and an item: the item is not kept, and the page says so.
+    const k = await world({ rights_answer: HOLDER, cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)) });
+    const narrowed = (await getAs(k, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08&kind=MET&item=n-vance`)).text;
+    expect(fieldsOf(narrowed)).toEqual(["action=save", "source=events", "types=MET", "measure=count", "interval=week", "weeks=1", "group_by=event_type"]);
+    expect(said(narrowed)).toContain("It counts every event of these kinds, not only those with Vance, Ryan: a trend does not keep an item.");
+    expect(said(narrowed)).toContain("over the last 1 week counted back");
+    // Every kind shown, when none is chosen: both, in the route's order.
+    expect(fieldsOf((await getAs(k, pageOf(CASE))).text).filter((f) => f.startsWith("types="))).toEqual(["types=CALLED", "types=MET"]);
+    // A span longer than a trend holds: 104 weeks, and said.
+    const decades = await world({ rights_answer: HOLDER, events: DECADES });
+    const long = (await getAs(decades, pageOf(CASE))).text;
+    expect(fieldsOf(long)).toContain("weeks=104");
+    expect(said(long)).toContain("A trend counts back at most 104 weeks.");
+  });
+
+  it("TL37: where the page has no length to count back over, or more kinds than a trend holds, it says how to save one and draws no form", async () => {
+    const w = await world({ rights_answer: HOLDER });
+    for (const view of ["week", "list"]) {
+      const page = (await getAs(w, pageOf(CASE, view))).text;
+      expect(formOf(page), view).toBe("");
+      expect(said(page), view).toContain("To save these kinds as a trend, show them over time or in a window of dates: a trend counts back over a length of time.");
+    }
+    // With a window, the grid and the list have its length.
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-02&to=2026-03-20`)).text)).toContain("weeks=3");
+    // Thirteen kinds shown: more than a trend counts.
+    const many: TimelineCase["events"] = Array.from({ length: 13 }, (_, i) => ({ at: `2026-03-${String(2 + i).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
+    const wide = await world({ rights_answer: HOLDER, cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
+    const page = (await getAs(wide, pageOf(CASE))).text;
+    expect(formOf(page)).toBe("");
+    expect(said(page)).toContain("Choose at most twelve kinds to save as a trend: a trend counts at most twelve.");
+    // A case with no events offers no trend at all, and its rights are not read for one.
+    const none = await world({ rights_answer: HOLDER, events: [] });
+    expect(trendSection((await getAs(none, pageOf(CASE))).text)).toBe("");
+    expect(calls(none.conduit).filter((c) => c === RIGHTS_READ)).toEqual([RIGHTS_READ]);
+    // FC6 S1: a window holding none of the case's events reads the kinds and counts none, so no save is drawn and the page reads no
+    // rights for one: the one rights read is the frame's (a plant reading them on every render stayed green on the case above).
+    const quiet = await world({ rights_answer: HOLDER });
+    const empty = await getAs(quiet, `${pageOf(CASE)}&from=2025-01-06&to=2025-01-12`);
+    expect(empty.status).toBe(200);
+    expect(calls(quiet.conduit)).toContain(kindsAsk(CASE, { window: { valid_from: "2025-01-06T00:00:00Z", valid_to: "2025-01-13T00:00:00Z" } }));
+    expect(trendSection(empty.text)).toBe("");
+    expect(calls(quiet.conduit).filter((c) => c === RIGHTS_READ)).toEqual([RIGHTS_READ]);
+  });
+
+  it("TL38: a reader without the right to run analysis is told the right in place of the form, before any work; rights that cannot be read offer no save", async () => {
+    const said38 = "Save as a trend Saving a trend needs the right to run analysis, which you do not hold.";
+    // A reader whose rights are investigate alone (the timeline's own right), as a Viewer of the case.
+    const w = await world({ rights_answer: { status: 200, body: { rights: ["investigate"] } } });
+    const page = await getAs(w, pageOf(CASE));
+    expect(page.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...CASE_FRAME_READS]);
+    expect(formOf(page.text)).toBe("");
+    expect(trendSection(page.text)).not.toMatch(/<input|<button|<form/);
+    expect(said(page.text)).toBe(said38);
+    expect(structureProblems(page.text)).toEqual([]);
+    // The same where the page has no length to count back over: the right, not how to save one.
+    for (const view of ["week", "list"]) expect(said((await getAs(w, pageOf(CASE, view))).text), view).toBe(said38);
+    // Rights that cannot be read: no form, and no sentence about a right the page does not know is missing.
+    expect(trendSection((await getAs(await world(), pageOf(CASE))).text)).toBe("");
+    for (const status of [500, 403]) {
+      const unread = await world({ rights_answer: { status, body: { detail: "no" } } });
+      const shown = await getAs(unread, pageOf(CASE));
+      expect(shown.status, String(status)).toBe(200);
+      expect(trendSection(shown.text), String(status)).toBe("");
+    }
+    // A body that is not the route's is not read as rights either.
+    const odd = await world({ rights_answer: { status: 200, body: { rights: "run_analysis" } } });
+    expect(trendSection((await getAs(odd, pageOf(CASE))).text)).toBe("");
   });
 });

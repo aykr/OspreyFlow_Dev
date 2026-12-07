@@ -79,9 +79,15 @@ def api_env(jwks_url: str) -> Iterator[None]:
 _VIEWER_ROLES = [f"right:{r.value}" for r in sorted(ANALYST) if r is not Right.WORK_CASES] + [
     "right:read_cases"
 ]
+#: R128 (ADR-112 Amendment 13): the held rows' routes are read and decided by the rights `read_held_rows` and
+#: `decide_held_rows`, which an Analyst does not hold and a Data Engineer does. The Author and the Editor hold them
+#: here, as a Data Engineer would; the Viewer, an Analyst without them, is still refused (403) below.
+_HELD_ROWS_ROLES = ["analyst", "right:read_held_rows", "right:decide_held_rows"]
 _BY_SUB: dict[str, dict[str, object]] = {
+    AUTHOR.id: {"roles": _HELD_ROWS_ROLES},
+    EDITOR: {"roles": _HELD_ROWS_ROLES},
     VIEWER: {"roles": _VIEWER_ROLES},
-    OUTSIDER: {"org_unit": "unit-2"},
+    OUTSIDER: {"org_unit": "unit-2", "roles": _HELD_ROWS_ROLES},  # the right, of another unit: answered 404, not 403
 }
 
 

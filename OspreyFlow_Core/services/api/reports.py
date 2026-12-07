@@ -6,7 +6,8 @@ all-or-nothing check (`alert_queue.monitoring_queue`, scoped in the query, one b
 alert naming anything the reader cannot see is in no total, outcome, age bucket or monitoring
 figure (ADR-134 decision 2) — the CLAUDE.md "histogram bucket" clause read literally. Held rows are
 counted through `HeldRowStore.list_authorized`, which filters marking and reach in SQL, and only for
-Editors and above (the route decides). Each customer's KYC status is `kyc.assess` as the reader.
+an Editor who holds `read_held_rows`, a data engineer (R128; the route decides). Each customer's
+KYC status is `kyc.assess` as the reader.
 
 **Bounded, never cut (rule 2).** Past `ALERT_BOUND` visible alerts in the period, or
 `CUSTOMER_BOUND` customers, the report answers `ReportLimitExceeded` — counted from what the

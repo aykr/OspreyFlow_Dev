@@ -40,6 +40,13 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   // from a fresh page by Tab and Enter alone.
   await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   await page.waitForLoadState("load");
+  // Held for every box, not sampled (the A review's S3): each item and link box of the drawing has one link in that list to the
+  // same drawer, and the list has no link the drawing lacks.
+  const hrefs = (sel: string): Promise<string[]> => page.locator(sel).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? "").sort());
+  const boxHrefs = await hrefs("figure.pipeline-canvas a[data-key^='item:'], figure.pipeline-canvas a[data-key^='link:']");
+  expect(boxHrefs.length, "the drawing has item and link boxes").toBeGreaterThan(1);
+  expect(await page.locator("figure.pipeline-canvas a[data-key^='link:']").count(), "the drawing has a link box").toBeGreaterThan(0);
+  expect(await hrefs("ol.pipeline-made a"), "the list of what the pipeline makes has one link for each item and link box").toEqual(boxHrefs);
   const madeItem = page.locator("ol.pipeline-made a").filter({ hasText: "Organisation" }).first();
   let reached = false;
   await page.locator("body").focus();

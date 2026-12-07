@@ -823,6 +823,40 @@ async def test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire(
         await client.delete(other)
 
 
+async def test_the_start_s_sweep_waits_for_no_valkey_and_tries_again(
+    indexed_store: tuple[ValkeyWorkingSetStore, Valkey, str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Violation caught (round 2 of landing A, cause 2): the Conduit's start awaiting
+    `keep_every_case`, so a Conduit with Valkey unreachable never came up
+    (`harness/test_postgres_connections_live.py`, red at 6ceb5b37e). The start runs
+    `keep_every_case_in_background` as a task: against a closed port it keeps logging and trying,
+    never raising; against the real Valkey it sweeps and ends with the count."""
+    import asyncio
+    import socket
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        closed = probe.getsockname()[1]
+    unreachable = ValkeyWorkingSetStore(Valkey(host="127.0.0.1", port=closed))
+    task = asyncio.create_task(unreachable.keep_every_case_in_background(retry_seconds=0.01))
+    await asyncio.sleep(0.3)
+    assert not task.done(), "the background sweep ended (or raised) while Valkey was unreachable"
+    warned = [r for r in caplog.records if "could not clear old working-set expiries" in r.getMessage()]
+    assert len(warned) >= 2, "each failed sweep is logged and tried again"
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    working_store, client, case = indexed_store
+    await working_store.add_nodes(case, [index_node("a")])
+    keys = [k async for k in client.scan_iter(match=f"ws:{case}:*")]
+    for key in keys:
+        await client.expire(key, 86_400)
+    assert await working_store.keep_every_case_in_background(retry_seconds=0.01) >= len(keys)
+    for key in keys:
+        assert await client.ttl(key) == -1, key
+
+
 def _add_nodes_args(*nodes: Node) -> list[object]:
     """What `add_nodes` sends a script for these nodes, for a test that runs the script itself."""
     args: list[object] = []

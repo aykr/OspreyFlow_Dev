@@ -21,7 +21,7 @@ One view over the records that already exist, read under the reader's own princi
 **The words an entry holds.** No read of the stream existed before this one to decide what an
 entry's `resolved_query` may tell, and it can name nodes, documents and queries. So its words and
 its count are withheld (`words_withheld`), except for the two kinds whose words the reader's own
-section already shows them: *People and roles* to a holder of `manage_people`, *Datasets* to a
+section already shows them: *People* to a holder of `manage_people`, *Datasets* to a
 holder of `administer_system`. Its existence (who, when, which action, which case of their own unit)
 is shown, as ADR-052 §4 lets an administrator of the unit see its cases.
 """
@@ -235,6 +235,8 @@ _CLASSIFIED: tuple[str, ...] = tuple(a for actions in KIND_ACTIONS.values() for 
 READS_AND_OTHER: tuple[str, ...] = (
     # Case's L3.4: a promotion's Details, the removed cases' list, a merge sheet read again.
     "read_promotion", "list_removed_case_layers", "read_layer_merge",
+    # R125: Load data's Who can work on this dataset, its unit and roles (no person in it).
+    "read_dataset_access",
     # Case's L3.9: a drawn merge's sheet and its dry run, each reading the drawing for a merge.
     "read_drawn_merge_sheet", "dry_run_drawn_merge",
     # Written by scripts, not routes: a seed's case brief, a sweep closing synthetic instants.
@@ -290,7 +292,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "analytics_cross_filter", "analytics_first_seen", "analytics_geo_bins", "analytics_geometries",
     "analytics_histogram", "analytics_sightings", "ask_question",
     # 0.7.5 piece 6 (R30): who was near an incident, and two subjects seen together.
-    "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
+    "analytics_near_incidents", "analytics_seen_together",
+    # FC6 (R100): the Timeline's list of the case's events, a page with the total.
+    "analytics_events", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
     # R97 (FS5): the case's purpose and questions, with the brief's.
@@ -298,6 +302,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     "case_question_answered", "case_question_reopened",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
+    # C-0137b: a held PDF plan's page chosen, and drawn (Add a site, step 2).
+    "choose_site_plan_page",
     "embedded_dashboard_guest_token", "expand", "expand_preview",
     # Case's S7 (v0.5.2): the case's suppression marks read back as the reader may see them.
     "list_suppression_marks",

@@ -53,7 +53,7 @@ export const READY = '#site-map[data-map-state="ready"]';
 export interface SitesServer {
   base: string;
   options: SitesConduitOptions;
-  calls(): { method: string; url: string }[];
+  calls(): { method: string; url: string; body: Buffer }[];
 }
 
 export async function withSites(assets: Assets, run: (server: SitesServer) => Promise<void>, over: Partial<SitesConduitOptions> = {}): Promise<void> {
@@ -91,7 +91,7 @@ export async function withSites(assets: Assets, run: (server: SitesServer) => Pr
     await run({
       base: `http://127.0.0.1:${running.port}`,
       options: conduit.options,
-      calls: () => conduit.calls.filter((c) => c.url.startsWith("/v1/") && !c.url.startsWith("/v1/session-events")).map((c) => ({ method: c.method, url: c.url })),
+      calls: () => conduit.calls.filter((c) => c.url.startsWith("/v1/") && !c.url.startsWith("/v1/session-events")).map((c) => ({ method: c.method, url: c.url, body: c.body })),
     });
   } finally {
     await running.stop();

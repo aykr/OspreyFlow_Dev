@@ -33,6 +33,7 @@ from services.api.app import (
     app,
     get_analytics,
     get_audit,
+    get_graph,
     get_investigations,
     get_principal,
     get_working_set,
@@ -45,6 +46,22 @@ from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS
 
 from .test_analytics_case_routes import _Audit, _WorkingSet
 from .test_link_events import _Cases
+from .working_set.test_visible_link import node
+
+#: The graph as the reader reads it: the ends of the visible deliveries, each with its name; never the SECRET ones.
+NAMES = {"van-1": "Van one", "van-2": "Van two", "depot-official": "Depot"}
+
+
+class _Graph:
+    """The graph store's read as the reader: only what they may read, as `get_nodes` answers (rule 3)."""
+
+    def __init__(self, names: dict[str, str]) -> None:
+        self.names = names
+        self.asked: list[list[str]] = []
+
+    async def get_nodes(self, ids: list[str], principal: Any) -> list[Any]:
+        self.asked.append(list(ids))
+        return [node(i).model_copy(update={"properties": {"name": self.names[i]}}) for i in ids if i in self.names]
 
 READER = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 CASE = "inv-1"
@@ -89,8 +106,9 @@ def _duckdb() -> Any:
 class _Client:
     """The Conduit over a real DuckDB analytics store holding `events`, the ends' handling given through the seam."""
 
-    def __init__(self, events: list[EventRecord]) -> None:
+    def __init__(self, events: list[EventRecord], names: dict[str, str] | None = None) -> None:
         self._loop = asyncio.new_event_loop()
+        self.graph = _Graph(NAMES if names is None else names)
         self._context = _duckdb().context(events, ends=ENDS)
         adapter = self._loop.run_until_complete(self._context.__aenter__())
         app.dependency_overrides[get_principal] = lambda: READER
@@ -98,7 +116,8 @@ class _Client:
         app.dependency_overrides[get_audit] = lambda: _Audit()
         app.dependency_overrides[get_investigations] = lambda: _Cases({CASE})
         app.dependency_overrides[get_working_set] = lambda: _WorkingSet()
-        self.http = TestClient(app)
+        app.dependency_overrides[get_graph] = lambda: self.graph
+        self.http = TestClient(app, raise_server_exceptions=False)
 
     def close(self) -> None:
         app.dependency_overrides.clear()
@@ -309,3 +328,56 @@ def test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one(
     missing = _answer(events, route, body(NO_SUCH_DEPOT))
     assert missing[0] == 200, missing
     assert hidden == missing
+
+
+def test_the_events_route_lists_and_counts_no_event_with_a_hidden_end() -> None:
+    """FC6 (R100; rule 3): `POST /v1/analytics/events` lists the case's events newest first, a page
+    at a time with the total. An event whose end the reader may not see is neither listed nor
+    counted: the answer is exactly the one for the corpus without it, total included."""
+    body = {"filter": {"investigation_scope": CASE}, "limit": 50}
+    status, without = _answer(VISIBLE, "/v1/analytics/events", body)
+    assert status == 200, without
+    assert without["total"] == 2
+    assert [e["source"]["id"] for e in without["events"]] == ["van-2", "van-1"]  # newest first
+    for hidden in (_to_secret_depot(), _to_secret_depot(as_source=True)):
+        assert _answer([*VISIBLE, hidden], "/v1/analytics/events", body) == (200, without)
+    # A page says the whole total, so a list cut to its page is never silent (rule 2).
+    status, page = _answer(VISIBLE, "/v1/analytics/events", {**body, "limit": 1})
+    assert (status, page["total"], len(page["events"])) == (200, 2, 1)
+    status, rest = _answer(VISIBLE, "/v1/analytics/events", {**body, "limit": 1, "offset": 1})
+    assert (status, [e["source"]["id"] for e in rest["events"]]) == (200, ["van-1"])
+
+
+def test_the_events_route_names_each_end_as_the_reader_reads_it_and_sends_nothing_else() -> None:
+    """FC6 part 2 (R100; the conductor's 16:22): each event is its id, kind, time and two ends, each
+    `{id, label}` as the reader reads it, from one `get_nodes` per page. Nothing else of the store's
+    row reaches the Glass: no handling, no load, no properties (`CaseEventPage`)."""
+    client = _Client(VISIBLE)
+    try:
+        status, page = client.post("/v1/analytics/events", {"filter": {"investigation_scope": CASE}, "limit": 50})
+        assert status == 200, page
+        assert set(page) == {"total", "events"}
+        newest = page["events"][0]
+        assert set(newest) == {"event_id", "edge_type", "occurred_at", "source", "target"}
+        assert (newest["edge_type"], newest["source"], newest["target"]) == (
+            "DELIVERED_TO", {"id": "van-2", "label": "Van two"}, {"id": "depot-official", "label": "Depot"},
+        )  # fmt: skip
+        assert len(client.graph.asked) == 1 and set(client.graph.asked[0]) == {"van-1", "van-2", "depot-official"}
+    finally:
+        client.close()
+
+
+def test_an_end_the_graph_does_not_give_fails_the_page_closed() -> None:
+    """The conductor's 16:22: an event whose end the reader may not read is left out by the store's
+    query (`test_the_events_route_lists_and_counts_no_event_with_a_hidden_end`), so an end the graph
+    does not give the reader cannot arise. Should it, the page fails closed: a 500 in the service's
+    own words, never a partial row and never a sentence saying an item is hidden (rule 3)."""
+    client = _Client(VISIBLE, names={"van-1": "Van one", "depot-official": "Depot"})  # van-2 unread
+    try:
+        status, page = client.post("/v1/analytics/events", {"filter": {"investigation_scope": CASE}, "limit": 50})
+        assert status == 500, page
+        said = str(page)
+        assert "van-2" not in said and "Van" not in said and "events" not in page
+    finally:
+        client.close()
+

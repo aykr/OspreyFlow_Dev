@@ -165,6 +165,8 @@ export interface Person {
   datasetKind?: "composite" | "drawn";
   /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
   clearance?: string;
+  /** The handling codes the person may receive, as `GET /v1/me` answers them (ADR-140 Amendment 28); none when not given. */
+  receivableCodes?: string[];
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -506,8 +508,27 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const visibleDataset = (id: string): boolean => readsDataset(person, id);
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
+    // R125, "Who can work on this dataset" (`read_dataset_access`, `services/api/app.py`): Edit pipelines first (403), then the
+    // dataset's gate (404, alike for another unit's and none); the answer is the unit and each built-in role's work there, as the real
+    // route reads it from `schemas/rights.py`'s bundles (the Analyst works cases and reads reports; the Data engineer loads too; the
+    // Reports viewer reads reports), never a person.
+    const accessPath = /^\/v1\/datasets\/([^/]+)\/access$/.exec(path);
+    if (accessPath && method === "GET") {
+      if (!has("edit_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } });
+      const dataset = decodeURIComponent(accessPath[1] as string);
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "not_found" });
+      return json(res, 200, {
+        dataset_id: dataset,
+        unit: "unit-1",
+        roles: [
+          { role: "analyst", works: ["cases", "reports"] },
+          { role: "data_engineer", works: ["load", "cases", "reports"] },
+          { role: "reports_viewer", works: ["reports"] },
+        ],
+      });
+    }
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: person.receivableCodes ?? [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     // The deployment's ontology (`GET /v1/ontology`): any signed-in person, as the real route (batch 1: the Model step's link form).

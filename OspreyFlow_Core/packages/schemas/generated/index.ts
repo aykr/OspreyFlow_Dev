@@ -521,6 +521,7 @@ export type { MadeLive } from "./MadeLive";
 export type { ModelVersionSummary } from "./ModelVersionSummary";
 export type { ModelVersions } from "./ModelVersions";
 export type { DrawnDatasetInput } from "./DrawnDatasetInput";
+export type { DatasetAccess } from "./DatasetAccess";
 export type { ViewFilter } from "./ViewFilter";
 export type { NodePosition } from "./NodePosition";
 export type { CaseViewInput } from "./CaseViewInput";

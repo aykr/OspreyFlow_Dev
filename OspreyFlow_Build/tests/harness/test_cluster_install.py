@@ -134,12 +134,16 @@ def test_a_fresh_install_makes_everything_in_order(tmp_path: Path) -> None:
 
 def test_the_first_administrator_holds_admin_and_analyst(tmp_path: Path) -> None:
     """The owner's ruling of 4 November 2026 (ADR-114 Amendment 33): the Admin role alone cannot
-    open a case, so the first administrator is made with the Analyst role too."""
+    open a case, so the first administrator is made with the Analyst role too. And the single grant
+    Manage the organisation (R101, ADR-145 Amendment 24; `harness.first_admin.FIRST_ADMIN_ROLES`):
+    no built-in role holds it and only a holder gives it, so the first administrator holds it."""
     kube = FakeKube()
     _install(tmp_path, kube)
     (user,) = [json.loads(stdin or "") for argv, stdin in kube.calls
                if "exec" in argv and "keycloak-0" in argv]  # fmt: skip
-    assert sorted(user["attributes"]["roles"]) == ["analyst", "osprey-admin"]
+    assert sorted(user["attributes"]["roles"]) == [
+        "analyst", "osprey-admin", "right:manage_organisation"
+    ]
     assert Right.INVESTIGATE in rights_for(user["attributes"]["roles"])
 
 
