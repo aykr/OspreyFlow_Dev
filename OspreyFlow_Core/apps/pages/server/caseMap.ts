@@ -47,6 +47,7 @@ import { SessionEnded } from "./accessToken.js";
 import { heatPart } from "./caseMapHeat.js";
 import type { MapPart, MapPartOutput } from "./caseMapParts.js";
 import { drawPart } from "./caseMapDraw.js";
+import { placeCheck } from "./caseMapProvenance.js";
 import { respondPart } from "./caseMapRespond.js";
 import { trailPart } from "./caseMapTrail.js";
 import type { HeatPart } from "./caseMapHeat.js";
@@ -284,6 +285,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const rightPage = (right: string): void =>
     void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
   const settings = req.app.locals["studio"] as Settings;
+  const placeKey = req.app.locals["placeCheckKey"] as Buffer | undefined;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(503);
   let conduit: Conduit;
@@ -424,6 +426,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         ended: () => {
           throw new Ended();
         },
+        // FC4 (the review of C-2237b, M1): a place's Provenance address carries a check of its item, never the id.
+        ...(placeKey === undefined ? {} : { itemCheck: (nodeId: string) => placeCheck(placeKey, caseId, graphMode ? "graph" : (viewId as string), nodeId) }),
       });
       if (out.notFound === true) return notFound(res);
       if (out.view !== undefined) partViews[name] = out.view;

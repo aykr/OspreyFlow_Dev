@@ -39,6 +39,9 @@ export interface MapPartInput {
   mapHref: string;
   /** The person's session ended (a 401): the page says so and draws nothing more. */
   ended: () => never;
+  /** FC4 (the review of C-2237b, M1): a check of a placed node, not its id, that a place's Provenance address carries
+   * (`caseMapProvenance.ts`'s `placeCheck`); absent where the page holds no key. */
+  itemCheck?: (nodeId: string) => string;
 }
 
 export interface MapPartOutput {

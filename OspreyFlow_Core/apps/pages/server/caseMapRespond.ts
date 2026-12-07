@@ -117,7 +117,14 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   };
   const details: PlaceDetail[] = places.map((p, i) => {
     const own = ownIndex(i);
-    return { where: p.where, events: input.events === undefined ? null : (input.events.get(p) ?? 0), links: links[i] ?? [], ...(own === undefined ? {} : { provenance: placeProvenanceHref(mapHref, own) }) };
+    const id = nodeAt[i];
+    const check = id === undefined ? undefined : input.itemCheck?.(id);
+    return {
+      where: p.where,
+      events: input.events === undefined ? null : (input.events.get(p) ?? 0),
+      links: links[i] ?? [],
+      ...(own === undefined || check === undefined ? {} : { provenance: placeProvenanceHref(mapHref, own, check) }),
+    };
   });
   // A row's link keeps what numbers the places: the boundary and whether only the places inside are shown.
   const boundary = typeof query["boundary"] === "string" ? `&boundary=${encodeURIComponent(query["boundary"])}` : "";
