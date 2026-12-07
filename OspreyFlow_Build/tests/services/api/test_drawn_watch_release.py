@@ -65,12 +65,12 @@ class _Owners:
 
 class _Held:
     def __init__(self) -> None:
-        self.held = [_held("load-0").model_copy(update={"investigation_id": K})]
+        self.held = [_held("load-0").model_copy(update={"dataset_id": "src"})]
 
-    async def get_authorized(self, held_id: str, investigation_id: str, principal: Any) -> Any:
+    async def get_authorized(self, held_id: str, dataset_id: str, principal: Any) -> Any:
         return self.held[0]
 
-    async def decide_for_reader(self, ids: Any, case: str, principal: Any, **kw: Any) -> Any:
+    async def decide_for_reader(self, ids: Any, dataset_id: str, principal: Any, **kw: Any) -> Any:
         return self.held
 
 
@@ -97,7 +97,8 @@ async def _release(
         update={"git_path": "recipes/x.yaml", "dataset_id": "src"}
     )
     return await app_module.release_held_rows_route(
-        investigation=SimpleNamespace(id=K),  # type: ignore[arg-type]
+        # WP-DS (ADR-140 Amendment 25): the release is the dataset's route; its held rows and its load are `src`'s.
+        dataset_id="src",
         recipe=recipe,
         principal=PEOPLE[who],
         body=SimpleNamespace(ids=["h"], reason=None),  # type: ignore[arg-type]
