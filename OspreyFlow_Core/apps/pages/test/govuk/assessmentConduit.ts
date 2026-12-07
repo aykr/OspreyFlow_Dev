@@ -12,6 +12,8 @@
  *    assumption's `linked_judgements` keep only the judgements the reader is shown (`list_visible_assumptions`);
  *  - the names of who recorded a judgement and who raised a gap are sent, as the routes resolve them (ADR-106), so that a page drawing
  *    them shows;
+ *  - the case's graph now (`GET …/working-set/members`, C-0413: the evidence's and the export's source since FC1) is the reader's own
+ *    projection, sorted by id, or past the cap the typed 409 `limit_exceeded` with the three options; it needs `investigate` (R103);
  *  - a view's list holds the reader's own views and those shared with the case (`visible_in`); one view opened is its chosen nodes and
  *    the links among them that the reader may see by their marking (`open_view`), each as the real `Node` and `Edge` are sent, or, for a
  *    view marked `tooLarge`, the working-set cap's typed 409 `limit_exceeded` with the three options (`LimitExceeded`).
@@ -130,6 +132,9 @@ export interface World {
   gaps: StoredGap[];
   assumptions: StoredAssumption[];
   views: WorldView[];
+  /** C-0413 (FC1): the case's graph now, the working set's members (`GET …/working-set/members`), the evidence's and the export's source;
+   * `tooLarge`, the reader's projection past the cap, is the route's typed 409. */
+  graph: { nodes: string[]; links: string[]; tooLarge?: boolean };
   yardstick: Yardstick;
 }
 
@@ -179,6 +184,7 @@ export function assessmentWorld(): World {
       { id: "v-all", name: "Every delivery", created_by: "acct-senior", shared: true, case_id: "c-supply", nodes: ["n-supplier", "n-order", "n-delivery", "n-depot"], links: [], tooLarge: true },
       { id: "v-private", name: "Someone's own", created_by: "acct-viewer", shared: false, case_id: "c-supply", nodes: ["n-depot"], links: [] },
     ],
+    graph: { nodes: ["n-supplier", "n-order", "n-delivery"], links: ["e-supplied"] },
     yardstick: {
       name: "PHIA probabilistic yardstick",
       bands: [
@@ -201,6 +207,7 @@ export type RouteKey =
   | "gaps"
   | "assumptions"
   | "views"
+  | "members"
   | "view"
   | "saveJudgement"
   | "saveGap"
@@ -363,8 +370,9 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
     const listed = /^\/v1\/investigations\/([^/]+)\/(judgements|gaps|assumptions)$/.exec(path);
     const views = /^\/v1\/investigations\/([^/]+)\/views$/.exec(path);
     const oneView = /^\/v1\/investigations\/([^/]+)\/views\/([^/]+)$/.exec(path);
+    const members = /^\/v1\/investigations\/([^/]+)\/working-set\/members$/.exec(path);
     const known =
-      path === "/v1/me/rights" || path === "/v1/yardstick" || path === "/v1/investigations" || listed !== null || views !== null || oneView !== null || threshold !== null || exporting !== null;
+      path === "/v1/me/rights" || path === "/v1/yardstick" || path === "/v1/investigations" || listed !== null || views !== null || oneView !== null || members !== null || threshold !== null || exporting !== null;
     if (!known) {
       if (/^\/v1\/investigations(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
@@ -379,6 +387,9 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
       route = method === "GET" ? "views" : undefined;
       // Saving a view is the case page's, not modelled here.
       if (method === "POST") return send(500, { detail: "the fixture Conduit does not model saving a view" });
+    } else if (members) {
+      caseId = members[1];
+      route = method === "GET" ? "members" : undefined;
     } else if (threshold) {
       caseId = threshold[1];
       route = method === "GET" ? "threshold" : undefined;
@@ -414,7 +425,7 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
 
     // The route's right, before the case's gate.
     const needs =
-      route === "judgements" || route === "gaps" || route === "assumptions" || route === "threshold"
+      route === "judgements" || route === "gaps" || route === "assumptions" || route === "threshold" || route === "members"
         ? "investigate"
         : route.startsWith("save")
           ? "record_assessment"
@@ -453,6 +464,18 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
           layout: {},
           missing: 0,
           annotations: [],
+        });
+      }
+      case "members": {
+        // `working_set_members` (R68, C-0413): the reader's own projection, counted first against the cap (a 409 with the three options),
+        // then each node they may see and each link between two of them they may see, sorted by id; no cluster, no count of the rest.
+        const nodes = world.nodes.filter((n) => world.graph.nodes.includes(n.id) && visible(reader, n.id));
+        if (world.graph.tooLarge === true) return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: nodes.length, options: ["save_as_view", "filter", "promote_to_batch"] });
+        const ids = new Set(nodes.map((n) => n.id));
+        const edges = world.links.filter((l) => world.graph.links.includes(l.id) && clears(reader, l.marking) && ids.has(l.source) && ids.has(l.target));
+        return send(200, {
+          nodes: [...nodes].sort((a, b) => (a.id < b.id ? -1 : 1)).map((n) => wireNode(n, reader)),
+          edges: [...edges].sort((a, b) => (a.id < b.id ? -1 : 1)).map((l) => edgeOf(l, world.case_id, world.unit, reader.id)),
         });
       }
       case "threshold":

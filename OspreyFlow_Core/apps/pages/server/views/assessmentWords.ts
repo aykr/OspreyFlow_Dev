@@ -53,16 +53,12 @@ export const ASSESSMENT_WORDS = {
   recordLede: "Each form records one item in this case. Nothing can be changed or removed once recorded.",
   rightsUnread: "Your rights could not be read just now, so no form is offered.",
   formsUnread: "The forms could not be drawn just now. Nothing has changed. Try again in a few minutes.",
-  chooseHeading: "Choose a saved view",
-  chooseLede: "The forms' evidence, and what is exported, come from one of the case's saved views. Choose a view to list its items.",
-  chooseLabel: "Saved view",
-  chooseButton: "Use this view",
-  noViews: "This case has no saved views to choose evidence from. Save a view on the case's page first.",
-  chosen: (name: string): string => `Evidence is listed from the saved view "${name}".`,
-  notChosen: "No view is chosen, so no evidence is listed.",
-  emptyView: "The chosen view holds nothing you may see.",
+  // C-0413 (FC1; adapting the owner's E-1 (a) to R96): the evidence, and what is exported, are the items on the case's graph now.
+  evidenceHeading: "Evidence",
+  fromGraph: "The forms' evidence, and what is exported, are the items on the case's graph, as you may see them.",
+  emptyGraph: "The case's graph holds nothing you may see, so no evidence is listed.",
   tooLarge: (wouldBe: number, kind: string, cap: number): string =>
-    `This view is too large to list: ${wouldBe.toLocaleString("en-GB")} ${kind} against a limit of ${cap.toLocaleString("en-GB")}. No evidence is listed from it.`,
+    `The case's graph is too large to list: ${wouldBe.toLocaleString("en-GB")} ${kind} against a limit of ${cap.toLocaleString("en-GB")}. No evidence is listed from it.`,
   tooLargeOptions: "You can:",
   judgementHeading: "Record a judgement",
   statement: "Statement",
@@ -70,7 +66,7 @@ export const ASSESSMENT_WORDS = {
   supporting: "Supporting evidence",
   supportingHint: "Choose at least one item.",
   contradicting: "Contradicting evidence",
-  noEvidence: "Choose a saved view above to list its items.",
+  noEvidence: "The case's graph holds no item you may see.",
   saveJudgement: "Save the judgement",
   gapHeading: "Record an intelligence gap",
   question: "Question",
@@ -103,10 +99,9 @@ export const ASSESSMENT_WORDS = {
   // The export (slice AE2). The kinds, the blocked list's sentences and the reasons are the React panel's
   // (`apps/workspace/src/export/ExportPanel.tsx`); "Someone who may override must export this." is the pack export's draft's (GR6a2).
   exportHeading: "Export",
-  exportLede: (name: string): string => `Exports what you may see of the saved view "${name}", as a file marked with its handling. Each export is recorded.`,
-  exportNoView: "Choose a saved view above to export from it.",
-  exportEmpty: "The chosen view holds nothing you may see, so there is nothing to export.",
-  exportTooLarge: "The chosen view is too large to export.",
+  exportLede: "Exports what you may see of the items on the case's graph, as a file marked with its handling. Each export is recorded.",
+  exportEmpty: "The case's graph holds nothing you may see, so there is nothing to export.",
+  exportTooLarge: "The case's graph is too large to export.",
   whatToExport: "What to export",
   kinds: { subgraph: "A subgraph (JSON)", report: "The assessment as a report (HTML)" },
   exportButton: "Export",
@@ -316,44 +311,25 @@ export function bandsOf(body: unknown): string[] | undefined {
 
 // ---------------------------------------------------------------------------------------------------- the evidence's view
 
-export interface ViewChoice {
-  id: string;
-  name: string;
-}
-
-/** The case's saved views as the chooser offers them (`GET …/views`), in the order sent; `undefined` when the body is not the route's. */
-export function viewChoices(caseId: string, body: unknown): ViewChoice[] | undefined {
-  if (!Array.isArray(body)) return undefined;
-  const out: ViewChoice[] = [];
-  for (const row of body as unknown[]) {
-    if (!isObject(row) || !isText(row["id"]) || row["id"] === "" || row["case_id"] !== caseId || !isText(row["name"])) return undefined;
-    out.push({ id: row["id"] as string, name: row["name"] as string });
-  }
-  return out;
-}
-
 export interface Option {
   value: string;
   label: string;
 }
 
-export type Evidence =
-  | { kind: "none" }
-  | { kind: "listed"; name: string; nodes: Option[] }
-  | { kind: "too-large"; says: string; options: string[] };
+export type Evidence = { kind: "listed"; nodes: Option[] } | { kind: "too-large"; says: string; options: string[] };
 
-/** One view opened (`GET …/views/{view}`, `CaseViewOpened`): its nodes as the checkboxes offer them, in the order sent, each by its type
- * and label; `undefined` when the body is not the route's. Its links are not evidence (only a node can be cited: `Judgement`'s own
- * disclosed limitation), so they are read for their shape alone. */
+/** The case's graph now (`GET …/working-set/members`, `Subgraph`; C-0413): its nodes as the checkboxes offer them, in the order sent, each
+ * by its type and label; `undefined` when the body is not the route's. Its links are not evidence (only a node can be cited:
+ * `Judgement`'s own disclosed limitation), so they are read for their shape alone. */
 export function evidenceOf(body: unknown): Evidence | undefined {
-  if (!isObject(body) || !isObject(body["view"]) || !isText(body["view"]["name"]) || !Array.isArray(body["nodes"]) || !Array.isArray(body["edges"])) return undefined;
+  if (!isObject(body) || !Array.isArray(body["nodes"]) || !Array.isArray(body["edges"])) return undefined;
   const nodes: Option[] = [];
   for (const row of body["nodes"] as unknown[]) {
     const node = readNode(row);
     if (node === undefined) return undefined;
     nodes.push({ value: node.id, label: `${node.type}: ${itemLabel(node)}` });
   }
-  return { kind: "listed", name: body["view"]["name"] as string, nodes };
+  return { kind: "listed", nodes };
 }
 
 /** The working-set cap's typed refusal (a 409) as this page says it: the figure and the three options, in the boards page's words. */
@@ -510,7 +486,7 @@ export interface Selection {
   labels: Map<string, string>;
 }
 
-/** The chosen view opened (`CaseViewOpened`) as the export's selection: every node, then every link, in the order sent; `undefined`
+/** The case's graph now (`Subgraph`, C-0413) as the export's selection: every node, then every link, in the order sent; `undefined`
  * when the body is not the route's. A node is labelled "Type: label", a link "TYPE edge", as the React panel labels them. */
 export function selectionOf(body: unknown): Selection | undefined {
   if (!isObject(body) || !Array.isArray(body["nodes"]) || !Array.isArray(body["edges"])) return undefined;
@@ -594,5 +570,4 @@ export function caseEntryOf(caseId: string, body: unknown): { name: string; crea
 
 // ---------------------------------------------------------------------------------------------------- the addresses
 
-export const assessmentHref = (caseId: string, viewId?: string): string =>
-  `/cases/assessment?case=${encodeURIComponent(caseId)}${viewId === undefined ? "" : `&view=${encodeURIComponent(viewId)}`}`;
+export const assessmentHref = (caseId: string): string => `/cases/assessment?case=${encodeURIComponent(caseId)}`;

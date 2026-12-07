@@ -1472,6 +1472,11 @@ the settled nodes where they were.
     as the old form sent for blank, is a blank board). Boards themselves are untouched. Tests: `boards-new.test.ts` NB1 to
     NB6; `boards-write.test.ts` BD18, BD20; `boards.test.ts` BD9; `keyboard/boards.spec.ts` BK4b; `scripts-off/boards.spec.ts`
     BO3b.
+  - **The assessment's evidence is the case's graph now** (C-0413, adapting the owner's E-1 (a) to R96): the page reads
+    `GET …/working-set/members` once, as the person, and says "the items on the case's graph"; there is no chooser, and a
+    `view` in its address is the page of a path nothing serves; past the cap, the route's typed `limit_exceeded` is said with
+    its three options and no checkbox (rule 2). AE2's export takes the same set. Tests: `assessment.test.ts` AS5, AS12, AS16,
+    AS19; `assessment-export.test.ts` AS20, AS22 to AS25; `assessment-ux.test.ts` AX1 to AX4; `keyboard/assessment.spec.ts`.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller
