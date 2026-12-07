@@ -37,7 +37,7 @@ async function press(page: Page, target: Locator): Promise<void> {
 }
 
 test.describe("Reports › Published by keyboard", () => {
-  test("PDK1: Enter on a published dossier opens it as published, frozen, with no form", async ({ page }) => {
+  test("PUK1: Enter on a published dossier opens it as published, frozen, with no form", async ({ page }) => {
     await withPublished(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${LIST}`);
@@ -52,7 +52,7 @@ test.describe("Reports › Published by keyboard", () => {
     }, "reports", publishedWorld());
   });
 
-  test("PDK2: Withdraw by keyboard: the reason typed, Enter sends it, and the publication leaves the list", async ({ page }) => {
+  test("PUK2: Withdraw by keyboard: the reason typed, Enter sends it, and the publication leaves the list", async ({ page }) => {
     await withPublished(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${LIST}`);
@@ -66,7 +66,7 @@ test.describe("Reports › Published by keyboard", () => {
     }, "alex", publishedWorld());
   });
 
-  test("PDK3: a published report: Enter opens it frozen, with no form, for a Reports viewer; an editor withdraws it by keyboard", async ({ page }) => {
+  test("PUK3: a published report: Enter opens it frozen, with no form, for a Reports viewer; an editor withdraws it by keyboard", async ({ page }) => {
     await withPublished(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${LIST}`);

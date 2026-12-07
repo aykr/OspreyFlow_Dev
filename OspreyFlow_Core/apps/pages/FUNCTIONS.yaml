@@ -401,7 +401,7 @@ functions:
     name: "Reports: published dossiers and reports, read and withdrawn"
     where: "GOV.UK page apps/pages/server/published.ts"
     slice: "FC12"
-    scenario: "PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13"
+    scenario: "PU1, PU2, PU3, PU4, PU5, PU6, PU7, PU8, PU9, PU10, PU11, PU12, PU13"
     route: "/reports/published"
     status: "planned"
   # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the

@@ -22,7 +22,7 @@ test.use({ javaScriptEnabled: false });
 const LIST = `/reports/published?case=${CASE}`;
 
 test.describe("Reports › Published with scripts switched off", () => {
-  test("PDO1: the list and a publication are whole, and a withdrawal is sent by its form alone", async ({ page }) => {
+  test("PUO1: the list and a publication are whole, and a withdrawal is sent by its form alone", async ({ page }) => {
     await withPublished(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${LIST}`);
@@ -38,7 +38,7 @@ test.describe("Reports › Published with scripts switched off", () => {
     }, "alex", publishedWorld());
   });
 
-  test("PDO2: a published report is whole by its link, and withdrawn by its form alone", async ({ page }) => {
+  test("PUO2: a published report is whole by its link, and withdrawn by its form alone", async ({ page }) => {
     await withPublished(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${LIST}`);

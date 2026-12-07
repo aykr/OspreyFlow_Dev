@@ -1858,7 +1858,7 @@ The form has event types as checkboxes, *Count* or *Sum* of a number property ev
 a series by event type or a category, up to five filters from the declared values — with nothing typed as a formula; *Preview* draws
 a bar per period with the table of the same figures, the sentence in words and the server's marking; past a bound it says the choices
 in words. A saved trend is chosen from the list, deleted ("Dossiers that cite it keep their copy."), or cited in a working dossier of
-the case, for or against (FC7, R98). *Published* (`/reports/published`, FC12; Scenario PD of `08_ACCEPTANCE_SCENARIOS.md`) lists the
+the case, for or against (FC7, R98). *Published* (`/reports/published`, FC12; Scenario PU of `08_ACCEPTANCE_SCENARIOS.md`) lists the
 case's live publications of dossiers this reader may read, newest first — each read by its published version and the versions before
 it, never a later one (R131) — with its version, marking, conclusion, who published it and when; one is read frozen and read-only;
 *Withdraw*, offered at an Editor's level with record_assessment, asks for a reason and keeps it in the record. Both reads and the
@@ -1867,8 +1867,9 @@ withdrawal are audited by id. Keyboard cases: `keyboard/trends.spec.ts` and `key
 **A Reports viewer is shown no write** (FE12; R100; the conductor's plan of 09:39 and addition of 09:40, 7 December 2026). A Reports
 viewer (`read_cases`, `read_reports`, `read_data_feeds`, `read_alert_queue`, `read_report_feed`; a Viewer's level on the case) is
 shown no write action on any page they can open: no form that posts, no button that posts from within a form, a drawer or a menu,
-and no link to a page whose purpose is a write (an address asking `new`, `start`, `edit`, `add`, `withdraw`, `change` or
-`delete`), with scripts off or on. *Sign out* is the session's, not a page's; a dashboard's own guest pass, which its page asks for
+and no link to a page whose purpose is a write (an address asking `new`, `start`, `edit`, `add`, `withdraw`, `change`, `delete`,
+`remove`, `publish`, `reopen`, `restore`, `step`, `hand`, `verify`, `reject`, `revert`, `undo`, `discard` or `confirm`: the
+page tree's write addresses), with scripts off or on. *Sign out* is the session's, not a page's; a dashboard's own guest pass, which its page asks for
 on load to draw its frame, is a read's. A refusal is still the route's, said in words. Held by
 `apps/pages/test/govuk/viewer-sweep.test.ts` (FV1: every page reached from Home, the case and each Reports place, with no script,
 against a Conduit fake that refuses each route `services/api/app.py` gates on a right the viewer lacks; FV2: that gate reader,
