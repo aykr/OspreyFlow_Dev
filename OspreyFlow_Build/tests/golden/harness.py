@@ -251,6 +251,13 @@ PATTERN_RECALL_TOLERANCE = 0.15
 #: on what an answer that ignores the question can score; the margin covers what the search missed.
 PATTERN_CONSTANT_MARGIN = 0.05
 
+#: Whether a measurement within the margin fails (ADR-129 Amendment 7, the owner's R129 Q4). In
+#: 0.7.5 it does not: Ask runs on granite4:micro, whose F1 (0.51 and 0.55 in two runs) is above the
+#: best constant answer's (0.50) but within the margin, so the gate says so (`margin_short`) and
+#: does not fail. An F1 no higher than the best constant's fails whatever this says. 0.7.6 sets the
+#: margin again with its own baseline.
+PATTERN_MARGIN_FAILS = False
+
 
 @dataclass(frozen=True)
 class PatternGoldenCase:
@@ -371,8 +378,10 @@ def summarise_patterns(
 @dataclass(frozen=True)
 class PatternGateResult:
     #: `not_yet_measured`: the baseline holds no recall yet, so there is nothing to fall below. It
-    #: is never `passed`: a gate with no floor has not been run, and says so.
-    status: Literal["passed", "failed", "not_yet_measured"]
+    #: is never `passed`: a gate with no floor has not been run, and says so. `margin_short`: above
+    #: both floors, but within the margin above the best constant answer, which is reported and not
+    #: failed while `PATTERN_MARGIN_FAILS` is off (ADR-129 Amendment 7). Never read as a plain pass.
+    status: Literal["passed", "failed", "not_yet_measured", "margin_short"]
     message: str
 
 
@@ -433,6 +442,7 @@ def pattern_gate(
     best_constant: PatternScore,
     tolerance: float = PATTERN_RECALL_TOLERANCE,
     margin: float = PATTERN_CONSTANT_MARGIN,
+    margin_fails: bool = PATTERN_MARGIN_FAILS,
 ) -> PatternGateResult:
     """The ask-to-search gate, as the live test applies it. Two floors, both required:
 
@@ -446,7 +456,10 @@ def pattern_gate(
        the model 0.05 of room and be beaten by any wider constant pattern (recall is gated and
        precision is not); F1 charges a wide pattern for its width: the best constant's F1 is 0.50
        and the measured model's 0.69. `best_constant` and `measured_precision` are required so that
-       the gate cannot be called without them."""
+       the gate cannot be called without them.
+
+    ADR-129 Amendment 7: an F1 no higher than the best constant's always fails; one above it but
+    within `margin` fails only while `margin_fails` is on, and is otherwise `margin_short`."""
     entry = baseline.get(case_id, {}).get(PATTERN_CATEGORY)
     recorded = None if entry is None else entry.get("recall")
     if recorded is None:
@@ -464,8 +477,14 @@ def pattern_gate(
     )
     if measured_recall < floor:
         return PatternGateResult("failed", f"{report} — below floor {floor:.2f}")
-    if measured.f1 < constant_floor:
+    if measured.f1 <= best_constant.f1 or (margin_fails and measured.f1 < constant_floor):
         return PatternGateResult(
             "failed", f"{report} — F1 below the constant-answer floor {constant_floor:.2f}"
+        )
+    if measured.f1 < constant_floor:
+        return PatternGateResult(
+            "margin_short",
+            f"{report} — F1 within the margin {margin:.2f} above the best constant answer (floor "
+            f"{constant_floor:.2f}): reported, not failed in 0.7.5 (ADR-129 Amendment 7)",
         )
     return PatternGateResult("passed", report)
