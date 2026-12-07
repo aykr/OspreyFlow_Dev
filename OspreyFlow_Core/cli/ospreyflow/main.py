@@ -1767,7 +1767,14 @@ def _models_local(
             return refused(f"{name} is Ask's model in osprey.yaml, which is always installed")
         if name not in installed:
             return refused(f"{name} is not in models.local")
-        if engine_keys.parse_ask_model(status or "") == name:
+        if status is None:
+            # Review2's M1 of step 5a: never fail open. Unread, the choice may name this model.
+            return refused(
+                "Which model Ask runs on could not be read from Admin › Models: the deployment "
+                "did not answer. Start it (ospreyflow start) and try again, or choose another "
+                "model for Ask in Admin › Models first"
+            )
+        if engine_keys.parse_ask_model(status) == name:
             return refused(
                 f"Ask runs on {name}, chosen in Admin › Models: choose another model there first"
             )
@@ -1778,12 +1785,22 @@ def _models_local(
         print(str(shape), file=sys.stderr)
         return 1
     ctx.config_path.write_text(edited, encoding="utf-8")
+    state = "now lists" if args.action == "add" else "no longer lists"
     if args.action == "add":
         print(f"{local_models.size_words(name)} is added to models.local in {ctx.config_path}.")
-        return _apply_settings(ctx)
-    print(f"{name} is taken out of models.local in {ctx.config_path}.")
-    applied = _apply_settings(ctx)
-    if applied != 0:
+    else:
+        print(f"{name} is taken out of models.local in {ctx.config_path}.")
+    try:
+        applied = _apply_settings(ctx)
+    except StepFailed:
+        # Review2's S2: the file is edited but not applied; say what is left and what to run.
+        print(
+            f"osprey.yaml {state} {name}; the apply failed, so run ospreyflow apply again."
+            + ("" if args.action == "add" else " Its weights are kept until then."),
+            file=sys.stderr,
+        )
+        raise
+    if applied != 0 or args.action == "add":
         return applied
     ctx.step(
         f"delete {name}'s weights from the model server",

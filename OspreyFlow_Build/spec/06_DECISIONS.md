@@ -43850,8 +43850,12 @@ taken out of the file stayed on the disk.
      - a name not in `models.local`;
      - the extraction model or `osprey.yaml`'s Ask model, which are always installed;
      - the model *Admin › Models* has chosen for Ask (ADR-135 Amendment 17 decision 3), read from the Conduit's own
-       models file through the key path it already uses (`services.api.model_keys status`), as the prototype says:
-       "make another model the default first".
+       models file through the key path it already uses (`services.api.model_keys status`, its `ask:model <name>`
+       line, prefixed as `default:<role>` is so that no engine's own line is read as it), as the prototype says:
+       "make another model the default first";
+     - **a choice that cannot be read**, with the deployment not answering (review2's M1, 7 December): never failing
+       open, so the model Ask may run on is never deleted unread. No flag overrides it: the administrator starts
+       the deployment, or chooses another model for Ask in *Admin › Models*.
    - Otherwise it takes the name out of `models.local`, re-applies, then removes the model's weights from the model
      server (`ollama rm`), which nothing did before.
 3. **The operator's file is edited in its one line.** No writer before this kept an operator's `osprey.yaml` as it
@@ -43859,8 +43863,11 @@ taken out of the file stayed on the disk.
    - These commands change only the `models.local` line: a flow list (`local: [a, b]`), added under `models:` where
      there is none, and taken away when the list empties.
    - The result is read back and must be the old document with `models.local` changed, and nothing else.
-   - A file whose shape cannot be edited so (a block list under `local:`, an inline `models: {…}`) is refused in
-     words, naming what to write by hand, with nothing changed.
+   - A file whose shape cannot be edited so (a block list under `local:`, an inline `models:` mapping, `{}`
+     included) is refused in words, naming what to write by hand, with nothing changed.
+   - The file is edited before the apply runs. Where the apply then fails, the command says so: "osprey.yaml now
+     lists … (no longer lists …); the apply failed, so run ospreyflow apply again". A removed model's weights are
+     kept until it succeeds.
 4. **Where.** These are server commands on a deployment `ospreyflow` installed (Lite, Small), as `ospreyflow models
    key` is. They run nowhere else.
 

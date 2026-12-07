@@ -54,11 +54,12 @@ def parse_defaults(text: str) -> dict[str, str]:
 
 
 def parse_ask_model(text: str) -> str | None:
-    """`model_keys status`'s `ask-model <name>` line: the model *Admin › Models* has chosen for Ask
-    (ADR-135 Amendment 17), or None where none is chosen (ADR-114 Amendment 51)."""
+    """`model_keys status`'s `ask:model <name>` line, prefixed as `default:<role>` is so that no
+    engine's own line can be read as it: the model *Admin › Models* has chosen for Ask (ADR-135
+    Amendment 17), or None where none is chosen (ADR-114 Amendment 51)."""
     for line in text.splitlines():
         head, _, name = line.strip().partition(" ")
-        if head == "ask-model" and name:
+        if head == "ask:model" and name:
             return name
     return None
 

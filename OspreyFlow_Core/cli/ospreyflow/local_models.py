@@ -32,6 +32,7 @@ BY_HAND = (
 )
 
 _MODELS = re.compile(r"^models:\s*(#.*)?$")
+_INLINE = re.compile(r"^models:\s*[^\s#]")
 _TOP = re.compile(r"^\S")
 _LOCAL = re.compile(r"^(?P<indent>\s+)local:(?P<value>[^#]*?)(?P<note>\s*#.*)?$")
 
@@ -74,6 +75,9 @@ def _flow(names: Sequence[str]) -> str:
 def with_local(text: str, names: Sequence[str]) -> str:
     """`text` with `models.local` set to `names` by its one line (none, where `names` is empty)."""
     lines = text.splitlines(keepends=True)
+    if any(_INLINE.match(line.rstrip("\n")) for line in lines):
+        # `models: {}` and its kind: the one line cannot be added under it (review2's S1).
+        raise ShapeNotEdited(f"models: in osprey.yaml holds its settings on one line. {BY_HAND}")
     start = next((i for i, line in enumerate(lines) if _MODELS.match(line.rstrip("\n"))), None)
     if start is None:
         if not names:
