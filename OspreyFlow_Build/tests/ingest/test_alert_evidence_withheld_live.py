@@ -777,7 +777,8 @@ async def test_a_row_held_with_the_findings_words_is_shown_with_the_rules_name_a
     named = _held(case, "OFFICIAL").model_copy(update={"rule_id": rule.id, "reason": words})
     unnamed = _held(case, "OFFICIAL").model_copy(update={"rule_id": f"gone-{new_id()}", "reason": words})
     await stores["held"].hold([named, unnamed])
-    shown = {h.id: h.reason for h in await stores["held"].list_authorized(case, ANALYST)}
+    # Held rows are the dataset's (WP-DS item 3): listed by the datasets asked, here the one `_held` names.
+    shown = {h.id: h.reason for h in await stores["held"].list_authorized([case], ANALYST)}
     assert shown == {named.id: f"it matched “{rule.name}”", unnamed.id: "it matched the rule"}
     one = await stores["held"].get_authorized(named.id, case, ANALYST)
     assert one.reason == f"it matched “{rule.name}”" and "GBSECRET" not in one.reason

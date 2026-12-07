@@ -486,12 +486,13 @@ def test_a_held_row_shows_nothing_its_reader_may_not_read() -> None:
                                               reason="no")  # fmt: skip
             (theirs,) = await store.list_authorized([other], high)
             assert theirs.id == elsewhere.id and theirs.status == "held"
-            # No case is written: the column is left for the migration (WP-DS item 3).
+            # The row carries its dataset and no case (WP-DS item 3; `held_rows.py`): a table the
+            # store makes has no case column at all (CI's fresh Postgres), and one made before keeps
+            # its `investigation_id` column, nullable, for the migration, with nothing written in it.
             async with store._pool.acquire() as conn:
-                written = await conn.fetchval(
-                    "SELECT investigation_id FROM held_rows WHERE id = $1", secret.id
-                )
-            assert written is None
+                written = dict(await conn.fetchrow("SELECT * FROM held_rows WHERE id = $1", secret.id))
+            assert written["dataset_id"] == dataset
+            assert written.get("investigation_id") is None, "a held row names no case"
         finally:
             await store.close()
 
