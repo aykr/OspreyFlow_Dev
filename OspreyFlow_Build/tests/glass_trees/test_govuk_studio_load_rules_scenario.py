@@ -1,7 +1,7 @@
 """Scenario CH: load rules (the Checks step) as a page of the GOV.UK tree (slice CK1; ADR-152 decision 12, "each rebuilt screen's
 acceptance scenario is written first, run against today's React screen, then the page is built to pass it").
 
-`spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario CH", directly after main's Scenario PB, the published packs, which with PK follows C) holds one row per behaviour of the React load-rules
+`spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario CH", directly after Scenario PU, the case's Published, which took the place of the retired published packs (R124; C-0953)) holds one row per behaviour of the React load-rules
 screen the page rebuilds. Each row names (a) the source it was read from, by path and by words that must be in that file today, and
 (b) the page's test that proves it, by id; every row runs on the GOV.UK tree. This file holds them in step:
 
@@ -141,8 +141,8 @@ def problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(data["spec"])
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
-    if section_follows(data["spec"]) != "Scenario PB":
-        found.append(f"Scenario CH follows {section_follows(data['spec'])!r}, not Scenario PB")
+    if section_follows(data["spec"]) != "Scenario PU":
+        found.append(f"Scenario CH follows {section_follows(data['spec'])!r}, not Scenario PU")
     titled = {name: set(TITLE.findall(text)) for name, text in data["tests"].items()}
     for name in PAGE_TESTS:
         if name not in data["tests"]:
@@ -222,10 +222,10 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------- the real inputs
 
 
-def test_there_is_a_scenario_ch_directly_after_the_published_packs_pb() -> None:
+def test_there_is_a_scenario_ch_directly_after_the_published_pu() -> None:
     spec = read(SPEC)
     assert SECTION in spec
-    assert section_follows(spec) == "Scenario PB"
+    assert section_follows(spec) == "Scenario PU"
     assert len(rows_of(spec)) == len(BRIEF)
 
 
