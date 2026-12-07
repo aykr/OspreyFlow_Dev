@@ -102,6 +102,8 @@ export interface TimelineConduitOptions {
   holders_answer?: Canned;
   /** That read's call is never answered. */
   no_answer?: "histogram" | "holders" | "events";
+  /** FC6 S1: answers `GET /v1/me/rights` with this (`RightsResponse`: `{"rights": [...]}`); unset, that path is a 404 here. */
+  rights_answer?: Canned;
 }
 
 export interface TimelineConduit {
@@ -194,6 +196,9 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     const path = url.split("?")[0] ?? "";
     const method = req.method ?? "";
     const holders = HOLDERS.exec(path);
+    // FC6 S1: `GET /v1/me/rights` is answered only where a test gives its answer; otherwise it is a path this fixture does not serve
+    // (a 404), as it always was, so the frame's places stay as every other case of this file pins them.
+    if (path === "/v1/me/rights" && method === "GET" && options.rights_answer) return send(options.rights_answer.status, options.rights_answer.body);
     if (path !== HISTOGRAM && path !== EVENTS && !holders) {
       if (/^\/v1\/(?:analytics|investigations)(?:\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });

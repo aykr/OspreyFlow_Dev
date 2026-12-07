@@ -65,7 +65,7 @@ export async function withTimeline(assets: Assets, run: (base: string) => Promis
   const token = bearer();
   const levels = { [CASE_ID]: "viewer" as const, [EMPTY_ID]: "viewer" as const, [BUSY_ID]: "viewer" as const };
   const timeline = await timelineConduit({
-    readers: [{ token, unit: UNIT, rights: ["investigate"], levels, clearance: 0 }],
+    readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels, clearance: 0 }],
     cases: [
       { id: CASE_ID, name: "Harbour watch", owning_unit: UNIT, datasets: ["k-ds"], events: EVENTS },
       { id: EMPTY_ID, name: "Harbour reader", owning_unit: UNIT, datasets: ["k-ds"], events: [] },
@@ -74,7 +74,7 @@ export async function withTimeline(assets: Assets, run: (base: string) => Promis
   });
   const caseOf = (id: string, name: string) => ({ id, name, created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } });
   const cases = await casesConduit(byRole({
-    readers: [{ token, unit: UNIT, rights: ["investigate"], levels }],
+    readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels }],
     cases: [caseOf(CASE_ID, "Harbour watch"), caseOf(EMPTY_ID, "Harbour reader"), caseOf(BUSY_ID, "Busy quay")],
   }));
   // One front: the analytics and the holders to the timeline's fixture, every other path to the cases fixture.

@@ -51,7 +51,7 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { partHrefs } from "../support/caseParts.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -1666,11 +1666,15 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     { at: "2026-03-02T09:00:00Z", edge_type: "CALLED", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-number", label: "07700 900418" } },
     { at: "2026-03-04T11:00:00Z", edge_type: "MET", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-pryce", label: "Pryce, Jamie" } },
   ];
+  /** FC6 S1: the trends page's save asks `run_analysis`, so the form is offered to a holder of it alone, as `GET /v1/me/rights` says. */
+  const HOLDER = { status: 200, body: { rights: ["investigate", "run_analysis"] } };
+  const RIGHTS_READ = "GET /v1/me/rights";
 
   it("TL36: Save as a trend posts the kinds shown, by week and split by kind, over the window's length counted back from now, said plainly; nothing more is asked", async () => {
-    const w = await world();
+    const w = await world({ rights_answer: HOLDER });
     const whole = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    // FC6 S1: the person's rights, read once by the page for the save, before the frame's own (which then name the case from the case list).
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...CASE_FRAME_READS]);
     // FORTY's events run from 2 March to 27 June: 118 days, so 17 weeks.
     expect(formOf(whole.text)).toMatch(new RegExp(`^<form method="post" action="/reports/trends\\?case=${CASE}"`));
     expect(formOf(whole.text)).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">/);
@@ -1691,7 +1695,7 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     // A week: one week.
     expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08`)).text)).toContain("weeks=1");
     // The kinds chosen, and an item: the item is not kept, and the page says so.
-    const k = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)) });
+    const k = await world({ rights_answer: HOLDER, cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)) });
     const narrowed = (await getAs(k, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08&kind=MET&item=n-vance`)).text;
     expect(fieldsOf(narrowed)).toEqual(["action=save", "source=events", "types=MET", "measure=count", "interval=week", "weeks=1", "group_by=event_type"]);
     expect(said(narrowed)).toContain("It counts every event of these kinds, not only those with Vance, Ryan: a trend does not keep an item.");
@@ -1699,14 +1703,14 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     // Every kind shown, when none is chosen: both, in the route's order.
     expect(fieldsOf((await getAs(k, pageOf(CASE))).text).filter((f) => f.startsWith("types="))).toEqual(["types=CALLED", "types=MET"]);
     // A span longer than a trend holds: 104 weeks, and said.
-    const decades = await world({ events: DECADES });
+    const decades = await world({ rights_answer: HOLDER, events: DECADES });
     const long = (await getAs(decades, pageOf(CASE))).text;
     expect(fieldsOf(long)).toContain("weeks=104");
     expect(said(long)).toContain("A trend counts back at most 104 weeks.");
   });
 
   it("TL37: where the page has no length to count back over, or more kinds than a trend holds, it says how to save one and draws no form", async () => {
-    const w = await world();
+    const w = await world({ rights_answer: HOLDER });
     for (const view of ["week", "list"]) {
       const page = (await getAs(w, pageOf(CASE, view))).text;
       expect(formOf(page), view).toBe("");
@@ -1716,11 +1720,39 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     expect(fieldsOf((await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-02&to=2026-03-20`)).text)).toContain("weeks=3");
     // Thirteen kinds shown: more than a trend counts.
     const many: TimelineCase["events"] = Array.from({ length: 13 }, (_, i) => ({ at: `2026-03-${String(2 + i).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
-    const wide = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
+    const wide = await world({ rights_answer: HOLDER, cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
     const page = (await getAs(wide, pageOf(CASE))).text;
     expect(formOf(page)).toBe("");
     expect(said(page)).toContain("Choose at most twelve kinds to save as a trend: a trend counts at most twelve.");
-    // A case with no events offers no trend at all.
-    expect(trendSection((await getAs(await world({ events: [] }), pageOf(CASE))).text)).toBe("");
+    // A case with no events offers no trend at all, and its rights are not read for one.
+    const none = await world({ rights_answer: HOLDER, events: [] });
+    expect(trendSection((await getAs(none, pageOf(CASE))).text)).toBe("");
+    expect(calls(none.conduit).filter((c) => c === RIGHTS_READ)).toEqual([RIGHTS_READ]);
+  });
+
+  it("TL38: a reader without the right to run analysis is told the right in place of the form, before any work; rights that cannot be read offer no save", async () => {
+    const said38 = "Save as a trend Saving a trend needs the right to run analysis, which you do not hold.";
+    // A reader whose rights are investigate alone (the timeline's own right), as a Viewer of the case.
+    const w = await world({ rights_answer: { status: 200, body: { rights: ["investigate"] } } });
+    const page = await getAs(w, pageOf(CASE));
+    expect(page.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...CASE_FRAME_READS]);
+    expect(formOf(page.text)).toBe("");
+    expect(trendSection(page.text)).not.toMatch(/<input|<button|<form/);
+    expect(said(page.text)).toBe(said38);
+    expect(structureProblems(page.text)).toEqual([]);
+    // The same where the page has no length to count back over: the right, not how to save one.
+    for (const view of ["week", "list"]) expect(said((await getAs(w, pageOf(CASE, view))).text), view).toBe(said38);
+    // Rights that cannot be read: no form, and no sentence about a right the page does not know is missing.
+    expect(trendSection((await getAs(await world(), pageOf(CASE))).text)).toBe("");
+    for (const status of [500, 403]) {
+      const unread = await world({ rights_answer: { status, body: { detail: "no" } } });
+      const shown = await getAs(unread, pageOf(CASE));
+      expect(shown.status, String(status)).toBe(200);
+      expect(trendSection(shown.text), String(status)).toBe("");
+    }
+    // A body that is not the route's is not read as rights either.
+    const odd = await world({ rights_answer: { status: 200, body: { rights: "run_analysis" } } });
+    expect(trendSection((await getAs(odd, pageOf(CASE))).text)).toBe("");
   });
 });
