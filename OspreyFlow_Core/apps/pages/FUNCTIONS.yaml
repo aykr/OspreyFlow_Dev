@@ -274,7 +274,7 @@ functions:
     name: "Timeline and playback"
     where: "apps/workspace/src/timeline/, apps/workspace/src/playback/"
     slice: "R5"
-    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21"
+    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21, TL22, TL23, TL24, TL25, TL26, TL27, TL28, TL29, TL30, TL31, TL32, TL33, TL34, TL35, TL36, TL37, TL38"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -392,7 +392,7 @@ functions:
     name: "Reports: trends, built, previewed, saved, read and deleted"
     where: "apps/workspace/src/reports/TrendsTab.tsx; GOV.UK page apps/pages/server/trends.ts"
     slice: "GR4"
-    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32"
+    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32, TB33"
     route: "/reports/trends"
     status: "planned"
   # The Packs place (slice GR5a1; the reports and alerts briefs of 28 November 2026: one row is one page, so each new path is a row of

@@ -14,16 +14,31 @@
     its script, which these pages do not load. -#}
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
 {% block content %}
 {% if view.kind == "timeline" %}
-{% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>{% endif %}
+{% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>
+{% elif view.kinds and view.kinds.refused %}<div tabindex="-1" autofocus data-part="kinds-problem">{{ errorSummary({ title: words.kindsProblem, errors: [{ text: view.kinds.refused, href: "#timeline-kind" }] }) }}</div>{% endif %}
 <{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
-<p>{{ words.utc }}</p>
+<p class="govuk-body">{{ words.utc }}</p>
+{#- FC6 part 3: Play and Speed, hidden until the timeline module shows them (as the map trail's player is), on a page that offers week by
+    week. With scripts off, Show one week at a time and each week's Previous week and Next week do what Play does. It is outside the
+    part a step swaps, so it keeps the focus while the weeks change. -#}
+{% if view.play %}<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>
+<h2 id="timeline-player-heading">{{ words.playerHeading }}</h2>
+{{ button({ text: words.play.play, type: "button", kind: "secondary", attributes: { "data-timeline": "play", "aria-pressed": "false" } }) }}
+{% set speeds = [] %}{% for speed in words.speeds %}{% set speeds = (speeds.push({ value: speed.value, text: speed.text, checked: speed.value == "1000" }), speeds) %}{% endfor %}
+{{ radios({ name: "timeline_speed", id: "timeline-speed", legend: words.speedLegend, items: speeds }) }}
+<p class="govuk-body" id="timeline-player-said" aria-live="polite"></p>
+</section>{% endif %}
+{#- The part a step swaps: everything from the views to the body, the same on every page of the timeline. -#}
+<div data-part="stepped">
 <nav aria-label="{{ words.views }}">
 <ul>
 {% for choice in view.views %}<li>{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
@@ -33,19 +48,60 @@
 <h2 id="timeline-window-heading">{{ words.windowHeading }}</h2>
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="view" value="{{ view.window.view }}">
-{{ textField({ id: "timeline-window-from", name: "from", label: words.windowFrom, hint: words.windowHint, value: view.window.from, width: "short", attributes: { "aria-label": words.windowFrom },
+{% for field in view.keep %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+{% endfor %}{{ textField({ id: "timeline-window-from", name: "from", label: words.windowFrom, hint: words.windowHint, value: view.window.from, width: "short", attributes: { "aria-label": words.windowFrom },
   error: view.window.refused if view.window.field == "from" else false }) }}
 {{ textField({ id: "timeline-window-to", name: "to", label: words.windowTo, value: view.window.to, width: "short", attributes: { "aria-label": words.windowTo },
   error: view.window.refused if view.window.field == "to" else false }) }}
 {{ button({ text: words.windowShow }) }}
 </form>
-{% if view.window.said %}<p id="timeline-window-said">{{ view.window.said }}</p>
-<p><a href="{{ view.window.whole }}">{{ words.windowWhole }}</a> <a href="{{ view.window.light }}">{{ words.windowLight }}</a></p>{% endif %}
+{% if view.window.said %}<p class="govuk-body" id="timeline-window-said">{{ view.window.said }}</p>
+<p class="govuk-body"><a href="{{ view.window.whole }}">{{ words.windowWhole }}</a> <a href="{{ view.window.light }}">{{ words.windowLight }}</a></p>{% endif %}
+{#- FC6 part 4: the kinds of event, a GET form of a box a kind with its count (the route's, of the case's events in the window and with the
+    item), keeping the view, the window and the item; and the item chosen, with the way back to any item. -#}
+{% if view.kinds %}<form method="get" action="/cases/timeline" aria-labelledby="timeline-kinds-heading" novalidate>
+<h2 id="timeline-kinds-heading">{{ words.kindsHeading }}</h2>
+{% for field in view.kinds.fields %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+{% endfor %}{{ checkboxes({ name: "kind", id: "timeline-kind", legend: words.kindsLegend, items: view.kinds.boxes, error: view.kinds.refused }) }}
+{{ button({ text: words.kindsShow }) }}
+</form>
+{% if view.kinds.all %}<p class="govuk-body"><a href="{{ view.kinds.all }}">{{ words.kindsAll }}</a></p>{% endif %}
+{% endif %}
+{% if view.item %}<section aria-labelledby="timeline-item-heading">
+<h2 id="timeline-item-heading">{{ words.itemHeading }}</h2>
+<p class="govuk-body">{{ words.onlyWith(view.item.name) }}</p>
+<p class="govuk-body"><a href="{{ view.item.any }}">{{ words.itemAny }}</a></p>
+</section>
+{% endif %}
+{#- FC6: this week (a window of seven days), said and listed, with the weeks either side; else the way to start week by week. -#}
+{% if view.week %}<section aria-labelledby="week-heading">
+<h2 id="week-heading">{{ view.week.heading }}</h2>
+<nav aria-label="{{ words.weeks }}"><ul>
+<li><a href="{{ view.week.previousWeek }}" data-week="previous">{{ words.previousWeek }}</a></li>
+<li><a href="{{ view.week.nextWeek }}" data-week="next">{{ words.nextWeek }}</a></li>
+</ul></nav>
+{% if view.week.lines.length %}<ul>
+{% for line in view.week.lines %}<li>{{ line.when }} · {{ line.kind }}: <a href="{{ line.href }}">{{ line.what }}</a></li>
+{% endfor %}</ul>{% endif %}
+{% if view.week.showing %}<p class="govuk-body">{{ view.week.showing }}</p>
+<p class="govuk-body"><a href="{{ view.week.next }}">{{ words.nextPage }}</a></p>{% endif %}
+</section>
+{% elif view.weekByWeek %}<p class="govuk-body"><a href="{{ view.weekByWeek }}" data-week="first">{{ words.weekByWeek }}</a></p>
+{% endif %}
+{#- FC6: the chosen event: what happened, its kind and when, each item a link to it on the graph, and the graph with both. -#}
+{% if view.event %}<section aria-labelledby="event-heading">
+<h2 id="event-heading">{{ view.event.heading }}</h2>
+<p class="govuk-body">{{ view.event.line }}</p>
+<p class="govuk-body">{{ words.eventItems }} {% for item in view.event.items %}<a href="{{ item.href }}">{{ item.text }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+<ul>{% for only in view.event.only %}<li><a href="{{ only.href }}">{{ only.text }}</a></li>{% endfor %}</ul>
+<p class="govuk-body"><a href="{{ view.event.onGraph }}">{{ words.showOnGraph }}</a></p>
+</section>
+{% endif %}
 {% set body = view.body %}
 {% if body.kind == "density" %}
 <h2 id="density">{{ words.densityHeading }}</h2>
-<p>{{ body.counted }}</p>
-<p>{{ body.total }}</p>
+<p class="govuk-body">{{ body.counted }}</p>
+<p class="govuk-body">{{ body.total }}</p>
 <svg class="timeline-chart" role="img" aria-labelledby="density-title density-desc" viewBox="{{ body.chart.viewBox }}">
 <title id="density-title">{{ body.chart.title }}</title>
 <desc id="density-desc">{{ body.chart.desc }}</desc>
@@ -53,13 +109,13 @@
 {% endfor %}<text class="timeline-chart__axis" x="40" y="{{ body.chart.axisY }}">{{ body.chart.first }}</text>
 <text class="timeline-chart__axis timeline-chart__axis--end" x="{{ body.chart.axisRight }}" y="{{ body.chart.axisY }}">{{ body.chart.last }}</text>
 </svg>
-<p>{{ words.notListed }}</p>
+<p class="govuk-body">{{ words.notListed }}</p>
 {% set head = [] %}{% for column in words.periodColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
 {{ table({ caption: words.densityCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% elif body.kind == "grid" %}
 <h2 id="grid">{{ words.gridHeading }}</h2>
-<p>{{ body.total }}</p>
+<p class="govuk-body">{{ body.total }}</p>
 <svg class="timeline-grid" role="img" aria-labelledby="grid-title grid-desc" viewBox="{{ body.chart.viewBox }}">
 <title id="grid-title">{{ body.chart.title }}</title>
 <desc id="grid-desc">{{ body.chart.desc }}</desc>
@@ -70,27 +126,53 @@
 {% set head = [] %}{% for column in words.gridColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
 {{ table({ caption: words.gridCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% elif body.kind == "list" %}
+<p class="govuk-body">{{ body.showing }}</p>
+{% set head = [] %}{% for column in words.listColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in body.rows %}{% set rows = (rows.push([{ text: row.when }, { text: row.kind }, { html: '<a href="' + (row.href | escape) + '">' + (row.what | escape) + '</a>' }]), rows) %}{% endfor %}
+{{ table({ caption: words.listCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% if body.previous or body.next %}<nav aria-label="{{ words.pages }}"><ul>
+{% if body.previous %}<li><a href="{{ body.previous }}">{{ words.previousPage }}</a></li>
+{% endif %}{% if body.next %}<li><a href="{{ body.next }}">{{ words.nextPage }}</a></li>
+{% endif %}</ul></nav>{% endif %}
 {% elif body.kind == "elsewhere" %}
-<p>{{ body.lead }}{% for holder in body.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
+<p class="govuk-body">{{ body.lead }}{% for holder in body.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
 {% elif body.kind == "none" and body.sentence == words.noEvents %}
 {{ emptyState({ text: body.sentence, next: { text: words.noEventsNext, href: view.loadHref } }) }}
 {% elif body.kind == "none" %}
 {{ emptyState({ text: body.sentence }) }}
 {% endif %}
-<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
+{#- FC6 part 5 (R135 (a)): Save as a trend, said plainly, and the trends page's own save as a form; only the words where the page has no
+    length to count back over or more kinds than a trend holds. -#}
+{% if view.trend %}<section aria-labelledby="timeline-trend-heading">
+<h2 id="timeline-trend-heading">{{ words.trendHeading }}</h2>
+{% for line in view.trend.said %}<p class="govuk-body">{{ line }}</p>
+{% endfor %}{% if view.trend.fields %}<form method="post" action="{{ view.trend.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for field in view.trend.fields %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+{% endfor %}{{ textField({ id: "timeline-trend-title", name: "title", label: words.trendTitle, value: view.trend.title }) }}
+{{ button({ text: words.trendSave }) }}
+</form>{% endif %}
+</section>
+{% endif %}
+</div>
+<p class="govuk-body"><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p class="govuk-body"><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "right" %}
 <h1>{{ title }}</h1>
 {{ problem(needed) }}
-<p><a href="/">{{ words.back }}</a></p>
+<p class="govuk-body"><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ ended }}</p>
-<p><a href="/">{{ words.back }}</a></p>
+<p class="govuk-body"><a href="/">{{ words.back }}</a></p>
 {% else %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ words.unreadable }}</p>
-<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
+<p class="govuk-body"><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p class="govuk-body"><a href="/">{{ words.back }}</a></p>
 {% endif %}
 {% endblock %}
+{#- FC6 part 3: the timeline module, with its data block, only where there is a week by week to play. -#}
+{% block page_data %}{% if pageData %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if pageData %}{% set timeline = assetIfBuilt('modules/timeline.ts') %}{% if timeline %}<script type="module" src="{{ timeline }}" nonce="{{ cspNonce }}" data-module="timeline"></script>{% endif %}{% endif %}{% endblock %}

@@ -832,6 +832,7 @@ from .entra_people import (
     access_current,
 )
 from .event_scope import own_events_only, with_case_datasets
+from .evidence_brief import display_name
 from .explore import (
     ExploreService,
     StarterNotOffered,
@@ -11347,6 +11348,90 @@ async def histogram_route(
         result_cardinality=result.total,
     )
     return result
+
+
+class CaseEventEnd(BaseModel):
+    """One end of an event, as the reader reads it: the item's id and its name (`display_name`)."""
+
+    id: str
+    label: str
+
+
+class CaseEventRow(BaseModel):
+    """One event as the Timeline draws it (FC6 part 2): nothing else of the store's row, so no
+    handling, load or properties reach the Glass."""
+
+    event_id: str
+    edge_type: str
+    occurred_at: datetime
+    source: CaseEventEnd
+    target: CaseEventEnd
+
+
+class CaseEventPage(BaseModel):
+    total: int = Field(ge=0)
+    events: list[CaseEventRow] = Field(default_factory=list)
+
+
+@app.post("/v1/analytics/events", dependencies=[Depends(require_right(Right.INVESTIGATE))])
+async def case_events_list_route(
+    body: EventListRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+    graph: GraphDep,
+) -> CaseEventPage:
+    """FC6 (R100): the case's events the reader may see, newest first, a page at a time with the
+    total (ADR-089's `list_events`), for the Timeline's list and its week. Gated at the case's
+    Viewer and read as the case's own events, as every body-scoped analytics read is (rule 3:
+    an event with an end the reader may not see is neither listed nor counted, in the adapter's
+    query); never cut silently, since the total is always said (rule 2)."""
+    body = body.model_copy(
+        update={
+            "filter": await _case_event_filter(
+                body.filter, principal, investigations, audit, working_set
+            )
+        }
+    )
+    result = await analytics.list_events(body, principal)
+    # Each end named as the reader reads it, one read per page (the conductor's 16:22). The store's
+    # query leaves out an event with an end the reader may not read, so every end is read here; one
+    # that is not fails the page closed, in the service's words, naming nothing (rule 3).
+    ends = sorted({i for e in result.events for i in (e.source_id, e.target_id)})
+    read = await graph.get_nodes(ends, principal) if ends else []
+    named = {n.id: display_name(n) for n in read}
+    if any(end not in named for end in ends):
+        logger.error(
+            "analytics events: %d of a page's ends were not given by the graph to the reader; "
+            "the page is refused whole",
+            sum(1 for end in ends if end not in named),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The case's events could not be read just now.",
+        )
+    await audit.record(
+        principal=principal,
+        action="analytics_events",
+        investigation_id=body.filter.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
+    )
+    return CaseEventPage(
+        total=result.total,
+        events=[
+            CaseEventRow(
+                event_id=e.event_id,
+                edge_type=e.edge_type,
+                occurred_at=e.occurred_at,
+                source=CaseEventEnd(id=e.source_id, label=named[e.source_id]),
+                target=CaseEventEnd(id=e.target_id, label=named[e.target_id]),
+            )
+            for e in result.events
+        ],
+    )
 
 
 @app.post("/v1/analytics/cross-filter", dependencies=[Depends(require_right(Right.INVESTIGATE))])

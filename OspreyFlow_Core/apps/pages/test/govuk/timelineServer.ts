@@ -27,33 +27,55 @@ import { CASE_BAR_STOPS, NAV_SEARCH_STOPS, caseNavStops } from "../support/caseB
 const UNIT = "keyboard-unit";
 export const CASE_ID = "k-harbour";
 export const EMPTY_ID = "k-reader";
+/** FC6: a case of 60 events in one week, so the List view has a second page. */
+export const BUSY_ID = "k-busy";
 
 /** The stops of the count over time: the skip link, the sign-out, the other view, the way back to the case, the way back to Home. */
 // GG3h: the window form's two boxes and Show come after the other view's link. The frame (FRM1) draws the place the reader's rights
 // open before the sign-out, the account link after it, and the footer's two links last.
 const WINDOW_STOPS = ["input: From", "input: To", "button: Show"];
-export const TIME_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline"), "a: By weekday and hour", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
-/** The grid's: the same, with the other view's link the count over time. */
-export const WEEK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline"), "a: Over time", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** FC6 part 4: the kinds' form after the window's: a box a kind (the case's two, Called and Met), then Show these kinds. */
+const kindStops = (n: number): string[] => [...Array.from({ length: n }, () => "input: "), "button: Show these kinds"];
+const KINDS = kindStops(2);
+/** FC6 part 5: Save as a trend, where the page has a length to count back over: the title, then Save as a trend. */
+const TREND = ["input: ", "button: Save as a trend"];
+const TOP = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline")];
+const FOOT = ["a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+// FC6: List is the third view; on the count over time, Show one week at a time follows the window form.
+export const TIME_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, ...KINDS, "a: Show one week at a time", ...TREND, ...FOOT];
+/** FC6 part 3: the count over time with scripts on: the module shows the player after the title, so Play and the checked speed come first. */
+export const TIME_SCRIPTED_TAB_ORDER = [...TOP, "button: Play", "input: ", "a: By weekday and hour", "a: List", ...WINDOW_STOPS, ...KINDS, "a: Show one week at a time", ...TREND, ...FOOT];
+/** The grid's: the same, with the other views' links the count over time and the list, and no week by week. */
+export const WEEK_TAB_ORDER = [...TOP, "a: Over time", "a: List", ...WINDOW_STOPS, ...KINDS, ...FOOT];
 /** A case with no events: the case named as holding them is a stop in the sentence, before the ways back. */
-export const ELSEWHERE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline"), "a: By weekday and hour", ...WINDOW_STOPS, "a: Harbour watch", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const ELSEWHERE_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Harbour watch", ...FOOT];
+/** FC6: the List view of the case's five events, each event's words a stop, newest first (the fixture names each end by its place). */
+export const LIST_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, ...KINDS, ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
+/** FC6: an event chosen on the List view: its items and Show on the graph come before the window form's list of events. */
+export const CHOSEN_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, ...KINDS, "a: Caller 2", "a: Number 2", "a: Only events with Caller 2", "a: Only events with Number 2", "a: Show on the graph", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
+/** FC6: the week of 2 to 8 March on the count over time: the weeks either side, then the week's five events, before the chart's table. */
+export const THIS_WEEK_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show the whole case", "a: Show these dates on the graph", ...KINDS, "a: Previous week", "a: Next week", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...TREND, ...FOOT];
 
-const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at) => ({ at }));
+// FC6 part 4: the fourth (the 7th's, at 22:00) is a meeting, so the case has two kinds; the rest are calls.
+const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at, i) => ({ at, ...(i === 3 ? { edge_type: "MET" } : {}) }));
+/** Sixty events from 2 to 8 March, a minute apart from 09:00 each day. */
+const BUSY = Array.from({ length: 60 }, (_, i) => ({ at: `2026-03-0${2 + (i % 7)}T09:${String(Math.floor(i / 7)).padStart(2, "0")}:00Z` }));
 
 export async function withTimeline(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
-  const levels = { [CASE_ID]: "viewer" as const, [EMPTY_ID]: "viewer" as const };
+  const levels = { [CASE_ID]: "viewer" as const, [EMPTY_ID]: "viewer" as const, [BUSY_ID]: "viewer" as const };
   const timeline = await timelineConduit({
-    readers: [{ token, unit: UNIT, rights: ["investigate"], levels, clearance: 0 }],
+    readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels, clearance: 0 }],
     cases: [
       { id: CASE_ID, name: "Harbour watch", owning_unit: UNIT, datasets: ["k-ds"], events: EVENTS },
       { id: EMPTY_ID, name: "Harbour reader", owning_unit: UNIT, datasets: ["k-ds"], events: [] },
+      { id: BUSY_ID, name: "Busy quay", owning_unit: UNIT, datasets: ["k-busy-ds"], events: BUSY },
     ],
   });
   const caseOf = (id: string, name: string) => ({ id, name, created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } });
   const cases = await casesConduit(byRole({
-    readers: [{ token, unit: UNIT, rights: ["investigate"], levels }],
-    cases: [caseOf(CASE_ID, "Harbour watch"), caseOf(EMPTY_ID, "Harbour reader")],
+    readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels }],
+    cases: [caseOf(CASE_ID, "Harbour watch"), caseOf(EMPTY_ID, "Harbour reader"), caseOf(BUSY_ID, "Busy quay")],
   }));
   // One front: the analytics and the holders to the timeline's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
@@ -99,9 +121,10 @@ export async function withTimeline(assets: Assets, run: (base: string) => Promis
   }
 }
 
-export const timelinePath = (id: string, view?: "time" | "week"): string => `/cases/timeline?case=${id}${view === undefined ? "" : `&view=${view}`}`;
+/** The page's address; `more` is the rest of its query as written (`&from=…&to=…`, `&event=…`, `&page=…`). */
+export const timelinePath = (id: string, view?: "time" | "week" | "list", more = ""): string => `/cases/timeline?case=${id}${view === undefined ? "" : `&view=${view}`}${more}`;
 
-export async function openTimeline(page: Page, base: string, id: string, view?: "time" | "week"): Promise<void> {
+export async function openTimeline(page: Page, base: string, id: string, view?: "time" | "week" | "list", more = ""): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}${timelinePath(id, view)}`);
+  await page.goto(`${base}${timelinePath(id, view, more)}`);
 }
