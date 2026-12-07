@@ -1343,8 +1343,9 @@ class Boards:
         seen is a missing one (the board's one 404); each link must join its two steps, in order.
         The link's handling is the strictest of the path's every element, a floor the analyst may
         raise, never lower. Its source is said in words in its drawn note; the path's ids are the
-        audit's alone (the route's). The ends are placed on the board, and the link is submitted
-        data as any drawn link is; *Same as* is written as the board's *Same as…* (rule 6)."""
+        audit's alone (the route's). The ends are placed on the board once the link is written
+        (review3 S3), and the link is submitted data as any drawn link is; *Same as* is written as
+        the board's *Same as…* (rule 6)."""
         path = given.path
         nodes = {
             n.id: n for n in await self.graph.get_nodes(list(dict.fromkeys(path.nodes)), principal)
@@ -1408,8 +1409,6 @@ class Boards:
             'From the analysis "How are these two connected?", '
             f"run on {now.day} {now:%B %Y}: {names}"
         )
-        await self.place(board, BoardReference(node_id=given.source), principal)
-        await self.place(board, BoardReference(node_id=given.target), principal)
         into = await self.into(board.case_id)
         item_id = new_id()
         if same:
@@ -1434,6 +1433,7 @@ class Boards:
                 source=first.id, target=second.id,
             )  # fmt: skip
             await self._register(item, None, write.handling, principal)
+            await self._place_ends(board, given, principal)
             return DrawnItemMade(element_id=edge_id, item_id=item_id)
         asserted = SimpleNamespace(
             label="From an analysis", grading=given.grading, source_note=said, source_document=None
@@ -1457,7 +1457,16 @@ class Boards:
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
         await self._register(item, watch, handling, principal)
+        await self._place_ends(board, given, principal)
         return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
+
+    async def _place_ends(
+        self, board: StoredCaseView, given: AnalysisLinkInput, principal: Principal
+    ) -> None:
+        """The analysis link's two ends placed on the board, once the link is written (review3's
+        S3): a write that fails leaves no reference the person did not ask for."""
+        await self.place(board, BoardReference(node_id=given.source), principal)
+        await self.place(board, BoardReference(node_id=given.target), principal)
 
     async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
         """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this

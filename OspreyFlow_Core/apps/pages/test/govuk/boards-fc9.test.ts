@@ -205,9 +205,25 @@ describe("from the graph or the map to a board (R94 (2); FC9)", { timeout: 60_00
     return req;
   };
 
+  /** The evidence form's named parts in the page's own order, as a browser sends them (review3's S2): each field once, the file in its
+   * place among them, so a form that put its file before its fields is refused here as BO10 found in a real browser. */
+  const inFormOrder = (page: OpenedPage, values: Record<string, string>, file: { name: string; data: Buffer }) => {
+    const form = doc(page.html).querySelector("main form[enctype='multipart/form-data']");
+    const names = [...new Set(Array.from(form?.querySelectorAll("input[name], textarea[name], select[name]") ?? []).map((e) => e.getAttribute("name") ?? ""))];
+    let req = request(page.app).post(`${BOARD}&evidence=p-loaded`).set("Cookie", page.cookie);
+    for (const name of names) {
+      if (name === "file") req = req.attach("file", file.data, file.name);
+      else if (name === "_csrf") req = req.field("_csrf", csrfFromPage(page.html));
+      else if (name === "action") req = req.field("action", "attach-evidence");
+      else if (values[name] !== undefined) req = req.field(name, values[name] as string);
+    }
+    return req;
+  };
+
   it("FN10: the evidence is one upload of the file, with the route's own query and nothing else, then 303 to the board, which says it", async () => {
     const page = await open(`${BOARD}&evidence=p-loaded`);
-    const sent = await upload(page, evidenceFields(page), { name: "Cell door.png", data: Buffer.from("photo") });
+    const values = { shows: "The cell door forced", marking: "OFFICIAL", "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1" };
+    const sent = await inFormOrder(page, values, { name: "Cell door.png", data: Buffer.from("photo") });
     expect(sent.status).toBe(303);
     expect(sent.headers["location"]).toBe(BOARD);
     const posted = calls("/boards/b-quay/evidence");

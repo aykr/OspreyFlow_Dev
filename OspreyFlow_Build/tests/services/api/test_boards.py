@@ -1188,7 +1188,7 @@ def test_the_marking_the_analyst_chooses_is_at_least_the_paths_and_may_be_raised
     board = _board()
     before = len(world.graph.edge_writes)
     low = _analysis_link(board, path, marking="OFFICIAL")
-    assert (low.status_code, low.json()["error"]) == (422, "below_the_path"), low.text
+    assert (low.status_code, low.json().get("error")) == (422, "below_the_path"), low.text
     assert "OFFICIAL-SENSITIVE" in low.json()["detail"]
     assert len(world.graph.edge_writes) == before
 
@@ -1261,6 +1261,23 @@ def test_a_reader_cleared_for_the_ends_but_not_a_middle_step_sees_no_link_no_wor
     shown = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
     assert [e for e in shown["edges"] if e["source"] == "p-loaded" and e["target"] == "p-far"]
 
+
+
+def test_an_analysis_link_whose_write_fails_leaves_its_ends_unplaced(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review3's S3: the ends are placed only once the link is written, so a write that fails leaves the board as it was, with no
+    reference the person did not ask for."""
+    from services.api.boards import Boards
+
+    path = _path_world(world)
+    board = _board()
+
+    async def refused(self: Boards, nodes: Any, edges: Any) -> Any:
+        raise RuntimeError("the graph store refused the write")
+
+    monkeypatch.setattr(Boards, "_write", refused)
+    with pytest.raises(RuntimeError, match="the graph store refused the write"):
+        _analysis_link(board, path)
+    assert "p-loaded" not in _placed(board) and "p-far" not in _placed(board)
 
 def test_same_as_from_an_analysis_is_written_as_the_boards_same_as_with_the_analysis_as_its_source(
     world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
