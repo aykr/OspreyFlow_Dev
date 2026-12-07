@@ -282,6 +282,53 @@ class BoardPlaced(BaseModel):
     added: list[NodeId]
 
 
+#: The longest path a direct link from an analysis rests on, in items (six steps): what the Analyse
+#: panel finds.
+ANALYSIS_PATH_MAX = 7
+
+
+class AnalysisPath(BaseModel):
+    """The path *How are these two connected?* found (FC5; R96): its items in order, from one end to
+    the other, and the link between each two. The Conduit never trusts it: each is read again as the
+    submitter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nodes: list[NodeId] = Field(min_length=2, max_length=ANALYSIS_PATH_MAX)
+    edges: list[EdgeId] = Field(min_length=1, max_length=ANALYSIS_PATH_MAX - 1)
+
+    @model_validator(mode="after")
+    def _a_path(self) -> AnalysisPath:
+        if len(self.edges) != len(self.nodes) - 1:
+            raise ValueError("a path has one link fewer than it has items")
+        return self
+
+
+class AnalysisLinkInput(BaseModel):
+    """*Submit a direct link* from an analysis (FC5; R96; C-0853): a link the person believes
+    between the two ends of a path found, drawn on one of their own boards with the analysis as its
+    source. `type` is a kind of link the case offers between the ends, or `SAME_AS` for *Same as*.
+    The marking is at least the path's (its strictest element), the analyst's to raise; the grade is
+    asked, as every drawn element's is (ADR-143 decision 11)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: NodeId
+    target: NodeId
+    type: str = Field(min_length=1, max_length=120)
+    marking: str = Field(min_length=1)
+    grading: Grading
+    path: AnalysisPath
+
+    @model_validator(mode="after")
+    def _ends_of_the_path(self) -> AnalysisLinkInput:
+        if self.source == self.target:
+            raise ValueError("a link joins two different items")
+        if self.path.nodes[0] != self.source or self.path.nodes[-1] != self.target:
+            raise ValueError("the path runs from the link's one end to its other")
+        return self
+
+
 class EvidenceAttached(BaseModel):
     """*Attach evidence* (FC9; R94 (2)): the file drawn as a Document, the item's `MENTIONED_IN`
     link to it, and the two board items, each submitted data *Added*."""
@@ -364,6 +411,8 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     MatchDecision,
     BoardReference,
     BoardPlaced,
+    AnalysisPath,
+    AnalysisLinkInput,
     EvidenceAttached,
     SameAsInput,
     MatchDecided,

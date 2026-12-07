@@ -1175,7 +1175,9 @@ def test_a_direct_link_from_an_analysis_is_drawn_on_the_board_with_the_analysis_
     assert {"p-loaded", "p-far"} <= set(_placed(board))
     (row,) = [x for x in store.items.values() if x.case_id == K]
     assert (row.kind, row.state, row.added_by) == ("element", "added", "alice")
-    assert [h.classification for h in store.handlings[row.item_id]] == ["OFFICIAL-SENSITIVE"]
+    # The row rests on the link and its two ends (B3's `_register`): the link's own handling is the strictest of them.
+    held = [h.classification for h in store.handlings[row.item_id]]
+    assert held[0] == "OFFICIAL-SENSITIVE" and set(held) <= {"OFFICIAL", "OFFICIAL-SENSITIVE"}
     (audited,) = [r for r in world.audit.records if r["action"] == "analysis_link"]
     assert audited["resolved_query"]["path"] == path
 
@@ -1195,7 +1197,8 @@ def test_the_marking_the_analyst_chooses_is_at_least_the_paths_and_may_be_raised
     ("over", "error"),
     [
         ({"path": {"nodes": ["p-loaded", "p-mid", "p-far"], "edges": ["e-2", "e-1"]}}, "not_a_path"),
-        ({"type": "MEMBER_OF"}, "not_in_the_model"),
+        ({"type": "MEMBER_OF"}, "wrong_ends"),
+        ({"type": "NO_SUCH_KIND"}, "not_in_the_model"),
     ],
 )
 def test_a_path_that_does_not_join_the_two_or_a_kind_the_model_does_not_offer_writes_nothing(
@@ -1206,7 +1209,8 @@ def test_a_path_that_does_not_join_the_two_or_a_kind_the_model_does_not_offer_wr
     path = _path_world(world)
     board = _board()
     before = len(world.graph.edge_writes)
-    refused = _analysis_link(board, path, **over)
+    given = dict(over)
+    refused = _analysis_link(board, given.pop("path", path), **given)
     assert refused.status_code == 422, refused.text
     assert refused.json()["error"] == error
     assert len(world.graph.edge_writes) == before
@@ -1221,6 +1225,13 @@ def test_a_step_the_submitter_cannot_see_is_the_boards_one_404(world: SimpleName
     hidden = _analysis_link(board, path, who="bob", marking="OFFICIAL")
     made_up = _analysis_link(board, {"nodes": ["p-loaded", "p-nobody", "p-far"], "edges": ["e-1", "e-2"]}, who="bob", marking="OFFICIAL")
     assert (hidden.status_code, hidden.content) == (made_up.status_code, made_up.content) == (404, made_up.content)
+    # A link of the path the submitter may not see, between two items they may: the same 404.
+    world.graph._graph_edges.append(
+        edge("e-hidden", "p-loaded", "p-far", "OFFICIAL-SENSITIVE").model_copy(update={"type": "ASSOCIATE_OF", "datasets": ["src"]})
+    )
+    hidden_link = _analysis_link(board, {"nodes": ["p-loaded", "p-far"], "edges": ["e-hidden"]}, who="bob", marking="OFFICIAL")
+    made_up_link = _analysis_link(board, {"nodes": ["p-loaded", "p-far"], "edges": ["e-nobody"]}, who="bob", marking="OFFICIAL")
+    assert (hidden_link.status_code, hidden_link.content) == (made_up_link.status_code, made_up_link.content) == (404, made_up_link.content)
     assert len(world.graph.edge_writes) == before
     assert _placed(board, "bob") == []
 

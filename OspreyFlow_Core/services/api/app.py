@@ -251,6 +251,7 @@ from schemas.analytics import (
 from schemas.appearance import AppearanceTold
 from schemas.batch_expansion import BatchExpansion, BatchExpansionInput
 from schemas.boards import (
+    AnalysisLinkInput,
     Board,
     BoardInput,
     BoardMove,
@@ -6133,6 +6134,34 @@ async def place_on_board(
         await _audit_board(audit, principal, "place_on_board", investigation.id,
                            board_id=board_id, node_ids=added)  # fmt: skip
     return BoardPlaced(added=added)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/analysis-links",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def analysis_link_route(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: AnalysisLinkInput,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+    grading: GradingSettingsDep,
+) -> DrawnItemMade:
+    """*Submit a direct link* from an analysis (FC5; R96; C-0853), on the person's own board: the
+    path read again as the submitter (rule 3), the link at the path's strictest handling or above,
+    its source the analysis in words, the ends placed; submitted data. The path's ids are in the
+    audit alone."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    _graded_in_the_deployments_scheme(body.grading, grading)
+    made = await boards.analysis_link(board, body, principal)
+    await _audit_board(audit, principal, "analysis_link", investigation.id, board_id=board_id,
+                       item_id=made.item_id, edge_id=made.element_id, type=body.type,
+                       classification=body.marking,
+                       path=body.path.model_dump(mode="json"))  # fmt: skip
+    return made
 
 
 @app.post(

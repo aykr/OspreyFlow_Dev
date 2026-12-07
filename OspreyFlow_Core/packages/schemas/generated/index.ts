@@ -543,6 +543,8 @@ export type { MatchSuggestions } from "./MatchSuggestions";
 export type { MatchDecision } from "./MatchDecision";
 export type { BoardReference } from "./BoardReference";
 export type { BoardPlaced } from "./BoardPlaced";
+export type { AnalysisPath } from "./AnalysisPath";
+export type { AnalysisLinkInput } from "./AnalysisLinkInput";
 export type { EvidenceAttached } from "./EvidenceAttached";
 export type { SameAsInput } from "./SameAsInput";
 export type { MatchDecided } from "./MatchDecided";

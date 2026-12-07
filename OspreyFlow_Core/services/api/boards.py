@@ -54,6 +54,7 @@ from ontology.validation import validate_properties
 from ports.graph import GraphPort, SuggestOptions
 from ports.media import MediaStore
 from schemas.boards import (
+    AnalysisLinkInput,
     Board,
     BoardInput,
     BoardOpened,
@@ -1332,6 +1333,131 @@ class Boards:
             document_id=written, edge_id=edge_id, document_item_id=document_item,
             link_item_id=link_item,
         )  # fmt: skip
+
+    async def analysis_link(
+        self, board: StoredCaseView, given: AnalysisLinkInput, principal: Principal
+    ) -> DrawnItemMade:
+        """*Submit a direct link* from an analysis (FC5; R96; C-0853): a link the person believes
+        between a path's two ends, drawn on their own board with the analysis as its source.  Rule 3
+        first: every item and every link of the path is read again as the submitter, and one not
+        seen is a missing one (the board's one 404); each link must join its two steps, in order.
+        The link's handling is the strictest of the path's every element, a floor the analyst may
+        raise, never lower. Its source is said in words in its drawn note; the path's ids are the
+        audit's alone (the route's). The ends are placed on the board, and the link is submitted
+        data as any drawn link is; *Same as* is written as the board's *Same as…* (rule 6)."""
+        path = given.path
+        nodes = {
+            n.id: n for n in await self.graph.get_nodes(list(dict.fromkeys(path.nodes)), principal)
+        }
+        missing = next((n for n in path.nodes if n not in nodes), None)
+        if missing is not None:
+            raise ItemNotFound(missing)
+        edges = {
+            e.id: e for e in await self.graph.get_edges(list(dict.fromkeys(path.edges)), principal)
+        }
+        unseen = next((e for e in path.edges if e not in edges), None)
+        if unseen is not None:
+            raise ItemNotFound(unseen)
+        for at, edge_id in enumerate(path.edges):
+            joined = {edges[edge_id].source, edges[edge_id].target}
+            if joined != {path.nodes[at], path.nodes[at + 1]}:
+                raise DrawingRefused(
+                    "not_a_path", "the path's links do not join its items in order", status=422
+                )
+        first, second = nodes[given.source], nodes[given.target]
+        same = given.type == SAME_AS
+        if not same:
+            offered = await self.case_link_types(board.case_id, principal)
+            if given.type not in offered:
+                raise DrawingRefused(
+                    "not_in_the_model", f"{given.type} is not a link type of this case's model",
+                    status=422,
+                )  # fmt: skip
+            edge_type, stored_as = offered[given.type]
+            if not _accepts(edge_type.from_types, first.type) or not _accepts(
+                edge_type.to_types, second.type
+            ):
+                raise DrawingRefused(
+                    "wrong_ends",
+                    f"a {given.type} link runs from {', '.join(edge_type.from_types)} to "
+                    f"{', '.join(edge_type.to_types)}, not from {first.type} to {second.type}",
+                    status=422,
+                )
+        # The path's strictest element: the floor of the link's marking (C-0853 Q3).
+        floor = first.handling
+        held = [*(n.handling for n in nodes.values()), *(e.handling for e in edges.values())]
+        for handled in held:
+            floor = merge_handling(floor, handled, self.scheme)
+        order = list(self.scheme.classification)
+        if given.marking in order and order.index(given.marking) < order.index(
+            floor.classification
+        ):
+            raise DrawingRefused(
+                "below_the_path",
+                f"a link from this path is marked {floor.classification} or higher, as its path is",
+                status=422,
+            )
+        self.check_marking(given.marking, await self.ceiling(board.case_id), principal)
+        handling = without_legal_basis(
+            merge_handling(floor, self._handling(given.marking, principal), self.scheme)
+        )
+        self.check_marking(handling.classification, await self.ceiling(board.case_id), principal)
+        names = " → ".join(display_name(nodes[n]) for n in path.nodes)
+        now = datetime.now(UTC)
+        said = (
+            'From the analysis "How are these two connected?", '
+            f"run on {now.day} {now:%B %Y}: {names}"
+        )
+        await self.place(board, BoardReference(node_id=given.source), principal)
+        await self.place(board, BoardReference(node_id=given.target), principal)
+        into = await self.into(board.case_id)
+        item_id = new_id()
+        if same:
+            _, matched = match_writes(
+                first, second, same=True, into=into.dataset_id, principal=principal,
+                stricter=handling,
+            )  # fmt: skip
+            write = matched[0].model_copy(
+                update={
+                    "provenance": matched[0].provenance.model_copy(
+                        update={"sources": [SourceRef(
+                            document_id=f"analysis:{given.source}:{given.target}", locator=said,
+                            excerpt_hash="",
+                        )]}
+                    )
+                }
+            )  # fmt: skip
+            _, (edge_id,) = await self._write([], [write])
+            item = new_item(
+                board_id=board.id, case_id=board.case_id, kind="match", element_id=edge_id,
+                author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
+                source=first.id, target=second.id,
+            )  # fmt: skip
+            await self._register(item, None, write.handling, principal)
+            return DrawnItemMade(element_id=edge_id, item_id=item_id)
+        asserted = SimpleNamespace(
+            label="From an analysis", grading=given.grading, source_note=said, source_document=None
+        )
+        link = EdgeWrite(
+            id=new_edge_id(),
+            type=stored_as,
+            source=given.source,
+            target=given.target,
+            provenance=self._provenance(item_id, board, principal, asserted),
+            handling=handling,
+            created_by=principal.id,
+            created_at=now,
+            datasets=[into.dataset_id],
+        )
+        _, (edge_id,) = await self._write([], [link])
+        item = new_item(
+            board_id=board.id, case_id=board.case_id, kind="link", element_id=edge_id,
+            author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
+            source=given.source, target=given.target,
+        )  # fmt: skip
+        watch = new_watch(item, dataset_id=into.watched)
+        await self._register(item, watch, handling, principal)
+        return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
 
     async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
         """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this

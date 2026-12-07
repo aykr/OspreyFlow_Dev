@@ -118,6 +118,7 @@ ROUTE_RIGHTS = {
     "board_same_as": "submit_data",
     "place_on_board": "submit_data",
     "attach_evidence": "submit_data",
+    "analysis_link_route": "submit_data",
     "upload_drawn_picture": "submit_data",
     "choose_drawn_picture": "submit_data",
     "board_pictures": "investigate",
