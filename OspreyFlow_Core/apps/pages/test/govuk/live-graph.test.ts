@@ -179,8 +179,9 @@ describe("the live graph page (scenario GW)", () => {
     // Batch 8 (R50 D): the timeline under the canvas reads the case's histogram; this fixture answers none, so nothing more is read.
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     // The R54 fixes' review (N2): and whether the reader holds the right to investigate, which the expansion's routes need.
-    expect(Object.keys(data).sort()).toEqual(["case", "investigates", "page", "words"]);
-    expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS, investigates: true });
+    // FC9 (R94 (2)): and whether the reader may submit data (this reader investigates but does not hold Submit data), which the canvas's Add to a board and Attach evidence… need.
+    expect(Object.keys(data).sort()).toEqual(["case", "investigates", "page", "submits", "words"]);
+    expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS, investigates: true, submits: false });
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(res.text).toContain(`<script type="module" src="/assets/pages/live-graph.page-ABCD1234.js" nonce="${nonce}"></script>`);
     // GG2g3 adds the groups worker's address, from the page's own asset list; the region stays hidden until the module shows it.
