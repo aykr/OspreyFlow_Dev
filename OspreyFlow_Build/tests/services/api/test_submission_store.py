@@ -276,6 +276,31 @@ async def test_a_table_made_before_the_merge_takes_a_claim_given_back(dsn: str) 
         await store.close()
 
 
+@pytest.mark.store
+async def test_a_start_leaves_the_events_check_alone_once_it_is_wide(dsn: str) -> None:
+    """Review3's S2: widening the events check takes an ACCESS EXCLUSIVE lock and re-validates every row, so it is done
+    once, where the check lacks the new action, as the promotions table's own widening is; a later start leaves the
+    constraint as it is (the same constraint, not one dropped and made again)."""
+
+    async def constraint_oid() -> int:
+        conn = await asyncpg.connect(dsn)
+        try:
+            return int(await conn.fetchval(
+                "SELECT c.oid FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                "WHERE t.relname = 'submission_events' AND c.conname = 'submission_events_action_check' "
+                "AND t.relnamespace = current_schema()::regnamespace"
+            ))
+        finally:
+            await conn.close()
+
+    first = await PostgresSubmissionStore.connect(dsn)
+    await first.close()
+    made = await constraint_oid()
+    again = await PostgresSubmissionStore.connect(dsn)
+    await again.close()
+    assert await constraint_oid() == made
+
+
 async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
     await _added(store)
     await store.verify("i-1", by=VERIFIER, comment="Checked")
