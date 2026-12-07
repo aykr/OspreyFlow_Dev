@@ -2,7 +2,8 @@
  * One saved view of a case, drawn read-only, with the same graph as paged tables: a page of the GOV.UK tree (slice GG2b; ADR-144 decision 2;
  * ADR-152 decisions 1, 3, 5, 6, 7, 9 and 12; FUNCTIONS row `saved-view`; scenario GV):
  *
- *   GET /cases/views?case=<id>   (batch 2, 0.7.5) the case alone: its saved views, `viewsList.ts`
+ *   GET /cases/views?case=<id>   the case alone: FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)) took away the case's saved
+ *       views as a page of their own (batch 2's `viewsList.ts`): a page that is not there, and nothing is asked
  *   GET /cases/views?case=<id>&view=<id>[&nodes=<n>][&links=<n>]
  *       the view (`GET /v1/investigations/{id}/views/{view_id}`), read once per render, as two tables of `PAGE_SIZE` rows: the items and
  *       the links, each table at its own page (page numbers, never ids). With scripts on, the graph module
@@ -10,8 +11,8 @@
  *       tables, which stay below the canvas in a details element.
  *
  * One page with the case and the view in its query, in the query form the cases page uses (GR1a question 1 (a)), never
- * `/cases/{case_id}/views/{view_id}`: a page's path is a plain path (`pages.ts`, decision 6). GR1d's list of a case's views links here
- * (`viewHref` in `views/caseViewsWords.ts`).
+ * `/cases/{case_id}/views/{view_id}`: a page's path is a plain path (`pages.ts`, decision 6). Held with C-0154's Q2 until the owner rules:
+ * the case's page's sentence that a view was saved, and the over-cap form's *Save as a view*, open a view here.
  *
  * It reads through the same door a script's call takes (`conduit.ts`), as the person, with their bearer and nothing of the browser's. The
  * Conduit authorises every call (rules 3 and 4): the route stands behind the case's level and names no right (`app.py`: listing and opening
@@ -51,7 +52,6 @@ import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/s
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
-import { viewsListGet } from "./viewsList.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -101,8 +101,6 @@ function context(title: string, view: unknown, extra: Record<string, unknown> = 
 async function savedViewGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const viewId = req.query["view"];
-  // Batch 2 (0.7.5): the case alone is the case's saved views as a page of their own (`viewsList.ts`); it was a 404.
-  if (plain(caseId) && Object.keys(req.query).length === 1) return viewsListGet(req, res, caseId);
   const query = matrixQuery(req.query);
   if (!plain(caseId) || !plain(viewId) || query === undefined) return notFound(res);
   const toCase = caseGraphHref(caseId);

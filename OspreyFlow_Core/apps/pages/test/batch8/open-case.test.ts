@@ -250,7 +250,7 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/graph", { case: "c" }],
       ["/cases/graph/add", { case: "c" }],
       ["/cases/graph/batch", { case: "c", job: "j" }],
-      ["/cases/views", { case: "c" }],
+      ["/cases/views", { case: "c", view: "v" }],
       ["/cases/map", { case: "c" }],
       ["/cases/search", { case: "c" }],
       ["/cases/search", { case: "c", q: "boat" }],
@@ -268,11 +268,8 @@ describe("opening a case goes to its graph (R54)", () => {
   });
 
   it("B8O14: the real pages hold the bar's rule: none on a page answered on the level alone, the right named on the settings, none on a holder-only page's refusal", async () => {
-    // The real page: the case's saved views, answered on the case's level alone, reading no rights: no About this case, nothing said.
-    const views = await openPage("/cases/views?case=c-quay", { recording: "case-page" });
-    expect(views.status).toBe(200);
-    expect(doc(views.html).querySelector(".app-context-bar [data-case-bar]")).not.toBeNull();
-    expect(aboutLinks(views.html)).toEqual([]);
+    // FC1 (C-0154, Q1 (a)) took away the case's saved views as a page of their own, which was this row's page answered on the level alone;
+    // the settings below are one too.
     // The settings, answered on the case's level alone, read the rights: without the right, the bar says which is needed.
     const settings = await openPage("/cases?case=c-quay&settings=1", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
     expect(settings.status).toBe(200);
@@ -335,7 +332,6 @@ describe("opening a case goes to its graph (R54)", () => {
       ["search", "/cases/search?case=c-quay&q=harbour", "search-results", 200],
       ["paths", "/cases/paths?case=c-quay", "case-page", 200],
       ["connections", "/cases/connections?case=c-quay", "case-page", 200],
-      ["saved views", "/cases/views?case=c-quay", "case-page", 200],
       ["ownership", "/cases/ownership?case=c-harbour", "ownership-analyst", 200],
       ["ownership, no right", "/cases/ownership?case=c-harbour", "ownership-no-right", 403],
       ["map", "/cases/map?case=c-harbour", "map-choose", 200],

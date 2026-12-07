@@ -57,24 +57,25 @@ export const KEYBOARD_VIEWS: View[] = [
 /** The stops of the list, in the page's own order: the skip link, the layout's sign-out, each case's link, the way back. */
 // Each case's name opens its graph, and About this case beside it opens its page (R54).
 export const LIST_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Harbour watch", "a: About this case for Harbour watch", "a: Ferry routes", "a: About this case for Ferry routes", "a: Back to Home", ...FOOTER_TAB_STOPS];
-/** The stops after the contents of a case's page with no saved view: the drawing boards, timeline, Explore and Find connections links with the case's facts (slices GG4a, GG3c and GG4g), its settings (GR1f1) and its assessment (AE1), the
- * saved views' link to the boards and the save form (slice GR1d), the way back to the cases, the way back to Home. Each field is named
- * by its id, as two of them share a label ("Day"). */
+/** The stops after the contents of a case's page: the drawing boards, timeline, Explore and Find connections links with the case's facts (slices GG4a, GG3c and GG4g), its settings (GR1f1) and its assessment (AE1),
+ * the save form (slice GR1d; FC1, C-0154 Q1 (a): no saved view is listed), the way back to the cases, the way back to Home. Each field is
+ * named by its id, as two of them share a label ("Day"). */
 const CONTENTS_STOPS = [
   "a: Case details",
   "a: What you can do in this case",
   "a: Brief",
   "a: History",
-  "a: Saved views",
+  "a: Save a view",
   "a: Settings and access",
   // Every page the case has (slice C1), as the service started here serves them.
   ...partTexts("k-harbour", ALL_PAGES).map((words) => `a: ${words}`),
 ];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
-const END_STOPS = ["a: See this case's whiteboards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const END_STOPS = [...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const CASE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), ...CONTENTS_STOPS, ...END_STOPS];
-/** The stops of the keyboard's case with its two views: each view's link, then share and delete on the person's own, among the rest. */
-export const VIEWS_TAB_ORDER = [
+/** The stops of the keyboard's case, whose Author the reader is: its brief's page among the rest. FC1 (C-0154, Q1 (a)): its two views are
+ * listed nowhere, so no view's link, share or delete. */
+export const AUTHOR_CASE_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   ...GLASS_PLACE_STOPS,
@@ -82,19 +83,8 @@ export const VIEWS_TAB_ORDER = [
   ...CONTENTS_STOPS,
   // The brief's page, for the case's Author (slice GR1g1): the keyboard's reader is k-harbour's.
   "a: Change the brief",
-  "a: Night berths",
-  // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
-  "a: Ask about this view Night berths",
-  "a: Show Night berths on a map",
-  "button: Share with the case: Night berths",
-  "a: Delete Night berths",
-  "a: Shared manifests",
-  "a: Ask about this view Shared manifests",
-  "a: Show Shared manifests on a map",
   ...END_STOPS,
 ];
-/** The stops of the page that asks before a delete: its one button, and the way back to the case. */
-export const ASKING_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "button: Delete the view", "a: No, go back to the case", ...FOOTER_TAB_STOPS];
 /** The stops of a case's settings page (slice GR1f1): no control of its own, only the ways back. */
 export const SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The stops of the list for a creator: *New case* comes before the table's links. */

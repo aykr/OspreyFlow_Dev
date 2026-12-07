@@ -329,7 +329,8 @@ function scriptsOffProblems(html: string): string[] {
 /** A page with the session's anti-forgery token taken out of its forms. */
 const tokenless = (html: string): string => html.replace(/name="_csrf" value="[^"]*"/g, 'name="_csrf" value="T"');
 /** A case's page without its saved views' part (slice GR1d): that part's forms, controls and stops are `case-views.test.ts`'s (CS60). */
-const withoutViews = (html: string): string => html.replace(/<h2 id="saved-views">Saved views<\/h2>[\s\S]*?(?=<p><a href="\/cases">)/, "");
+// FC1 (C-0154, Q1 (a)): the part is the save form alone, under its heading at `#saved-views`.
+const withoutViews = (html: string): string => html.replace(/<h2 id="saved-views">Save a view of this case<\/h2>[\s\S]*?(?=<p><a href="\/cases">)/, "");
 
 /** What the refusal must be: the unknown path's page, byte for byte but for the script nonce. */
 const refusalProblems = (refused: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
@@ -422,15 +423,13 @@ const failedListProblems = (html: string): string[] => {
   return found;
 };
 
-/** The calls one render of a case's page must make, and no others (CS8): with the saved views' two reads after the list (slice GR1d,
- * CS59), and the person's rights last (slice GG4h: the Ownership page is linked for `trace_ownership`; changed only for that read). */
+/** The calls one render of a case's page must make, and no others (CS8): no saved view's read since FC1 (C-0154, Q1 (a); CS59, CS123),
+ * and the person's rights last (slice GG4h: the Ownership page is linked for `trace_ownership`; changed only for that read). */
 const caseCalls = (id: string): string[] => [
   `GET /v1/investigations/${encodeURIComponent(id)}`,
   `GET /v1/investigations/${encodeURIComponent(id)}/brief`,
   `GET /v1/investigations/${encodeURIComponent(id)}/history`,
   "GET /v1/investigations",
-  `GET /v1/investigations/${encodeURIComponent(id)}/views`,
-  "GET /v1/me",
   // Whether "Add a file" is offered (slice GG3e).
   "GET /v1/me/rights",
   // The frame's rights read for the places in the header, inside the render and so after the page's own (slice HM2).
@@ -790,8 +789,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const list = await getAs(w, PATH);
     const one = await getAs(w, pageOf("c-harbour"));
     expect(structureProblems(list.text)).toEqual([]);
-    // The case's page is GR1a's without a form or a control but for its saved views' part, which `case-views.test.ts` checks (CS60).
-    expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
+    // The case's page is GR1a's without a form or a control but for its save form, which `case-views.test.ts` checks (CS60, CS123).
+    expect(one.text).toContain('<h2 id="saved-views">Save a view of this case</h2>');
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     // Each case's name, its graph, then its About this case (R54).
@@ -986,7 +985,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
 /** The case page's contents, in order: its parts' addresses on the page. */
 const CONTENTS = ["#about", "#parts", "#brief", "#history", "#saved-views"];
 // The page is titled About this case (R54), so its facts' part is named Case details.
-const CONTENTS_TEXT = ["Case details", "What you can do in this case", "Brief", "History", "Saved views"];
+const CONTENTS_TEXT = ["Case details", "What you can do in this case", "Brief", "History", "Save a view"];
 const HISTORY_CAPTION = "Changes to this case, in the order the case records them";
 const HISTORY_COLUMNS = ["Step", "When", "Restore"];
 const CAN = "Can be restored";
@@ -1204,9 +1203,9 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       expect(res.status, JSON.stringify(options)).toBe(502);
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
       // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list
-      // and the views' (and before the rights, slice GG4h: a page that could not be read asks nothing more; changed only for that read).
+      // (and before the rights, slice GG4h: a page that could not be read asks nothing more; FC1: no views' read any more).
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, 6) : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, 4) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));

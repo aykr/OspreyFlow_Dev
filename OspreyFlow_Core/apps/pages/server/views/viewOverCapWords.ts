@@ -31,7 +31,8 @@ export const OVER_CAP_WORDS = {
   nameNeeded: "Give the view a name of 1 to 200 characters.",
   // After a save that did not help (`ViewOverCapDialog.tsx`): the view is removed, and what is said says whether it was.
   kept: "No view was kept.",
-  notRemoved: (name: string): string => `The view "${name}" was saved and could not be removed: delete it from Saved views.`,
+  // FC1 (C-0154, Q1 (a)): no page lists or deletes a saved view now, so the sentence sends the reader nowhere; the stored view stays unread.
+  notRemoved: (name: string): string => `The view "${name}" was saved and could not be removed.`,
   stillTooLarge: (figure: string, kept: string): string => `${figure} ${kept} Narrow the choice and try again.`,
   nothingMatched: (kept: string): string => `Nothing matched that choice. ${kept} Choose other types or dates.`,
   notOpened: (kept: string): string => `The view could not be opened. ${kept} Try again.`,

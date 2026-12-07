@@ -72,7 +72,6 @@ import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } f
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
-import { saveOffer } from "./viewsList.js";
 import { basemapFor } from "./basemapChoice.js";
 import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 import { markingsDrawn } from "./markingStrip.js";
@@ -85,6 +84,15 @@ interface Settings {
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 const refused = (reply: Reply): boolean => reply.status === 403 || reply.status === 404;
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+
+/** Whether the person holds the right to investigate, by `GET /v1/me/rights` as the person: a read that fails is "unread" and offers
+ * nothing (the route decides all the same). Batch 2's views list page's, kept here for the choose until Q3 (C-0154) takes it away. */
+function saveOffer(rights: Reply | "unreachable" | undefined): "held" | "not held" | "unread" {
+  if (rights === undefined || rights === "unreachable" || rights.status !== 200) return "unread";
+  const held = (rights.json as { rights?: unknown } | null)?.rights;
+  if (!Array.isArray(held)) return "unread";
+  return held.includes("investigate") ? "held" : "not held";
+}
 
 /** A read that is not an answer: the person's session ended (401), or anything the page cannot draw from. */
 class Ended extends Error {}

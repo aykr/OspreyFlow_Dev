@@ -1,32 +1,12 @@
-{#- A case's saved views (slice GR1d; scenario CS's rows CS45 to CS61), a part of the case's page, after its history, drawn on the server and
-    complete without a script; moved to the pack's components in 0.7.5 batch 3 (slice C7). The views are a table in the order the Conduit
-    sent them, with a caption, column headers and a row header holding each view's name as a link to its own page; share and delete are
-    offered on the reader's own views alone, share as a form with a button and delete as a link to a page that asks first; every row has
-    *Ask about this view* (slice GA1d) and, where the service serves the map, *Show on a map* (slice C2). The save form posts a name and a
-    date window as the pack's date inputs. Every form posts to `/cases` with the anti-forgery token. The words are
-    `server/views/caseViewsWords.ts`'s. -#}
+{#- The case page's form for saving a view (slice GR1d; scenario CS's rows CS50 to CS52 and CS123 to CS126), a part of the case's page, after
+    its history, drawn on the server and complete without a script. FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): the page
+    lists and opens no saved view. The form alone stays, held with Q2 until the owner rules: the working-set cap's *Save a smaller view…*
+    opens it at `#saved-views`. It posts a name and a date window as the pack's date inputs to `/cases` with the anti-forgery token; the
+    view saved is said once above, with a link to the page it opens on. The words are `server/views/caseViewsWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
 {% from "ui/dateInput.njk" import dateInput %}
-{% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
-<h2 id="saved-views">{{ viewsWords.heading }}</h2>
-<p>{{ viewsWords.lede }}</p>
-{% if viewsPart.rows.length %}
-<p>{{ viewsWords.shareOnce }}</p>
-{% set head = [] %}{% for column in viewsWords.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}
-{% for row in viewsPart.rows %}
-{% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% endset %}
-{% set showsCell %}{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}{% endset %}
-{% set actionsCell %}<p><a href="{{ row.askAbout }}">{{ viewsWords.askAbout }} {{ row.name }}</a></p>{% if mapServed %}<p><a href="{{ row.map }}">{{ viewsWords.onMap }} {{ row.name }} {{ viewsWords.onMapEnd }}</a></p>{% endif %}{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}">{{ button({ text: viewsWords.share + ": " + row.name, kind: "secondary" }) }}</form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }} {{ row.name }}</a></p>{% endif %}{% endset %}
-{% set rows = (rows.push([{ html: nameCell }, { text: row.who }, { html: showsCell }, { text: row.saved }, { html: actionsCell }]), rows) %}
-{% endfor %}
-{{ table({ caption: viewsWords.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
-{% else %}
-<p>{{ viewsWords.noViews }}</p>
-{% endif %}
-<p>{{ viewsWords.boards }} <a href="{{ viewsPart.boardsHref }}">{{ viewsWords.boardsLink }}</a></p>
-<h3>{{ viewsWords.saveHeading }}</h3>
+<h2 id="saved-views">{{ viewsWords.saveHeading }}</h2>
 <p>{{ viewsWords.saveLede }}</p>
 <form method="post" action="/cases" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

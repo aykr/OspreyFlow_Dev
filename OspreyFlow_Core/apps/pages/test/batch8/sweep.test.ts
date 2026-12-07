@@ -202,13 +202,12 @@ function waysOn(html: string, at: string): { how: string; to: string }[] {
 }
 
 /** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts with the graph. Since the
- * owner's R103 the graph, the saved views list and the map read the views, which ask `investigate`: they stay here, as addresses that
- * may be typed by hand, and say the right (B8S6). */
+ * owner's R103 the graph and the map ask `investigate`: they stay here, as addresses that may be typed by hand, and say the right
+ * (B8S6). FC1 (C-0154, Q1 (a)) took the saved views list away. */
 const STARTS = [
   `/cases/graph?case=${CASE}`,
   `/cases?case=${CASE}&settings=1`,
   `/cases/graph/add?case=${CASE}`,
-  `/cases/views?case=${CASE}`,
   `/cases/map?case=${CASE}`,
   `/cases/search?case=${CASE}`,
   `/cases/search?case=${CASE}&q=harbour`,
@@ -271,7 +270,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await walk(w);
   });
 
-  it("B8S6: the graph, the saved views list, a saved view and the map (of a view, or of the graph) tell a reader without the right to investigate the right (R103), with the way Home; a failed rights read offers no way to save a view", async () => {
+  it("B8S6: the graph, a saved view and the map (of a view, or of the graph) tell a reader without the right to investigate the right (R103), with the way Home; a failed rights read offers no way to save a view", async () => {
     w = await world(true);
     const text = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
     const hrefs = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
@@ -279,7 +278,6 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     // person whatever the case (REQ-044, rule 3), so it is said; the way on is Home, never the graph, which would say it again.
     for (const [path, doing] of [
       [`/cases/graph?case=${CASE}`, "open the case's graph"],
-      [`/cases/views?case=${CASE}`, "open the case's saved views"],
       [`/cases/map?case=${CASE}`, "open the case's map"],
       // The map of one saved view, the graph's map (its working-set members read) and the saved view itself read the same closed
       // routes (R103): each says the right, never Page not found (the G4 map fix).
@@ -296,7 +294,8 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     }
     // The rights could not be read: nothing is offered, and the page says so.
     const unread: Answer = { request: "GET /v1/me/rights", status: 503, body: { detail: "unavailable" } };
-    for (const path of [`/cases/views?case=${CASE}`, `/cases/map?case=${CASE}`]) {
+    // FC1 (C-0154, Q1 (a)): the views list page is gone; the map's choose is Q3's.
+    for (const path of [`/cases/map?case=${CASE}`]) {
       const page = await openPage(path, { recording: { answers: [unread, NO_VIEWS, ...recording("graph").answers] } });
       expect(page.status, path).toBe(200);
       expect(page.text, path).toContain("Whether you may save a view could not be read just now");

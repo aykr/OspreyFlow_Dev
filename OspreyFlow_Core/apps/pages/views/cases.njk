@@ -1,10 +1,10 @@
-{#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), New case
+{#- The reader's cases and one case's page with its brief, its history and the form that saves a view (slices GR1a, GR1e and GR1d), New case
     (slice GR1b) and the case's settings and access (slice GR1f1, `case-settings.njk`, linked from the case's facts; scenario CS), drawn on the server and complete without a script; moved to the pack's components in 0.7.5 batch 3 (slice C8). The list is a table with a caption, column headers (th,
     scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
     a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25) and, for a
     reader who holds `trace_ownership`, the link to its Ownership page (slice GG4h), its brief as
-    headings and an ordered list, its history as a table whose row header is each step's label, then its saved views (`case-views.njk`),
-    whose forms are the case's page's only ones but the layout's sign-out. A view's delete asks first, on a page of its own (`ask`).
+    headings and an ordered list, its history as a table whose row header is each step's label, then the form that saves a view (`case-views.njk`; FC1, C-0154 Q1 (a):
+    no saved view is listed or opened here), the case's page's only form but the layout's sign-out.
     The list holds no form, button or control: *New case* is a link drawn as a button, offered where the handler says so, and its form is
     `new-case.njk`. A case just made says so in a notification banner, marked up as the GOV.UK Design System marks it up. Nothing counts:
     the page draws what it is given, in the order given. The words are `server/views/casesWords.ts`'s and
@@ -58,7 +58,7 @@
 {% elif view.kind == "case" %}
 <p class="app-case-caption" data-case-caption>{{ view.name }}</p>
 <h1>{{ words.about }}</h1>
-{% if notice %}<p role="status">{{ notice }}</p>
+{% if notice %}<p role="status">{{ notice.text }}{% if notice.href %} <a href="{{ notice.href }}">{{ viewsWords.open }} {{ notice.name }}</a>{% endif %}</p>
 {% endif %}{% if form.problems.length or pageProblem %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ viewsWords.problem }}</h2><ul>{% for p in form.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}{% if pageProblem %}<li>{{ pageProblem }}</li>{% endif %}</ul></div>
 {% endif %}<nav aria-labelledby="contents-title">
 <h2 id="contents-title">{{ words.contentsTitle }}</h2>
@@ -138,12 +138,6 @@
 <p role="alert">{{ words.formUnreadable }}</p>
 <p><a href="/cases">{{ words.toCases }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "ask" %}
-<h1>{{ viewsWords.ask(view.name) }}</h1>
-<p>{{ viewsWords.askSays }}</p>
-<p>{{ viewsWords.askOnce }}</p>
-<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ viewId }}">{{ button({ text: viewsWords.askButton, kind: "warning" }) }}</form>
-<p><a href="{{ caseHref }}">{{ viewsWords.askBack }}</a></p>
 {% elif view.kind == "write-failed" %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ viewsWords.writeFailed }}</p>

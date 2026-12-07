@@ -160,7 +160,7 @@ describe("a saved view past the cap: Save a smaller view and Try again (GG2f3)",
     // A delete that fails is said, never claimed.
     const w2 = await worldOf({ deleteFails: true });
     const kept = await save(w2, [["type", "Order"]]);
-    expect(mainText(kept.text)).toContain('The view "Suppliers and vans" was saved and could not be removed: delete it from Saved views.');
+    expect(mainText(kept.text)).toContain('The view "Suppliers and vans" was saved and could not be removed.');
   });
 
   it("GV34: the new view holding nothing is deleted, and 'Nothing matched that choice.'", async () => {

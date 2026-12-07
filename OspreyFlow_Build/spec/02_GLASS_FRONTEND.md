@@ -1448,6 +1448,15 @@ the settled nodes where they were.
     its tools saying the rights are unread, and the Conduit's graph routes refuse all the same (rule 4). Tests:
     `live-graph.test.ts` GW1, GW8, GW8b, GW9, GW10; `scripts-off/live-graph.spec.ts` GL1, GL2; `live-frame.test.ts` GW138,
     GW144; `batch8/open-case.test.ts` B8O9, B8O12; `batch8/sweep.test.ts` B8S3, B8S6; `analyse.test.ts` AN5, AN13.
+  - **The case's page** reads no saved view (no `GET …/views`, no `GET /v1/me`) and lists none: no table, no share, no
+    delete, no page that asks before a delete (`&delete=` is the 404 page, and a share or a delete posted is too, with
+    nothing sent), no *Ask about this view* and no map link. Its save form stays, under "Save a view of this case" at
+    `#saved-views` (held with Q2, below), and the sentence that says a view was saved names it and links to the page it opens
+    on, from the save's own answer: with no list, it is the one way to the view. **The case's views as a page of their own**
+    (`/cases/views?case=<id>`, batch 2's `viewsList.ts`) is a path nothing serves. The over-cap form's sentence for a view
+    saved and not removed no longer sends the reader to *Saved views*. Tests: `case-views.test.ts` CS45 to CS61 (scenario CS's
+    rows, rewritten); `cases.test.ts` CS8, CS12, CS24, CS25; `keyboard/cases.spec.ts` CK4, CK7; `scripts-off/cases.spec.ts`
+    CO1, CO3, CO5; `batch2/risk-and-views.test.ts` B2V1; `view-over-cap.test.ts`.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller

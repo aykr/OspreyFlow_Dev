@@ -21,18 +21,9 @@
 import { caseBoardsHref, utcStampOf } from "./casesWords.js";
 
 export const VIEWS_WORDS = {
-  heading: "Saved views",
-  lede: "The views of this case you may open: your own, and those shared with the case. Each shows the case as you may see it now.",
-  shareOnce: "Sharing a view with the case cannot be undone: everyone on the case then sees it, at their own level.",
-  caption: "Saved views in this case",
-  columns: ["View", "Who sees it", "What it shows", "Saved", "What you can do"],
+  // A row's words: the strict reader (`rowOf`) still reads a view the save answers (`savedViewOf`) and the map's choose (Q3's) reads.
   shared: "Shared with the case",
   onlyYou: "Only you",
-  noViews: "No saved views in this case yet.",
-  boards: "Whiteboards are not listed here.",
-  boardsLink: "See this case's whiteboards",
-  share: "Share with the case",
-  remove: "Delete",
   noneSeen: "No items you can see",
   oneSeen: "1 item you can see",
   seen: (n: number): string => `${n.toLocaleString("en-GB")} items you can see`,
@@ -67,27 +58,15 @@ export const VIEWS_WORDS = {
   badEnd: "The end date must be a real date",
   endsBefore: "The end date must be the same as or after the start date",
   refusedSave: "The view could not be saved as it was given. Check the name and the dates, and try again.",
-  // What was done, said once on the page the reader is sent back to.
-  saved: "Your view was saved. Only you can see it until you share it with the case.",
-  nowShared: "Your view is now shared with the case.",
-  deleted: "Your view was deleted. Nothing else was deleted with it.",
-  notYours: "Only the person who saved a view can share or delete it.",
-  // The page that asks before a delete.
-  askTitle: "Delete a saved view",
-  ask: (name: string): string => `Delete the view “${name}”?`,
-  askSays: "Deleting a view deletes nothing else: what was drawn on it stays on the case.",
-  askOnce: "A deleted view cannot be brought back.",
-  askButton: "Delete the view",
-  askBack: "No, go back to the case",
+  // The view saved, said once on the page the reader is sent back to, with a link to the page it opens on (FC1: the case's page lists
+  // no view, so the sentence is the one way to it; held with C-0154's Q2). Only its maker sees a view no page shares (R96).
+  saved: "Your view was saved. Only you can see it.",
+  savedNamed: (name: string): string => `Your view “${name}” was saved. Only you can see it.`,
+  open: "Open",
   // A write the Conduit did not answer or failed.
   writeFailedTitle: "The change could not be made",
   writeFailed: "The change could not be made just now. Nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
-  // Slice GA1d: a link on each row to the view's own conversation on the Ask & Chat page.
-  askAbout: "Ask about this view",
-  // Slice C2: a link on each row to the view's places on a map.
-  onMap: "Show",
-  onMapEnd: "on a map",
 } as const;
 
 /** Each model the saved views read: the fields they draw, the fields they use without showing, and the fields they leave out. */
@@ -108,8 +87,6 @@ export const FILTER_REQUIRED: readonly string[] = [...VIEWS_CENSUS.ViewFilter.dr
 
 /** The address of a view's own page: GG2b's `/cases/{case_id}/views/{view_id}` in the query form (not built yet). */
 export const viewHref = (caseId: string, viewId: string): string => `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
-/** The page that asks before a view is deleted: the case's page with the view in its query. */
-export const askHref = (caseId: string, viewId: string): string => `/cases?case=${encodeURIComponent(caseId)}&delete=${encodeURIComponent(viewId)}`;
 /** A view's own conversation on the Ask & Chat page (slice GA1d): the case and the view by their ids, never the view's name. */
 export const askAboutHref = (caseId: string, viewId: string): string => `/cases/ask?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 
@@ -124,7 +101,6 @@ export interface ViewRow {
   share: boolean;
   /** Delete offered: the reader's own view. */
   remove: boolean;
-  askHref: string;
   /** Whether it is shared with the case (slice GA1d: the Ask page says a private one is private). */
   shared: boolean;
   /** Its own conversation on the Ask & Chat page (slice GA1d). */
@@ -204,7 +180,6 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
     saved: utcStampOf(created_at),
     share: mine && !shared,
     remove: mine,
-    askHref: askHref(caseId, id),
     shared,
     askAbout: askAboutHref(caseId, id),
     map: `/cases/map?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(id)}`,
