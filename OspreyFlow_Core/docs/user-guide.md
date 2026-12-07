@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.93** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.94** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.94 | 2026-12-07 | §9: the case's Reports tabs begin with **Reports**, the case's reports, then Figures, Trends, Published, Data feeds and Dashboards (FC12; relay 14:41, Q-F2). Version set at merge. |
 | 1.93 | 2026-12-07 | §9.1: *Published* lists published reports beside the dossiers, newest first, as "Report · Version n"; a report opens read as it was published, its figures counted for you, and is withdrawn with a reason as a dossier is (ADR-152 Amendment 7 decision 5). |
 | 1.92 | 2026-12-07 | Dossiers replace report packs (the owner's ruling R124; ADR-113 Amendment 6): §9's tabs are Figures, Trends, Published and Data feeds; §9.1 is *Published*, the case's published dossiers, read frozen and withdrawn with a reason; an alert trend is cited in a dossier; §11 exports no pack. |
 | 1.91 | 2026-12-07 | §7's stopped reason for a watch whose owner is not held on Entra ID reads "Its owner is not held in Admin › People.", the section being called *People* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame; ADR-148 Amendment 19). PDF made again. |
@@ -1726,7 +1727,7 @@ the case's Editor or Author; an Analyst does not see them).
 choose a shorter one; it never shows part of a chart. *Coming:* a **Drawing** panel (drawn, promoted,
 awaiting review, withdrawn): the Glass has it, but the Conduit does not count it yet, so it is not shown.
 
-Beside Figures, as your rights allow: **Trends**, **Published** (§9.1) and **Data feeds**.
+The case's Reports tabs are **Reports** (the case's reports, which you build and read; for whoever may investigate the case), **Figures**, then, as your rights allow, **Trends**, **Published** (§9.1), **Data feeds** and **Dashboards**.
 
 ![Dashboards: a board drawn inside the Glass](images/user/08-reports-dashboard.png)
 

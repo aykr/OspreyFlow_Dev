@@ -50,7 +50,7 @@
     "version": "1.50"
   },
   "user-guide.md": {
-    "body": "f40d1c768208c0bc99ab52cad11a258612125f3774f49f428a98a8e785492c0f",
+    "body": "5771aa0d8011818cf09232812c02805fa1dc44cecd96d9cf87f783bff0e8b45a",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -78,8 +78,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "50042d5cce09b39762c8f6336d7ea0b4981ce6aeb2ab6b38d591f233f1e68d73",
-    "source": "66b951c7151e082b4432a0090f0ef8df0110f3658c1d5d3106d5fed8ae25668a",
-    "version": "1.93"
+    "pdf": "d5cb61017639c42977202ecc3b475e50ea549d239e826157926d3044885416f9",
+    "source": "0f1e1a513ff18f666d93212018e7f98f33cc30cd1547210fc9f0fd0704593040",
+    "version": "1.94"
   }
 }
