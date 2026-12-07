@@ -10,10 +10,10 @@
   downs north of East Garston, inside `pid_plan.BASEMAP_EXTENT`: British National Grid (EPSG:27700),
   a tie point and a scale, placed from its own tags as an upload is (`geo.geotiff`).
 
-The committed files are this module's bytes (`tests/test_site_plan_files.py`), written again with
-`python -m demo_fixtures.pid_site_plan_files --write`. The PDF is written by hand, uncompressed, with
-no date and no identifier; the TIFF with Deflate and no software or date tag, so neither changes
-between runs. Synthetic data only: nothing here depicts a real place's buildings.
+The committed files are this module's bytes (`tests/test_pid_site_plan_files.py`), written again
+with `python -m demo_fixtures.pid_site_plan_files --write`. The PDF is written by hand,
+uncompressed, with no date and no identifier; the TIFF with Deflate and no software or date tag, so
+neither changes between runs. Synthetic data only: nothing here depicts a real place's buildings.
 """
 
 from __future__ import annotations
@@ -233,8 +233,8 @@ def fenwick_moor_pdf() -> bytes:
 
     return _pdf(
         [
-            # C-0137b: an outline naming each sheet, as a CAD export does, so step 2's list reads the
-            # prototype's "Page 1: Site layout" and "Page 2: Wing F, ground floor".
+            # C-0137b: an outline naming each sheet, as a CAD export does, so step 2's list reads
+            # the prototype's "Page 1: Site layout" and "Page 2: Wing F, ground floor".
             b"<< /Type /Catalog /Pages 2 0 R /Outlines 9 0 R >>",
             b"<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>",
             font.format("Helvetica").encode(),

@@ -11314,9 +11314,7 @@ async def choose_site_plan_page(
     plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
     write_site_image(plan.image, storage=storage, object_key=site.image_object_key)
     try:
-        drawn = await sites.set_plan_drawn(
-            site.id, principal, width=plan.width, height=plan.height
-        )
+        drawn = await sites.set_plan_drawn(site.id, principal, width=plan.width, height=plan.height)
     except PlanPageChosenError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

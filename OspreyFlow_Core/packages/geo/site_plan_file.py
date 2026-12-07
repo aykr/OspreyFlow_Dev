@@ -117,8 +117,8 @@ def _kind(data: bytes) -> Kind | None:
     return None
 
 
-#: C-0137b: a page's title is one line, cut to this many characters with an ellipsis (rule 2: said, not
-#: dropped), so step 2's list stays a list of lines.
+#: C-0137b: a page's title is one line, cut to this many characters with an ellipsis (rule 2:
+#: said, not dropped), so step 2's list stays a list of lines.
 MAX_TITLE_CHARS = 120
 
 
@@ -136,15 +136,17 @@ def _line(text: str) -> str | None:
     for line in text.replace("\r", "\n").split("\n"):
         words = " ".join(line.split())
         if words:
-            return words if len(words) <= MAX_TITLE_CHARS else words[: MAX_TITLE_CHARS - 1] + "…"
+            if len(words) <= MAX_TITLE_CHARS:
+                return words
+            return words[: MAX_TITLE_CHARS - 1] + "…"
     return None
 
 
 def plan_pages(data: bytes) -> list[PlanPage] | None:
-    """A PDF plan's pages and their titles (C-0137b; ADR-010 Amendment 3 decision 7), or `None` for a
-    plan that is not a PDF. A page's title is the outline (bookmark) entry pointing at it, the first
-    such, as a CAD export names its sheets; else the page's first line of text; else none. Nothing is
-    drawn. An unreadable PDF is refused in words, as `read_plan` refuses it."""
+    """A PDF plan's pages and their titles (C-0137b; ADR-010 Amendment 3 decision 7), or `None`
+    for a plan that is not a PDF. A page's title is the outline (bookmark) entry pointing at it,
+    the first such, as a CAD export names its sheets; else the page's first line of text; else none.
+    Nothing is drawn. An unreadable PDF is refused in words, as `read_plan` refuses it."""
     if _kind(data) != "pdf":
         return None
     import pypdfium2 as pdfium
