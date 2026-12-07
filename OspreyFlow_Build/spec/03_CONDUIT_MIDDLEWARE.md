@@ -1681,8 +1681,8 @@ two cap cases), not by time. Tests: `test_valkey_store.py`
 `test_a_write_keeps_every_key_in_its_own_script_and_needs_no_second_trip`,
 `test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire`).
 
-**The durable record (Q4, 7 December 2026: the owner's word of 05:45; the conductor's C-0956b, C-1009
-and C-1010).** PostgreSQL is the record of a case's set and Valkey its cache, so a restart that loses
+**The durable record (ADR-007 Amendment 1, a draft for the owner; Q4, 7 December 2026: the owner's
+word of 05:45; the conductor's C-0956b, C-1009 and C-1010).** PostgreSQL is the record of a case's set and Valkey its cache, so a restart that loses
 Valkey's snapshot, or a restore (which carries no Valkey data), loses no case's items.
 - **The record holds ids alone** (`working_set/record.py`): `working_set_items (case_id, kind, item_id,
   added_at)` and `working_set_thresholds (case_id, tau)`, in the Conduit's own database, which the
@@ -1708,8 +1708,8 @@ Valkey's snapshot, or a restore (which carries no Valkey data), loses no case's 
   rule 1), `test_working_set_rebuild.py` (record first; the rebuild once, of exactly the recorded ids,
   unit by unit; projection equality; the audit; the identity), `test_working_set_wiring.py` (no writer
   builds the Valkey store bare) and `test_working_set_restore.py` (the record in the dumped database;
-  its rows alone rebuild a cold cache). A real `pg_dump`/`pg_restore` round trip is not yet run on
-  this host (Q-1).
+  its rows alone rebuild a cold cache; a real `pg_dump`/`pg_restore` round trip, which fails in CI
+  without the tools: R152).
 
 **Caps.** 50,000 nodes, 250,000 edges. On breach the service does not truncate; it returns a
 `limit_exceeded` response naming the two options the Glass offers the analyst (`filter`,

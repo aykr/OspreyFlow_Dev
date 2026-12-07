@@ -43716,3 +43716,66 @@ the cap), each case shown red by a plant of its own; the graph port's conformanc
 `get_nodes` keeps an item's provenance and audit whole
 (`test_get_nodes_keeps_an_items_provenance_and_audit_whole`); the route tables
 (`test_route_rights.py`, `test_investigation_levels.py`, `test_reports_viewer_case_reads.py`).
+
+### ADR-007, Amendment 1 (7 December 2026) — a case's set kept durably: PostgreSQL the record of its ids, Valkey the cache — DRAFT for the owner (written by lane B6 under the conductor's rulings C-0956b, C-1009, C-1010 and R152; not accepted until the owner accepts it)
+
+**Context.** ADR-007 holds a case's working set in Valkey alone. Spec 03 §4's amendment of
+6 December 2026 (R96: "items are added to or removed from the case") took away the idle expiry, but
+Valkey stayed the only copy: a restart that lost its snapshot, or a restore (the backup carries no
+Valkey data), lost every case's items. The owner's word of 7 December 2026 (05:45) asked for durable
+storage of a case's items, with Valkey kept as their cache.
+
+**Decision.**
+1. **PostgreSQL is the record; it holds ids alone.** `working_set_items (case_id, kind, item_id,
+   added_at)` and `working_set_thresholds (case_id, tau)`, in the Conduit's own database, which the
+   backup dumps whole, so a restore carries them with no step of its own. No body, no handling and
+   no name is recorded (rule 3: what a reader may see is decided on the bodies, as before).
+2. **Every write records first.** Adding, removing, clearing and the threshold write the record, then
+   the cache. A write the record refuses raises and leaves the cache untouched, so the cache never
+   holds what the record does not. A rewrite of links in place keeps their ids, so it records
+   nothing. Reads stay on the cache, filtered by each reader's projection (spec 03 §4).
+3. **A cold cache is rebuilt once, by the Conduit's own identity** (C-0956b, Q4-1 (a)). The first
+   time a Conduit is asked about a case whose cache is empty while its record holds ids, the bodies
+   of exactly the recorded ids are read (`get_nodes` and `get_edges`, no traversal) by
+   `system:working-set-rebuild`. It is made in one function (`rebuild_principal`), no token can
+   name it (`principal_auth` refuses a `system:` subject), no route hands it out, and its answers
+   go into the cache alone.
+4. **Restricted items are read unit by unit** (C-1010). The first read holds no restricted code.
+   Then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs),
+   the same identity of that unit, holding every restricted code of the scheme, is asked for only
+   the ids still unread; no unit is asked once none are left, and a case with no restricted item
+   asks no unit. An item neither of whose units the deployment declares stays in the record unread.
+5. **What is not read back is counted, never named, and told to administrators alone** (C-1009). The
+   audit's `working_set_rebuilt` carries the case and the counts read and not read; the System screen
+   (`GET /v1/admin/system`, `administer_system`) says the cases rebuilt since start and the items not
+   read back. No reader's route or page carries the count.
+6. **One way to open it.** `services/api/working_set/wiring.py` builds the store (the Valkey cache,
+   the record and the rebuild's closure). The Conduit's start and every script that writes a case's
+   set (`seed_pid`, `revert_load`, `revert_promotion`, `remark_alert_nodes`) build it there. The
+   start's background task clears old expiries, then fills the record once from what the cache
+   already holds (`migrate_from_cache`, idempotent), retried, so the start never waits on Valkey. The
+   record is closed at shutdown and taken off the app's state.
+
+**Not changed.** The caps, the typed `limit_exceeded` refusal (rule 2), the delta stream and the
+projection. Valkey still serves every read.
+
+**Cost.** A second write on every change to a case's set, and a table that grows with the sets.
+A rebuilt case costs one read per declared unit when it holds a restricted item. An item held only
+by a unit the deployment does not declare is missing from its case's cache after a rebuild, counted
+and disclosed to administrators.
+
+**Tests that would fail** (rules 1, 4, 12 and 15):
+- `tests/services/api/working_set/test_working_set_record.py`: the record's contract suite, run
+  against the in-memory and the Postgres record (written first, rule 1);
+- `test_working_set_rebuild.py`: the record first and a refused write leaving the cache alone; the
+  rebuild once, of exactly the recorded ids, with a widening plant; projection equality for an open
+  and a restricted reader; each declared unit's restricted items rebuilt and an outside unit's not;
+  each unit asked only for the ids still unread, with its plant; the audit's counts; the identity no
+  token names; the book said to administrators alone; the migration, idempotent;
+- `test_working_set_wiring.py`: no writer builds the Valkey store bare (its plant in the scripts'
+  own shape); the units read when the rebuild runs; the start's migration retried; the lifespan's
+  record closed;
+- `test_working_set_restore.py`: the record in the database the backup dumps whole (the plant
+  through `_without_secrets`); the record's rows alone rebuild a cold cache; a real `pg_dump` and
+  `pg_restore` rebuild one, skipped without the tools on a developer's machine and failing in CI
+  without them (R152).
