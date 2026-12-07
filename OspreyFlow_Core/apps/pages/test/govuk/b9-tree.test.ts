@@ -127,6 +127,7 @@ function besideTheTree(html: string): string | null {
 }
 
 const REPORTS: [string, string, string][] = [
+  ["canvas", "Reports", "/reports/canvas"],
   ["figures", "Figures", "/reports"],
   ["trends", "Trends", "/reports/trends"],
   ["published", "Published", "/reports/published"],
@@ -317,10 +318,10 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
     await checkPage(page);
   });
 
-  it("B9T14: on a Reports page, a person who holds read_reports alone is drawn the tabs Figures, Published and Dashboards, and no tree", async () => {
+  it("B9T14: on a Reports page, a person who holds read_reports and investigate, and neither run_analysis nor read_data_feeds, is drawn the tabs Reports, Figures, Published and Dashboards, and no tree", async () => {
     const page = await openPage("/reports/dashboards?case=case-harbour", { recording: "reports-dashboards-two" });
     expect(treeOf(page.html)).toBeNull();
-    expect(tabsOf(page.html)?.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
+    expect(tabsOf(page.html)?.map(([text]) => text)).toEqual(["Reports", "Figures", "Published", "Dashboards"]);
   });
 });
 

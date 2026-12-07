@@ -13,6 +13,8 @@ export const TREE_LEAVES: readonly (readonly [id: string, text: string, path: st
   ["rules-all", "All alert rules", "/rules", ""],
   ["alerts-open", "Open alerts", "/alert-queue", ""],
   ["alerts-closed", "Closed alerts", "/alert-queue", "&status=closed"],
+  // FC12 (relay 14:41, Q-F2): Reports, the case's report canvas list, heads the tab row.
+  ["canvas", "Reports", "/reports/canvas", ""],
   ["figures", "Figures", "/reports", ""],
   ["trends", "Trends", "/reports/trends", ""],
   ["published", "Published", "/reports/published", ""],
@@ -20,11 +22,11 @@ export const TREE_LEAVES: readonly (readonly [id: string, text: string, path: st
   ["dashboards", "Dashboards", "/reports/dashboards", ""],
 ];
 
-const REPORTS = new Set(["figures", "trends", "published", "feeds", "dashboards"]);
+const REPORTS = new Set(["canvas", "figures", "trends", "published", "feeds", "dashboards"]);
 
 /** The Reports leaves an app built on `PAGES` alone serves: Dashboards' page is a gathered one (`server/pages.d/batch4.ts`), served only
  * by an app on `ALL_PAGES` (the kit's, and the service's own). */
-export const PAGES_REPORTS: readonly string[] = ["figures", "trends", "published", "feeds"];
+export const PAGES_REPORTS: readonly string[] = ["canvas", "figures", "trends", "published", "feeds"];
 
 export interface TreeLink {
   text: string;
@@ -39,7 +41,7 @@ export interface TreeLink {
 /** Whether a reader with `rights` can open the leaf's page (`server/navSections.json`'s checks; the frame answers review, should-fix
  * 2): an Alert rules or Alerts leaf asks the Rules and alerts gate (an opening right and the queue's read), Several items and Hotlists
  * `keep_watches` too; a Reports leaf its page's own right. `rights` left out: every leaf, as before. */
-const REPORT_RIGHT: Record<string, string> = { figures: "read_reports", trends: "run_analysis", published: "read_reports", feeds: "read_data_feeds", dashboards: "read_reports" };
+const REPORT_RIGHT: Record<string, string> = { canvas: "investigate", figures: "read_reports", trends: "run_analysis", published: "read_reports", feeds: "read_data_feeds", dashboards: "read_reports" };
 
 export function opensLeaf(id: string, rights?: readonly string[]): boolean {
   if (rights === undefined) return true;

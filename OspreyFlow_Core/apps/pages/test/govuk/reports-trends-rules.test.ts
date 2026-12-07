@@ -104,6 +104,7 @@ describe("Trends against the UX rows (batch 4, R5)", () => {
   it("RTR6: the places are drawn, and a trend, its delete question and the builder's steps work with scripts off", async () => {
     const page = await openPage(list(), { recording: REC });
     expect(reportsPlaces(page.html).map((p) => [p.text, p.href])).toEqual([
+      ["Reports", "/reports/canvas?case=case-estuary"],
       ["Figures", "/reports?case=case-estuary"],
       ["Trends", null],
       ["Published", "/reports/published?case=case-estuary"],

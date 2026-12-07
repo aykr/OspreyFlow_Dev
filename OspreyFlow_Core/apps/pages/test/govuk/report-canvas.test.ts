@@ -21,6 +21,7 @@
  *  - Move up or Move down leaving the blocks in the order they were (the block before at the top of the grid)              -> RC5
  *  - an empty title not refused at its field, with nothing sent (REQ-008)                                                -> RC6
  *  - a report not in the case read as anything but the one not-found page (rule 3)                                       -> RC7
+ *  - the case's reports drawn without FC12's tab row, or with Reports not its current tab, first (relay 14:41, Q-F2)       -> RC8
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -182,6 +183,18 @@ describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
     expect(empty.text).toContain("Give the report a title");
     expect(writes(w)).toEqual([]);
     await checkPage(empty);
+  });
+
+  it("RC8: the case's reports draw FC12's tab row: Reports first and current, then the other places, each with the case", async () => {
+    const w = await signedIn("alex");
+    const page = await open(w, LIST);
+    expect(page.status).toBe(200);
+    const nav = mainOf(page.html).querySelector("nav.app-sub-tabs[aria-label='Reports']");
+    expect(nav).not.toBeNull();
+    const tabs = Array.from(nav?.querySelectorAll("li") ?? []).map((li) => [textIn(li), li.querySelector("a")?.getAttribute("href") ?? null]);
+    expect(tabs[0]).toEqual(["Reports", null]);
+    expect(tabs[1]?.[0]).toBe("Figures");
+    expect(tabs[1]?.[1]).toBe(`/reports?case=${CASE}`);
   });
 
   it("RC7: a report not in the case is the one not-found page", async () => {

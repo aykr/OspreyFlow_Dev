@@ -393,6 +393,8 @@ describe("the Reports places (the govuk tree)", () => {
   it("AM17: a place is drawn once its page is in the service's page list and the person holds its right, in React's order, with the case", async () => {
     const analyst = await visit("analyst", { pages: LATER });
     expect(placesOf((await analyst.get(`/reports?case=${MAIN}`)).text)).toEqual([
+      // FC12: Reports (the canvas list) first, to a holder of investigate.
+      `/reports/canvas?case=${MAIN} Reports`,
       "current Figures",
       `/reports/trends?case=${MAIN} Trends`,
       `/reports/published?case=${MAIN} Published`,
@@ -404,6 +406,7 @@ describe("the Reports places (the govuk tree)", () => {
     // A place with its right and no page is not drawn: the page list decides, not a fixed list.
     const some = await visit("analyst", { pages: PAGES.includes(feeds) ? [] : [feeds], conduit: analyst.conduit });
     expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
+      `/reports/canvas?case=${MAIN} Reports`,
       "current Figures",
       ...(PAGES.some((page) => page.path === "/reports/trends") ? [`/reports/trends?case=${MAIN} Trends`] : []),
       ...(PAGES.some((page) => page.path === "/reports/published") ? [`/reports/published?case=${MAIN} Published`] : []),
