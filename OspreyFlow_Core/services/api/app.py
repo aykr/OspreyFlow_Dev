@@ -5724,7 +5724,8 @@ async def _submission_labels(
             if drawn is not None
             else display_name(element)
             if isinstance(element, Node)
-            else element.type
+            # A pending new type is stored `<name>__<proposal id>`: its name alone (rule 7).
+            else element.type.split("__")[0]
         )
         out[item.item_id] = (label, element.type.split("__")[0])
     if link_types is not None and any(s.kind == "type_proposal" for s in rows):
