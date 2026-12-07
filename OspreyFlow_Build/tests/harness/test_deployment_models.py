@@ -254,6 +254,12 @@ def test_ask_has_its_own_setting_and_its_own_gpu_default() -> None:
     assert OspreyConfig().ask_model == catalogue.defaults["ask"]
     gpu = OspreyConfig.model_validate({"resources": {"gpu": "nvidia"}})
     assert gpu.ask_model == catalogue.gpu_defaults["ask"]
+    # Review2's S3: a GPU deployment naming the 7b for extraction keeps Ask on the 7b, as
+    # `extraction_model` keeps extraction on it (`test_gpu_render.py`).
+    seven = OspreyConfig.model_validate(
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "qwen2.5:7b-instruct"}}
+    )
+    assert (seven.extraction_model, seven.ask_model) == ("qwen2.5:7b-instruct",) * 2
     named = OspreyConfig.model_validate(
         {"resources": {"gpu": "nvidia"}, "models": {"ask": catalogue.defaults["ask"]}}
     )

@@ -43255,6 +43255,9 @@ R129's two defaults could not both hold.
    unnamed, it is the extraction model where `models.extraction` is named (so a file written before Ask had a model of
    its own routes as it did), else the catalogue's default for Ask, or its GPU default on an NVIDIA GPU. The render
    tells the Conduit (`OSPREY_ASK_MODEL`) and pulls and routes the model, once, where it is not the extraction model.
+   While Ask's model is the extraction model, a rendered deployment differs from before by that one environment line
+   alone; the reference renders (`tests/fixtures/reference_render/`) are regenerated once at landing M, on top of
+   landing A, since they are already stale on M's base for other lanes' reasons (review2's S1).
 2. **Hosted engines are as they were (decisions 1 to 5; ADR-136).** A hosted engine serves Ask with its `ask` model
    where `models.providers[].roles` names one, else with its `extraction` model. Ask's default engine is
    `models.defaults.ask` where it is named: `local` keeps Ask on this deployment, and a named engine that is missing,
@@ -43264,7 +43267,9 @@ R129's two defaults could not both hold.
    decided exactly as for extraction: the handling code and the datasets, never the role.
 3. **Nothing an analyst or an administrator sees changes yet.** `ask` is not a shown role: the system status, the
    engines offered and Admin › Models list the four roles as before, and Ask's refusals name the extraction model
-   while Ask runs on it. Admin › Models shows Ask's model of its own in landing M step 5.
+   while Ask runs on it, and "Ask" once Ask has a model of its own; step 5 decides the words once Ask is a shown role,
+   including where `models.ask` names the extraction model (review2's S4). Admin › Models shows Ask's model of its
+   own in landing M step 5.
 
 **Tests.** `tests/services/api/test_model_routing_ask.py` (Ask on the extraction model routes as extraction does; with
 a model of its own Ask reaches it and extraction does not; a hosted engine with no `ask` model serves Ask with its
