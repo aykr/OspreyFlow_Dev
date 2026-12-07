@@ -633,13 +633,13 @@ def test_an_accounts_subject_is_read_from_keycloak_and_an_unknown_one_is_named(
         )
 
 
-# --- ADR-112: registration must not undo what an administrator set in People and roles ---
+# --- ADR-112: registration must not undo what an administrator set in People ---
 
 
 def test_a_role_an_administrator_set_survives_registration_again(keycloak: FakeKeycloak) -> None:
     """Found designing ADR-112 step 3: `make refresh` re-registers the demo accounts, and the
     registration put the rendered attributes back whenever the stored ones differed — so a role
-    an administrator set in the Admin area's People and roles was silently reset by the next
+    an administrator set in the Admin area's People was silently reset by the next
     refresh. Registration now restores only an attribute that is missing."""
     keycloak.unmanaged_attributes = "ADMIN_EDIT"
     rendered = {"username": DEMO_ANALYST_SUBJECT, "attributes": {"roles": ["analyst"], "clearance": ["OFFICIAL"]}}
@@ -658,7 +658,7 @@ def test_a_role_an_administrator_set_survives_registration_again(keycloak: FakeK
 def test_a_refresh_grants_the_conduits_account_the_roles_it_lacks(tmp_path: Path, keycloak: FakeKeycloak) -> None:
     """Found live, 11 October 2026: the deployment's Conduit held only `impersonation` and
     `view-users` — grants are made at apply, and `make refresh` never revisited them, so the Admin
-    area's People and roles and Dashboards would have been refused on any existing deployment."""
+    area's People and Dashboards would have been refused on any existing deployment."""
     lines = _register(_env(tmp_path))
     assert "the Conduit's account granted manage-clients, manage-users, view-events" in lines
     assert sorted(keycloak.granted) == [

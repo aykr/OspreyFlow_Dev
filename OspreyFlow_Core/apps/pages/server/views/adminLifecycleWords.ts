@@ -48,7 +48,7 @@ export const ADMIN_LIFECYCLE_WORDS = {
   hasAnAuthor: (caseName: string): string => `${caseName} has an Author already: its Authors name another.`,
   chooseAuthor: (caseName: string): string => `Choose who is to be an Author of ${caseName}.`,
   errorTitle: "There is a problem",
-  backToPeople: "Back to People and roles",
+  backToPeople: "Back to People",
   notDone: "That could not be done just now. Nothing has changed. Try again in a few minutes.",
 } as const;
 

@@ -63,7 +63,7 @@ export const ADMIN_PERSON_WORDS = {
   serviceAccount: "A service account is never a team member.",
   clearanceMissing: ADMIN_INVITE_WORDS.clearanceMissing,
   unitMissing: ADMIN_INVITE_WORDS.unitMissing,
-  backToPeople: "Back to People and roles",
+  backToPeople: "Back to People",
   notDone: ADMIN_INVITE_WORDS.notDone,
   unreadable: "This person's page could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
 } as const;

@@ -20249,7 +20249,7 @@ async def list_people_route(
     order: PeopleOrder = "username",
 ) -> list[PersonAccount]:
     """Every person in the realm with their roles, clearance and unit — never a service account.
-    The Filter and order of Admin › People and roles (the conductor's ruling of 6 December 2026,
+    The Filter and order of Admin › People (the conductor's ruling of 6 December 2026,
     11:07; ADR-152 decision 5): a part of the name or sign-in name, a unit, a role, a status
     (active, invited, disabled), and `order=name`, each narrowed by the identity adapter over its
     own read (`find_people`), never here."""
@@ -20997,7 +20997,7 @@ async def invite_person_route(
 
 @app.get("/v1/admin/sign-in", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
 async def sign_in_kind_route(identity_admin: IdentityAdminDep) -> SignInKind:
-    """ADR-148 Amendment 8: how people sign in here, so Admin › People and roles offers invite
+    """ADR-148 Amendment 8: how people sign in here, so Admin › People offers invite
     (Keycloak) or add by object id (Entra ID), and on Entra ID which values it sets itself
     (Amendment 15). Behind `manage_people`, as People is."""
     if isinstance(identity_admin, EntraPeopleAdmin):

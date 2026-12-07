@@ -39511,6 +39511,8 @@ is false for the values set here.
 - the refusal tests that quote these sentences (`test_owner_on_entra.py`, `test_entra_people_administrator_access.py`,
   `test_stopped_why.py`) hold the new words.
 
+**Since C-0832 (7 December 2026, the conductor, following the 6 December prototype's admin frame, scenarios AX1 and AX9)** the section is called *People* (in the group *People and access*): `principal_auth.PEOPLE_SECTION` is "Admin › People", and "Admin › People and roles" is the old name, which `tests/test_people_section_words.py` now scans for. Every sentence above that quotes the section keeps its shape, with the new name.
+
 ### ADR-148, Amendment 20 (15 November 2026) — The run API's own app role: an orchestrator holds OspreyFlow.Run
 
 *v0.6.0 #18 (the owner's closed list; CARRIES row 202). By admin. It supersedes Amendment 8 point 9's last carry

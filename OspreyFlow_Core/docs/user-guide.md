@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.90** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.91** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.91 | 2026-12-07 | §7's stopped reason for a watch whose owner is not held on Entra ID reads "Its owner is not held in Admin › People.", the section being called *People* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame; ADR-148 Amendment 19). PDF made again. |
 | 1.90 | 2026-12-07 | §9: the Figures count held rows for a data engineer who is the case's Editor or Author, not for every Editor; an Analyst sees none (ADR-112 Amendment 13; the owner's ruling R128; the conductor's C-0137a). |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
@@ -1526,8 +1527,8 @@ Amendment 1):
 - on a deployment signing in with Entra ID, its owner's access is out of date: "Its owner has not
   signed in to the service within the last 24 hours, so their clearance and unit are out of date. It
   is active again at the first load after they sign in."
-- on Entra ID, its owner is not in *People and roles*: "Its owner is not held in
-  Admin › People and roles."
+- on Entra ID, its owner is not in *People*: "Its owner is not held in
+  Admin › People."
 - the identity provider refused: "The identity provider refused to act as its owner."
 - its owner's sign-in could not be checked at three loads in a row: "Its owner's sign-in could not be
   checked at three loads in a row. It is tried again at the next." One or two such loads leave it
