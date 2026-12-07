@@ -176,12 +176,15 @@ class ModelRoutes:
     def default_for(self, role: Role) -> str:
         """The engine a request for `role` that names none runs on: the named default, unless it
         has no key or no model for the role, then `local`."""
+        # Amendment 16: only an absent `ask` default follows extraction's. A named one, `local`
+        # included, is honoured; one that is missing, has no key or no model falls back to local,
+        # as every role's does, never to another engine (review2's M1, 7 December 2026).
         if role == ASK and ASK not in self.defaults:
             return self.default_for("extraction")
         named = self.defaults.get(role, LOCAL)
         engine = self.engines.get(named)
         if engine is None or not engine.key_present or hosted_model(engine, role) is None:
-            return LOCAL if role != ASK else self.default_for("extraction")
+            return LOCAL
         return named
 
     def offered(

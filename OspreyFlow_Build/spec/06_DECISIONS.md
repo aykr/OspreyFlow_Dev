@@ -43257,8 +43257,11 @@ R129's two defaults could not both hold.
    tells the Conduit (`OSPREY_ASK_MODEL`) and pulls and routes the model, once, where it is not the extraction model.
 2. **Hosted engines are as they were (decisions 1 to 5; ADR-136).** A hosted engine serves Ask with its `ask` model
    where `models.providers[].roles` names one, else with its `extraction` model. Ask's default engine is
-   `models.defaults.ask` where named and usable, else extraction's. Egress is decided exactly as for extraction: the
-   handling code and the datasets, never the role.
+   `models.defaults.ask` where it is named: `local` keeps Ask on this deployment, and a named engine that is missing,
+   has no key or has no model for Ask falls back to local, as every role's does, never to another engine. Only where
+   `models.defaults.ask` is absent does Ask follow extraction's default (review2's M1, 7 December 2026: an earlier
+   build sent an Ask whose named default was unusable, `local` included, to extraction's hosted engine). Egress is
+   decided exactly as for extraction: the handling code and the datasets, never the role.
 3. **Nothing an analyst or an administrator sees changes yet.** `ask` is not a shown role: the system status, the
    engines offered and Admin › Models list the four roles as before, and Ask's refusals name the extraction model
    while Ask runs on it. Admin › Models shows Ask's model of its own in landing M step 5.
