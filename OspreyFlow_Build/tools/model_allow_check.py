@@ -54,6 +54,7 @@ EU = frozenset(
         "FR",
         "DE",
         "GR",
+        "HU",
         "IE",
         "IT",
         "LV",
@@ -146,30 +147,16 @@ def _party_key(party: object) -> tuple[object, object]:
     )
 
 
-def unread_seats(rows: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Each weight row's publisher or origin whose seat is not read yet (ADR-154 decision 5), one line each:
-    what `tools/licence_register.py`'s `release_refusal` names, so both release paths wait for it."""
+def _check_rows(rows: Sequence[Mapping[str, Any]], models: Sequence[Any]) -> Result:
+    """The whole check over the register's weight rows and the catalogue's models."""
     result = Result()
-    for row in rows:
-        if row.get("kind") == "weight":
-            label = f"{row.get('id', '?')} {row.get('name', '?')}"
-            for role in ROLES:
-                _party_said(label, role, row.get(role), result, register=True)
-    return result.unconfirmed
-
-
-def check(catalogue: Path = CATALOGUE, register: Path = REGISTER) -> Result:
-    from schemas.model_catalogue import read_catalogue
-
-    result = Result()
-    rows = _weight_rows(register)
     for row in rows:
         label = f"{row.get('id', '?')} {row.get('name', '?')}"
         _licence_said(label, row.get("licence"), row.get("status"), result)
         for role in ROLES:
             _party_said(label, role, row.get(role), result, register=True)
     by_name = {row.get("name"): row for row in rows}
-    for model in read_catalogue(catalogue).models:
+    for model in models:
         label = f"the catalogue's {model.name}"
         held = by_name.get(model.name)
         if held is None:
@@ -179,7 +166,8 @@ def check(catalogue: Path = CATALOGUE, register: Path = REGISTER) -> Result:
             continue
         if model.licence != held.get("licence"):
             result.refused.append(
-                f"{label}: its licence {model.licence!r} is not its register row's {held.get('licence')!r} {WHY}"
+                f"{label}: its licence {model.licence!r} is not its register row's "
+                f"{held.get('licence')!r} {WHY}"
             )
         for role in ROLES:
             mine = getattr(model, role)
@@ -189,6 +177,40 @@ def check(catalogue: Path = CATALOGUE, register: Path = REGISTER) -> Result:
                     f"{_party_key(held.get(role))} {WHY}"
                 )
     return result
+
+
+def _weights(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [r for r in rows if isinstance(r, Mapping) and r.get("kind") == "weight"]
+
+
+def _models(catalogue: Path) -> Sequence[Any]:
+    """The catalogue's models, through its own strict reader. Core's `packages` is put on the path, as
+    `tools/schemas_check.py` does, so a caller with the Build folder alone on it (CI's licence job, which
+    reaches this through `release_refusal`) reads it too."""
+    packages = str(CORE / "packages")
+    if packages not in sys.path:
+        sys.path.insert(0, packages)
+    from schemas.model_catalogue import read_catalogue
+
+    return read_catalogue(catalogue).models
+
+
+def check(catalogue: Path = CATALOGUE, register: Path = REGISTER) -> Result:
+    return _check_rows(_weight_rows(register), _models(catalogue))
+
+
+def release_lines(
+    rows: Sequence[Mapping[str, Any]], catalogue: Path = CATALOGUE
+) -> list[str]:
+    """Everything that holds a release (ADR-154 decision 5; review2's M1): every refused line and every
+    unconfirmed one of the whole check, over the register's rows as given. `tools/licence_register.py`'s
+    `release_refusal` names each, so both release paths wait for any allow-list problem, not only an unread
+    seat, and whether or not CI's own allow-list job ran."""
+    result = _check_rows(_weights(rows), _models(catalogue))
+    # Its own words, never the register's `unconfirmed:`, so the register's own lines stay countable.
+    return [f"refused — {line}" for line in result.refused] + [
+        f"not read yet — {line}" for line in result.unconfirmed
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -43708,9 +43708,13 @@ licence other than the two the owner named.
    unconfirmed. The gate allows it and `--release` refuses it, as the register gate already treats an unconfirmed
    licence (PL11, the owner's rulings of 21 November 2026, `00_ARCHITECTURE.md` §7; `tools/licence_register.py`'s
    `release_refusal`). An allow list never passes what it has
-   not read: it says so, and a release waits for it. The register's own `release_refusal` names each unread seat,
-   so both release paths (`python -m tools.licence_register release-check`, which the publish script runs, and
-   `tools/release_local.py`) wait for it with no step of their own.
+   not read: it says so, and a release waits for it. **A release waits for the whole check** (review2's M1, 7 December): the register's own
+   `release_refusal` names every line of it, refused and unread alike (`model_allow_check.release_lines`), so both
+   release paths (`python -m tools.licence_register release-check`, which the publish script runs, and
+   `tools/release_local.py`) wait for any allow-list problem with no step of their own, whether or not CI's own
+   allow-list job ran. That includes the register as it stands before the owner's diff, whose weight rows have
+   no publisher or origin at all. Tests: `test_a_release_waits_for_a_party_seated_off_the_list`,
+   `…_for_a_licence_off_the_list`, `…_for_a_register_with_no_parties_as_it_stands_before_the_owners_diff`.
 6. **Shown red before it is trusted** (rule 15). `tests/test_model_allow_check.py` plants each violation in the
    shape the check reads:
    - a catalogue entry and its register row;
@@ -43742,8 +43746,14 @@ licence other than the two the owner named.
 
 **Unread, for the owner.** No page read today stated these seats: Microsoft's, Stanford's, Google's, and `dslim`'s,
 an individual whose profile gives none. They are carried as unconfirmed, so a release waits for each to be read or
-ruled on. `dslim/bert-base-NER` is the one whose publisher may never be readable. The owner may rule it out, or
-rule on it.
+ruled on. `dslim/bert-base-NER` is the one whose publisher may never be readable (review2's S2). Since an unread seat
+holds every release, 0.7.5 cannot ship until the owner chooses one of three:
+- **read it**, from a statement of dslim's own;
+- **rule an exception** for this model, recorded in its register row as a ruling;
+- **drop it**, removing the Transformers NER recogniser's weights from the product.
+
+Microsoft's and Google's seats can likely be read from their own public filings (review2's S1); that is for the
+owner's register.
 
 **Tests.** `tests/test_model_allow_check.py` (decision 6, red first), and `tests/schemas/test_model_catalogue.py`
 (the parties' shape, and the shipped catalogue's parties).

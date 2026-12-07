@@ -342,20 +342,95 @@ def test_the_shipped_catalogues_parties_are_adr_154s() -> None:
         assert model["origin"] == {"name": org, "country": org_c}, model["name"]
 
 
-def test_both_release_paths_wait_for_an_unread_seat() -> None:
-    """ADR-154 decision 5: an unread seat holds a release as an unconfirmed licence does, through the register's
-    own `release_refusal`, which `release-check` (the publish script) and `tools/release_local.py` both call."""
+def _release(
+    tmp_path: Path, catalogue: dict[str, Any], register: dict[str, Any]
+) -> str | None:
+    """The register's own `release_refusal`, which `release-check` (the publish script) and
+    `tools/release_local.py` both call, over these two files."""
     from tools import licence_register
 
-    catalogue = _catalogue_document()
-    rows = [
-        r for r in _register_document(catalogue)["rows"] if r.get("kind") == "weight"
-    ]
-    refusal = licence_register.release_refusal(rows, held=frozenset())
+    catalogue_path, _ = _write(tmp_path, catalogue, register)
+    return licence_register.release_refusal(
+        register["rows"], held=frozenset(), catalogue=catalogue_path
+    )
+
+
+def test_both_release_paths_wait_for_an_unread_seat(tmp_path: Path) -> None:
+    """ADR-154 decision 5: an unread seat holds a release as an unconfirmed licence does."""
+    catalogue, register = _clean()
+    refusal = _release(tmp_path, catalogue, register)
     assert refusal is not None and "all-minilm" in refusal and "Microsoft" in refusal, (
         refusal
     )
-    minilm = _row({"rows": rows}, "all-minilm:22m-l6-v2-fp16")["origin"]
+    minilm = _row(register, "all-minilm:22m-l6-v2-fp16")["origin"]
     minilm.update({"country": "US", "read": "planted"})
     minilm.pop("must_read")
-    assert licence_register.release_refusal(rows, held=frozenset()) is None
+    _model(catalogue, "all-minilm:22m-l6-v2-fp16")["origin"]["country"] = "US"
+    assert _release(tmp_path, catalogue, register) is None
+
+
+def _all_read(catalogue: dict[str, Any], register: dict[str, Any]) -> None:
+    """Every seat read, so a release refusal below is the plant's alone."""
+    _set_both(catalogue, register, "all-minilm:22m-l6-v2-fp16", "origin", "US")
+
+
+def test_a_release_waits_for_a_party_seated_off_the_list(tmp_path: Path) -> None:
+    """Review2's M1 (05:19): a *refused* seat must hold a release too, not only an unread one."""
+    catalogue, register = _clean()
+    _all_read(catalogue, register)
+    assert _release(tmp_path, catalogue, register) is None, (
+        "the premise: clean, nothing owed"
+    )
+    _set_both(catalogue, register, "Systran/faster-whisper-tiny.en", "origin", "CN")
+    refusal = _release(tmp_path, catalogue, register)
+    assert refusal is not None and "faster-whisper" in refusal and "CN" in refusal, (
+        refusal
+    )
+
+
+def test_a_release_waits_for_a_licence_off_the_list(tmp_path: Path) -> None:
+    catalogue, register = _clean()
+    _all_read(catalogue, register)
+    _model(catalogue, "granite4:tiny-h")["licence"] = "Llama-3.1-Community"
+    _row(register, "granite4:tiny-h")["licence"] = "Llama-3.1-Community"
+    refusal = _release(tmp_path, catalogue, register)
+    assert refusal is not None and "Llama-3.1-Community" in refusal, refusal
+
+
+def test_a_release_waits_for_a_register_with_no_parties_as_it_stands_before_the_owners_diff() -> (
+    None
+):
+    """The register's real rows in their shape before the owner's diff: no weight row has a publisher or
+    an origin. A release must wait for every one of them (review2's M1 and S3)."""
+    from tools import licence_register
+
+    rows = copy.deepcopy(licence_register.load_register())
+    for row in rows:
+        row.pop("publisher", None)
+        row.pop("origin", None)
+    refusal = licence_register.release_refusal(rows, held=frozenset())
+    assert (
+        refusal is not None
+        and "granite4:micro" in refusal
+        and "no publisher" in refusal
+    ), refusal
+
+
+#: The European Union's members, by ISO 3166-1 alpha-2, as the EU lists its 27 countries.
+EU_MEMBERS = {
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
+    "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+}  # fmt: skip
+
+
+def test_the_eu_is_its_27_members() -> None:
+    """Review2's M2 (05:19): the list once had 26, without Hungary."""
+    assert len(EU_MEMBERS) == 27
+    assert model_allow_check.EU == EU_MEMBERS
+
+
+@pytest.mark.parametrize("country", sorted(EU_MEMBERS))
+def test_every_eu_member_passes(tmp_path: Path, country: str) -> None:
+    catalogue, register = _clean()
+    _set_both(catalogue, register, "moondream:1.8b-v2-q4_K_M", "publisher", country)
+    assert _run(tmp_path, catalogue, register).refused == []

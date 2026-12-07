@@ -311,7 +311,7 @@ def test_the_publish_script_s_check_follows_today_s_register(
 
 
 def test_the_release_check_command_goes_on_with_a_settled_register(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], settled_catalogue: Path
 ) -> None:
     rows = _real_rows()
     for row in rows:
