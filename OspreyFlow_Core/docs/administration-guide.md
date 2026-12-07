@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.59** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.60** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.60 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): §5 and §5a.4 name `granite4:tiny-h` for extraction and `granite4:micro` for Ask, with or without a GPU, and the model catalogue every named model is checked against; a model this release no longer ships, named in `osprey.yaml`, runs its successor and is said in one line by `apply`, `update`, `start --build` and `doctor`, the file never rewritten; `granite4:small-h` for a GPU of 24 GB or more, never a default, and doctor's GPU check in GB; Appendix A's model settings, `models.ask` among them, written again from the schema. |
 | 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
 | 2.58 | 2026-12-06 | Units are added, as well as removed, only by a holder of *Manage the organisation* (the rights table, §9.1's table); Lite's demo administrator holds it; on Entra ID (§6a.7) the first administrators are given it with Admin when first recorded, a holder gives it from then on (no Entra group gives a right), and the way back in gives it again when nobody holds it (ADR-145 Amendment 25; the owner's ruling R126). The rights table also lists F1's *Submit data* (`submit_data`), *Verify submitted* (`verify_submitted`) and *Merge submitted* (`merge_submitted`), in `roles.ts`' own words (R94). |
 | 2.57 | 2026-12-06 | Appendix A, from the schema: `map_approved_servers`, the tile servers *Admin › Maps* may add a base map from, by name: the owner's list, kept in `osprey.yaml` and never by the page, empty in this release, whose map is its tile pack (the owner's ruling R105). Admin's sections named as Admin labels them (the 6 December frame): *Admin › Dashboards* where it said *Dashboard identities*, *Admin › Roles and rights* where it said *Roles*. PDF made again. |
@@ -620,8 +621,9 @@ basemap, which demo packs — then (`--starter <theme>-<domain>` fills these in 
 2. on a release (the checkout sits on a `vX.Y.Z` tag): checks the release's signatures and runs
    exactly its images, pinned by digest; otherwise builds the images from the checkout;
 3. starts the deployment and waits until every service is healthy and the extraction model has
-   downloaded (it says which, and its size: `qwen2.5:7b-instruct`, about 4.7 GB, or the 14b on a GPU,
-   about 9 GB), so Ask works as soon as the install says it is done;
+   downloaded (it names the extraction model and its size: `granite4:tiny-h`, about 4.2 GB; Ask's,
+   `granite4:micro`, about 2.1 GB, comes down in the same step), so Ask works as soon as the install
+   says it is done;
 4. makes the demo accounts (unless `--no-demo-accounts`);
 5. where the deployment searches with OpenSearch (`components.search: opensearch`, the default),
    rebuilds the search index from the graph, so search answers from the index at once; a rebuild that
@@ -806,11 +808,29 @@ accounts. At their first sign-in they choose their own password, then invite eve
 Admin area (section 9). The answers' `demo_packs` are loaded after the administrator is made, each
 into its own case with `admin` as its Author (section 1a says what that means for opening it).
 
-**The extraction model.** Once every service is healthy, the install waits for the deployment's
-extraction model (`models.extraction`; on a GPU, the 14b) to finish downloading and pass its digest
-check, and says so on screen, with its size: about 4.7 GB for `qwen2.5:7b-instruct`, about 9 GB for
-`qwen2.5:14b-instruct` (one to two minutes on the first server). Only then does it go on and say it is
-installed, so Ask works from the start. A download that is refused stops the install at stage
+**The local models.** Once every service is healthy, the install waits for the deployment's own
+models to finish downloading and pass their digest checks, and says so on screen, naming the
+extraction model (`models.extraction`) and its size: about 4.2 GB for `granite4:tiny-h`, the default
+with a GPU and without one. Ask the case and Ask to search run on `models.ask`, `granite4:micro` by
+default (about 2.1 GB), fetched in the same step. Only then does it go on and say it is installed, so
+Ask works from the start. Every model a deployment may use, with its pinned digest, size, publisher,
+origin and licence, is listed in one file shipped with the release, the model catalogue
+(`packages/schemas/model_catalogue.yaml`); a model named in `osprey.yaml` must be one of them, for a
+job the catalogue gives it, or `apply` refuses it in words.
+
+**A model this release no longer ships.** The guided page of earlier releases wrote every model out
+in `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Those Qwen models are no longer
+shipped (0.7.5 moved to IBM's Granite models). A name the catalogue lists as retired is read as though
+the line were not there, so the job runs the catalogue's model, and `apply`, `update`, `start --build`
+and `doctor` each say so in one line, for example:
+
+```
+apply: models.extraction names qwen2.5:7b-instruct, which this release no longer ships; it runs granite4:tiny-h. Remove the line from osprey.yaml to stop this notice.
+```
+
+Your file is never rewritten: remove the line yourself when you are ready. A name that was never in
+the catalogue is still refused. An `update` from a release before 0.7.5 runs that release's own update
+command, which does not show the notice; it appears at the next `apply`, `start` or `doctor`. A download that is refused stops the install at stage
 `models`, naming `ospreyflow logs ollama-models`; run the install again once it can be fetched.
 `ospreyflow update`, `start --build` and `apply` fetch a model whose choice has changed before
 anything that uses it starts again (section 5a.4).
@@ -977,19 +997,19 @@ gives a container no NVIDIA GPU.
 
 **What changes.** The model server alone reserves every NVIDIA GPU on the server; its image, the
 models' pinned weights and the gateway are the same. Image descriptions and embeddings run in the
-same model server, so they use the GPU too; transcription stays on the processors. The extraction
-model, which also answers Ask & Chat and Ask to search on the local engine, becomes
-`qwen2.5:14b-instruct` (about 9 GB, downloaded once) instead of `qwen2.5:7b-instruct`, unless
-`osprey.yaml` names one under `models.extraction`, which always wins. `ospreyflow apply` fetches
-a newly chosen model, and waits for it, before the services that use it start again. An `osprey.yaml` that
-names every model, `models.extraction: qwen2.5:7b-instruct` among them (as the guided page of earlier
-releases saved it), keeps the 7b on the GPU until that line is removed. On the GPU the model server also keeps its
-working memory for a question at reduced precision (`OLLAMA_FLASH_ATTENTION=1` and
-`OLLAMA_KV_CACHE_TYPE=q8_0`), which is what fits the 14b, with the long context it is given, wholly
-on a 16 GB card. On the GPU the model also stays loaded (`OLLAMA_KEEP_ALIVE=-1`): left to Ollama's default, an idle model was unloaded after five minutes and the next question waited 56 s for it to load again, against 3.3 s once loaded. Without a GPU nothing changes.
+same model server, so they use the GPU too; transcription stays on the processors. The
+models are the same as without one: `granite4:tiny-h` extracts and `granite4:micro` answers Ask the
+case and Ask to search, unless `osprey.yaml` names others under `models.extraction` and `models.ask`,
+which always win. `granite4:small-h` (about 19.5 GB, downloaded once) is in the catalogue for a GPU of
+24 GB or more and is never chosen by default; name it under `models.extraction` to use it (Ask follows
+a named extraction model unless `models.ask` names its own). `ospreyflow apply` fetches a newly chosen
+model, and waits for it, before the services that use it start again. On the GPU the model server also
+keeps its working memory for a question at reduced precision (`OLLAMA_FLASH_ATTENTION=1` and
+`OLLAMA_KV_CACHE_TYPE=q8_0`), which is what fitted the larger model of earlier releases, with the long
+context it is given, wholly on a 16 GB card. On the GPU the model also stays loaded (`OLLAMA_KEEP_ALIVE=-1`): left to Ollama's default, an idle model was unloaded after five minutes and the next question waited 56 s for it to load again, against 3.3 s once loaded. Without a GPU nothing changes.
 
 **As measured, 4 November 2026**, on the first server (an RTX 5060 Ti, 16 GB), the same question
-through the product's own route: the 14b on the GPU without those two settings used 18 GB, ran 15%
+through the product's own route, with the models of the releases before 0.7.5: the 14b on the GPU without those two settings used 18 GB, ran 15%
 on the processors and 85% on the GPU, and took 9–11 s an answer of about 120 tokens; with them it
 used 14 GB, ran wholly on the GPU (12.0 GiB, per `nvidia-smi`), and took 3.3–3.6 s. The 7b on the
 processors took 17.3 s.
@@ -998,14 +1018,15 @@ processors took 17.3 s.
 with nothing changed: a computer that is not Linux; `nvidia-smi` not installed, or not answering
 ("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver": install the
 driver, or restart after installing it); and Docker listing neither the toolkit's `nvidia` runtime
-nor an NVIDIA CDI device (`docker info`). With the 14b model, less than 14 GiB of GPU memory is a
-warning naming the 7b: set `models.extraction: qwen2.5:7b-instruct` in `osprey.yaml` and run
-`ospreyflow apply`. The doctor names the GPU, its memory and its driver, for example:
+nor an NVIDIA CDI device (`docker info`). With a model the catalogue gives a GPU size
+(`granite4:small-h`, 24 GB, counted as a card is sold), less GPU memory is a warning naming the
+default: set `models.extraction: granite4:tiny-h` in `osprey.yaml` and run `ospreyflow apply`. The
+doctor names the GPU, its memory and its driver, for example, with small-h named on a 16 GB card:
 
 ```
 ✔ The NVIDIA GPU is NVIDIA GeForce RTX 5060 Ti, 15.9 GiB (driver 595.99.02).
 ✔ Docker can run a container on the GPU (the nvidia runtime of the NVIDIA Container Toolkit).
-✔ The GPU has 15.9 GiB of memory; qwen2.5:14b-instruct asks for at least 14 GiB.
+⚠ The GPU has 15.9 GiB of memory; granite4:small-h asks for at least 24 GB, so it would run partly on the CPU. — Name the smaller model, which runs on this GPU: models.extraction: granite4:tiny-h in osprey.yaml (then ospreyflow apply).
 ```
 
 To turn it off, set `resources.gpu: none` in `osprey.yaml` and run `ospreyflow apply`.
@@ -3407,7 +3428,7 @@ Admin → Operations lists every one.
 | `doctor`, `install` or `apply` refuses the GPU | Each reason is named, and nothing was changed: install the NVIDIA driver and restart until `nvidia-smi` lists the GPU; install the NVIDIA Container Toolkit and run `sudo nvidia-ctk runtime configure --runtime=docker` and `sudo systemctl restart docker`; on macOS or Windows, set the GPU to `none` (section 5a.4) |
 | `ospreyflow update --from` says "this bundle carries the images for linux/arm64, and this machine is linux/amd64", or "the bundle's cosign image is not the one pinned for linux/amd64" | The bundle was made for another platform: the second words are a bundle made with v0.4.10 or earlier, before `--platform`, which carried the platform of the machine that made it (an Apple-silicon Mac's is arm64). Nothing was verified or loaded. Make it again with `ospreyflow update --make-bundle <file> --platform linux/amd64` (the default) on any machine that reaches the release (section 14) |
 | `ospreyflow demo add` or an upload fails with "Permission denied: '/var/lib/osprey/ingest/uploaded/…'", or `install`, `apply`, `start` or `update` says "the Conduit (uid 10001) cannot write …/uploaded" | Linux only: the Conduit's upload folder in `server.ingest` (Lite: `components.storage.ingest`) is not its own. A deployment installed or updated with v0.4.8 or earlier has it so: run `ospreyflow apply` or `ospreyflow start` once with a later version, which gives the folder over (section 5a). When giving it over fails, the command names Docker's reason; or give it over yourself, `sudo chown 10001:10001 <server.ingest>/uploaded`, and run the command again |
-| Ask on the local engine fails after the extraction model was changed (the GPU switched on, or `models.extraction`) | `ospreyflow apply` fetches the newly chosen model, and waits for it, before anything that uses it starts again; if the download fails it stops with nothing changed, saying "the model download (ollama-models) did not finish": `ospreyflow logs ollama-models` says why, then run `ospreyflow apply` again. With v0.4.8 or earlier, `apply` never fetched it: `docker compose --env-file <deployment>/deployment.env -f <deployment>/compose.yaml up -d --force-recreate --no-deps ollama-models` fetches it (the 14b is about 9 GB) |
+| Ask on the local engine fails after its model was changed (`models.extraction` or `models.ask`) | `ospreyflow apply` fetches the newly chosen model, and waits for it, before anything that uses it starts again; if the download fails it stops with nothing changed, saying "the model download (ollama-models) did not finish": `ospreyflow logs ollama-models` says why, then run `ospreyflow apply` again. With v0.4.8 or earlier, `apply` never fetched it: `docker compose --env-file <deployment>/deployment.env -f <deployment>/compose.yaml up -d --force-recreate --no-deps ollama-models` fetches it (`granite4:small-h` is about 19.5 GB) |
 | A Small server never answered | Its log, `/var/log/ospreyflow-first-boot.log` (Session Manager on AWS) |
 | An update rolled back | Its own words say why, and where its backup is |
 | The model download stopped with `rename …-partial …: no such file or directory` | A model server restarted mid-download and removed the half-fetched file (fixed from the release after 15 October 2026). Run `ospreyflow start` while the deployment is up: it starts the download again and the server keeps running, so it completes |
