@@ -192,6 +192,10 @@ async def test_the_run_reads_a_subscribed_list(
 #: Rule 4: the cases whose principal may not read `pid`. The second's own dataset subscribes to the
 #: same deployment-wide list, so a check that asked "is this list subscribed by a dataset the principal
 #: reads?" instead of "does the principal read the dataset this pipeline is?" would let it through.
+#: Since WP-DS (ADR-140 Amendment 25) the dataset's gate answers them first, on `pid`'s routes, exactly as
+#: for a dataset that does not exist: no preview body at all, so nothing of the list, masked or not. The
+#: in-route guards (`DATASET_WITHHELD`, `LISTS_WITHHELD`, `values_masked`) stay behind it, and
+#: `test_studio_staging_routes.py` still holds them for a reader the gate lets through.
 OUTSIDERS = {
     "a case reading none of it": ["ledger"],
     "a case whose own dataset subscribes the list": ["other-dataset"],
@@ -203,7 +207,6 @@ async def test_a_subscribed_list_is_withheld_from_a_case_not_reading_the_dataset
     subscribed: TestClient, who: str
 ) -> None:
     from services.api.app import get_principal
-    from services.api.studio_staging import DATASET_WITHHELD, LISTS_WITHHELD
     from tests.services.api.test_studio_staging_routes import SOURCE_AUTHOR
 
     await subscribed.lists.subscribe("other-dataset", subscribed.list_id, "author-2")  # type: ignore[attr-defined]
@@ -211,11 +214,8 @@ async def test_a_subscribed_list_is_withheld_from_a_case_not_reading_the_dataset
         update={"datasets": OUTSIDERS[who]}
     )
     response = _preview(subscribed, "with_establishment")
-    body = response.json()
-    assert body["values_masked"] is True and body["rows"] == [] and body["counts"] == [], who
-    # Withheld by either of the sample's two guards: the dataset's (every step) or the lists' (a
-    # Lookup's); each backs the other, so the case asks that nothing is given, not which words.
-    assert {DATASET_WITHHELD, LISTS_WITHHELD} & set(body["problems"]), body["problems"]
+    missing = _preview(subscribed, "with_establishment", at=RECIPE_URL.replace("/pid/", "/no-such/"))
+    assert (response.status_code, response.json()) == (404, missing.json()), who
     assert "HMP" not in response.text, who
 
 
@@ -224,7 +224,6 @@ async def test_a_subscribed_list_is_withheld_from_a_case_not_reading_the_dataset
     subscribed: TestClient, who: str
 ) -> None:
     from services.api.app import get_principal
-    from services.api.studio_staging import DATASET_WITHHELD
     from tests.services.api.test_studio_staging_routes import SOURCE_AUTHOR
 
     await subscribed.lists.subscribe("other-dataset", subscribed.list_id, "author-2")  # type: ignore[attr-defined]
@@ -232,8 +231,8 @@ async def test_a_subscribed_list_is_withheld_from_a_case_not_reading_the_dataset
         update={"datasets": OUTSIDERS[who]}
     )
     response = subscribed.post(f"{RECIPE_URL}/verify")
-    assert response.status_code == 422, response.text
-    assert response.json() == {"error": "recipe_rule", "problems": [DATASET_WITHHELD]}
+    missing = subscribed.post(RECIPE_URL.replace("/pid/", "/no-such/") + "/verify")
+    assert (response.status_code, response.json()) == (404, missing.json()), who
     assert "HMP" not in response.text, who
 
 

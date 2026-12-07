@@ -42,6 +42,7 @@ from services.ingest.ceiling import CEILING_ENV, AboveTheDeploymentCeiling
 from services.ingest.profiler import DEFAULT_SAMPLE_SIZE
 
 from schemas.ingest import FieldBinding, RecipeEntity, RowTemplate
+from tests.services.api.any_case import reaching
 from tests.services.api.test_studio_recipe_routes import SOURCE_AUTHOR, _ready_draft
 from tests.services.api.test_studio_staging_routes import (  # noqa: F401  (fixtures)
     RECIPE_URL,
@@ -59,7 +60,11 @@ from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtu
 #: The load's own words for this refusal, at an OFFICIAL ceiling.
 LOAD_WORDS = AboveTheDeploymentCeiling("OFFICIAL").problems[0]
 UNREADABLE_WORDS = AboveTheDeploymentCeiling("OFFICIAL", "unreadable").problems[0]
-CLEARED = SOURCE_AUTHOR.model_copy(update={"clearance": "SECRET"})
+#: WP-DS (ADR-140 Amendment 25): a Load data route answers only a reader who reaches its dataset; `RECIPE_URL` is
+#: `pid`'s, so each author here reaches `pid` (`reaching`), and a reader who does not is answered as for a missing
+#: dataset, before any guard or the ceiling.
+CLEARED = reaching(SOURCE_AUTHOR.model_copy(update={"clearance": "SECRET"}), "pid")
+AUTHOR = reaching(SOURCE_AUTHOR, "pid")
 
 
 def _template() -> RowTemplate:
@@ -143,9 +148,7 @@ def test_a_staged_pipeline_s_test_refuses_a_row_above_the_ceiling(
     staged: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(CEILING_ENV, "OFFICIAL")
-    app.dependency_overrides[get_principal] = lambda: CLEARED.model_copy(
-        update={"datasets": ["pid"]}
-    )
+    app.dependency_overrides[get_principal] = lambda: CLEARED
     _one_hidden_row(staged, tmp_path, "SECRET")
     response = staged.post(f"{RECIPE_URL}/verify")
     assert response.status_code == 422, response.text
@@ -161,6 +164,7 @@ def test_a_row_past_the_sample_is_not_told_to_an_author_not_cleared_for_it(
     sample's guard keeps from them, so Test passes the sample, and the load, which judges every
     row, refuses the file."""
     monkeypatch.setenv(CEILING_ENV, "OFFICIAL")
+    app.dependency_overrides[get_principal] = lambda: AUTHOR
     response = _verify(graph_client, tmp_path, ["OFFICIAL"] * DEFAULT_SAMPLE_SIZE + ["SECRET"])
     assert response.status_code == 200, response.text  # type: ignore[attr-defined]
 
@@ -180,7 +184,7 @@ def test_the_withheld_guards_come_before_the_ceiling_without_steps(
     assert elsewhere.status_code == 422  # type: ignore[attr-defined]
     assert any(p.startswith("The sample is withheld") for p in _problems(elsewhere))
     assert LOAD_WORDS not in _problems(elsewhere)
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: AUTHOR
     uncleared = _verify(graph_client, tmp_path, ["OFFICIAL", "SECRET"])
     assert uncleared.status_code == 422  # type: ignore[attr-defined]
     assert _problems(uncleared) == [TEST_WITHHELD]
@@ -191,14 +195,15 @@ def test_the_withheld_guards_come_before_the_ceiling_on_a_staged_pipeline(
 ) -> None:
     monkeypatch.setenv(CEILING_ENV, "OFFICIAL")
     _one_hidden_row(staged, tmp_path, "SECRET")
+    # A reader reaching no dataset: since WP-DS the dataset's gate answers first, as for a missing
+    # dataset (`unreached`), so neither the guard's words nor the ceiling's reach them.
     app.dependency_overrides[get_principal] = lambda: CLEARED.model_copy(update={"datasets": []})
     elsewhere = staged.post(f"{RECIPE_URL}/verify")
-    assert elsewhere.status_code == 422
-    assert any(p.startswith("The sample is withheld") for p in _problems(elsewhere))
-    assert LOAD_WORDS not in _problems(elsewhere)
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR.model_copy(
-        update={"datasets": ["pid"]}
-    )
+    missing = staged.post(RECIPE_URL.replace("/pid/", "/no-such-dataset/") + "/verify")
+    assert (elsewhere.status_code, elsewhere.json()) == (missing.status_code, missing.json())
+    assert elsewhere.status_code == 404
+    assert LOAD_WORDS not in elsewhere.text
+    app.dependency_overrides[get_principal] = lambda: AUTHOR
     uncleared = staged.post(f"{RECIPE_URL}/verify")
     assert uncleared.status_code == 422
     assert LOAD_WORDS not in _problems(uncleared)
