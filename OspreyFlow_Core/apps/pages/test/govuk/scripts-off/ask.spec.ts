@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { askWorld } from "../askConduit.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -84,16 +85,19 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
     });
   });
 
-  // Slice GA1e (scenario AC70): an answer's two actions with no script.
-  test("AO7: with no script, Save as a view under the graph fact's answer returns to the answer, which says the view was saved", async ({ page }) => {
+  // Slice GA1e (scenario AC70): an answer's action, and the cap page's Save as a view (held with C-0154's Q2), with no script.
+  test("AO7: with no script, past the cap the cap page's Save as a view returns to the answer, which says the view was saved", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
+      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }).focus();
+      await page.keyboard.press("Enter");
       await page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }).fill("Vance and his associate");
       await page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
       await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");
-    });
+    }, { add_answer: askWorld().adding.cap as never });
   });
 
   test("AO8: with no script, Show all on graph lands on the live graph: the banner, then the sentence that the graph needs scripts", async ({ page }) => {

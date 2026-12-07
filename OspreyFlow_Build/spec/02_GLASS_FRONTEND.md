@@ -1462,6 +1462,11 @@ the settled nodes where they were.
     marker), is the page of a path nothing serves and asks nothing; the case's own conversation never reads `GET …/views`
     and never sends `view_id`. A view's stored conversation stays, unread. Tests: `ask-view.test.ts` AC46 to AC57 (scenario
     AC's rows, rewritten); `ask-actions.test.ts` AC59; `keyboard/ask.spec.ts` AK5; `scripts-off/ask.spec.ts` AO5.
+  - **Ask's *Save as a view* under each answer** (slice GA1e) goes; *Show all on graph* stays alone there. *Save as a view*
+    stays on the cap's refusal page (rule 2's held option, Q2), with the same POST; a name it refuses is said at that answer's
+    own form, drawn there for it alone, where the error summary's link lands. The not-saved page's way to the case's form says
+    "Save a view of this case". Tests: `ask-actions.test.ts` AC59, AC62 to AC64, AC70; `ask-look.test.ts` A1b (the cap page's
+    field); `keyboard/ask.spec.ts` AK3, AK7 (the cap page's save by Tab and Enter); `scripts-off/ask.spec.ts` AO1, AO7.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller

@@ -9,6 +9,16 @@ import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHO
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE_BAR_STOPS, NAV_SEARCH_STOPS, caseNavStops } from "../../support/caseBar.js";
+import { askWorld } from "../askConduit.js";
+/** Tab until `target` has the focus (at most 60 stops), as a keyboard reader reaches it; fails the case when it never does. */
+async function tabUntil(page: import("@playwright/test").Page, target: import("@playwright/test").Locator): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the stop");
+}
+
 
 let assets: Assets;
 /** The case's own navigation's stops (FE2), after the case bar's: the Ask page is no view, so each view's tab is a stop. */
@@ -59,9 +69,9 @@ test.describe("the Ask & Chat page with scripts", () => {
       await openAsk(page, base);
       // The skip link, the Generic header's home link (FRAME_SKETCH_v3), the frame's place link, the account link, the sign-out, the context
       // bar's stops (CASE_BAR_STOPS: the crumb, then the case bar), and the pending proposal's two review buttons
-      // (slice GA1c), then the two answers' markers and actions, four stops each (slice GA1e; 0.7.5 slice A3), then the help's summary
-      // (0.7.5 slice A1), then the field.
-      for (let i = 0; i < 17 + (NAV_SEARCH_STOPS.length + CASE_BAR_STOPS.length + CASE_NAV.length); i += 1) await page.keyboard.press("Tab");
+      // (slice GA1c), then the two answers' markers and actions, two stops each (slice GA1e; 0.7.5 slice A3; FC1 took Save as a view
+      // from under each answer), then the help's summary (0.7.5 slice A1), then the field.
+      for (let i = 0; i < 13 + (NAV_SEARCH_STOPS.length + CASE_BAR_STOPS.length + CASE_NAV.length); i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -108,22 +118,24 @@ test.describe("the Ask & Chat page with scripts", () => {
     });
   });
 
-  // Slice GA1e (scenario AC70; rule 13): an answer's two actions, each reached by Tab and pressed by Enter.
-  test("AK7: Tab to Save as a view under the graph fact's answer, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
+  // Slice GA1e (scenario AC70; rule 13): an answer's action, and the cap page's Save as a view (held with C-0154's Q2), each reached by
+  // Tab and pressed by Enter. FC1 took Save as a view from under each answer.
+  test("AK7: past the cap, Tab to the cap page's Save as a view, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the frame's place, the sign-out and Your account, the case bar's three (0.7.5 batch 8), the pending proposal's two review buttons, Show all on graph,
-      // the view's name, then Save as a view; the answer's marker, a link, comes before them (0.7.5 slice A3).
-      for (let i = 0; i < 10 + (NAV_SEARCH_STOPS.length + CASE_BAR_STOPS.length + CASE_NAV.length); i += 1) await page.keyboard.press("Tab");
-      await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toBeFocused();
+      // No Save as a view under an answer (FC1).
+      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await tabUntil(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
+      await page.keyboard.press("Enter");
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveValue(`Answer: ${SHOWN_QUESTION}`);
+      await tabUntil(page, page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }));
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
       await expect(page.getByRole("main").getByRole("alert")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
       await expect(page.getByRole("main").getByRole("alert").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
-    });
+    }, { add_answer: askWorld().adding.cap as never });
   });
 
   test("AK8: Tab to Show all on graph under the graph fact's answer, Enter: the live graph, saying how many items are on it", async ({ page }) => {

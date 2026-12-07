@@ -490,7 +490,8 @@ export const ACTION_WORDS = {
   longName: "The name must be 200 characters or fewer",
   notSavedTitle: "The view may not have been saved",
   notSaved: "No answer came back from the server, so the view may or may not have been saved. Look at the case's saved views before you try again.",
-  toViews: "Go to the case's saved views",
+  // The review's S2 (03:46): the case's page lists no view since FC1, so the way there names the form it lands on.
+  toSaveForm: "Save a view of this case",
   cannotSave: "You cannot save views in this case. Nothing was saved.",
   notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
 } as const;

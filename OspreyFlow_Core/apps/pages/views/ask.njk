@@ -16,10 +16,10 @@
     its position (`answer-<n>`) for the way back after a review. What a review or a save did is the pack's success notification above
     the conversation, in the page's flow, said once and gone when the page is read again (REQ-028). A saved view's own conversation (slice
     GA1d) went with FC1 (C-0154, Q1 (a)).
-    Under each answer of the case's own conversation whose markers stand for any item (slice GA1e), its actions, each a form with the
-    anti-forgery token and the answer's own id in a hidden field, never an item's: *Show all on graph*, and *Save as a view* with the
-    view's name in the pack's text field, each a secondary button named for a screen reader by its question. Past the graph's cap the
-    refusal page offers *Save as a view* first, its one main action.
+    Under each answer of the case's own conversation whose markers stand for any item (slice GA1e), *Show all on graph*, a form with the
+    anti-forgery token and the answer's own id in a hidden field, never an item's, a secondary button named for a screen reader by its
+    question. FC1 (C-0154, Q1 (a)) took *Save as a view* from under each answer; past the graph's cap the refusal page still offers it
+    first, its one main action, with the view's name in the pack's text field (the cap's held option, Q2).
 
     Where *Show all on graph* is offered, each marker of the answer (a graph fact, a record the search found) is a link, its words the
     marker and the name (slice A3; REQ-004, REQ-070), to the page's own address with the answer's id and the marker's place, never an
@@ -76,12 +76,14 @@
 {% for line in entry.read %}<p>{{ line }}</p>
 {% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
 <ul>{% for citation in entry.citations %}<li>{{ citation }}</li>{% endfor %}</ul>
-{% endif %}{% if actions and entry.items and (actions.show or (actions.save and entry.items.save)) %}<div role="group" aria-label="{{ actionWords.items }}">
-{% if actions.show %}<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}">
+{% endif %}{% if actions and entry.items and actions.show %}<div role="group" aria-label="{{ actionWords.items }}">
+<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}">
 {{ button({ text: actionWords.showAll, kind: "secondary", name: "action", value: "show", attributes: { "aria-label": actionWords.showAll + entry.items.forQuestion } }) }}
 </form>
-{% endif %}{% if actions.save and entry.items.save %}{% set mine = saving and saving.at == loop.index %}{{ saveForm(entry.items.id, loop.index, saving.typed if mine else entry.items.name, entry.items.forQuestion, saving.problem if mine else undefined, "secondary") }}
-{% endif %}</div>
+</div>
+{% endif %}{% if entry.items and saving and saving.at == loop.index %}{#- A view's name the page refused (from the cap page's form): said here, at its
+    answer, where the error summary's link lands, with what was typed (FC1: no form is drawn under an answer otherwise). -#}
+{{ saveForm(entry.items.id, loop.index, saving.typed, entry.items.forQuestion, saving.problem, "secondary") }}
 {% endif %}{% if entry.proposals.length %}{% set at = loop.index %}<h3>{{ words.proposed }}</h3>
 <p>{{ words.proposalNote }}</p>
 {% if review and entry.reviewable %}<p>{{ reviewWords.acceptSays }}</p>
@@ -124,7 +126,7 @@
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "not-saved" %}
 <p role="alert">{{ actionWords.notSaved }}</p>
-<p><a href="{{ caseHref }}#saved-views">{{ actionWords.toViews }}</a></p>
+<p><a href="{{ caseHref }}#saved-views">{{ actionWords.toSaveForm }}</a></p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "cannot-add" %}
 <p>{{ actionWords.editorNeeded }}</p>

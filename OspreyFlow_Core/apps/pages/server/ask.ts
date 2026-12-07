@@ -61,8 +61,9 @@
  * is asked. A stored view's conversation stays where it is, unread: the page never sends `view_id`.
  *
  * **An answer's actions** (slice GA1e; v0.6.0 #5 and ADR-145 Amendment 17 as the workspace built them). Under each answer of the case's own
- * conversation whose markers stand for any item, *Show all on graph* (to a reader holding `investigate` at Editor or Author) and *Save as a
- * view* (to any reader holding `investigate`), each a form posting to the page's own address with `answer_id` alone, the answer's own id:
+ * conversation whose markers stand for any item, *Show all on graph* (to a reader holding `investigate` at Editor or Author), a form posting
+ * to the page's own address with `answer_id` alone, the answer's own id. FC1 (C-0154, Q1 (a)) took *Save as a view* from under each answer:
+ * it is offered on the cap's refusal page alone, the cap's held option (Q2), and posts as below:
  *
  *   POST /cases/ask?case=<id>    `action` `show`, `answer_id`: the conversation read again (`GET .../questions`, once), the answer found
  *                                in it and its items worked out by the shared package's `answerIds`, then one `POST .../working-set/
@@ -172,8 +173,8 @@ interface Extra {
   /** The error summary's items: a form's problems, or a problem with the whole page. */
   summary?: Problem[];
   banner?: string;
-  /** Which of an answer's actions are offered (slice GA1e): on the case's own conversation alone. */
-  actions?: { show: boolean; save: boolean };
+  /** Whether *Show all on graph* is offered under an answer (slice GA1e). */
+  actions?: { show: boolean };
   /** A view's name refused on the page, kept in its field (slice GA1e). */
   saving?: { at: number; typed: string; problem: string };
   /** A view just saved, said once (slice GA1e). */
@@ -291,7 +292,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
   }
   const saving = over.saving;
   const summary = over.alert !== undefined ? [{ text: over.alert }] : saving !== undefined ? [{ href: `#view-name-${saving.at}`, text: saving.problem }] : problems;
-  const actions = offered !== undefined ? { show: offered.show, save: offered.save } : undefined;
+  // FC1 (C-0154, Q1 (a)): *Show all on graph* alone under an answer; *Save as a view* is the cap page's (held with Q2).
+  const actions = offered !== undefined ? { show: offered.show } : undefined;
   // A marker chosen (slice A3), on a read alone: found in the conversation just read, by the answer's id and the marker's place. One not in
   // this reader's answer, standing for no item, or that this reader may not put on the graph (its link is not drawn for them) is not there.
   let marker: Extra["marker"];

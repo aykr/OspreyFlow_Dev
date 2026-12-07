@@ -16,7 +16,8 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ASK_FORM_WORDS, REVIEW_WORDS } from "../../server/views/askWords.js";
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import { askWorld } from "./askConduit.js";
 import { announced, checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
 import { request } from "../support/http.js";
@@ -88,8 +89,16 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     expect(words(group?.querySelector("label.govuk-label[for='question']"))).toBe(ASK_FORM_WORDS.label);
     expect(words(group?.querySelector(".govuk-hint#question-hint"))).toBe(ASK_FORM_WORDS.hint);
     expect(group?.querySelector("textarea.govuk-textarea#question[name='question']")?.getAttribute("aria-describedby")).toContain("question-hint");
-    const nameFields = Array.from(doc.querySelectorAll("main input[name='name']"));
-    expect(nameFields.length).toBe(2);
+    // FC1 (C-0154, Q1 (a)): no view's name under an answer on the page as read; the cap page's form is the one (held with Q2).
+    expect(doc.querySelectorAll("main input[name='name']").length).toBe(0);
+    // The cap page, reached by Show all on graph past the cap (the world's own 409), holds the view's name as the pack's form group.
+    const base = recording("ask-editor");
+    const cap = askWorld().adding.cap as { status: number; body: unknown };
+    const beforeCap = await openPage(ASK, { recording: { answers: [{ request: "POST /v1/investigations/c-harbour/working-set/add-by-ids", status: cap.status, body: cap.body }, ...base.answers] } });
+    const capped = await submit(beforeCap, { button: "Show all on graph" }, {});
+    expect(capped.status).toBe(409);
+    const nameFields = Array.from(domOf(capped.html).querySelectorAll("main input[name='name']"));
+    expect(nameFields.length).toBe(1);
     for (const field of nameFields) {
       expect(field.classList.contains("govuk-input")).toBe(true);
       expect(words(field.closest(".govuk-form-group")?.querySelector(`label.govuk-label[for='${field.id}']`))).toBe("View name");

@@ -251,20 +251,21 @@ const addOf = (answer: string) => {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice GA1e)", () => {
-  it("AC59: an Editor is offered both actions under each answer with items, a Viewer Save alone, links alone Show all alone; none in a view", async () => {
+  it("AC59: an Editor is offered Show all on graph under each answer with items, a Viewer nothing; Save as a view under none (FC1); none in a view", async () => {
     const editor = await getAs(await signedIn());
-    expect(offered(editor.text)).toEqual([`show ${SHOWN}`, `save ${SHOWN}`, `show ${FOUND}`, `save ${FOUND}`]);
+    expect(offered(editor.text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`]);
     const forms = actionForms(editor.text);
-    expect(forms.map((f) => f.name)).toEqual([undefined, shownName, undefined, foundName]);
+    expect(forms.map((f) => f.name)).toEqual([undefined, undefined]);
     expect(forms.every((f) => f.csrf && f.address === undefined)).toBe(true);
-    expect(forms.filter((f) => f.action === "save").every((f) => f.labelled)).toBe(true);
     // Named for a screen reader by the question, so each is told apart.
-    expect(forms.map((f) => f.button)).toEqual([`${W.showAll} for “Who is Vance linked to?”`, `${W.saveAsView} for “Who is Vance linked to?”`, `${W.showAll} for “Where is the Kestrel mentioned?”`, `${W.saveAsView} for “Where is the Kestrel mentioned?”`]);
+    expect(forms.map((f) => f.button)).toEqual([`${W.showAll} for “Who is Vance linked to?”`, `${W.showAll} for “Where is the Kestrel mentioned?”`]);
+    // FC1 (C-0154, Q1 (a)): no Save as a view under an answer, for an Editor or a Viewer; it is the cap page's (AC62, held with Q2).
+    expect(mainText(editor.text)).not.toContain(W.saveAsView);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(offered(viewer.text)).toEqual([`save ${SHOWN}`, `save ${FOUND}`]);
+    expect(offered(viewer.text)).toEqual([]);
     // An answer whose facts name a link and no node: Show all alone, as the workspace offers it.
     const linksAlone = conversationWith((a) => (answerOf(a, SHOWN).graph_citations = [{ ...answerOf(a, SHOWN).graph_citations[0], node_ids: [] }]));
-    expect(offered((await getAs(await signedIn({ answer: { status: 200, body: linksAlone } }))).text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`, `save ${FOUND}`]);
+    expect(offered((await getAs(await signedIn({ answer: { status: 200, body: linksAlone } }))).text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`]);
     // Rights that cannot be read offer neither; a saved view's conversation is the page of a path nothing serves (FC1, AC46), so neither.
     expect(offered((await getAs(await signedIn({ rights_answer: { status: 500, body: { detail: "down" } } }))).text)).toEqual([]);
     const inView = await getAs(await signedIn({ answer: { status: 200, body: WORLD.sent.senior } }), `${THE_PAGE}&view=v-berths`);
@@ -488,14 +489,14 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
       "Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
       // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
       "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis",
-      `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
+      `${W.showAll} for “Who is Vance linked to?”`,
       "[S-1] VANCE, Callum",
-      `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
+      `${W.showAll} for “Where is the Kestrel mentioned?”`,
       "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);
     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
     const w = await signedIn();
     await show(w, SHOWN);

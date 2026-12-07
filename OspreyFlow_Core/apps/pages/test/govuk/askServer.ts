@@ -37,7 +37,8 @@ export const SHOWN_QUESTION = "Who is Vance linked to?";
 export const FOUND_QUESTION = "Where is the Kestrel mentioned?";
 // 0.7.5 slice A1: the view's name is named by its question too (the pack's field, its `aria-label`), and the help beside the question's
 // form (the pack's details component, REQ-034) is a stop, its summary, before the field.
-export const ACTION_STOPS = (question: string): string[] => [`button: Show all on graph for “${question}”`, `input: View name for “${question}”`, `button: Save as a view for “${question}”`];
+// FC1 (C-0154, Q1 (a)): *Show all on graph* alone under an answer; *Save as a view* is the cap page's (held with Q2).
+export const ACTION_STOPS = (question: string): string[] => [`button: Show all on graph for “${question}”`];
 export const HELP_STOP = "summary: Help with asking a question";
 // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
 export const SHOWN_MARKER = "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis";
@@ -135,9 +136,9 @@ export async function askConduits(token: string, key = "senior", options: Omit<A
   };
 }
 
-export async function withAsk(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+export async function withAsk(assets: Assets, run: (base: string) => Promise<void>, options: Omit<AskConduitOptions, "readers"> = {}): Promise<void> {
   const token = bearer();
-  const conduit = await askConduits(token);
+  const conduit = await askConduits(token, "senior", options);
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
