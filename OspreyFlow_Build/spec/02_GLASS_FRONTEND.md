@@ -755,6 +755,16 @@ two ways in, beside the board itself, that an analyst adds data:
   by the person, and the item is placed on the board. **A stronger link type** ("evidence of") can follow with the next
   planned ontology version; for 0.7.5 there is no ontology change (C-0525, as revised).
 
+**From an analysis: *Submit a direct link…*** (FC5; R96, "analysis is data generation: new facts go to Submitted data with the
+analysis as source"; the conductor's C-0853). Under a path *How are these two connected?* found, *Submit a direct link…* asks which
+board (as above), the kind of link (or *Same as*), the marking and the grade, then submits the link between the path's two ends on
+that board, the ends placed there. Its source is the analysis, said in words on the link ("From the analysis 'How are these two
+connected?', run on ‹date›: A → B → C"); the path is re-read as the person, never trusted. **Two differences from the prototype's
+dialog, which asks only for the kind of link** (C-0853 Q3): the **marking** is shown as the path's strictest element, a floor the
+analyst may raise but never lower, so a reader who could not see a step of the path never sees the link or its source's words; and
+the **grade** is asked, as every drawn element's is (ADR-143 decision 11). The page half waits for FC2's Analyse panel; the Conduit
+half is `POST …/boards/{board}/analysis-links` (spec 03).
+
 ### 2.0c The search results page (ADR-145 Amendment 15 Part A; the owner's navigation decision of 13 November 2026)
 
 Enter on the words typed in the top bar's search box opens the results page (`search/SearchResults.tsx`); a suggestion
