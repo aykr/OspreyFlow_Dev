@@ -97,6 +97,22 @@ test.describe("the timeline page with scripts switched off", () => {
     });
   });
 
+  test("TO6: with no script Save as a trend posts the trend's fields to the trends page (FC6 part 5)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      let posted = "";
+      await page.route(/\/reports\/trends\?case=/, async (route) => {
+        posted = route.request().postData() ?? "";
+        await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><html lang=\"en-GB\"><title>Saved</title><h1>Saved</h1></html>" });
+      });
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-08&kind=MET");
+      await page.getByRole("button", { name: "Save as a trend" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
+      const sent = new URLSearchParams(posted);
+      expect([sent.get("action"), sent.get("title"), sent.getAll("types"), sent.get("weeks")]).toEqual(["save", "Met by week", ["MET"], "1"]);
+    });
+  });
+
   test("TO4: with no script the player stays hidden and adds no stop; Show one week at a time and Next week do what Play does (FC6 part 3)", async ({ page }) => {
     await withTimeline(assets, async (base) => {
       await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");

@@ -296,6 +296,30 @@ test.describe("the timeline page with scripts", () => {
     });
   });
 
+  test("TK11: Save as a trend by keys alone: the title typed, Enter on Save as a trend posts the trend's own fields to the trends page (FC6 part 5)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      // The trends page's own save is TB33's; here, what the timeline's form sends when a keyboard sends it.
+      let posted = "";
+      await page.route(/\/reports\/trends\?case=/, async (route) => {
+        posted = route.request().postData() ?? "";
+        await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><html lang=\"en-GB\"><title>Saved</title><h1>Saved</h1></html>" });
+      });
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      const title = page.getByRole("textbox", { name: "The trend's title" });
+      await expect(title).toHaveValue("Called and Met by week");
+      await title.focus();
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("Harbour calls by week");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Save as a trend" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
+      const sent = new URLSearchParams(posted);
+      expect([sent.get("action"), sent.get("title"), sent.getAll("types"), sent.get("weeks"), sent.get("group_by"), sent.get("interval"), sent.get("measure")]).toEqual(["save", "Harbour calls by week", ["CALLED", "MET"], "3", "event_type", "week", "count"]);
+      expect(sent.get("_csrf")).toMatch(/.+/);
+    });
+  });
+
   test("TK8: on a list of 60, Enter on Next page opens the second page and Previous page the first (FC6)", async ({ page }) => {
     await withTimeline(assets, async (base) => {
       await openTimeline(page, base, BUSY_ID, "list");

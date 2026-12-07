@@ -1648,3 +1648,69 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     expect((await getAs(ok, pageOf(CASE))).status).toBe(200);
   });
 });
+
+describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline screen)", () => {
+  const formOf = (html: string): string => /<form method="post" action="\/reports\/trends\?case=[^"]*"[\s\S]*?<\/form>/.exec(mainOf(html))?.[0] ?? "";
+  /** The save form's hidden fields but the anti-forgery token, as `name=value`, in order. */
+  const fieldsOf = (html: string): string[] =>
+    [...formOf(html).matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].filter((m) => m[1] !== "_csrf").map((m) => `${m[1] as string}=${unescape(m[2] as string)}`);
+  const trendSection = (html: string): string => /<section aria-labelledby="timeline-trend-heading">[\s\S]*?<\/section>/.exec(mainOf(html))?.[0] ?? "";
+  const said = (html: string): string => textOf(trendSection(html));
+  const KINDED: TimelineCase["events"] = [
+    { at: "2026-03-02T09:00:00Z", edge_type: "CALLED", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-number", label: "07700 900418" } },
+    { at: "2026-03-04T11:00:00Z", edge_type: "MET", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-pryce", label: "Pryce, Jamie" } },
+  ];
+
+  it("TL36: Save as a trend posts the kinds shown, by week and split by kind, over the window's length counted back from now, said plainly; nothing more is asked", async () => {
+    const w = await world();
+    const whole = await getAs(w, pageOf(CASE));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    // FORTY's events run from 2 March to 27 June: 118 days, so 17 weeks.
+    expect(formOf(whole.text)).toMatch(new RegExp(`^<form method="post" action="/reports/trends\\?case=${CASE}"`));
+    expect(formOf(whole.text)).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">/);
+    expect(fieldsOf(whole.text)).toEqual(["action=save", "source=events", "types=CALLED", "measure=count", "interval=week", "weeks=17", "group_by=event_type"]);
+    expect(formOf(whole.text)).toMatch(/name="title"[^>]*value="Called by week"/);
+    expect(said(whole.text)).toContain("This saves the kinds shown here, Called, counted by week and split by kind, over the last 17 weeks counted back from the day the trend is opened.");
+    expect(said(whole.text)).toContain("That is the length of the events shown here, from 2 March 2026 to 27 June 2026: the trend keeps the length, not the dates.");
+    expect(structureProblems(whole.text)).toEqual([]);
+    // A window of 2 to 20 March: 19 days, so 3 weeks.
+    const windowed = (await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-20`)).text;
+    expect(fieldsOf(windowed)).toContain("weeks=3");
+    expect(said(windowed)).toContain("over the last 3 weeks counted back from the day the trend is opened.");
+    expect(said(windowed)).toContain("That is the length of this window, from 2 March 2026 to 20 March 2026: the trend keeps the length, not the dates.");
+    // A week: one week.
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08`)).text)).toContain("weeks=1");
+    // The kinds chosen, and an item: the item is not kept, and the page says so.
+    const k = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)) });
+    const narrowed = (await getAs(k, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08&kind=MET&item=n-vance`)).text;
+    expect(fieldsOf(narrowed)).toEqual(["action=save", "source=events", "types=MET", "measure=count", "interval=week", "weeks=1", "group_by=event_type"]);
+    expect(said(narrowed)).toContain("It counts every event of these kinds, not only those with Vance, Ryan: a trend does not keep an item.");
+    expect(said(narrowed)).toContain("over the last 1 week counted back");
+    // Every kind shown, when none is chosen: both, in the route's order.
+    expect(fieldsOf((await getAs(k, pageOf(CASE))).text).filter((f) => f.startsWith("types="))).toEqual(["types=CALLED", "types=MET"]);
+    // A span longer than a trend holds: 104 weeks, and said.
+    const decades = await world({ events: DECADES });
+    const long = (await getAs(decades, pageOf(CASE))).text;
+    expect(fieldsOf(long)).toContain("weeks=104");
+    expect(said(long)).toContain("A trend counts back at most 104 weeks.");
+  });
+
+  it("TL37: where the page has no length to count back over, or more kinds than a trend holds, it says how to save one and draws no form", async () => {
+    const w = await world();
+    for (const view of ["week", "list"]) {
+      const page = (await getAs(w, pageOf(CASE, view))).text;
+      expect(formOf(page), view).toBe("");
+      expect(said(page), view).toContain("To save these kinds as a trend, show them over time or in a window of dates: a trend counts back over a length of time.");
+    }
+    // With a window, the grid and the list have its length.
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-02&to=2026-03-20`)).text)).toContain("weeks=3");
+    // Thirteen kinds shown: more than a trend counts.
+    const many: TimelineCase["events"] = Array.from({ length: 13 }, (_, i) => ({ at: `2026-03-${String(2 + i).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
+    const wide = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
+    const page = (await getAs(wide, pageOf(CASE))).text;
+    expect(formOf(page)).toBe("");
+    expect(said(page)).toContain("Choose at most twelve kinds to save as a trend: a trend counts at most twelve.");
+    // A case with no events offers no trend at all.
+    expect(trendSection((await getAs(await world({ events: [] }), pageOf(CASE))).text)).toBe("");
+  });
+});
