@@ -87,7 +87,8 @@
 </div>
 {% elif t.state == "none" %}
 {% if t.elsewhere %}<p>{{ t.elsewhere.lead }}{% for holder in t.elsewhere.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
-{% else %}{{ emptyState({ text: W.noEvents, next: { text: W.noEventsNext, href: t.loadHref } }) }}
+{% elif framePlaces and framePlaces.loadData %}{{ emptyState({ text: W.noEvents, next: { text: W.noEventsNext, href: t.loadHref } }) }}
+{% else %}{{ emptyState({ text: W.noEvents ~ " " ~ W.loadByEngineer }) }}
 {% endif %}{{ playback | safe }}
 {% elif t.state == "right" %}
 {{ problem(t.needed) }}

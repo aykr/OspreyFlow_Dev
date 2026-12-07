@@ -10,8 +10,8 @@
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeAll, openPage } from "../kit/page.js";
-import type { OpenedPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import type { OpenedPage, Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
 
@@ -35,14 +35,22 @@ function formsOf(html: string): { buttons: string[]; secondary: number; nestedFi
   }
 }
 
+/** ADR-146 Amendment 8 (R109): a case with one dataset opens the frame on it; the recording's case has one. */
 async function frame(): Promise<OpenedPage> {
-  const choose = await openPage(NEW, { recording: REC });
-  return submit(choose, { button: "Continue" }, { dataset: "ds-b4" });
+  return openPage(NEW, { recording: REC });
+}
+
+/** The recording with the case reading a second dataset, so the dataset is chosen first, from the case's own. */
+function twoDatasets(): Recording {
+  const base = recording(REC);
+  const request = "GET /v1/investigations/case-b4/rules/datasets";
+  const offers = base.answers.find((a) => a.request === request)?.body as Record<string, unknown>[];
+  return { answers: [{ request, status: 200, body: [...offers, { ...offers[0], id: "ds-b4-radio", name: "Harbour radio log" }] }, ...base.answers.filter((a) => a.request !== request)] };
 }
 
 describe("batch 4: the rules editor's UX rows", () => {
-  it("B4E1: choosing the dataset is one GOV.UK form, one main button, and passes every every-page rule; scripts off it opens the frame", async () => {
-    const choose = await openPage(NEW, { recording: REC });
+  it("B4E1: choosing the dataset (a case with two) is one GOV.UK form, one main button, and passes every every-page rule; scripts off it opens the frame", async () => {
+    const choose = await openPage(NEW, { recording: twoDatasets() });
     expect(choose.status).toBe(200);
     const forms = formsOf(choose.html);
     expect(forms).toHaveLength(1);
@@ -50,7 +58,7 @@ describe("batch 4: the rules editor's UX rows", () => {
     expect(forms[0]?.buttons[0]).toMatch(/\bgovuk-button\b/);
     expect(forms[0]?.secondary).toBe(0);
     await checkPage(choose);
-    const opened = await frame();
+    const opened = await submit(choose, { button: "Continue" }, { dataset: "ds-b4" });
     expect([opened.status, opened.url]).toEqual([200, `${NEW}&dataset=ds-b4`]);
   });
 

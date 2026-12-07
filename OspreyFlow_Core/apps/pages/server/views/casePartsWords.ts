@@ -12,8 +12,11 @@
  * `test/govuk/case-parts.test.ts` fails for a served page none of them names, so a page cannot be added unlinked without a test saying so.
  *
  * The words are each page's own heading where it has one, so the link says where it goes. A part that needs a right says which, to a
- * person who does not hold it (REQ-044; the F1 look, finding 3), rather than leaving the link out unexplained.
+ * person who does not hold it (REQ-044; the F1 look, finding 3), rather than leaving the link out unexplained. The one exception is a part
+ * that is dataset work (`place`): it is listed only for a person whose rights open its place, and not said to anyone else (the owner's
+ * R109: an analyst's screens do not offer dataset-level features).
  */
+import { placesFor } from "@ospreyflow/glass-shared";
 
 /** A page of a case, opened with the case alone (`<path>?case=<id>`): the case page links to it. */
 export interface CasePart {
@@ -25,6 +28,9 @@ export interface CasePart {
   hint: string;
   /** The right the page's routes need beyond the case's own (`GET /v1/me/rights`'s name); the link is drawn only for its holder. */
   right?: string;
+  /** R109: a place of the service (`places.json`) the person's rights must open for the part to be listed at all; with rights unread, it
+   * is not listed. */
+  place?: "ingest";
 }
 
 /** A page of one thing in a case: it needs more than the case, so another page links to it. */
@@ -88,7 +94,9 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
   {
     heading: "The case's data",
     parts: [
-      { path: "/studio", text: "Load data for this case", hint: "The sources, pipelines and model of the data this case reads." },
+      // R109: dataset work is the data engineers'. Offered only to a person whose rights open Load data (`place`), and to no one else,
+      // not even as words: an analyst's screens do not offer it.
+      { path: "/studio", text: "Load data for this case", hint: "The sources, pipelines and model of the data this case reads.", place: "ingest" },
       // Batch 2's page (B11, R9), met at landing (both reviews' W6). It opens with the case alone and lists the case's link types to any
       // reader; only its form needs `propose_types` and an Editor's level, and the page itself says which a person lacks (REQ-044), so
       // the link carries no right of its own.
@@ -159,6 +167,7 @@ export function casePartLinks(caseId: string, served: ReadonlySet<string>, right
     heading: group.heading,
     links: group.parts
       .filter((part) => served.has(part.path))
+      .filter((part) => part.place === undefined || (rights !== undefined && placesFor(new Set(rights)).includes(part.place)))
       .map((part): PartLink => {
         if (part.right === undefined || rights?.includes(part.right) === true) return { text: part.text, hint: part.hint, href: `${part.path}${query}${part.also === undefined ? "" : `&${part.also}`}` };
         return { text: part.text, hint: part.hint, refused: rights === undefined ? CASE_PARTS_WORDS.rightsUnread : CASE_PARTS_WORDS.needsRight(part.right) };

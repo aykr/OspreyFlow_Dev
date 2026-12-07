@@ -341,6 +341,8 @@ describe("an alert's own page (the govuk tree)", () => {
     // graph, in What matched, offered where the alert matched any item to a reader who may investigate.
     const tree = treeLinks("case-wing", null, PAGES_REPORTS).map((l) => [l.text, l.href]);
     expect(typology).toEqual([
+      // R109: the alert's case is chosen, so the tree begins with a plain Change case.
+      ["Change case", "/alert-queue"],
       ...tree,
       ["Show on the graph", `/alerts?alert=${CLAIMED}&show=graph#what-matched`],
       ["See the trend", `/reports?case=case-wing&rule=${encodeURIComponent("typology:rapid_movement")}&weeks=12&from=${CLAIMED}`],
@@ -349,7 +351,7 @@ describe("an alert's own page (the govuk tree)", () => {
     ]);
     // The links alone (the hotlist alert is open, so RM1d1's Claim is drawn for a holder of the right, as a button).
     const hotlist = focusable(mainOf((await p.get(pageUrl(HOTLIST))).text)).filter((s) => s.tag === "a").map((s) => s.text);
-    expect(hotlist).toEqual([...tree.map(([text]) => text), "Show on the graph", "Back to the queue", "Back to Home"]);
+    expect(hotlist).toEqual(["Change case", ...tree.map(([text]) => text), "Show on the graph", "Back to the queue", "Back to Home"]);
     for (const page of [typology.map((t) => t[0]).join(" "), hotlist.join(" ")]) expect(page).not.toMatch(/Open the rule|Open the watch/);
   });
 
@@ -449,6 +451,7 @@ describe("an alert's own page (the govuk tree)", () => {
       "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "button: Search", "a: Your account", "button: Sign out",
       // Batch 9: Rules and alerts' tree, beside the alert, for its case; then (R52) Show on the graph, in What matched, before the
       // work forms.
+      "a: Change case",
       ...treeStops("case-wing", null, PAGES_REPORTS),
       "a: Show on the graph", "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
     ]);

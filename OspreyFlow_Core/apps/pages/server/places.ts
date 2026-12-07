@@ -30,7 +30,7 @@ import { join } from "node:path";
 
 import type { RequestHandler } from "express";
 
-import { PLACE_NAME } from "@ospreyflow/glass-shared";
+import { PLACE_NAME, placesFor } from "@ospreyflow/glass-shared";
 import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
@@ -38,6 +38,7 @@ import { sectionsFor, treeFor } from "./navSections.js";
 import { caseTabsForRights } from "./caseTabs.js";
 import type { CaseTabs } from "./caseTabs.js";
 import type { ForwardSettings } from "./config.js";
+import { CASE_BAR_WORDS } from "./views/caseBarWords.js";
 
 /** Each place's GOV.UK page, in the order a place's own page is chosen when it has more than one (Admin's `/admin` once it exists). */
 export const PLACE_PAGES: Readonly<Record<PlaceId, readonly string[]>> = {
@@ -89,16 +90,49 @@ export interface WhereView {
 export interface PlacesView {
   links: PlaceLink[];
   where: WhereView;
+  /** Whether the person's rights open Load data (`places.json`'s ingest place): a link into dataset work (Load data) is drawn on an
+   * analyst's screens only where this holds (the owner's R109: "All dataset level features are for the data engineers"). Presentation
+   * only: Load data's own routes refuse whoever they refuse. */
+  loadData: boolean;
 }
 
+/**
+ * The places whose first page opens on the chosen case (the owner's R109; ADR-146 Amendment 8): Rules and alerts, whose every page is a
+ * case's. Analyse networks' first page is the case list, where a case is chosen; Load data is dataset work and Admin the deployment's, so
+ * neither carries a case.
+ */
+const CARRIES_THE_CASE: ReadonlySet<PlaceId> = new Set<PlaceId>(["rules"]);
+
 /** The links for these rights (`null`: unread): each section the person can open a page of, linked to the first such page the tree serves
- * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`). */
-export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null, order: readonly PlaceId[] = []): PlaceLink[] {
+ * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`), in the menu's order (`order`), and, with a case chosen
+ * (`chosenCase`), Rules and alerts on it (R109). The case is the reader's own address's, so carrying it tells them nothing; the page it
+ * opens asks the Conduit as them. */
+export function placeLinks(
+  rights: ReadonlySet<string> | null,
+  served: ReadonlySet<string>,
+  current: PlaceId | null,
+  chosenCase: string | null = null,
+  order: readonly PlaceId[] = [],
+): PlaceLink[] {
   if (rights === null) return [];
   // B2 FC13 (R101): in the menu's order, as Admin › Menu keeps it and the rights answer gives it; a place it does not name keeps its own.
   const rank = (place: PlaceId): number => (order.includes(place) ? order.indexOf(place) : order.length);
   const sections = [...sectionsFor(rights, served)].sort((a, b) => rank(a.place) - rank(b.place));
-  return sections.map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
+  return sections.map(({ place, href }) => ({
+    name: PLACE_NAME[place],
+    href: chosenCase !== null && CARRIES_THE_CASE.has(place) ? `${href}?case=${encodeURIComponent(chosenCase)}` : href,
+    current: place === current,
+  }));
+}
+
+/**
+ * The case chosen on this request (R109): the one its address names (a plain value, the pages' own check of a case id), else the one the
+ * page's render says it is in (`res.locals.frameCase`: an alert's page, whose address names the alert and not its case). `null` for none.
+ */
+export function chosenCaseOf(query: Record<string, unknown>, locals: Record<string, unknown>): string | null {
+  const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+  if (plain(query["case"])) return query["case"];
+  return plain(locals["frameCase"]) ? locals["frameCase"] : null;
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
@@ -177,6 +211,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const forward = settings.forward;
       const current = placeOfPath(req.path);
       const caseQuery = req.query["case"];
+      const chosen = chosenCaseOf(req.query as Record<string, unknown>, res.locals);
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
       const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown; whereHere?: unknown };
@@ -216,7 +251,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           rights = null;
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
-        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current, order), where: named };
+        const places: PlacesView | undefined =
+          rights === null ? undefined : { links: placeLinks(rights, settings.served, current, chosen, order), where: named, loadData: placesFor(rights).includes("ingest") };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
         const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
@@ -235,7 +271,12 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // their cases). Rights unread: both stay, and each page says.
         const lacksInvestigate = rights !== null && !rights.has("investigate");
         if (bar?.tabs !== undefined) (opts as { caseBar: object }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights), ...(lacksInvestigate ? { askOffered: false, searchOffered: false } : {}) };
-        render(view, places === undefined ? { ...(opts as object), ...width } : { ...(opts as object), ...width, framePlaces: places }, cb);
+        // R109: on a Rules and alerts page with a case chosen, the navigation's search is the case's own (`views/nav-search.njk`), as on the
+        // case's own pages, where the case bar holds it. It reads nothing: the case is the page's. By R121's same check, a reader whose
+        // rights are known to lack investigate (a Reports viewer) keeps "Search your cases" (CFU10); with the rights unread it is the
+        // case's own, as before, and the route answers for itself.
+        const search = chosen !== null && current === "rules" && !lacksInvestigate ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
+        render(view, places === undefined ? { ...(opts as object), ...width, ...search } : { ...(opts as object), ...width, ...search, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();

@@ -98,6 +98,7 @@ export const GRAPH_TIMELINE_WORDS = {
   unreadable: "The timeline could not be read just now. The graph is not affected. Try again in a few minutes.",
   noEvents: TIMELINE_WORDS.noEvents,
   noEventsNext: TIMELINE_WORDS.noEventsNext,
+  loadByEngineer: TIMELINE_WORDS.loadByEngineer,
   rightDoing: TIMELINE_WORDS.rightDoing,
   toCase: TIMELINE_WORDS.toCase,
   // What is lit when cells are chosen, in the graph's own sentence's pattern (`modules/graph/liveLit.ts`, `LIT_WORDS.lit`).

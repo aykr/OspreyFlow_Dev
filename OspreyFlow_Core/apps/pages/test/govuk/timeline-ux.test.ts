@@ -23,7 +23,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rightName } from "../../server/views/helpWords.js";
 import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { TIMELINE_WORDS } from "../../server/views/timelineWords.js";
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import type { Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow, submit } from "../kit/scriptsOff.js";
 import { checkForms } from "../support/formRules.js";
@@ -37,6 +38,10 @@ const PAGE = `/cases/timeline?case=${CASE}`;
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const dom = (html: string): Document => new JSDOM(html).window.document;
+/** R109: the empty timeline as a person whose rights open Load data, who alone is offered the way into it. */
+const EMPTY_FOR_ENGINEER: Recording = {
+  answers: [{ request: "GET /v1/me/rights", status: 200, body: { rights: ["investigate", "edit_pipelines"] } }, ...recording("timeline-empty").answers.filter((a) => a.request !== "GET /v1/me/rights")],
+};
 
 describe("the timeline page and the UX rows (batch 3)", () => {
   it("TX1: every state keeps the every-page rows and the review's rules", async () => {
@@ -80,11 +85,14 @@ describe("the timeline page and the UX rows (batch 3)", () => {
     expect(gone.text).not.toContain(RIGHT_NEEDED_WORDS.todo);
   });
 
-  it("TX4: a case with no dated events says so and links to the next step, loading data for the case", async () => {
-    const page = await openPage(PAGE, { recording: "timeline-empty" });
+  it("TX4: a case with no dated events says so and the next step: Load data, linked, for whose rights open it, else who does it (R109)", async () => {
+    const page = await openPage(PAGE, { recording: EMPTY_FOR_ENGINEER });
     expect(page.text).toContain(TIMELINE_WORDS.noEvents);
     const next = Array.from(dom(page.html).querySelectorAll("main a")).find((a) => a.textContent === TIMELINE_WORDS.noEventsNext);
     expect(next?.getAttribute("href")).toBe("/studio"); // Load data carries no case (R102, FC14)
+    const analyst = await openPage(PAGE, { recording: "timeline-empty" });
+    expect(Array.from(dom(analyst.html).querySelectorAll("main a")).some((a) => a.textContent === TIMELINE_WORDS.noEventsNext)).toBe(false);
+    expect(analyst.text).toContain(TIMELINE_WORDS.loadByEngineer);
   });
 
   it("TX5: a wrong window is in the error summary, linked to its field, and said at that field", async () => {
@@ -119,7 +127,7 @@ describe("the timeline page and the UX rows (batch 3)", () => {
     expect(refused.text).toContain(TIMELINE_WORDS.windowReversed);
     const week = await follow(page, TIMELINE_WORDS.byWeek);
     expect(week.url).toBe(`${PAGE}&view=week`);
-    const empty = await openPage(PAGE, { recording: "timeline-empty" });
+    const empty = await openPage(PAGE, { recording: EMPTY_FOR_ENGINEER });
     expect((await follow(empty, TIMELINE_WORDS.noEventsNext)).url).toBe("/studio");
   });
 

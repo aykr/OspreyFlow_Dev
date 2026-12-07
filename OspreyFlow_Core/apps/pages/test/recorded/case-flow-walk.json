@@ -1,0 +1,439 @@
+{
+  "about": "B6, CASE-FLOW (R109): the chosen case flows through. One case (case-b4, Harbour inquiry) with one dataset a rule may watch (Harbour calls): its Reports, its alert queue open and closed, its rules and a new rule, and a search of the case for 'harbour' (search-results' answer, as case-b4's). Made from b9-tree-walk and search-results. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-b4",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "analyst",
+          "rule_author"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "author_rules",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "work_cases",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue?status=closed",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue",
+      "status": 200,
+      "body": [
+        {
+          "summary": "A watched pattern matched a new phone record",
+          "kind": "monitor",
+          "suppressed": false,
+          "assignee_name": null,
+          "alert": {
+            "id": "al-b4-1",
+            "status": "open",
+            "created_at": "2026-12-01T09:30:00Z",
+            "typology": null,
+            "rule_id": null
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": {
+        "lists": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-b4",
+          "name": "Harbour calls",
+          "second_person": false,
+          "ontology": {
+            "entity_types": [
+              {
+                "name": "Person"
+              },
+              {
+                "name": "Phone"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-teams",
+      "status": 200,
+      "body": [
+        {
+          "role_id": "team-wing",
+          "display_name": "Wing team",
+          "member_count": 3
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules",
+      "status": 200,
+      "body": [
+        {
+          "id": "rule-b4-1",
+          "dataset_id": "ds-b4"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/rule-b4-1/draft",
+      "status": 200,
+      "body": {
+        "name": "Night calls to the harbour",
+        "params": {
+          "sentence": {
+            "subject": "Phone",
+            "severity": "high"
+          }
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/reports",
+      "status": 200,
+      "body": {
+        "alerts_by_week": [],
+        "alerts_total": 0,
+        "as_of": "2026-11-23",
+        "drawing": null,
+        "generated_at": "2026-11-23T09:00:00Z",
+        "held": {
+          "held": 2,
+          "rejected": 1,
+          "released": 5
+        },
+        "kyc": null,
+        "monitoring": {
+          "closed_by_outcome": [],
+          "hotlist_matches": [],
+          "open_by_source": [],
+          "raised_by_rule": [],
+          "team": [],
+          "time_to_close": [
+            {
+              "label": "under a day",
+              "value": 0
+            },
+            {
+              "label": "1 to 7 days",
+              "value": 0
+            },
+            {
+              "label": "7 to 30 days",
+              "value": 0
+            },
+            {
+              "label": "over 30 days",
+              "value": 0
+            }
+          ]
+        },
+        "open_by_age": [
+          {
+            "label": "under a day",
+            "value": 0
+          },
+          {
+            "label": "1 to 7 days",
+            "value": 0
+          },
+          {
+            "label": "7 to 30 days",
+            "value": 0
+          },
+          {
+            "label": "over 30 days",
+            "value": 0
+          }
+        ],
+        "outcomes": [],
+        "period_weeks": 12,
+        "pole": {
+          "classes": [
+            {
+              "pole_class": "person",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "object",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "location",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "event",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "organisation",
+              "total": 0,
+              "types": []
+            }
+          ],
+          "counted_at": "2026-11-23T09:00:00Z",
+          "links": 0,
+          "other": []
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/explore/counts",
+      "status": 200,
+      "body": {
+        "nodes": {}
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/held-rows",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/search",
+      "status": 200,
+      "body": {
+        "nodes": [
+          {
+            "id": "nd-harbour-office",
+            "type": "Site",
+            "properties": {
+              "name": "Harbour office"
+            },
+            "provenance": {},
+            "handling": {},
+            "resolution": {},
+            "audit": {},
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "nd-harbour-master",
+            "type": "Person",
+            "properties": {
+              "family_name": "Harbourne",
+              "given_names": "Rae"
+            },
+            "provenance": {},
+            "handling": {},
+            "resolution": {},
+            "audit": {},
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "nd-harbour-note",
+            "type": "Document",
+            "properties": {
+              "title": "Night shift note"
+            },
+            "provenance": {},
+            "handling": {},
+            "resolution": {},
+            "audit": {},
+            "datasets": [
+              "ds-camera"
+            ]
+          }
+        ],
+        "query": "harbour",
+        "source": "index",
+        "limited": false,
+        "limited_reason": null,
+        "total": 3,
+        "counts_exact": true,
+        "groups": [
+          {
+            "key": "Site",
+            "label": "Sites",
+            "count": 1
+          },
+          {
+            "key": "Person",
+            "label": "People",
+            "count": 1
+          },
+          {
+            "key": "mentions",
+            "label": "Mentioned in documents",
+            "count": 1
+          }
+        ],
+        "filters": {
+          "datasets": [
+            {
+              "id": "ds-ledger",
+              "name": "Quay ledger",
+              "count": 2
+            },
+            {
+              "id": "ds-camera",
+              "name": "Gate camera log",
+              "count": 1
+            }
+          ],
+          "dates": {
+            "earliest": "2026-03-01",
+            "latest": "2026-04-12"
+          }
+        },
+        "page": 1,
+        "page_size": 20,
+        "more": false,
+        "results": [
+          {
+            "node_ids": [
+              "nd-harbour-office"
+            ],
+            "type": "Site",
+            "match": {
+              "band": "name_words",
+              "why": "Every word of the name",
+              "field": "Name"
+            },
+            "passage": [],
+            "date": "2026-03-01",
+            "datasets": [
+              "ds-ledger"
+            ],
+            "is_document": false
+          },
+          {
+            "node_ids": [
+              "nd-harbour-master"
+            ],
+            "type": "Person",
+            "match": {
+              "band": "name_sounds",
+              "why": "The name sounds the same",
+              "field": null
+            },
+            "passage": [],
+            "date": null,
+            "datasets": [
+              "ds-ledger"
+            ],
+            "is_document": false
+          },
+          {
+            "node_ids": [
+              "nd-harbour-note"
+            ],
+            "type": "Document",
+            "match": {
+              "band": "mention_phrase",
+              "why": "The words appear together",
+              "field": null
+            },
+            "passage": [
+              {
+                "text": "Lights seen at the ",
+                "match": false
+              },
+              {
+                "text": "harbour",
+                "match": true
+              },
+              {
+                "text": " gate after dark.",
+                "match": false
+              }
+            ],
+            "date": "2026-04-12",
+            "datasets": [
+              "ds-camera"
+            ],
+            "is_document": true
+          }
+        ]
+      }
+    }
+  ]
+}

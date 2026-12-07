@@ -56,13 +56,16 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
     expect(page.status).toBe(200);
     const links = mainLinks(page.html);
     expect(parts.length).toBeGreaterThan(15);
-    // A part with a field of its own after the case (the map's `graph=now`, so it opens with no 303) carries it.
-    for (const part of parts) expect(links, part.path).toContain(`${part.path}?case=${CASE}${part.also === undefined ? "" : `&${part.also}`}`);
+    // A part with a field of its own after the case (the map's `graph=now`, so it opens with no 303) carries it. R109: a part that is
+    // dataset work (`place`) is listed only for a person whose rights open Load data (`case-flow.test.ts`, CFU7).
+    for (const part of parts.filter((x) => x.place === undefined)) {
+      expect(links, part.path).toContain(`${part.path}?case=${CASE}${part.also === undefined ? "" : `&${part.also}`}`);
+    }
     // The pages F1 found unlinked, by name, so the list cannot quietly lose one of them.
     for (const path of ["/cases/graph", "/cases/patterns", "/cases/search", "/cases/history", "/cases/ask", "/cases/timeline", "/cases/boards", "/rules", "/watches", "/reports", "/packs"]) {
       expect(links, path).toContain(`${path}?case=${CASE}`);
     }
-    for (const part of parts) expect(page.text).toContain(part.text);
+    for (const part of parts.filter((x) => x.place === undefined)) expect(page.text).toContain(part.text);
     await checkPage(page);
   });
 

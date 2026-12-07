@@ -71,10 +71,12 @@ test.describe("what raises alerts with scripts", () => {
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
         "a: Home",
-        "input: Search your cases", "button: Search",
+        "input: Search this case", "button: Search",
         "a: Your account", "button: Sign out",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
+        // R109: with a case chosen, the tree begins with a plain Change case.
+        "a: Change case",
         ...treeStops("case-rules", "rules-all"),
         "a: Write a new rule",
         // The final prototype's All alert rules: the filters folded under their summary (gap row 15).
@@ -168,9 +170,10 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Home",
           "a: Analyse networks",
           "a: Rules and alerts",
-          "input: Search your cases", "button: Search",
+          "input: Search this case", "button: Search",
           "a: Your account", "button: Sign out",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
+          "a: Change case",
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
           "a: Download as DMN",

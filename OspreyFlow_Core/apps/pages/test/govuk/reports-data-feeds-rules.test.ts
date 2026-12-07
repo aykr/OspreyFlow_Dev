@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
 import { checkForms } from "../support/formRules.js";
@@ -59,10 +59,16 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
     }
   });
 
-  it("RDF4: no feeds says what to do next, linked: load data for this case", async () => {
-    const page = await openPage(at("case-quiet"), { recording: REC });
+  it("RDF4: no feeds says what to do next: linked to Load data for a person whose rights open it, else who does it (R109)", async () => {
+    const base = recording(REC);
+    const rights = (base.answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights: string[] }).rights;
+    const engineer = { answers: [{ request: "GET /v1/me/rights", status: 200, body: { rights: [...rights, "edit_pipelines"] } }, ...base.answers.filter((a) => a.request !== "GET /v1/me/rights")] };
+    const page = await openPage(at("case-quiet"), { recording: engineer });
     expect(page.status).toBe(200);
     expect(emptyNext(page.html, "No pipeline loads into this case's data yet.")).toBe("/studio"); // Load data carries no case (R102, FC14)
+    const analyst = await openPage(at("case-quiet"), { recording: REC });
+    expect(emptyNext(analyst.html, "No pipeline loads into this case's data yet.")).toBeNull();
+    expect(analyst.text).toContain("A data engineer loads data for this case in Load data.");
   });
 
   it("RDF5: the Reports places are drawn, Data feeds the place the person is on, and Figures and the way back work with scripts off", async () => {

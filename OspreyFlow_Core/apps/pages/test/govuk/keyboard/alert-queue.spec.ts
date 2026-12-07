@@ -84,7 +84,7 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "input: q", "button: Search", "a: Your account", "button: Sign out", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "input: q", "button: Search", "a: Your account", "button: Sign out", "a: Change case", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
@@ -107,7 +107,8 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${WING}$`));
       await expect(page.getByRole("table")).toBeVisible();
-      await page.getByRole("link", { name: "All cases" }).focus();
+      // R109: the way back to the list is the tree's plain Change case.
+      await page.getByRole("link", { name: "Change case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alert-queue$"));
     });
@@ -137,7 +138,8 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "One kind of item" })).toBeFocused();
+      // R109: the tree's first stop is its plain Change case, before the first leaf.
+      await expect(page.getByRole("link", { name: "Change case" })).toBeFocused();
     });
   });
 });
