@@ -286,23 +286,50 @@ class SiteStore:
             )
         return site
 
-    async def set_plan_drawn(
+    async def claim_plan_page(self, site_id: str, principal: Principal) -> list[PlanPageRecord]:
+        """C-0137b, the page list's review M1: the right to choose the held plan's page, claimed
+        before anything is drawn or written. Read as the reader first (`get_authorized`, its own
+        WHERE); then one `UPDATE … WHERE plan_pages IS NOT NULL RETURNING`, so of two choices made
+        at once exactly one claims it and the other is told it is chosen
+        (`PlanPageChosenError`), having written nothing. Answers the pages claimed, for
+        `restore_plan_pages` should the draw fail."""
+        site = await self.get_authorized(site_id, principal)
+        async with self._pool.acquire() as conn:
+            # `RETURNING` answers the row as updated, so the pages given back are the ones read.
+            row = await conn.fetchrow(
+                "UPDATE sites SET plan_pages = NULL WHERE id = $1 AND plan_pages IS NOT NULL "
+                "AND removed_at IS NULL RETURNING id",
+                site_id,
+            )
+        if row is None or site.plan_pages is None:
+            raise PlanPageChosenError(site_id)
+        return site.plan_pages
+
+    async def restore_plan_pages(self, site_id: str, pages: list[PlanPageRecord]) -> None:
+        """A claimed page whose draw failed (a page the PDF lacks, a read or write that failed) is
+        given back, so it can be chosen again; only while no other claim has drawn it."""
+        payload = json.dumps([p.model_dump() for p in pages])
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE sites SET plan_pages = $1 WHERE id = $2 AND plan_pages IS NULL "
+                "AND image_width_px = 0",
+                payload,
+                site_id,
+            )
+
+    async def set_plan_size(
         self, site_id: str, principal: Principal, *, width: int, height: int
     ) -> Site:
-        """C-0137b: the held plan's chosen page is drawn: its size kept, its pages cleared. Read as
-        the reader first (`get_authorized`, its own WHERE); the update is the site's still waiting,
-        so a second choice made at the same time changes nothing (`PlanPageChosenError`)."""
+        """The claimed page drawn: its size kept. Called only by the claim's holder, after the image
+        is written (`claim_plan_page`)."""
         await self.get_authorized(site_id, principal)
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "UPDATE sites SET image_width_px = $1, image_height_px = $2, plan_pages = NULL "
-                "WHERE id = $3 AND plan_pages IS NOT NULL AND removed_at IS NULL RETURNING id",
+            await conn.execute(
+                "UPDATE sites SET image_width_px = $1, image_height_px = $2 WHERE id = $3",
                 width,
                 height,
                 site_id,
             )
-        if row is None:
-            raise PlanPageChosenError(site_id)
         return await self.get_authorized(site_id, principal)
 
     async def get(self, site_id: str) -> Site:

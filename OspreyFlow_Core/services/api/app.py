@@ -11213,17 +11213,22 @@ async def create_site(
         pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
         if pages is not None and len(pages) > 1:
             write_site_image(data, storage=storage, object_key=held_plan_key_for(site_id))
-            waiting = await sites.create(
-                principal,
-                investigation_id=investigation.id,
-                label=label,
-                image_object_key=object_key_for(site_id),
-                image_width_px=0,
-                image_height_px=0,
-                marking=marked,
-                site_id=site_id,
-                plan_pages=[PlanPageRecord(page=p.page, title=p.title) for p in pages],
-            )
+            try:
+                waiting = await sites.create(
+                    principal,
+                    investigation_id=investigation.id,
+                    label=label,
+                    image_object_key=object_key_for(site_id),
+                    image_width_px=0,
+                    image_height_px=0,
+                    marking=marked,
+                    site_id=site_id,
+                    plan_pages=[PlanPageRecord(page=p.page, title=p.title) for p in pages],
+                )
+            except BaseException:
+                # The page list's review, S1: no site, so no held PDF left in the bucket.
+                delete_site_image(storage=storage, object_key=held_plan_key_for(site_id))
+                raise
             await audit.record(
                 principal=principal,
                 action="create_site",
@@ -11304,22 +11309,27 @@ async def choose_site_plan_page(
     reader (`SiteEditorDep`, the store's own WHERE: another unit's or one above the reader is no
     site at all). Chosen once: `plan_page_chosen` after. A page the PDF lacks is refused in
     words, and nothing changes. Audited."""
+    chosen_already = HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
+    )
     if site.plan_pages is None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
-        )
-    held = held_plan_key_for(site.id)
-    data = read_site_image(storage=storage, object_key=held)
-    plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
-    write_site_image(plan.image, storage=storage, object_key=site.image_object_key)
+        raise chosen_already
+    # The page list's review, M1: claimed before anything is written, so of two choices at once one
+    # draws and the other writes nothing; given back if the draw fails, so it can be chosen again.
     try:
-        drawn = await sites.set_plan_drawn(site.id, principal, width=plan.width, height=plan.height)
+        pages = await sites.claim_plan_page(site.id, principal)
     except PlanPageChosenError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
-        ) from None
+        raise chosen_already from None
+    held = held_plan_key_for(site.id)
+    try:
+        data = read_site_image(storage=storage, object_key=held)
+        plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
+        write_site_image(plan.image, storage=storage, object_key=site.image_object_key)
+        drawn = await sites.set_plan_size(site.id, principal, width=plan.width, height=plan.height)
+    except BaseException:
+        await sites.restore_plan_pages(site.id, pages)
+        raise
     placed = isinstance(plan.placement, PlacedFromFile)
     if isinstance(plan.placement, PlacedFromFile):
         drawn = await sites.set_control_points(
@@ -11330,7 +11340,12 @@ async def choose_site_plan_page(
                 for c in plan.placement.corners
             ),
         )
-    delete_site_image(storage=storage, object_key=held)
+    # The page list's review, S1: the held PDF goes once the page is drawn; a delete that fails is
+    # logged, and the purge takes it with the site (`site_purge`).
+    try:
+        delete_site_image(storage=storage, object_key=held)
+    except Exception:  # noqa: BLE001 - the plan is drawn; the copy left is said, not the choice
+        logger.exception("a site plan's held PDF could not be deleted: %s", held)
     await audit.record(
         principal=principal,
         action="choose_site_plan_page",

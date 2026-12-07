@@ -305,3 +305,20 @@ def test_two_choices_at_once_leave_the_winners_page_whole(
     stored = world.images[won["image_object_key"]]
     assert image_dimensions(stored) == (won["image_width_px"], won["image_height_px"])
     assert held_plan_key_for(site_id) not in world.images
+
+
+
+def test_a_site_that_cannot_be_made_leaves_no_held_pdf(
+    world: _World, deletions: list[str], monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The page list's review, S1: the held PDF is written before the site's row; if the row cannot
+    be written, the file is deleted, so no copy of a plan is left in the bucket with no site."""
+
+    async def fails(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("the store refused")
+
+    monkeypatch.setattr(world.sites, "create", fails)
+    with pytest.raises(RuntimeError):
+        _send(world, TWO_SHEETS)
+    assert world.images == {}
+    assert len(deletions) == 1 and deletions[0].endswith("/plan.pdf")
