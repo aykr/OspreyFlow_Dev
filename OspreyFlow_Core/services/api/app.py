@@ -17274,7 +17274,11 @@ async def _case_report(
         reader=principal,
         today=datetime.now(UTC).date(),
         period_weeks=period_weeks,
-        show_held=level is not None and level.rank >= AccessLevel.EDITOR.rank,
+        # The conductor's C-0137a (R128, ADR-112 Amendment 13): held rows are data engineers'
+        # work, so the figure is an Editor's who also holds `read_held_rows`. It narrows only.
+        show_held=level is not None
+        and level.rank >= AccessLevel.EDITOR.rank
+        and Right.READ_HELD_ROWS in rights_for(principal.roles),
     )
 
 
@@ -17333,7 +17337,8 @@ async def read_case_report(
     weeks: Annotated[int, Query(ge=1, le=52)] = 12,
 ) -> ReportFigures:
     """The Reports view (ADR-111): the case's figures, every one counted as the reader (rule 3);
-    held rows only for Editors and above; past its bound, `limit_exceeded` (rule 2). The figures
+    held rows only for an Editor who holds `read_held_rows` (a data engineer: R128); past its
+    bound, `limit_exceeded` (rule 2). The figures
     are handed to the Glass, which prints and saves them, so the read is in the export ledger as
     the feed's is (the owner's ruling of 21 November 2026)."""
     figures, withheld = await _case_report(
