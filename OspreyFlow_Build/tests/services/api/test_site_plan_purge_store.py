@@ -121,6 +121,22 @@ async def test_a_recently_removed_plan_keeps_its_row_and_its_file(store: SiteSto
 
 
 @pytest.mark.store
+async def test_a_removed_plan_still_waiting_for_its_page_loses_its_held_pdf(store: SiteStore, tmp_path: Path) -> None:
+    """C-0137b: a PDF held while its page is chosen goes with the site's row, as its image would."""
+    from services.api.site_images import held_plan_key_for
+
+    storage, fs = _local(tmp_path)
+    unit = f"unit-{new_id().lower()}"
+    waiting = await _plan(store, storage, fs, unit, "Waiting plan")
+    held = _room(storage, fs, held_plan_key_for(waiting.id))
+    write_site_image(b"%PDF-1.4 held", storage=storage, object_key=held, fs=fs)
+    await store.remove(waiting.id, Principal(id="admin", clearance="OFFICIAL", org_unit=unit), now=NOW - timedelta(days=31))
+    said = await purge_site_plans(store, storage, now=NOW, fs=fs)
+    assert held in said.deleted
+    assert fs.get_file_info(f"{storage.bucket}/{held}").type == pa_fs.FileType.NotFound
+
+
+@pytest.mark.store
 async def test_another_sites_file_survives_the_purge(store: SiteStore, tmp_path: Path) -> None:
     storage, fs = _local(tmp_path)
     unit = f"unit-{new_id().lower()}"
@@ -145,10 +161,11 @@ async def test_the_row_goes_before_the_file_and_a_failed_delete_is_said() -> Non
         events.append(f"file {object_key}")
         if object_key == "sites/b/image":
             raise OSError("the object store refused")
-        return True
+        # C-0137b: neither site waited for its page, so neither has a held PDF to delete.
+        return object_key.endswith("/image")
 
     said = await purge_site_plans(_Rows(), ObjectStorageConfig(bucket="x"), now=NOW, delete=delete)  # type: ignore[arg-type]
-    assert events == ["rows", "file sites/a/image", "file sites/b/image"]
+    assert events == ["rows", "file sites/a/image", "file sites/a/plan.pdf", "file sites/b/image", "file sites/b/plan.pdf"]
     assert said.deleted == ["sites/a/image"]
     assert said.failed == ["sites/b/image"]
 
