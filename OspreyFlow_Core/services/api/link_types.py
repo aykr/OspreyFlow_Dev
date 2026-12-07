@@ -594,16 +594,18 @@ class LinkTypeService:
     # --- ADR-143 decision 9: the Studio's Model tab, and what may be promoted ------------------
 
     async def reopen_after_a_failed_merge(
-        self, dataset_id: str, before: dict[str, ProposalStatus]
+        self, dataset_id: str, before: dict[str, ProposalStatus], *, names: Sequence[str]
     ) -> list[str]:
         """FC11 (C-0919; review3's M2): each of the dataset's proposals a failed merge moved from
         pending (its own acceptance, and any it merged into it) is pending again, so it can be
-        merged again. `before` is each proposal's status as the merge read it first. Answers the
-        ids given back."""
+        merged again. `before` is each proposal's status as the merge read it first; `names` the
+        merge's own types (another's acceptance meanwhile is theirs: review3's third pass, S1).
+        Answers the ids given back."""
         back = [
             p.id
             for p in await self._store.for_dataset(dataset_id)
-            if before.get(p.id) is ProposalStatus.PENDING
+            if p.name in names
+            and before.get(p.id) is ProposalStatus.PENDING
             and p.status in (ProposalStatus.ACCEPTED, ProposalStatus.MERGED)
             and await self._store.reopen(p.id)
         ]

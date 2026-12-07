@@ -52,6 +52,7 @@ from schemas.rights import Right, rights_for
 
 from .boards import Boards
 from .link_types import LinkTypeService, ProposalStatus
+from .promotion_store import PromotionRecord
 from .promotions import PromotionRefused, Promotions, _Read
 from .submissions import SubmissionRefused, SubmissionStore
 from .target_models import TargetModelStore
@@ -288,10 +289,11 @@ async def merge_submitted(
         if record is not None and await _committed(promotions, record.id):
             raise
         await _undo(
-            dataset_id=dataset.id, models=models, link_types=link_types,
+            dataset_id=dataset.id, models=models, link_types=link_types, promotions=promotions,
+            record=record,
             restore_previous=restore_previous, submissions=submissions, merger=merger,
             opened_version=opened_version, model_from=model_from, statuses=statuses,
-            claimed=claimed,
+            type_names=[name for name, _storage in new_types.values()], claimed=claimed,
         )  # fmt: skip
         if isinstance(failed, SubmissionRefused):
             raise MergeRefused(failed.code, str(failed), 409) from failed
@@ -306,17 +308,21 @@ async def _undo(
     dataset_id: str,
     models: TargetModelStore,
     link_types: LinkTypeService | None,
+    promotions: Promotions,
+    record: PromotionRecord | None,
     restore_previous: Callable[[str, int], Awaitable[object]],
     submissions: SubmissionStore,
     merger: Principal,
     opened_version: int | None,
     model_from: int | None,
     statuses: dict[str, ProposalStatus],
+    type_names: Sequence[str],
     claimed: Sequence[str],
 ) -> None:
     """A failed merge undone, each step decided by the state as it is now, never by how far the
     merge thought it got (review3's second pass, M1), and each in its own `try`, so one that fails
     is logged and the rest still run, the claims always last given back:
+    0. the load's own record, if still awaiting review, rejected;
     1. the merge's own draft, if it is still open, discarded;
     2. the version the merge found, if another is live, made live again (*Make live*'s own path);
     3. each proposal the merge moved from pending given back to pending (M2);
@@ -328,22 +334,50 @@ async def _undo(
         except Exception:
             logger.exception("a failed merge into %s: undoing %s failed", dataset_id, what)
 
+    async def the_record() -> None:
+        # The load's own record, if nothing closed it: an open promotion keeps its items from every
+        # later merge (`_pending_items`), so a record still awaiting review is rejected.
+        if record is None:
+            return
+        held = await promotions.store.get(record.id)
+        if held is not None and held.status == "awaiting_review":
+            await promotions.reject(held, was="awaiting_review", by=merger.id, reason=GIVEN_BACK)
+
     async def the_draft() -> None:
         held = await models.draft(dataset_id)
         if opened_version is not None and held is not None and held.version == opened_version:
             await models.discard_draft(dataset_id, merger)
 
     async def the_version() -> None:
+        # Only the merge's own version (its draft, made live as `opened_version`): a later one is
+        # someone else's, left as it is and logged (review3's third pass, M1; C-0956).
         live = await models.live(dataset_id)
-        if model_from is not None and live is not None and live.version != model_from:
+        if model_from is None or live is None or live.version == model_from:
+            return
+        if live.version == opened_version:
             await restore_previous(dataset_id, model_from)
+        else:
+            logger.error(
+                "a failed merge into %s: version %s is live, not the merge's own %s: left as it is",
+                dataset_id, live.version, opened_version,
+            )  # fmt: skip
 
     async def the_proposals() -> None:
-        if link_types is not None and statuses:
-            await link_types.reopen_after_a_failed_merge(dataset_id, statuses)
-        elif link_types is not None:
+        # Only while the model in force no longer holds the merge's types (restored, or never made
+        # live): a type left in force stays accepted, so its items alone wait (M2); and only the
+        # merge's own types and those merged into them (S1).
+        if link_types is None:
+            return
+        live = await models.live(dataset_id)
+        in_force = {
+            e.name for e in (live.extensions if live is not None else []) if e.retired_in is None
+        }
+        if statuses and not (set(type_names) & in_force):
+            await link_types.reopen_after_a_failed_merge(dataset_id, statuses, names=type_names)
+        else:
             await link_types.refresh()
 
+    await step("its load's record", the_record)
     await step("its draft", the_draft)
     await step("its model version", the_version)
     await step("its new types", the_proposals)
