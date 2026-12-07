@@ -161,6 +161,9 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-010 Amendment 3 | Add a site's step 2: a PDF (its page by number), PNG, JPEG or GeoTIFF plan up to 50 MB (the page's cap for this upload first, then the Conduit's), drawn and kept as one PNG, placed from a GeoTIFF's or GeoPDF's own coordinates, else pinned by three points (R106, R108, R119) | reserved by the conductor, 6 Dec 14:05 (v075 b4, SITE-STEP2) | 2026-12-06 | written |
 | ADR-112 Amendment 10 | A case's reads ask investigate again; a Reports viewer reads published reports (R100, the G4 fixes) | v075 g4 fixes (B3; reserved by the conductor, 6 Dec 09:41) | 2026-12-06 | written |
 | ADR-112 Amendment 13 | Held rows are data engineers' work: the Analyst no longer holds read_held_rows or decide_held_rows; the Menu's Load data row holds them; their levels the dataset's gate (R128) | reserved by the conductor, 6 Dec 16:13 (v075 lane B4; 12 is FS1's draft) | 2026-12-06 | written |
+| ADR-082 Amendment 1 | Hide and Narrow are remembered per person, and Hide leaves a visible Show | lane B1 | 2026-12-05 | written |
+| ADR-100 Amendment 10 | A starter question is offered only where the case's data forms it | lane B1 | 2026-12-05 | written |
+| ADR-128 Amendment 7 | Add many from a list says which kinds it reads, and what it did not | lane B1 | 2026-12-05 | written |
 
 ## Baseline
 
