@@ -1460,7 +1460,8 @@ the settled nodes where they were.
   recommendation put to the owner: the batch result becomes a saved result (FS3), and the cap offers `filter` and
   `promote_to_batch`.
 - **Differences from the prototype under R96** (`PROTOTYPE_FINAL_2026-12-06.html`), by C-0154: the account page's
-  "Your saved views (3)", and the layer deletion's "2 saved views show items from this layer", are not built.
+  "Your saved views (3)", and the layer deletion's "2 saved views show items from this layer", are not built; and the graph's title
+  row names three tools, not wave2f screen 2's four (*Saved views* is gone).
 
 The text below is the React workspace's (ADR-144), kept as the record.
 

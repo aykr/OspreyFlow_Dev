@@ -297,6 +297,13 @@ describe("the live graph page (scenario GW)", () => {
     expect(text).not.toMatch(/saved view/i);
     expect(res.text).not.toContain("graph-below-views");
     expect(calls(w.conduit).filter((c) => c.includes("/views"))).toEqual([]);
+    // The review's S1: no state names saved views either, the sections hidden (`&below=hidden`) nor the module's own words (its
+    // unreachable sentence among them, said when the stream cannot be reached).
+    const hidden = await getAs(w, `${PATH}?case=${CASE}&below=hidden`);
+    expect(mainText(hidden.text)).not.toMatch(/saved view/i);
+    // The module's sentences for those states (the cap's own options, held for the owner with Q2, are not these and still name a view).
+    for (const said of [LIVE_MODULE_WORDS.unreachable, LIVE_MODULE_WORDS.showBelowSays]) expect(said).not.toMatch(/saved view/i);
+    expect(LIVE_MODULE_WORDS.unreachable).toContain("the case's map");
   });
 
   // R103 (REQ-044) on the rights read (FC1, C-0154 Q1): a reader without the right to investigate is told the right, with the way Home,
@@ -311,6 +318,13 @@ describe("the live graph page (scenario GW)", () => {
     const broken = await getAs(unread, `${PATH}?case=${CASE}`);
     expect(broken.status).toBe(200);
     expect(mainText(broken.text)).not.toContain("You need the right “Investigate” to open the case's graph.");
+    // The review's S2: never shown as if allowed: none of the tools that ask the right, the rights said unread, no About this case.
+    const hrefs = [...mainOf(broken.text).matchAll(/href="([^"]*)"/g)].map((m) => unescape(m[1] as string));
+    for (const tool of ["/cases/explore", "/cases/connections", "/cases/paths", "/cases/graph/add", "/cases/history"]) {
+      expect(hrefs.filter((h) => h.startsWith(`${tool}?`)), tool).toEqual([]);
+    }
+    expect(mainText(broken.text)).toContain(LIVE_WORDS.toolsUnread);
+    expect(hrefs.filter((h) => h === `/cases?case=${CASE}` || h.startsWith(`/cases?case=${CASE}#`))).toEqual([]);
   });
 
   it("GW9: a case the reader may not open, another unit's, none, a malformed address: the 404 page; the rights not asked; no module", async () => {

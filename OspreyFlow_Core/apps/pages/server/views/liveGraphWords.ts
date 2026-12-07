@@ -2,12 +2,10 @@
  * The live graph page's words and the views it is drawn from (slice GG2e1; ADR-152 decisions 1, 5 and 6; FUNCTIONS row `working-set`;
  * scenario GW). Nothing here is a call: a word, or a function from what the Conduit answered to what the template draws.
  *
- * The page reads two answers, each in part and strictly: the case (`Investigation`: its `id`, which must be the one asked for, and its
- * `name`, the heading) and the case's saved views (`CaseView`, read against the cases page's own field list, `VIEWS_REQUIRED`, so a field
- * the model adds or drops is the cases page's census's to name). Each view is a link to GG2b's page, by name; its id is only in the link's
- * query (rule 7). A body that is not the route's is "could not be read" (rule 2), never an empty list.
+ * The page reads the case in part and strictly (`Investigation`: its `id`, which must be the one asked for, and its `name`, the
+ * heading); a body that is not the route's is "could not be read" (rule 2). It reads no saved view (FC1, the owner's R96, the
+ * conductor's ruling C-0154 Q1): with no script it points at the case's map, which lists every item on the graph by name (R68).
  */
-import { VIEWS_REQUIRED, viewHref } from "./caseViewsWords.js";
 import { ASSESSMENT_WORDS } from "./assessmentWords.js";
 import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
@@ -43,7 +41,8 @@ export const LIVE_WORDS = {
   },
   // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
   // the rest are under More tools.
-  toolsShort: ["Where to start", "Find connections", "Find paths", "Saved views"],
+  // FC1 (R96, C-0154 Q1): three on the title row's line; wave2f screen 2's fourth, Saved views, is gone.
+  toolsShort: ["Where to start", "Find connections", "Find paths"],
   moreTools: "More tools",
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
@@ -74,7 +73,7 @@ export const LIVE_WORDS = {
   hideBelow: "Hide this section",
   hideBelowSays: "hides everything but the graph and its side column; each section below also folds on its own.",
   showBelow: "Show the sections under the graph",
-  showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
+  showBelowSays: "The matrix view and match strictness are hidden, so the graph and its side column are the focus.",
   // FC1 (R96, C-0154 Q1): no saved views; the case's map lists the graph's items by name with scripts off.
   matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Without scripts, the case's map lists every item on the graph by name.",
   // G4 GRAPH (d, E): each fold under the graph says what it holds, folded or open.
@@ -219,7 +218,7 @@ export const LIVE_MODULE_WORDS = {
   connecting: LIVE_WORDS.connecting,
   ended: "Your session has ended, so the live graph has stopped. Sign in again to carry on.",
   retrying: "The live graph could not be reached. Trying once more…",
-  unreachable: "The live graph could not be reached. Try again in a few minutes, or read the case's saved views below.",
+  unreachable: "The live graph could not be reached. Try again in a few minutes, or open the case's map, which lists its items by name.",
   tooLargeTitle: SAVED_VIEW_WORDS.tooLargeTitle,
   /** The canvas's figure (`ViewOverCapDialog.tsx`'s `figure`), and that nothing was drawn in part. */
   kinds: { nodes: "nodes", edges: "links" },
@@ -242,19 +241,3 @@ export function caseNameOf(caseId: string, body: unknown): string | undefined {
   return body["name"];
 }
 
-export interface ViewLink {
-  href: string;
-  name: string;
-}
-
-/** The case's saved views as links, in the route's order; `undefined` when the body is not the route's list for this case. */
-export function viewLinksOf(caseId: string, body: unknown): ViewLink[] | undefined {
-  if (!Array.isArray(body)) return undefined;
-  const links: ViewLink[] = [];
-  for (const row of body as unknown[]) {
-    if (!isObject(row) || !VIEWS_REQUIRED.every((field) => field in row) || !Object.keys(row).every((key) => VIEWS_REQUIRED.includes(key))) return undefined;
-    if (!isFilled(row["id"]) || row["case_id"] !== caseId || !isFilled(row["name"])) return undefined;
-    links.push({ href: viewHref(caseId, row["id"]), name: row["name"] });
-  }
-  return links;
-}
