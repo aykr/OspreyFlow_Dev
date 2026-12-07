@@ -149,10 +149,13 @@ export async function submittedConduit(options: SubmittedConduitOptions): Promis
     const verify = /^\/v1\/investigations\/([^/]+)\/submissions\/([^/]+)\/verify$/.exec(path);
     if (verify && method === "POST") {
       if (options.no_answer === "verify") return void req.socket.destroy();
+      // `_VERIFIES`, in its order: verify_submitted, then investigate, each `require_right`'s 403 before the case is looked for.
       if (!reader.rights.includes("verify_submitted")) return send(right("verify_submitted").status, right("verify_submitted").body);
+      if (!reader.rights.includes("investigate")) return send(right("investigate").status, right("investigate").body);
       const found = held(verify[1] as string);
       if (!found) return send(404, { detail: { error: "investigation_not_found" } });
-      if (reader.levels[found.id] === "viewer") return send(403, { detail: { error: "level_required" } });
+      // `_authorize`'s Editor gate: a 403 whose detail is the InsufficientAccessError's words, a string with no code.
+      if (reader.levels[found.id] === "viewer") return send(403, { detail: "editor access is needed on this case; this account has viewer" });
       if (options.verify_answer) return send(options.verify_answer.status, options.verify_answer.body);
       const row = found.rows.find((r) => r.item_id === verify[2] && (r.marking ?? 0) <= reader.clearance);
       if (!row) return send(404, { detail: MISSING });

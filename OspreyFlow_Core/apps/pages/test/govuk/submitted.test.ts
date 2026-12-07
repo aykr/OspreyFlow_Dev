@@ -201,6 +201,16 @@ describe("the Submitted data tab (FC11 step 3b; R94; scenario SD)", () => {
     const unrighted = await world({ rights: ["investigate"] });
     const refused = await postAs(unrighted, [["case", CASE], ["item", "s-alex"], ["comment", "Checked"], ["content", "token-s-alex"]]);
     expect([refused.status, mainText(refused.text).includes(SUBMITTED_WORDS.needsVerifyRight)]).toEqual([403, true]);
+    // A Viewer who posts Verify by hand: the route's Editor gate (a 403 with words, no code) is said as the level, in the page's words,
+    // as the pack pages say it (the FC11 clearance's S1), never the page that is not there.
+    const viewer = await world({ level: "viewer" });
+    const below = await postAs(viewer, [["case", CASE], ["item", "s-alex"], ["comment", "Checked"], ["content", "token-s-alex"]]);
+    expect([below.status, mainText(below.text).includes(SUBMITTED_WORDS.needsEditor)]).toEqual([403, true]);
+    // Without the right to investigate, the verify route's own 403 `right_required` names that right: the 404 page, as the list's.
+    const noInvestigateToVerify = await world({ rights: ["submit_data", "verify_submitted"] });
+    const unseen = await postAs(noInvestigateToVerify, [["case", CASE], ["item", "s-alex"], ["comment", "Checked"], ["content", "token-s-alex"]]);
+    expect(unseen.status).toBe(404);
+    expect(mainText(unseen.text)).not.toContain(SUBMITTED_WORDS.needsVerifyRight);
     expect(w.conduit.options.cases[0]?.rows.find((r) => r.item_id === "s-alex")?.state).toBe("added");
     // An ended session (the Conduit's 401), on the list and on the post: the Studio's words to sign in again, as the other pages say it.
     const ended = await world({ ended: true });
