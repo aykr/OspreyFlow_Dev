@@ -320,3 +320,83 @@ def test_a_tiff_whose_geotiff_tags_are_malformed_is_drawn_and_not_placed() -> No
     read = spf.read_plan(data)
     assert (read.width, read.height) == (12, 10)
     assert isinstance(read.placement, Unplaced)
+
+
+
+# --- C-0137b: a PDF's pages and their titles, for step 2's list -------------------------------------
+
+
+def titled_pdf(pages: list[tuple[str | None, str | None]]) -> bytes:
+    """A PDF of letter-sized pages, each (its outline entry's title or None, its first line of text or
+    None): the outline is written only when a page has an entry, as a CAD export's sheet list is."""
+    n = len(pages)
+    # Objects: 1 catalog, 2 pages, 3 font, then per page (page, content), then the outline and its items.
+    page_no = [4 + 2 * i for i in range(n)]
+    entries = [(i, title) for i, (title, _) in enumerate(pages) if title is not None]
+    outlines_no = 4 + 2 * n
+    item_no = [outlines_no + 1 + k for k in range(len(entries))]
+    objects: dict[int, bytes] = {}
+    catalog = b"<< /Type /Catalog /Pages 2 0 R" + (b" /Outlines %d 0 R" % outlines_no if entries else b"") + b" >>"
+    objects[1] = catalog
+    objects[2] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % k for k in page_no), n)
+    objects[3] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    for i, (_, text) in enumerate(pages):
+        body = b"BT /F1 18 Tf 36 700 Td (%s) Tj ET" % text.encode() if text else b""
+        objects[page_no[i]] = (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> "
+            b"/Contents %d 0 R >>" % (page_no[i] + 1)
+        )
+        objects[page_no[i] + 1] = b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body)
+    if entries:
+        objects[outlines_no] = b"<< /Type /Outlines /First %d 0 R /Last %d 0 R /Count %d >>" % (item_no[0], item_no[-1], len(entries))
+        for k, (i, title) in enumerate(entries):
+            links = b""
+            if k > 0:
+                links += b" /Prev %d 0 R" % item_no[k - 1]
+            if k < len(entries) - 1:
+                links += b" /Next %d 0 R" % item_no[k + 1]
+            objects[item_no[k]] = b"<< /Title (%s) /Parent %d 0 R /Dest [%d 0 R /Fit]%s >>" % (
+                title.encode(), outlines_no, page_no[i], links)  # fmt: skip
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = {}
+    for no in sorted(objects):
+        offsets[no] = out.tell()
+        out.write(b"%d 0 obj\n%s\nendobj\n" % (no, objects[no]))
+    xref = out.tell()
+    size = max(objects) + 1
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % size)
+    for no in range(1, size):
+        out.write(b"%010d 00000 n \n" % offsets[no])
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (size, xref))
+    return out.getvalue()
+
+
+def test_a_pdf_s_pages_are_titled_from_its_outline_else_its_first_line() -> None:
+    """C-0137b: each page's title is the outline entry pointing at it; else the page's first line of
+    text; else none. The page number is what the list sends."""
+    data = titled_pdf([("Site layout", "Fenwick Moor Prison: site layout"), (None, "Wing F, ground floor"), (None, None)])
+    assert spf.plan_pages(data) == [
+        spf.PlanPage(page=1, title="Site layout"),
+        spf.PlanPage(page=2, title="Wing F, ground floor"),
+        spf.PlanPage(page=3, title=None),
+    ]
+
+
+def test_a_plan_that_is_not_a_pdf_has_no_pages_to_choose() -> None:
+    assert spf.plan_pages(b"\x89PNG\r\n\x1a\n" + b"\0" * 20) is None
+    assert spf.plan_pages(b"GIF89a") is None
+
+
+def test_an_unreadable_pdf_is_refused_in_words() -> None:
+    with pytest.raises(spf.PlanRefused) as refused:
+        spf.plan_pages(b"%PDF-1.4\nnot a PDF")
+    assert refused.value.code == "unreadable_pdf"
+
+
+def test_a_long_title_is_cut_to_a_line_and_said_so() -> None:
+    """A title is one line of at most 120 characters, ended with an ellipsis when cut (rule 2: never
+    silently), so the list stays a list of lines."""
+    long = "Wing F " + "x" * 200
+    (only,) = spf.plan_pages(titled_pdf([(long, None)])) or []
+    assert only.title is not None and len(only.title) == 120 and only.title.endswith("…")
