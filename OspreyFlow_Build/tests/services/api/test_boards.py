@@ -1087,18 +1087,18 @@ def test_evidence_attached_to_an_item_is_a_drawn_document_mentioning_it_both_sub
 @pytest.mark.parametrize(
     ("over", "content", "status", "error"),
     [
-        ({"shows": "   "}, b"photo", 422, "no_shows"),
-        ({"marking": "SECRET"}, b"photo", 409, "above_the_ceiling"),
         ({"name": "notes.pdf"}, b"%PDF", 415, None),
         ({"grading_source": "Z"}, b"photo", 422, "grading_scheme"),
+        ({"shows": "   "}, b"photo", 422, "no_shows"),
+        ({"marking": "SECRET"}, b"photo", 409, "above_the_ceiling"),
     ],
 )
 def test_evidence_refused_writes_nothing(
     world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, over: dict[str, str], content: bytes, status: int, error: str | None
 ) -> None:
-    """Each refusal for its own reason, before the file is kept or anything is written or audited: nothing said of what it shows,
-    a marking above the case's ceiling (rule 3: the Document takes the drawer's marking, checked as any drawn item is), a file the
-    case's uploads do not take, a grade outside the deployment's scheme."""
+    """Each refusal for its own reason, before the file is kept or anything is written or audited, in the order spec 03's evidence
+    row gives: a file the case's uploads do not take, a grade outside the deployment's scheme, nothing said of what it shows, a
+    marking above the case's ceiling (rule 3: the Document takes the drawer's marking, checked as any drawn item is)."""
     from services.api.app import app
     from services.api.submissions import InMemorySubmissionStore
 
