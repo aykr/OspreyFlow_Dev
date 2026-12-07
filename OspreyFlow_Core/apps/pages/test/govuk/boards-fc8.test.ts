@@ -12,6 +12,10 @@
  *  - Same as… sending more than the two items, or not saying what was done                         -> FB5
  *  - the same item twice, or none, sent rather than said                                          -> FB6
  *  - the fixture granting what board_same_as refuses (rule 15)                                    -> FB7
+ *  - no way on the link form to name a new kind of link                                           -> FB8
+ *  - a new kind sent as anything but the type and new_type, its name and reason                   -> FB9
+ *  - a type chosen and a new one named, or no reason, sent; the route's refusal not said          -> FB10
+ *  - the fixture granting a new kind the route refuses (rule 15)                                  -> FB11
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
@@ -167,5 +171,66 @@ describe("the board is where data is submitted (R94, R127 Q3; FC8)", { timeout: 
     expect(await ask(both, { a: "d-tall", b: "d-elsewhere" })).toEqual([404, { error: "item_not_found" }]);
     expect((await ask(both, { a: "d-tall", b: "d-short" }))[0]).toBe(201);
     expect(conduits.at(-1)?.audits.map((a) => a.action)).toEqual(["board_same_as"]);
+  });
+
+  const linkPage = `${BOARD}&add=link`;
+  const linkCalls = (): unknown[] => (conduits.at(-1)?.calls ?? []).filter((c) => c.method === "POST" && c.url.endsWith("/links")).map((c) => JSON.parse(c.body) as unknown);
+  const linkFields = (extra: Record<string, string>): Record<string, string> => ({
+    action: "draw-link", scheme: "5x5x5", source: "d-tall", target: "d-short", label: "Met at the gate", marking: "OFFICIAL",
+    "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1", source_note: "Gate log", ...extra,
+  });
+
+  it("FB8: the link form offers a new kind of link: its name and why no kind fits", async () => {
+    const page = await open(linkPage, ["investigate", "submit_data"]);
+    expect(page.status).toBe(200);
+    const d = new JSDOM(page.html).window.document;
+    expect(d.querySelector("main input[name=new_type_name]")).not.toBeNull();
+    expect(d.querySelector("main textarea[name=new_type_reason]")).not.toBeNull();
+    expect(mainText(page.html)).toContain("Or a new kind of link");
+    await checkPage(page);
+  });
+
+  it("FB9: a new kind sends one POST of the type as its name and new_type with its name and reason, then 303 to the board", async () => {
+    const page = await open(linkPage, ["investigate", "submit_data"]);
+    const sent = await postAs(page, linkFields({ new_type_name: "MET_AT_NIGHT", new_type_reason: "No kind says they met at night." }));
+    expect(sent.status).toBe(303);
+    expect(linkCalls()).toEqual([{
+      type: "MET_AT_NIGHT", source: "d-tall", target: "d-short", label: "Met at the gate", marking: "OFFICIAL",
+      grading: { scheme: "5x5x5", source: "B", intelligence: "2", handling: "1" }, source_note: "Gate log",
+      new_type: { name: "MET_AT_NIGHT", reason: "No kind says they met at night." },
+    }]);
+  });
+
+  it("FB10: a type chosen and a new one named, or a new one with no reason, is said and nothing is sent; the route's refusal is said", async () => {
+    const page = await open(linkPage, ["investigate", "submit_data"]);
+    for (const [fields, words] of [
+      [linkFields({ type: "KNOWS", new_type_name: "MET_AT_NIGHT", new_type_reason: "Why." }), "Choose a type, or name a new one, not both"],
+      [linkFields({ new_type_name: "MET_AT_NIGHT", new_type_reason: "  " }), "Say why no kind of link fits"],
+    ] as const) {
+      const said = await postAs(page, { ...fields });
+      expect(said.status).toBe(422);
+      expect(mainText(said.text)).toContain(words);
+    }
+    expect(linkCalls()).toEqual([]);
+    const refused = await postAs(page, linkFields({ new_type_name: "met at night", new_type_reason: "Why." }));
+    expect(refused.status).toBe(422);
+    expect(mainText(refused.text)).toContain("A type name is three or more capital letters");
+  });
+
+  it("FB11: the fixture refuses a new kind as the route does: the type not the new one, its name, its reason", async () => {
+    const ask = async (body: unknown): Promise<[number, unknown]> => {
+      await open(BOARD, ["investigate", "submit_data"]);
+      const res = await fetch(`${conduits.at(-1)?.url ?? ""}/v1/investigations/${CASE}/boards/b-quay/links`, { method: "POST", headers: { Authorization: `Bearer ${lastToken}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return [res.status, await res.json()];
+    };
+    const base = { source: "d-tall", target: "d-short", label: "x", marking: "OFFICIAL", grading: { scheme: "5x5x5", source: "B", intelligence: "2", handling: "1" }, source_note: "n" };
+    expect((await ask({ ...base, type: "KNOWS", new_type: { name: "MET_AT_NIGHT", reason: "r" } }))[0]).toBe(422);
+    const name = await ask({ ...base, type: "met", new_type: { name: "met", reason: "r" } });
+    expect(name[0]).toBe(422);
+    expect((name[1] as { error?: string }).error).toBe("proposal_refused");
+    const reason = await ask({ ...base, type: "MET_AT_NIGHT", new_type: { name: "MET_AT_NIGHT", reason: "" } });
+    expect((reason[1] as { error?: string }).error).toBe("proposal_refused");
+    expect((await ask({ ...base, type: "MET_AT_NIGHT", new_type: { name: "MET_AT_NIGHT", reason: "r" } }))[0]).toBe(201);
+    expect(conduits.at(-1)?.audits.map((a) => a.action)).toEqual(["link_type_propose", "draw_link"]);
   });
 });
