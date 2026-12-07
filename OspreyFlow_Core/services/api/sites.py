@@ -55,6 +55,9 @@ ALTER TABLE sites ADD COLUMN IF NOT EXISTS marking TEXT;
 -- purged with its row (`purge_removed`).
 ALTER TABLE sites ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
 ALTER TABLE sites ADD COLUMN IF NOT EXISTS removed_by TEXT;
+-- C-0137b (ADR-010 Amendment 3 decision 7): a PDF plan of more than one page, sent with no page, is
+-- held until its page is chosen; its pages and their titles, as JSON, until then, and NULL after.
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS plan_pages TEXT;
 """
 
 #: How long a removed site plan's file is kept before the purge takes it (the prototype's words).
@@ -78,6 +81,13 @@ ControlPointQuad = tuple[
 ]
 
 
+class PlanPageRecord(BaseModel):
+    """One page of a held PDF plan (C-0137b): its number, from 1, and its title, if it has one."""
+
+    page: int
+    title: str | None = None
+
+
 class Site(BaseModel):
     id: str
     investigation_id: str
@@ -94,6 +104,10 @@ class Site(BaseModel):
     #: ADR-010 Amendment 2. `None` only for a site stored before the marking: it is read as
     #: `unmarked_reads_as` says, and nothing is written into it.
     marking: str | None = None
+    #: C-0137b (ADR-010 Amendment 3 decision 7): the held PDF's pages while its page is to choose;
+    #: `None` once the plan is drawn (and for every plan that never waited). Until then the site has
+    #: no image, and its image, control points and grid are refused (`plan_page_not_chosen`).
+    plan_pages: list[PlanPageRecord] | None = None
 
     @model_validator(mode="after")
     def _grid_needs_control_points(self) -> Site:
@@ -121,6 +135,8 @@ class SiteSummary(BaseModel):
     marking: str
     calibrated: bool
     grid_drawn: bool
+    #: C-0137b: its plan's page is still to choose (step 2 of Add a site, its list).
+    page_to_choose: bool = False
 
 
 def summary(site: Site, scheme: HandlingScheme) -> SiteSummary:
@@ -130,6 +146,7 @@ def summary(site: Site, scheme: HandlingScheme) -> SiteSummary:
         marking=site.marking if site.marking is not None else unmarked_reads_as(scheme),
         calibrated=site.control_points is not None,
         grid_drawn=site.grid_rows is not None,
+        page_to_choose=site.plan_pages is not None,
     )
 
 
@@ -139,6 +156,10 @@ class SiteNotFoundError(Exception):
     the principal's clearance (ADR-010 Amendment 2): the same
     existence-leak discipline `InvestigationNotFoundError`
     (`services/api/investigations.py`) already applies."""
+
+
+class PlanPageChosenError(Exception):
+    """C-0137b: the plan's page was already chosen (or the site never waited for one)."""
 
 
 class SiteMarkingRefused(Exception):
@@ -175,6 +196,10 @@ def _row_to_site(row: asyncpg.Record) -> Site:
     # The removal's own columns (M2) are the store's: a removed plan is never read as a site.
     data.pop("removed_at", None)
     data.pop("removed_by", None)
+    pages_raw = data.pop("plan_pages", None)
+    data["plan_pages"] = (
+        [PlanPageRecord(**p) for p in json.loads(pages_raw)] if pages_raw is not None else None
+    )
     control_points_raw = data.pop("control_points")
     control_points = (
         tuple(ControlPointRecord(**cp) for cp in json.loads(control_points_raw))
@@ -216,6 +241,7 @@ class SiteStore:
         image_height_px: int,
         marking: str,
         site_id: str | None = None,
+        plan_pages: list[PlanPageRecord] | None = None,
     ) -> Site:
         """`site_id` is normally left to mint itself, exactly like
         `InvestigationStore.create`'s `id`. The one exception is the
@@ -238,12 +264,14 @@ class SiteStore:
             image_width_px=image_width_px,
             image_height_px=image_height_px,
             marking=marking,
+            plan_pages=plan_pages,
         )
+        pages = json.dumps([p.model_dump() for p in plan_pages]) if plan_pages is not None else None
         async with self._pool.acquire() as conn:
             await conn.execute(
                 "INSERT INTO sites (id, investigation_id, owning_unit, created_at, "
-                "created_by, label, image_object_key, image_width_px, image_height_px, marking) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                "created_by, label, image_object_key, image_width_px, image_height_px, marking, "
+                "plan_pages) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
                 site.id,
                 site.investigation_id,
                 site.owning_unit,
@@ -254,8 +282,28 @@ class SiteStore:
                 site.image_width_px,
                 site.image_height_px,
                 site.marking,
+                pages,
             )
         return site
+
+    async def set_plan_drawn(
+        self, site_id: str, principal: Principal, *, width: int, height: int
+    ) -> Site:
+        """C-0137b: the held plan's chosen page is drawn: its size kept, its pages cleared. Read as
+        the reader first (`get_authorized`, its own WHERE); the update is the site's still waiting,
+        so a second choice made at the same time changes nothing (`PlanPageChosenError`)."""
+        await self.get_authorized(site_id, principal)
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "UPDATE sites SET image_width_px = $1, image_height_px = $2, plan_pages = NULL "
+                "WHERE id = $3 AND plan_pages IS NOT NULL AND removed_at IS NULL RETURNING id",
+                width,
+                height,
+                site_id,
+            )
+        if row is None:
+            raise PlanPageChosenError(site_id)
+        return await self.get_authorized(site_id, principal)
 
     async def get(self, site_id: str) -> Site:
         """No authorization check here — this is the raw record lookup.

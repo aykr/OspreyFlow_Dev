@@ -55,14 +55,19 @@ async def purge_site_plans(
 ) -> PurgeSaid:
     """The plans removed more than 30 days before `now`: the row, then each file."""
     said = PurgeSaid()
-    for key in await sites.purge_removed(now=now):
-        try:
-            await asyncio.to_thread(delete, storage=storage, object_key=key, fs=fs)
-        except Exception:  # noqa: BLE001 - one file's failure is said, and the rest still go
-            log.exception("a removed site plan's file could not be deleted: %s", key)
-            said.failed.append(key)
-            continue
-        said.deleted.append(key)
+    for image_key in await sites.purge_removed(now=now):
+        # C-0137b: a plan removed while its page was still to choose has its held PDF beside its
+        # image key (`held_plan_key_for`); it goes too, and is said only when there was one.
+        held_key = image_key.rsplit("/", 1)[0] + "/plan.pdf"
+        for key, always in ((image_key, True), (held_key, False)):
+            try:
+                gone = await asyncio.to_thread(delete, storage=storage, object_key=key, fs=fs)
+            except Exception:  # noqa: BLE001 - one file's failure is said, and the rest still go
+                log.exception("a removed site plan's file could not be deleted: %s", key)
+                said.failed.append(key)
+                continue
+            if always or gone:
+                said.deleted.append(key)
     return said
 
 

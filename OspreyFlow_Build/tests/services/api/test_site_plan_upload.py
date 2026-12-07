@@ -198,7 +198,7 @@ def test_choosing_the_page_draws_it_and_deletes_the_held_pdf(
     assert image_content_type(stored) == "image/png"
     assert image_dimensions(stored) == (body["image_width_px"], body["image_height_px"])
     assert "no map coordinates" in body["not_placed_why"]
-    assert "choose_site_plan_page" in [e["action"] for e in world.audit.entries]
+    assert "choose_site_plan_page" in [e["action"] for e in world.audit.records]
     # Chosen once: a second choice is refused, and changes nothing.
     again = _choose(world, site_id, 1)
     assert again.status_code == 409 and again.json()["detail"]["error"] == "plan_page_chosen"

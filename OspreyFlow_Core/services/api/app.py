@@ -138,7 +138,7 @@ from geo.image_dimensions import (
     UnsupportedImageFormatError,
     image_content_type,
 )
-from geo.site_plan_file import MAX_PLAN_BYTES, PlanRefused, read_plan
+from geo.site_plan_file import MAX_PLAN_BYTES, PlanRefused, plan_pages, read_plan
 from geo.wkb import polygon_wkb
 from knowledge_adapters import ARITY, REGISTRY
 from knowledge_adapters.coordinates import site_polygon_ref
@@ -1146,6 +1146,8 @@ from .sign_in_events import (
     pages_client_for,
 )
 from .site_images import (
+    delete_site_image,
+    held_plan_key_for,
     object_key_for,
     read_site_image,
     site_image_storage_config,
@@ -1154,6 +1156,8 @@ from .site_images import (
 from .sites import (
     ControlPointQuad,
     ControlPointRecord,
+    PlanPageChosenError,
+    PlanPageRecord,
     Site,
     SiteCreated,
     SiteMarkingRefused,
@@ -11178,8 +11182,9 @@ async def create_site(
     image: Annotated[UploadFile, File()],
     #: Required. Optional here only so that leaving it out is refused in words (`not_a_marking`).
     marking: Annotated[str | None, Form()] = None,
-    #: ADR-010 Amendment 3 decision 1: a PDF's page, from 1; ignored for any other plan.
-    page: Annotated[int, Form()] = 1,
+    #: ADR-010 Amendment 3 decision 1: a PDF's page, from 1; ignored for any other plan. Left out
+    #: for a PDF of more than one page, the page is chosen afterwards from its titles (decision 7).
+    page: Annotated[int | None, Form()] = None,
 ) -> SiteCreated:
     """First `UploadFile` route in the Conduit
     (`services/api/site_images.py`'s own docstring). The plan is read by its bytes
@@ -11201,8 +11206,33 @@ async def create_site(
     # ADR-010 Amendment 3 decision 3: read by its bytes, under the Conduit's own 50 MB cap (one byte
     # past it is enough to refuse), and refused in words before anything is stored.
     data = await image.read(MAX_PLAN_BYTES + 1)
-    plan = await asyncio.to_thread(read_plan, data, page=page)  # PlanRefused: its handler
     site_id = new_id()
+    # C-0137b (decision 7): a PDF of more than one page, sent with no page, is held under the site's
+    # own key, marked as the site is, and drawn once its page is chosen from its titles.
+    if page is None and len(data) <= MAX_PLAN_BYTES:
+        pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
+        if pages is not None and len(pages) > 1:
+            write_site_image(data, storage=storage, object_key=held_plan_key_for(site_id))
+            waiting = await sites.create(
+                principal,
+                investigation_id=investigation.id,
+                label=label,
+                image_object_key=object_key_for(site_id),
+                image_width_px=0,
+                image_height_px=0,
+                marking=marked,
+                site_id=site_id,
+                plan_pages=[PlanPageRecord(page=p.page, title=p.title) for p in pages],
+            )
+            await audit.record(
+                principal=principal,
+                action="create_site",
+                investigation_id=investigation.id,
+                resolved_query={"site_id": waiting.id, "marking": marked, "page_to_choose": True},
+                result_cardinality=1,
+            )
+            return SiteCreated(**waiting.model_dump())
+    plan = await asyncio.to_thread(read_plan, data, page=page or 1)  # PlanRefused: its handler
     write_site_image(plan.image, storage=storage, object_key=object_key_for(site_id))
     site = await sites.create(
         principal,
@@ -11236,6 +11266,84 @@ async def create_site(
     return SiteCreated(**site.model_dump(), placed_from_file=placed, not_placed_why=why)
 
 
+class SitePageChoice(BaseModel):
+    """C-0137b: the page of a held PDF plan, from 1, as step 2's list sends it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(ge=1, le=99999)
+
+
+def _refuse_a_plan_still_to_choose(site: Site) -> None:
+    """C-0137b: a site whose plan's page is still to choose has no image to read, pin or grid."""
+    if site.plan_pages is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "plan_page_not_chosen",
+                "detail": "Choose the page of the plan first: the site has no plan to show yet.",
+            },
+        )
+
+
+@app.patch(
+    "/v1/investigations/{investigation_id}/sites/{site_id}/page",
+    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+)
+async def choose_site_plan_page(
+    site: SiteEditorDep,
+    principal: PrincipalDep,
+    sites: SitesDep,
+    audit: AuditDep,
+    storage: SiteImageStorageDep,
+    body: SitePageChoice,
+) -> SiteCreated:
+    """C-0137b (ADR-010 Amendment 3 decision 7): the held PDF's chosen page drawn, as step 2 draws a
+    page sent with the file (`read_plan`), the site sized and placed from it as at upload, and the
+    held PDF deleted. Behind `add_site_plans` and the case's Editor gate; the site read as the
+    reader (`SiteEditorDep`, the store's own WHERE: another unit's or one above the reader is no
+    site at all). Chosen once: `plan_page_chosen` after. A page the PDF lacks is refused in
+    words, and nothing changes. Audited."""
+    if site.plan_pages is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
+        )
+    held = held_plan_key_for(site.id)
+    data = read_site_image(storage=storage, object_key=held)
+    plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
+    write_site_image(plan.image, storage=storage, object_key=site.image_object_key)
+    try:
+        drawn = await sites.set_plan_drawn(
+            site.id, principal, width=plan.width, height=plan.height
+        )
+    except PlanPageChosenError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "plan_page_chosen", "detail": "The plan's page is already chosen."},
+        ) from None
+    placed = isinstance(plan.placement, PlacedFromFile)
+    if isinstance(plan.placement, PlacedFromFile):
+        drawn = await sites.set_control_points(
+            site.id,
+            principal,
+            tuple(  # type: ignore[arg-type]
+                ControlPointRecord(px=c.px, py=c.py, lon=c.lon, lat=c.lat)
+                for c in plan.placement.corners
+            ),
+        )
+    delete_site_image(storage=storage, object_key=held)
+    await audit.record(
+        principal=principal,
+        action="choose_site_plan_page",
+        investigation_id=site.investigation_id,
+        resolved_query={"site_id": site.id, "page": body.page, "placed_from_file": placed},
+        result_cardinality=1,
+    )
+    why = None if isinstance(plan.placement, PlacedFromFile | None) else plan.placement.why
+    return SiteCreated(**drawn.model_dump(), placed_from_file=placed, not_placed_why=why)
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -11260,6 +11368,7 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
     reasoning as the tile proxy (`00_ARCHITECTURE.md` §1.2 "The tile
     proxy"): credentials stay server-side and every read is a request this
     process can see, not a signed URL handed out to whoever asks."""
+    _refuse_a_plan_still_to_choose(site)
     data = read_site_image(storage=storage, object_key=site.image_object_key)
     return Response(content=data, media_type=image_content_type(data))
 
@@ -11275,6 +11384,7 @@ async def set_site_control_points(
     audit: AuditDep,
     body: ControlPointsRequest,
 ) -> Site:
+    _refuse_a_plan_still_to_choose(site)
     updated = await sites.set_control_points(site.id, principal, body.control_points)
     await audit.record(
         principal=principal,
@@ -11346,6 +11456,7 @@ async def set_site_grid(
     defaults carry it, so no cell is written lower and raised. A cell above the recipe's own has a
     polygon ref of its site's alone, and only an incident marked at or above the cells is
     geocoded."""
+    _refuse_a_plan_still_to_choose(site)
     if site.control_points is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
