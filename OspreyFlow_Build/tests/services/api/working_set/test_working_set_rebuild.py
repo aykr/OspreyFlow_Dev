@@ -27,6 +27,8 @@ What a mistake here would do, and the case that catches it (rule 12):
   `test_an_item_the_rebuild_may_not_read_stays_recorded_and_is_counted`;
 - a token naming the rebuild's identity, or the identity used outside its one function:
   `test_no_token_can_name_the_rebuilds_identity_and_it_is_made_in_one_place`;
+- the count of what was not read back told to anyone but an administrator, or naming a case or an
+  item (the conductor's C-1009): `test_the_rebuilds_book_says_its_counts_to_administrators_alone`;
 - the record not filled from a cache an older Conduit left, or filled twice over:
   `test_the_migration_fills_the_record_from_the_cache_and_is_idempotent`.
 """
@@ -42,6 +44,8 @@ import pytest
 from services.api.working_set import rebuild as rebuild_module
 from services.api.working_set.rebuild import (
     REBUILD_PRINCIPAL_ID,
+    SYSTEM_LINE,
+    RebuildBook,
     rebuild_case,
     rebuild_principal,
 )
@@ -91,6 +95,8 @@ class _World:
         self.record = record or InMemoryWorkingSetRecord()
         self.graph = _graph()
         self.audit = _Audit()
+        # Its own book: the Conduit's `REBUILDS` is the System screen's, never a test's.
+        self.book = RebuildBook()
 
         async def rebuild(case_id: str) -> None:
             await rebuild_case(
@@ -100,6 +106,7 @@ class _World:
                 graph=self.graph,
                 scheme=SCHEME,
                 audit=self.audit,
+                book=self.book,
             )
 
         self.store = RecordedWorkingSetStore(self.cache, self.record, rebuild)
@@ -281,3 +288,35 @@ async def test_the_migration_fills_the_record_from_the_cache_and_is_idempotent()
     await record.set_threshold(CASE, 0.6)
     await migrate_from_cache(cache, record)
     assert await record.threshold(CASE) == 0.6
+
+
+async def test_the_rebuilds_book_says_its_counts_to_administrators_alone() -> None:
+    book = RebuildBook()
+    assert book.health() == (True, None)
+    w = await _recorded_world()
+    await rebuild_case(
+        CASE, record=w.record, cache=w.cache, graph=w.graph, scheme=SCHEME, audit=None, book=book
+    )
+    ok, said = book.health()
+    assert ok is False
+    assert said == (
+        "1 case's working set rebuilt since the Conduit started; 1 item could not be read back"
+    )
+    for element in [*NODES, *EDGES]:
+        assert element.id not in said
+    assert CASE not in said
+    # No reader's route or answer carries it: the book is read in the System screen's route alone,
+    # behind `administer_system`, and the count is in no other module of the Conduit.
+    api = CORE / "services/api"
+    readers = sorted(
+        p.relative_to(CORE).as_posix()
+        for p in api.rglob("*.py")
+        if re.search(r"\bREBUILDS\b|\bnot_read\b", p.read_text(encoding="utf-8"))
+    )
+    assert readers == ["services/api/app.py", "services/api/working_set/rebuild.py"]
+    app_source = (api / "app.py").read_text(encoding="utf-8")
+    route = app_source[app_source.index("async def system_status_route(") :]
+    route = route[: route.index("\n\n\n")]
+    assert app_source.count("REBUILDS") == route.count("REBUILDS") == 1
+    assert not re.search(r"\bnot_read\b", app_source)
+    assert SYSTEM_LINE in (api / "working_set/rebuild.py").read_text(encoding="utf-8")

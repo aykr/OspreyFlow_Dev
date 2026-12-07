@@ -36,6 +36,8 @@ from schemas.domain import Edge, Node, Principal
 from .record import WorkingSetRecord
 
 REBUILD_PRINCIPAL_ID = "system:working-set-rebuild"
+#: The System screen's line (`GET /v1/admin/system`, `administer_system` alone): never a reader's.
+SYSTEM_LINE = "Working sets rebuilt from their record"
 
 
 class _Cache(Protocol):
@@ -52,6 +54,37 @@ class _Audit(Protocol):
 class RebuildOutcome:
     read: int
     not_read: int
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n:,} {one if n == 1 else many}"
+
+
+class RebuildBook:
+    """What this Conduit has rebuilt since it started, counted and nothing named: read by the System
+    screen alone (the conductor's C-1009). A count of what a reader may not see is never a reader's
+    (rule 3), so no reader's route reads this."""
+
+    def __init__(self) -> None:
+        self.cases = 0
+        self.not_read = 0
+
+    def note(self, outcome: RebuildOutcome) -> None:
+        self.cases += 1
+        self.not_read += outcome.not_read
+
+    def health(self) -> tuple[bool, str | None]:
+        if self.cases == 0:
+            return True, None
+        cases = _plural(self.cases, "case's working set", "cases' working sets")
+        said = f"{cases} rebuilt since the Conduit started"
+        if self.not_read == 0:
+            return True, said
+        return False, f"{said}; {_plural(self.not_read, 'item', 'items')} could not be read back"
+
+
+#: The Conduit's own book, as `end_handling.BOOK` is.
+REBUILDS = RebuildBook()
 
 
 def rebuild_principal(scheme: HandlingScheme) -> Principal:
@@ -81,6 +114,7 @@ async def rebuild_case(
     graph: GraphPort,
     scheme: HandlingScheme,
     audit: _Audit | None,
+    book: RebuildBook | None = None,
 ) -> RebuildOutcome:
     """Writes into the cache the bodies of what the record holds for `case_id`, and its tau."""
     node_ids, edge_ids = await record.ids(case_id)
@@ -95,6 +129,7 @@ async def rebuild_case(
         await cache.set_threshold(case_id, tau)
     read = len(nodes) + len(edges)
     outcome = RebuildOutcome(read=read, not_read=len(node_ids) + len(edge_ids) - read)
+    (REBUILDS if book is None else book).note(outcome)
     if audit is not None:
         await audit.record(
             principal=principal,
@@ -106,4 +141,12 @@ async def rebuild_case(
     return outcome
 
 
-__all__ = ["REBUILD_PRINCIPAL_ID", "RebuildOutcome", "rebuild_case", "rebuild_principal"]
+__all__ = [
+    "REBUILDS",
+    "REBUILD_PRINCIPAL_ID",
+    "SYSTEM_LINE",
+    "RebuildBook",
+    "RebuildOutcome",
+    "rebuild_case",
+    "rebuild_principal",
+]

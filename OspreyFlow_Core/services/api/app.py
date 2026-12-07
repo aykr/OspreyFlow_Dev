@@ -1327,6 +1327,7 @@ from .watch_routes import (
 )
 from .worker import JobWorker
 from .worker_main import register_all, registered_job_types, run_forever
+from .working_set import rebuild as working_set_rebuild
 from .working_set.models import (
     MAX_NODES,
     AddedByIds,
@@ -22388,6 +22389,7 @@ async def system_status_route(
     # answering, so the identity provider's line stays green and the next line says what to run.
     credential = await identity_admin.credential_check()
     marking_changes = end_handling.BOOK.health()
+    rebuilds = working_set_rebuild.REBUILDS.health()
     components = [
         await check("Graph store", lambda: graph.type_counts(nobody)),
         await check("Case and rule stores (Postgres)", lambda: investigations.list_for(principal)),
@@ -22403,6 +22405,10 @@ async def system_status_route(
         # with its tries (the review's must-fix 2), from the loop's own book; no node is named.
         ComponentHealth(name=end_handling.SYSTEM_LINE, ok=marking_changes[0], millis=0,
                         detail=marking_changes[1]),
+        # Q4 (the conductor's C-1009): the working sets rebuilt from their record since start, and
+        # how many items could not be read back, counted and never named; an administrator's alone.
+        ComponentHealth(name=working_set_rebuild.SYSTEM_LINE, ok=rebuilds[0], millis=0,
+                        detail=rebuilds[1]),
     ]  # fmt: skip
     # ADR-114 decision 11, ADR-135: each role's model and where it runs, each engine and whether
     # its key is present, from names only — never a key.
