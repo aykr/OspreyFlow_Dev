@@ -82,11 +82,12 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
     }
   });
 
-  it("C2: each saved view on the case page links to its map, the one page that shows a view's places (/cases/map needs a view)", async () => {
+  it("C2: the case page links to the case's map as a part of the case, and to no saved view's map (FC1, C-0154 Q1 (a))", async () => {
     const page = await openPage(`/cases?case=${CASE}`, { recording: "case-page" });
-    expect(mainLinks(page.html)).toContain(`/cases/map?case=${CASE}&view=v-night`);
-    expect(page.text).toContain("Show Night berths on a map");
-    // Drawn from the pages served: without the map page, no view offers it.
+    expect(mainLinks(page.html)).toContain(`/cases/map?case=${CASE}`);
+    expect(mainLinks(page.html).filter((href) => href.startsWith("/cases/map") && href.includes("view="))).toEqual([]);
+    expect(page.text).not.toContain("Show Night berths on a map");
+    // Drawn from the pages served: without the map page, nothing links to it.
     const without = await openPage(`/cases?case=${CASE}`, { recording: "case-page", app: { pages: ALL_PAGES.filter((p) => p.path !== "/cases/map") } });
     expect(mainLinks(without.html).some((href) => href.startsWith("/cases/map"))).toBe(false);
   });
