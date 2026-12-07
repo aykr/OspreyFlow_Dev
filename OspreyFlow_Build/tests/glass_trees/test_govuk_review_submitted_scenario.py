@@ -71,7 +71,7 @@ KEYBOARD_TITLE = re.compile(r"""\btest\(\s*"(RK\d+): """)
 SCRIPTS_OFF_TITLE = re.compile(r"""\btest\(\s*"(RO\d+): """)
 PAGE_TEST_NAME = "reviewSubmitted.test.ts"
 PATH = "/studio/review-submitted"
-EXPECTED_IDS = [f"RV{n}" for n in range(1, 16)]
+EXPECTED_IDS = [f"RV{n}" for n in range(1, 17)]
 KEYBOARD_IDS = ["RK1", "RK2", "RK3", "RK4"]
 SCRIPTS_OFF_IDS = ["RO1", "RO2"]
 ROW = "studio-review-submitted"
@@ -94,6 +94,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "structure and accessibility": ("RV13",),
     "a form past the usual size is read whole": ("RV14",),
     "the row closes with the page's path": ("RV15",),
+    "up to 500 items sent whole, more said with the figure, never a bare 413": ("RV16",),
 }
 
 #: What the scenario must say in its own words.
