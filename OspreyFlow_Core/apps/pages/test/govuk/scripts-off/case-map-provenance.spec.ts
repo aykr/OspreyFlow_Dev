@@ -2,6 +2,7 @@
 // server's panel, which offers Provenance, a plain link to the map's own address with the place's index; Enter follows it, the server
 // answers with a 303, and the item's Provenance page is drawn whole. No node id is on the map.
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -17,20 +18,31 @@ test.beforeEach(async ({ context, page }) => {
 });
 test.use({ javaScriptEnabled: false });
 
+/** Presses Tab from the top of the page until the element matched has focus; fails if it never does (rule 13: by Tab, never `.focus()`). */
+async function tabTo(page: Page, selector: string, limit = 200): Promise<void> {
+  await page.locator("body").focus();
+  for (let i = 0; i < limit; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await page.locator(selector).first().evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached " + selector);
+}
+
 test("MO1: with no script, a place's row opens its panel; Provenance there, by Enter, opens the place's item's Provenance page", async ({ page }) => {
   await withCaseMap(
     assets,
     async ({ base }) => {
       await openMap(page, base, TWELVE_PATH);
       expect(await page.content()).not.toMatch(/k-depot-\d/);
-      const row = page.locator('#case-map-places a[data-place="4"]');
-      await row.focus();
+      await tabTo(page, '#case-map-places a[data-place="4"]');
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/[?&]place=4(&|$)/);
       const link = page.locator("#case-map-detail").getByRole("link", { name: "Provenance", exact: true });
-      await expect(link).toHaveAttribute("href", "/cases/map/provenance?case=k-depots&view=k-twelve&place=4");
+      // The place's index and its item's check, never its id (the review of C-2237b, M1).
+      await expect(link).toHaveAttribute("href", /^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&place=4&item=[A-Za-z0-9_-]{43}$/);
       expect(await page.content()).not.toMatch(/k-depot-\d/);
-      await link.focus();
+      await tabTo(page, '#case-map-detail a[data-respond="provenance"]');
+      await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-4$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Depot E");

@@ -3,6 +3,7 @@
  * one page that says who is signed in. Built by a factory so that a test drives the real thing with an
  * in-memory store and a fake identity provider; `main.ts` builds it with Valkey.
  */
+import { createHmac } from "node:crypto";
 import { aboutHandler } from "./about.js";
 import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
@@ -290,6 +291,9 @@ export function createApp(deps: AppDeps): Express {
   const stagedStore = deps.stagedStore ?? new MemorySessionStore({ clock, sweepEveryMs: STAGED_SWEEP_MS });
   // The paths of the pages this tree serves: the Reports places (`views/reportsNav.ts`, slice GR3c) draw a place only where its page is.
   app.locals["pagePaths"] = new Set((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => page.path));
+  // FC4 on the map (the review of C-2237b, M1): the key of a place's item check, derived from the session secret under a label of its
+  // own, so it signs nothing the session or the login cookie would accept (`caseMapProvenance.ts`).
+  app.locals["placeCheckKey"] = createHmac("sha256", deps.sessionSecret).update("pages-place-check").digest();
   app.locals["studio"] = {
     forward: deps.forward,
     store: stagedStore,
