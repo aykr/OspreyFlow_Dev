@@ -81,6 +81,13 @@ class MemoryStore:
             raise ProposalNotFoundError(pid)
         return p
 
+    async def discard(self, pid: str, case: str) -> bool:
+        p = self.rows.get(pid)
+        if p is None or p.investigation_id != case or p.status is not ProposalStatus.PENDING:
+            return False
+        del self.rows[pid]
+        return True
+
     async def give_back(self, before: LinkTypeProposal) -> None:
         if self.rows[before.id].status is ProposalStatus.ACCEPTED:
             self.rows[before.id] = before

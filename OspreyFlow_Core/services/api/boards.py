@@ -682,6 +682,18 @@ class Boards:
         )  # fmt: skip
         return DrawnItemMade(element_id=node_id, item_id=item_id, watch_id=watch.id)
 
+    async def check_link_write(
+        self, board: StoredCaseView, given: DrawnLinkInput, principal: Principal
+    ) -> None:
+        """What `link` refuses whatever the link's type: two different items, its marking (the
+        drawer's clearance, the case's ceiling, the deployment's) and its source document. Asked by
+        `link` itself, and by the board's new type before its proposal is written (review2's M1), so
+        a link refused for any of these writes nothing at all."""
+        if given.source == given.target:
+            raise DrawingRefused("same_item", "a link joins two different items", status=422)
+        self.check_marking(given.marking, await self.ceiling(board.case_id), principal)
+        await self._source_document_check(given.source_document, principal)
+
     async def link(
         self, board: StoredCaseView, given: DrawnLinkInput, principal: Principal
     ) -> DrawnItemMade:
@@ -718,8 +730,7 @@ class Boards:
                 f"{', '.join(edge_type.to_types)}, not from {source_type} to {target_type}",
                 status=422,
             )
-        self.check_marking(given.marking, await self.ceiling(board.case_id), principal)
-        await self._source_document_check(given.source_document, principal)
+        await self.check_link_write(board, given, principal)
         already = await self.graph.edges_among(
             [given.source, given.target], principal, edge_types=[given.type]
         )

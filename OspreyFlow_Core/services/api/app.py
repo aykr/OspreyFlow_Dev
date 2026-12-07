@@ -5932,15 +5932,22 @@ async def draw_link(
     submissions: SubmissionsDep,
 ) -> DrawnItemMade:
     """A link between two items on the board (by the handle, Alt-drag, the menu or the form). With
-    `new_type` (FC8 part 2; R94), the case's proposal of that kind of link is made first, through
-    `LinkTypeService` as the drawer, once both ends are on the board and theirs to see, and kept as
-    submitted data (`kind="type_proposal"`, resting on nothing); the link is drawn under it."""
+    `new_type` (FC8 part 2; R94), the case's proposal of that kind of link is made through
+    `LinkTypeService` as the drawer, kept as submitted data (`kind="type_proposal"`, resting on
+    nothing), and the link drawn under it.
+
+    Review2's M1: nothing is written until every check the link would fail has passed (both ends on
+    the board and theirs to see, then `check_link_write`: its marking and its source document; the
+    type's own checks are the proposal's). The stores are not one transaction, so a submission row
+    or a link that still fails takes the proposal back; the audit is written last, once all is."""
     board = await boards.own_board(investigation.id, board_id, principal.id)
     _graded_in_the_deployments_scheme(body.grading, grading)
+    proposal_id: str | None = None
     if body.new_type is not None:
         ends = await boards.ends_on_board(board, [body.source, body.target], principal)
         if link_types is None:
             raise HTTPException(status_code=503, detail="Link types cannot be proposed here now.")
+        await boards.check_link_write(board, body, principal)
         proposal = await link_types.propose(
             investigation.id,
             principal,
@@ -5953,14 +5960,19 @@ async def draw_link(
             label=None,
             reason=body.new_type.reason,
         )
-        await submissions.add(
-            proposal.id,
-            case_id=investigation.id,
-            dataset_id=proposal.dataset_id or "",
-            by=principal.id,
-            handlings=[],
-            kind="type_proposal",
-        )
+        try:
+            await submissions.add(
+                proposal.id,
+                case_id=investigation.id,
+                dataset_id=proposal.dataset_id or "",
+                by=principal.id,
+                handlings=[],
+                kind="type_proposal",
+            )
+            made = await boards.link(board, body.model_copy(update={"new_type": None}), principal)
+        except BaseException:
+            await link_types.discard(investigation.id, proposal.id)
+            raise
         await audit.record(
             principal=principal,
             action="link_type_propose",
@@ -5971,11 +5983,14 @@ async def draw_link(
             result_cardinality=1,
             justification=proposal.reason,
         )
-        body = body.model_copy(update={"new_type": None})
-    made = await boards.link(board, body, principal)
+        proposal_id = proposal.id
+    else:
+        made = await boards.link(board, body, principal)
+    # Review2's S3: a link of a new kind names its proposal, tying it to the proposal's own row.
+    tied = {"proposal_id": proposal_id} if proposal_id is not None else {}
     await _audit_board(audit, principal, "draw_link", investigation.id, board_id=board_id,
                        item_id=made.item_id, edge_id=made.element_id, type=body.type,
-                       classification=body.marking)  # fmt: skip
+                       classification=body.marking, **tied)  # fmt: skip
     return made
 
 

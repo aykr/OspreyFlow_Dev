@@ -1901,9 +1901,13 @@ def test_a_new_link_types_proposal_is_taken_back_when_its_submission_cannot_be_k
     from services.api.submissions import InMemorySubmissionStore
 
     store = InMemorySubmissionStore()
+    kept = store.add
 
-    async def down(*_: Any, **__: Any) -> Any:
-        raise RuntimeError("the submission store is down")
+    async def down(item_id: str, **given: Any) -> Any:
+        # The items' own rows (B3's `_register`, as `_item` draws them) are kept; the proposal's row alone fails.
+        if given.get("kind") == "type_proposal":
+            raise RuntimeError("the submission store is down")
+        return await kept(item_id, **given)
 
     monkeypatch.setattr(store, "add", down)
     monkeypatch.setattr(app.state, "submissions", store, raising=False)
