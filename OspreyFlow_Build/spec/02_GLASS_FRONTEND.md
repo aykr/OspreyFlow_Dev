@@ -1864,6 +1864,17 @@ it, never a later one (R131) — with its version, marking, conclusion, who publ
 *Withdraw*, offered at an Editor's level with record_assessment, asks for a reason and keeps it in the record. Both reads and the
 withdrawal are audited by id. Keyboard cases: `keyboard/trends.spec.ts` and `keyboard/published.spec.ts`.
 
+**A Reports viewer is shown no write** (FE12; R100; the conductor's plan of 09:39 and addition of 09:40, 7 December 2026). A Reports
+viewer (`read_cases`, `read_reports`, `read_data_feeds`, `read_alert_queue`, `read_report_feed`; a Viewer's level on the case) is
+shown no write action on any page they can open: no form that posts, no button that posts from within a form, a drawer or a menu,
+and no link to a page whose purpose is a write (an address asking `new`, `start`, `edit`, `add`, `withdraw`, `change` or
+`delete`), with scripts off or on. *Sign out* is the session's, not a page's; a dashboard's own guest pass, which its page asks for
+on load to draw its frame, is a read's. A refusal is still the route's, said in words. Held by
+`apps/pages/test/govuk/viewer-sweep.test.ts` (FV1: every page reached from Home, the case and each Reports place, with no script,
+against a Conduit fake that refuses each route `services/api/app.py` gates on a right the viewer lacks; FV2: that gate reader,
+planted) and `viewer-controls.spec.ts` (FV3: each of those pages in a browser, its every button, menu item and summary pressed, no
+request but a read sent).
+
 **The welcome page (ADR-115, E2).** Signed out, the Glass shows the welcome page of the design
 handoff: the deployment's marking, a 48px header (the mesh mark, *OspreyFlow*, About, the theme), the
 hero (what the product is, its four capabilities, a picture of a synthetic case drawn as the canvas
