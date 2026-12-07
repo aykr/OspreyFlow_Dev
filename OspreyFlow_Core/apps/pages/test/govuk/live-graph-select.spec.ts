@@ -1,15 +1,16 @@
 // The live graph's selection on the GOV.UK page, with scripts on (slice GG2g1; scenario GW63 to GW72): Space adds the focused item to the
 // selection and takes it out, the selection bar says how many and offers the selection's actions, the menu opens by `\`, the ContextMenu
 // key and Shift+F10 alike and offers the same actions in the bar's words, a link reached by L is hidden for this reader by Delete and
-// brought back by Show hidden links (nothing sent), and the selection is saved as a view: one `POST …/views` with its items and their
-// places, refused on the page above 10,000. Against the real page service and forwarder and the cases fixture's views route.
+// brought back by Show hidden links (nothing sent). FC1 (R96; the conductor's ruling C-0154): a case has no saved views, so the bar offers no
+// Save as a view and nothing on the graph asks `POST …/views`; Remove from the case takes items off the case, never the dataset. Against
+// the real page service and forwarder.
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { CANVAS_ACTIONS } from "@ospreyflow/glass-shared";
 
 import { NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS, SELECTION_LIVE_ACTIONS } from "../../modules/graph/liveActions.js";
-import { SELECTION_WORDS, saveRequestOf } from "../../modules/graph/liveSelection.js";
+import { SELECTION_WORDS } from "../../modules/graph/liveSelection.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { CASE, LIVE_PATH, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
@@ -36,7 +37,6 @@ const TWELVE = {
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const bar = (page: Page): Locator => page.locator("#live-graph-selection");
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 
 function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "viewer" | "editor" = "editor") {
   return async ({ page }: { page: Page }) => {
@@ -47,7 +47,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", level);
         await canvasOf(page).focus();
-        await expect(label(page)).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         await body(page, server);
       },
       { snapshots: [TWELVE], level, world: { around: {} } },
@@ -58,7 +58,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
 /** Walks every item with Ctrl+Shift+arrow until the named one has the focus. */
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);
@@ -87,7 +87,7 @@ test.describe("the live graph's selection", () => {
     const seen: string[] = [];
     for (let i = 0; i < 4; i += 1) {
       await page.keyboard.press("Control+ArrowRight");
-      seen.push((await label(page).textContent()) ?? "");
+      seen.push((await page.locator("#graph").getAttribute("data-selected-name")) ?? "");
     }
     expect(new Set(seen)).toEqual(new Set(["Hale, Rowan", "North quay", "Crate two"]));
   }));
@@ -118,7 +118,9 @@ test.describe("the live graph's selection", () => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
     const barSays = await bar(page).getByRole("button").allInnerTexts();
-    expect(barSays).toEqual([SELECTION_WORDS.linksAmong, SELECTION_WORDS.saveView, SELECTION_WORDS.remove, SELECTION_WORDS.clear]);
+    // FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (this reader holds it).
+    // FC1 (R96, C-0154): no Save as a view; Remove from the case, the prototype's words.
+    expect(barSays).toEqual(["Show links", "How are these connected?", "Remove from the case", "Clear"]);
     await page.keyboard.press("\\");
     await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
     expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
@@ -153,68 +155,42 @@ test.describe("the live graph's selection", () => {
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
   }));
 
-  test("GW69: Save as a view with twelve selected: one POST …/views with the twelve items and their places; the sentence and a link to it", run(async (page, server) => {
+  test("GW69: FC1 (R96, C-0154): with twelve selected the bar offers Remove from the case and no Save as a view; no save form on the page; nothing the selection offers sends POST …/views (the over-cap form's is held for the owner, C-0154 Q2)", run(async (page, server) => {
     for (let i = 1; i < 12; i += 1) {
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Space");
     }
     await expect(page.locator("#live-graph-selection-count")).toHaveText("12 selected");
-    await bar(page).getByRole("button", { name: SELECTION_WORDS.saveView }).focus();
-    await page.keyboard.press("Enter");
-    const name = page.getByLabel("Name of the view");
-    await expect(name).toBeFocused();
-    await expect(name).toHaveValue("Selection of 12 nodes");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 12 nodes");
-    const posted = server.caseCalls.filter((c) => c.method === "POST" && c.url === `/v1/investigations/${CASE}/views`);
-    expect(posted).toHaveLength(1);
-    const body = JSON.parse(posted[0]!.body) as { name: string; node_ids: string[]; layout: Record<string, { x: number; y: number }> };
-    expect(body.name).toBe("Selection of 12 nodes");
-    expect([...body.node_ids].sort()).toEqual(TWELVE.nodes.map((n) => n.id).sort());
-    expect(Object.keys(body.layout).sort()).toEqual([...body.node_ids].sort());
-    for (const at of Object.values(body.layout)) expect(Object.keys(at).sort()).toEqual(["x", "y"]);
-    await expect(page.getByRole("link", { name: "Open the view" })).toHaveAttribute("href", new RegExp(`^/cases/views\\?case=${CASE}&view=v-made-1$`));
+    const barSays = await bar(page).getByRole("button").allInnerTexts();
+    expect(barSays).toContain("Remove from the case");
+    expect(barSays).not.toContain("Save as a view");
+    await expect(page.locator("#live-graph-save")).toHaveCount(0);
+    expect(await page.content()).not.toMatch(/Save as a view|Name of the view|Open the view/);
+    expect([...server.writes.map((w) => w.path), ...server.caseCalls.filter((c) => c.method === "POST").map((c) => c.url)].filter((path) => /\/views(\/|\?|$)/.test(path))).toEqual([]);
+    expect("saveView" in SELECTION_WORDS).toBe(false);
   }));
 
-  test("GW69: the menu's Save as a view saves the selection too, with only what is selected", run(async (page, server) => {
+  test("GW70: FC1 (R96, C-0154): the selection's menu offers Remove from the case, in the bar's words, and no Save as a view", run(async (page) => {
     await walkTo(page, "Crate one");
     await page.keyboard.press("Space");
     await page.keyboard.press("Shift+F10");
-    await page.getByRole("menuitem", { name: SELECTION_WORDS.saveView }).focus();
-    await page.keyboard.press("Enter");
-    await page.getByLabel("Name of the view").fill("Two of them");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Two of them");
-    const posted = server.caseCalls.filter((c) => c.method === "POST" && c.url === `/v1/investigations/${CASE}/views`);
-    expect(posted).toHaveLength(1);
-    expect((JSON.parse(posted[0]!.body) as { node_ids: string[] }).node_ids.sort()).toEqual([`${ID}0`, `${ID}7`]);
+    const items = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
+    expect(items).toContain("Remove from the case");
+    expect(items).not.toContain("Save as a view");
   }));
 
-  test("GW70: 10,001 selected is refused on the page with the figure, and nothing is sent; 10,000 is sent whole", () => {
-    const ids = Array.from({ length: 10_001 }, (_, i) => `n${i}`);
-    const place = (): { x: number; y: number } => ({ x: 1, y: 2 });
-    const over = saveRequestOf("Big", ids, place);
-    expect(over).toEqual({ refused: "You have 10,001 selected; a view holds at most 10,000. Select 10,000 or fewer. Nothing was saved." });
-    const whole = saveRequestOf("Big", ids.slice(0, 10_000), place);
-    expect("body" in whole && whole.body.node_ids).toHaveLength(10_000);
-  });
-
-  test("GW71: no internal id in the bar, the menu, the save form or the live regions", run(async (page) => {
+  test("GW71: no internal id in the bar, the menu or the live regions", run(async (page) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
     await page.keyboard.press("\\");
     const said = [await bar(page).innerText(), await page.locator("#live-graph-menu").innerText(), await page.locator("#live-graph-announce").innerText()].join("\n");
-    await page.keyboard.press("Escape");
-    await bar(page).getByRole("button", { name: SELECTION_WORDS.saveView }).focus();
-    await page.keyboard.press("Enter");
-    const form = await page.locator("#live-graph-save").innerText();
-    expect(`${said}\n${form}`).not.toContain(ID);
+    expect(said).not.toContain(ID);
   }));
 
-  test("GW72: a Viewer may save a view (the views route is Viewer) but is offered no Expand and no Show links", run(async (page) => {
+  test("GW72: a Viewer is offered no Expand, no Show links and no Remove from the case, only what changes nothing", run(async (page) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual([SELECTION_WORDS.saveView, SELECTION_WORDS.clear]);
+    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual(["How are these connected?", "Clear"]);
   }, "viewer"));
 
   test("GW73: the selection's ten ids are offered on the page, each proved by keys alone in the keyboard folder, none left in the not-offered list", () => {
@@ -239,11 +215,11 @@ test.describe("the live graph's selection", () => {
         await expect(page.locator("#live-graph-announce")).toHaveText("2 chosen from your search. 1 of them is not on the graph.");
         await canvasOf(page).focus();
         await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
-        await expect(label(page)).toHaveText("North quay");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
         await page.keyboard.press("Control+ArrowRight");
-        await expect(label(page)).toHaveText("Crate two");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Crate two");
         await page.keyboard.press("Control+ArrowRight");
-        await expect(label(page)).toHaveText("North quay");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
       },
       { snapshots: [TWELVE], level: "editor", world: { around: {} } },
     );

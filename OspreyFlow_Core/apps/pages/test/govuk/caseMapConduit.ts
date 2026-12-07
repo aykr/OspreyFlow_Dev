@@ -3,7 +3,14 @@
  * routes refuse (rule 15: a fixture that only grants proves the page agrees with our hopes). Synthetic throughout (rule 9): suppliers'
  * depots, orders and deliveries, never anyone's real data.
  *
- * It models five routes of `services/api/app.py`, each in the real route's order:
+ * It models these routes of `services/api/app.py`, each in the real route's order (C-0154, Q3 (a): the map is the case's own, so the case's
+ * read and its working set's members are its source; the view route stays for the saved view's own page):
+ *  - `GET /v1/investigations/{id}` (`get_investigation`): no bearer 401, an unknown one 401, the case's gate (another unit's, no level,
+ *    none) 404; the case's id and name (`caseName`, else "Depots watch");
+ *  - `GET /v1/investigations/{id}/working-set/members` (`working_set_members`, R68): the bearer, then `investigate` (R103, 403
+ *    `right_required`), then the case's gate (404), then the reader's own projection counted against `cap` (the typed 409 with the three
+ *    options), then the items of `graph` (the first view's items unless given) the reader may see and the links between two of them,
+ *    each sorted by id, as a `Subgraph` (`{nodes, edges}`, nothing else);
  *  - `GET /v1/investigations/{id}/views/{view_id}` (`open_case_view`): the saved view page's fixture's own gates, reused as they are
  *    (`savedViewConduit.ts`'s `openedOf`): no bearer 401, an unknown one 401, the case's gate (another unit's, no level, none) 404
  *    `investigation_not_found`, the view (another's private one, another case's, none) 404 `view_not_found`, the cap a typed 409;
@@ -103,10 +110,17 @@ export interface CaseMapConduitOptions {
   providers: Provider[];
   defaultProvider: string;
   cap?: number;
+  /** The case's graph now, by item id (C-0154, Q3): the first view's items unless given. */
+  graph?: string[];
+  /** The case's name as its own read answers it (C-0154, Q3). */
+  caseName?: string;
   /** Replace one route's answer: by `GET /v1/ontology`-style key. */
   answers?: Record<string, { status: number; body: unknown }>;
   /** Each subject's sightings, by item id, for the trail (0.7.5 batch 7, piece 5); none when not given. */
   sightings?: Record<string, { occurred_at: string; lat: number; lon: number }[]>;
+  /** FC4 (C-2135, C-2237b): each item's provenance, by item id, as `GET …/nodes/{node}/provenance` answers it; an item not given is the
+   * route's one 404, as one the reader may not see. */
+  provenance?: Record<string, Record<string, unknown>>;
 }
 
 export interface Seen {
@@ -215,6 +229,29 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
       const unauthorised = (): void => send(res, 401, { detail: who === "none" ? "Not authenticated" : UNKNOWN_BEARER });
       const canned = options.answers?.[`${method} ${path}`];
 
+      // C-0154, Q3 (a): the case's own read and its working set's members, the case's own map's source.
+      const theCase = /^\/v1\/investigations\/([^/]+)$/.exec(path);
+      const members = /^\/v1\/investigations\/([^/]+)\/working-set\/members$/.exec(path);
+      if (theCase || members) {
+        if (method !== "GET") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        const caseId = ((theCase ?? members) as RegExpExecArray)[1] as string;
+        if (members && !who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        const found = options.cases.find((c) => c.id === caseId);
+        if (!found || found.owning_unit !== who.unit || !who.cases.includes(caseId)) return send(res, 404, NOT_FOUND_CASE);
+        if (canned) return send(res, canned.status, canned.body);
+        if (theCase) return send(res, 200, { id: caseId, name: options.caseName ?? "Depots watch" });
+        const graph = options.graph ?? options.views.find((v) => v.case_id === caseId)?.items ?? [];
+        const opened = openedOf({ ...(options.views[0] as View), id: "graph", case_id: caseId, items: graph, layout: {} }, who, options as unknown as SavedViewConduitOptions);
+        const nodes = opened["nodes"] as { id: string }[];
+        const edges = opened["edges"] as { id: string }[];
+        if (options.cap !== undefined && nodes.length > options.cap) {
+          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes.length, options: ["filter", "promote_to_batch"] });
+        }
+        const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        return send(res, 200, { nodes: [...nodes].sort(byId), edges: [...edges].sort(byId) });
+      }
+
       const view = /^\/v1\/investigations\/([^/]+)\/views\/([^/]+)$/.exec(path);
       if (view) {
         if (method !== "GET") return send(res, 405, { detail: "Method Not Allowed" });
@@ -228,7 +265,7 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         const opened = openedOf(chosen, who, options as unknown as SavedViewConduitOptions);
         const nodes = (opened["nodes"] as unknown[]).length;
         if (options.cap !== undefined && nodes > options.cap) {
-          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["save_as_view", "filter", "promote_to_batch"] });
+          return send(res, 409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: nodes, options: ["filter", "promote_to_batch"] });
         }
         return send(res, 200, opened);
       }
@@ -340,6 +377,19 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
       if (path === "/v1/me/rights") {
         if (typeof who === "string") return unauthorised();
         return send(res, 200, { rights: [...who.rights].sort() });
+      }
+      // FC4 (C-2135): one item's provenance, as `item_provenance_route` declares it: `investigate`, then the case at Viewer, then the
+      // item through the graph's access step, where one the reader may not see and one not there are the one 404.
+      const provenanceRoute = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/provenance$/.exec(path);
+      if (provenanceRoute) {
+        if (typeof who === "string") return unauthorised();
+        if (method !== "GET") return send(res, 405, { detail: "Method Not Allowed" });
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        const [, caseId, nodeId] = provenanceRoute as unknown as [string, string, string];
+        const found = options.cases.find((c) => c.id === caseId);
+        if (!found || found.owning_unit !== who.unit || !who.cases.includes(caseId)) return send(res, 404, NOT_FOUND_CASE);
+        const item = options.provenance?.[nodeId];
+        return item === undefined ? send(res, 404, { detail: "Not Found" }) : send(res, 200, item);
       }
       const caseRoute = /^\/v1\/investigations\/([^/]+)\/(map\/places|map\/gazetteers|datasets)$/.exec(path);
       if (caseRoute) {

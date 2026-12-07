@@ -43,6 +43,8 @@ export const ASK_BESIDE_WORDS = {
   heading: "Ask AI about this case",
   says: "Answers are suggested by AI. Check them against the case before you rely on them.",
   latest: "The latest answer",
+  /** FC3 (C-2108): before the answer's Try links, each a question for the Analyse panel's tool. */
+  try: "Try:",
   nobody: "Nobody has asked a question in this case yet.",
   unread: "The case's conversation could not be read just now. Nothing has changed. Try again in a few minutes.",
   whole: "The whole conversation, on the Ask page",
@@ -89,7 +91,8 @@ export const ASK_WORDS = {
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario AC names the same). */
 export const CENSUS = {
   // An answer's `id` is drawn only as its actions' hidden value (slice GA1e), never as words; its markers' `node_ids` and `link_ids` are never
-  // on the page: the server half reads them again after a post (`answerNamed`).
+  // on the Ask page: the server half reads them again after a post (`answerNamed`). Beside the graph (FC3, C-2108), a cited item's id is in
+  // a Try link's address alone, as the Analyse panel's own form carries its items' ids: never in words (rule 7).
   QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id"], left: ["author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
   ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
@@ -358,10 +361,10 @@ export const ASK_FORM_WORDS = {
 } as const;
 
 /** What a post sends of each request model, and what it leaves out (Scenario AC's "Sent and read" sentence names the same). */
-// `view_id` is sent in a saved view's conversation alone (slice GA1d), never on the case's own page.
+// `view_id` was sent in a saved view's conversation alone (slice GA1d), which FC1 took away (C-0154, Q1 (a)): it is never sent now.
 export const SENT = {
-  AskRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
-  WillReadRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
+  AskRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] },
+  WillReadRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] },
 } as const;
 
 /** Each model of the will-read's answer: the fields the page draws and the fields it leaves out. */
@@ -380,37 +383,14 @@ export const ASK_MODEL = "ask_model";
 const ASKING_LEVELS: readonly string[] = ["editor", "author"];
 const LEVELS: readonly string[] = ["viewer", "editor", "author"];
 
-/** A post's body: the question and the whole case, and in a saved view its id (slice GA1d: of the whole case's search, only what the
- * view holds is read), and nothing else of the form (never its anti-forgery token). Asked beside the graph (`back=graph`, the case's own
+/** A post's body: the question and the whole case, and nothing else of the form (never its anti-forgery token; never a saved view's id
+ * since FC1). Asked beside the graph (`back=graph`, the case's own
  * conversation), Everything on the graph instead (PV-ASK, the conductor's 12:13 of 6 December; spec 08 GA1b): there the reader sees
  * what it reads, and the whole case's search, which takes the question whole, finds no item by a question's words. */
-export const askBody = (question: string, viewId?: string, back?: string): { question: string; read_from: string; view_id?: string } =>
-  viewId !== undefined ? { question, read_from: READ_FROM_CASE, view_id: viewId } : { question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE };
+export const askBody = (question: string, back?: string): { question: string; read_from: string } => ({ question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE });
 
 /** *Everything on the graph*: what the case's graph holds (`ReadFrom`, `packages/schemas/questions.py`). */
 export const READ_FROM_GRAPH = "graph";
-
-/**
- * A saved view's own conversation (slice GA1d; ADR-144 decision 4; scenario AC's rows AC46 to AC57): what the page says in place of the
- * case's words when a view is named. The private sentence holds the workspace's words ("private to you until you share it",
- * `QuestionsPanel.tsx`), which `tests/glass_trees/test_govuk_ask_scenario.py` holds to it; the rest are this page's own.
- */
-export const VIEW_WORDS = {
-  readsOnly: (name: string): string => `Asked in the view “${name}”: the model reads only this view's documents.`,
-  lede: "The view's own conversation: each question and the model's answer to it, oldest first. This page only shows them, and the case's own conversation is not among them.",
-  noQuestions: "Nobody has asked a question in this view yet.",
-  privateView: "This view is private to you until you share it.",
-  about: "About: what this view holds, searched with your question's words",
-  howItReads: "The model reads what the case's search finds for your question's words, of what this view holds.",
-  unreadable: "This view's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
-  toConversation: "Go to the view's conversation",
-  notAsked: "No answer came back from the server, so your question may or may not have been asked. Look at the view's conversation before you ask it again.",
-  notMade: "No answer came back from the server, so the review may or may not have been made. Look at the view's conversation before you try again.",
-} as const;
-
-/** A view's id the routes take: at most 64 characters (`Query(max_length=64)`, `ScopeRequest.view_id`). A longer one is no view's,
- * and the page asks nothing for it, as for an id holding a slash. */
-export const MAX_VIEW_ID = 64;
 
 /**
  * Whether the form is offered: `GET /v1/me/rights` holds `ask_model`, and the case is among the reader's cases at Editor or Author
@@ -487,32 +467,17 @@ export const REVIEW_WORDS = {
 export const ACTION_WORDS = {
   items: "This answer's items",
   showAll: "Show all on graph",
-  saveAsView: "Save as a view",
-  viewName: "View name",
   forQuestion: (question: string): string => ` for “${question}”`,
   put: (n: number): string => `${COUNT.format(n)} ${n === 1 ? "item" : "items"} put on the case's graph.`,
   notShown: (n: number): string => `${COUNT.format(n)} could not be shown.`,
   capTitle: ADD_WORDS.capTitle,
   nothingAdded: ADD_WORDS.nothingAdded,
-  keepsAll: "Save as a view keeps them all: a saved view is not drawn on the graph, so the graph's limit does not apply to it.",
-  saveSmaller: ADD_WORDS.saveSmaller,
   editorNeeded: ADD_WORDS.editorNeeded,
   cannotAddTitle: "You cannot change this case's graph",
-  cannotSaveTitle: "You cannot save views in this case",
   notAddedTitle: "This answer's items may not have been put on the graph",
   notAdded: "No answer came back from the server, so this answer's items may or may not have been put on the case's graph. Look at the live graph before you try again.",
   toGraph: "Go to the live graph",
   notAddedAsIs: "This answer's items could not be put on the case's graph as they are. Nothing was added.",
-  saved: (name: string): string => `Saved as a view: ${name}.`,
-  open: "Open the view",
-  tooManyToSave: (n: number): string => `This answer stands for ${COUNT.format(n)} items; a view can hold at most 10,000. Nothing was saved.`,
-  enterName: "Enter a name for the view",
-  longName: "The name must be 200 characters or fewer",
-  notSavedTitle: "The view may not have been saved",
-  notSaved: "No answer came back from the server, so the view may or may not have been saved. Look at the case's saved views before you try again.",
-  toViews: "Go to the case's saved views",
-  cannotSave: "You cannot save views in this case. Nothing was saved.",
-  notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
 } as const;
 
 /**
@@ -578,13 +543,10 @@ export const ACTION_SENT = {
 /** The view's name offered for an answer: the shared package's, as the workspace offers it. */
 export const answerName = (question: string): string => answerViewName(question);
 
-/** A saved view holds at most 10,000 chosen nodes, and its name 1 to 200 characters (`CaseViewInput`), counted by code point. */
-export const MAX_VIEW_NODES = 10_000;
-export const MAX_VIEW_NAME = 200;
 
-export type ActionKind = "show" | "save";
+export type ActionKind = "show";
 
-/** An action's form as posted: exactly `action` (`show`, or `save` with its `name`) and `answer_id`, each once (and the anti-forgery
+/** An action's form as posted: exactly `action` `show` (R146: `save` went) and `answer_id`, each once (and the anti-forgery
  * token, checked before); `undefined` for anything else. Whether the answer's id is a plain value is the page's own check (`plain`). */
 export function actionFields(posted: unknown): { action: ActionKind; answerId: string; name?: string; marker?: string } | undefined {
   if (!isObject(posted)) return undefined;
@@ -594,7 +556,6 @@ export function actionFields(posted: unknown): { action: ActionKind; answerId: s
   if (action === "show" && marker !== undefined) return name === undefined && typeof marker === "string" && MARKER_CODE.test(marker) ? { action, answerId, marker } : undefined;
   if (marker !== undefined) return undefined;
   if (action === "show") return name === undefined ? { action, answerId } : undefined;
-  if (action === "save") return typeof name === "string" ? { action, answerId, name } : undefined;
   return undefined;
 }
 
@@ -609,14 +570,6 @@ export function answerNamed(body: unknown, answerId: string): { at: number; ques
     if (answer.id === answerId) return { at, question: answer.question, ids: answerIds(answer) };
   }
   return null;
-}
-
-/** What is wrong with a view's name before anything is sent: spaces at either end are taken off, as the workspace's form takes them. */
-export function viewNameProblem(name: string): string | undefined {
-  const trimmed = name.trim();
-  if (trimmed === "") return ACTION_WORDS.enterName;
-  if ([...trimmed].length > MAX_VIEW_NAME) return ACTION_WORDS.longName;
-  return undefined;
 }
 
 /** `AddedByIds` read strictly: how many of the ids asked for are not on the graph after the add; `undefined` when it is not one. */

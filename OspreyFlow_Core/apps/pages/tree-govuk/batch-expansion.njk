@@ -1,6 +1,6 @@
 {#- A batch expansion of the case (slice GG2f2; ADR-151; scenario GW). Drawn on the server from one read of the job per render: its words
-    as the route gives them, *Check again* (the same address: no automatic reload, WCAG 2.2.1), and when done *Open the view* with what it
-    holds. With scripts on, the page module (`modules/batch-expansion.ts`) reads the same route every two seconds through the `/v1`
+    as the route gives them (when done, what it found and keeps for the reader alone: R146, no view is saved), and *Check again* (the
+    same address: no automatic reload, WCAG 2.2.1). With scripts on, the page module (`modules/batch-expansion.ts`) reads the same route every two seconds through the `/v1`
     forwarder and puts the words in the status region, stopping at a final state. The words are `server/views/batchWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
@@ -9,8 +9,6 @@
 <p>{{ words.lede }}</p>
 {% if view.said %}<div class="govuk-inset-text" role="status"><p>{{ view.said }}</p></div>{% endif %}
 <p class="batch-expansion__status" id="batch-status" role="status" aria-live="polite" data-state="{{ view.state }}">{{ view.words }}</p>
-<p id="batch-holds"{% if not view.holds %} hidden{% endif %}>{{ view.holds }}</p>
-<p id="batch-open"{% if not view.open %} hidden{% endif %}><a class="govuk-button govuk-button--secondary" href="{{ view.open }}">{{ words.open }}</a></p>
 {% if not view.final %}<p id="batch-closing">{{ words.closing }}</p>{% endif %}
 {% if view.again %}<form method="post" action="/cases/graph/batch?case={{ view.again.caseId | urlencode }}" id="batch-again"{% if view.state != "failed" %} hidden{% endif %}>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -18,18 +16,6 @@
 <button type="submit" class="govuk-button">{{ words.again }}</button>
 </form>{% endif %}
 {% if not view.final %}<p id="batch-check"><a href="{{ view.checkAgain }}">{{ words.checkAgain }}</a></p>{% endif %}
-<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
-{% elif view.kind == "name" %}
-<div class="govuk-error-summary" role="alert" tabindex="-1"><p>{{ view.problem }}</p></div>
-<form method="post" action="/cases/graph/batch?case={{ view.caseId | urlencode }}" novalidate>
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="node" value="{{ view.node }}">
-<input type="hidden" name="depth" value="{{ view.depth }}">
-{% if view.type %}<input type="hidden" name="type" value="{{ view.type }}">{% endif %}
-<label class="govuk-label" for="batch-name">{{ words.nameLabel }}</label>
-<input class="govuk-input" id="batch-name" name="name" type="text" value="{{ view.name }}" aria-invalid="true">
-<button type="submit" class="govuk-button">{{ words.startFixed }}</button>
-</form>
 <p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
 {% elif view.kind == "refused" %}
 <div class="govuk-error-summary" role="alert"><p>{{ view.says }}</p></div>

@@ -1341,7 +1341,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     }
     return canned(options.board_answer, options.board_no_answer, () => {
       const opened = openedOf(board, reader, options, found.owning_unit) as { nodes: unknown[]; edges: unknown[] };
-      const refusal = (kind: string, cap: number, wouldBe: number): void => send(409, { error: "limit_exceeded", cap_kind: kind, cap, would_be: wouldBe, options: ["save_as_view", "filter", "promote_to_batch"] });
+      const refusal = (kind: string, cap: number, wouldBe: number): void => send(409, { error: "limit_exceeded", cap_kind: kind, cap, would_be: wouldBe, options: ["filter", "promote_to_batch"] });
       if (options.cap !== undefined && opened.nodes.length > options.cap) return refusal("nodes", options.cap, opened.nodes.length);
       if (options.capEdges !== undefined && opened.edges.length > options.capEdges) return refusal("edges", options.capEdges, opened.edges.length);
       send(200, opened);

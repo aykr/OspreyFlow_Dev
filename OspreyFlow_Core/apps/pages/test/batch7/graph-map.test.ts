@@ -26,7 +26,10 @@ import { checkPage } from "../kit/pageRules.js";
 import { follow, submit } from "../kit/scriptsOff.js";
 import { switchReads } from "../support/analyticsSeam.js";
 import { CASE, CASE_NAME, GRAPH_MAP, MEMBERS, forCase, graphMapWorld, graphMapWorldNoInvestigate, withGraphNow } from "./support/graphMapWorld.js";
-import { MAP as VIEW_MAP } from "./support/mapWorld.js";
+import { mapWorld } from "./support/mapWorld.js";
+/** A saved view's map, as batch 6 addressed it: the page of a path nothing serves since C-0154, Q3 (GM9). */
+const VIEW_MAP = `/cases/map?case=k-depots&view=k-twelve`;
+import { csrfFromPage, request } from "../support/http.js";
 import { VAN, trailWorld } from "./support/trailWorld.js";
 
 afterEach(async () => {
@@ -139,7 +142,7 @@ describe("the map's \"the graph now\" mode (R68)", () => {
 
 describe("the graph's map past the cap (the review's M1b)", () => {
   it("GM8: the members read's 409 is the too-large page: the reader's own figures, the cap and the three options in words, no map and no items", async () => {
-    const overCap = { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 3, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const overCap = { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 3, options: ["filter", "promote_to_batch"] };
     const page = await openPage(GRAPH_MAP, { recording: answering(graphMapWorld(), { request: MEMBERS, status: 409, body: overCap }) });
     expect(page.status).toBe(409);
     await checkPage(page);
@@ -155,7 +158,7 @@ describe("the graph's map past the cap (the review's M1b)", () => {
 });
 
 describe("the Graph | Map switch (R68)", () => {
-  it("GM5: the case's views' tabs are the switch (FE2): on the map, Graph a link and Map the page; a view's map marks Map too; the case bar kept", async () => {
+  it("GM5: the case's views' tabs are the switch (FE2): on the map, Graph a link and Map the page; a view's map is not a page (C-0154); the case bar kept", async () => {
     const now = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
     expect(switchOf(now.html)).toEqual({
       label: "Views of this case",
@@ -165,14 +168,8 @@ describe("the Graph | Map switch (R68)", () => {
       ],
     });
     expect(doc(now.html).querySelector("[data-case-bar]")).not.toBeNull();
-    const viewMap = await openPage(VIEW_MAP, { recording: graphMapWorld() });
-    expect(viewMap.status).toBe(200);
-    // A saved view's map is the Map view too (saved views go with FC1, R96).
-    expect(switchOf(viewMap.html)?.links).toEqual([
-      { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
-      { text: "Map", href: null, current: "page" },
-    ]);
-    expect(doc(viewMap.html).querySelector("[data-case-bar]")).not.toBeNull();
+    // A saved view's map is no longer a page (C-0154, Q3; GM9).
+    expect((await openPage(VIEW_MAP, { recording: graphMapWorld() })).status).toBe(404);
   }, 30_000);
 
   it("GM6: on the graph, Graph the page and Map the graph's map (R68); Graph -> Map -> Graph with scripts off", async () => {
@@ -217,5 +214,55 @@ describe("Play on the map from the graph's item card (R32, R62)", () => {
     const form = doc(map.html).querySelector("#case-map-trail form");
     expect(form?.querySelector("input[name='graph']")?.getAttribute("value")).toBe("now");
     expect(form?.querySelector("input[name='view']")).toBeNull();
+  }, 30_000);
+});
+
+// ------------------------------------------------------------------------------------------------ Q3 (C-0154, Q3 (a)): the case's own map only
+
+describe("the case map is the case's own map only (FC1; the conductor's ruling C-0154, Q3 (a))", () => {
+  /** Calls a page made to the case's routes (the frame's own two reads are the frame's). */
+  const caseCalls = (calls: string[]): string[] => calls.filter((c) => c.includes("/v1/investigations"));
+
+  it("GM9 (MP110): a saved view's map (`view=`) is the page of a path nothing serves, with or without the graph's fields, and nothing is asked", async () => {
+    const unknown = await openPage("/nothing-is-served-here", { recording: graphMapWorld() });
+    const same = (text: string): string => text.replace(/\s+/g, " ");
+    for (const path of [VIEW_MAP, `${VIEW_MAP}&from=2026-01-01&to=2026-02-01`, `/cases/map?case=${CASE}&view=k-twelve&play=b7-v-van`, `/cases/map/near?case=${CASE}&view=k-twelve`]) {
+      const page = await openPage(path, { recording: graphMapWorld() });
+      expect(page.status, path).toBe(404);
+      expect(same(page.text), path).toBe(same(unknown.text));
+      expect(caseCalls(page.calls), path).toEqual([]);
+    }
+  }, 30_000);
+
+  it("GM10 (MP111): the case alone, and with `play`, is a 303 to the case's own map, and nothing is asked", async () => {
+    const alone = await openPage(`/cases/map?case=${CASE}`, { recording: graphMapWorld() });
+    expect(alone.status).toBe(303);
+    expect(alone.res.headers["location"]).toBe(GRAPH_MAP);
+    expect(caseCalls(alone.calls)).toEqual([]);
+    const playing = await openPage(`/cases/map?case=${CASE}&play=b7-v-van`, { recording: graphMapWorld() });
+    expect(playing.status).toBe(303);
+    expect(playing.res.headers["location"]).toBe(`${GRAPH_MAP}&play=b7-v-van`);
+    expect(caseCalls(playing.calls)).toEqual([]);
+  }, 30_000);
+
+  it("GM11 (MP112): a form posted with a view, and a place's Provenance named by a view, are the page of a path nothing serves; nothing is sent", async () => {
+    const page = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
+    expect(page.status).toBe(200);
+    const csrf = csrfFromPage(page.html);
+    page.conduit.calls.splice(0);
+    const posted = await request(page.app).post("/cases/map").set("Cookie", page.cookie).type("form").send({ _csrf: csrf, case: CASE, view: "k-twelve", action: "add", dataset: "ds-k", gazetteer: "gz-k" });
+    expect(posted.status).toBe(404);
+    expect(caseCalls(page.conduit.calls)).toEqual([]);
+    const provenance = await request(page.app).get(`/cases/map/provenance?case=${CASE}&view=k-twelve&item=x`).set("Cookie", page.cookie);
+    expect(provenance.status).toBe(404);
+    expect(caseCalls(page.conduit.calls)).toEqual([]);
+  }, 30_000);
+
+  it("GM12 (MP113): the saved view's page (held with Q2) links to no map of the view", async () => {
+    const page = await openPage("/cases/views?case=k-depots&view=k-twelve", { recording: mapWorld({ answers: [{ request: "POST /v1/analytics/first-seen", status: 403, body: { detail: { error: "right_required", right: "investigate" } } }] }) });
+    expect(page.status).toBe(200);
+    const maps = Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "").filter((href) => href.startsWith("/cases/map"));
+    expect(maps.filter((href) => href.includes("view="))).toEqual([]);
+    expect(mainText(page.html)).not.toContain("See this view's places on a map");
   }, 30_000);
 });

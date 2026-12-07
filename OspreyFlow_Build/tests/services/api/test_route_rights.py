@@ -220,6 +220,8 @@ ROUTE_RIGHTS = {
     "link_history_route": "investigate",
     "link_ends_route": "investigate",
     "item_documents_route": "investigate",
+    # FC4 (C-2135; ADR-112 Amendment 15): one item's provenance, a case read, `investigate`'s.
+    "item_provenance_route": "investigate",
     "list_link_events_route": "investigate",
     "extract_email_route": "extract_files",
     "read_document_route": "investigate",

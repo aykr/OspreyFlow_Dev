@@ -41,7 +41,7 @@ function world(members: Answer): Recording {
 }
 
 /** The owner's answer of 5 December (10:37): past the cap, or when the read fails, the strip is never the floor. */
-const OVER_CAP: Answer = { request: MEMBERS, status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["save_as_view", "filter", "promote_to_batch"] } };
+const OVER_CAP: Answer = { request: MEMBERS, status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["filter", "promote_to_batch"] } };
 const FAILED: Answer = { request: MEMBERS, status: 502, body: { detail: "unavailable" } };
 const ME = (clearance: string): Answer => ({ request: "GET /v1/me", status: 200, body: { id: "sub-kit-graph", clearance, org_unit: "unit-1", roles: [], receivable_handling_codes: [] } });
 const withMe = (rec: Recording, me: Answer): Recording => ({ ...rec, answers: [...rec.answers.filter((a) => a.request !== me.request), me] });

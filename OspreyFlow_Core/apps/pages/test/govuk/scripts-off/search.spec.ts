@@ -62,7 +62,7 @@ test.describe("How are these connected? with scripts switched off", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "How are these connected?" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&choose=nd-k-3&choose=nd-k-5`);
+      await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&analyse=connected&choose=nd-k-3&choose=nd-k-5#analyse`);
     });
   });
 });

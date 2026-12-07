@@ -1,23 +1,21 @@
 // An expansion promoted to a batch job at the working-set cap (ADR-151; spec/00 §4's third choice):
-// the Conduit's worker runs the whole expansion under the requester's own access and saves its
-// result as a private view of the case (ADR-144), which the reader's *Open the view* opens as the lens. Nothing
-// joins the case's working set and no delta arrives: the result is the view only.
+// the Conduit's worker runs the whole expansion under the requester's own access and keeps its
+// result in the job's own record, for the requester alone (ADR-151 Amendment 1; R146: no saved views
+// in 0.7.5). Nothing joins the case's working set and no delta arrives; no view is saved.
 //
 // The routes are rules-b's (ADR-151; `services/api/app.py`'s batch expansions, on main at 354c707):
 //   POST /v1/investigations/{case}/batch-expansions   {request: ExpandRequest}
 //        202 BatchExpansion (queued)   403 below Editor, or without the right   404 the case not opened
 //        409 {error: "batch_expansion_running", detail, id}: the reader already has one here; follow it
 //   GET  /v1/investigations/{case}/batch-expansions/{job}   200 BatchExpansion   404 not this reader's
-//   BatchExpansion = {id, state: queued|running|done|refused|failed, words, view: CaseView | null,
+//   BatchExpansion = {id, state: queued|running|done|refused|failed, words,
 //                     nodes, links, refusal: {code, cap_kind?, cap?, would_be?} | null}
-// It decides nothing: `words` is always a whole sentence and is shown as given; the Glass adds only
-// what it itself did (opened the view, or could not).
+// It decides nothing: `words` is always a whole sentence and is shown as given.
 import type {
   BatchExpansion,
   BatchExpansionInput,
   BatchRefusal,
 } from "../../../schemas/generated";
-import type { CaseView } from "../views/viewsApi";
 import type { LimitExceeded } from "../workingset/models";
 
 /** What the canvas hands over when the reader chooses "Run as a batch job" on an expansion the cap
@@ -33,8 +31,7 @@ export type RefusalCode = BatchRefusal["code"];
 
 /** The Conduit's `BatchExpansion` (packages/schemas/batch_expansion.py, generated), its optional
  * fields made present: a field the server left out is read as null. */
-export type BatchExpansionJob = Required<Omit<BatchExpansion, "view" | "refusal" | "nodes" | "links">> & {
-  view: CaseView | null;
+export type BatchExpansionJob = Required<Omit<BatchExpansion, "refusal" | "nodes" | "links">> & {
   nodes: number | null;
   links: number | null;
   refusal: BatchRefusal | null;
@@ -83,12 +80,6 @@ function unreachable(err: unknown): string {
   return `The server could not be reached: ${err instanceof Error ? err.message : String(err)}`;
 }
 
-/** A saved view, checked as far as the panel reads it: its id to open and its name to say. */
-function isView(view: unknown): view is CaseView {
-  const v = view as { id?: unknown; name?: unknown } | null | undefined;
-  return typeof v === "object" && v !== null && typeof v.id === "string" && v.id !== "" && typeof v.name === "string";
-}
-
 /** A job as the Conduit sent it, or null when it is not one: a state the Glass does not know, or
  * no id, is never read as progress. */
 function asJob(body: Record<string, unknown>): BatchExpansionJob | null {
@@ -97,7 +88,6 @@ function asJob(body: Record<string, unknown>): BatchExpansionJob | null {
     id: body.id,
     state: body.state as BatchExpansionJob["state"],
     words: typeof body.words === "string" ? body.words : "",
-    view: isView(body.view) ? body.view : null,
     nodes: typeof body.nodes === "number" ? body.nodes : null,
     links: typeof body.links === "number" ? body.links : null,
     refusal: (body.refusal as BatchExpansionJob["refusal"] | undefined) ?? null,

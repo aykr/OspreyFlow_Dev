@@ -48,6 +48,8 @@ export const RESPOND_WORDS = {
   noLinks: "No links in this view.",
   events: (n: number): string => (n === 1 ? "1 event" : `${n.toLocaleString("en-GB")} events`),
   close: "Close",
+  // FC4 (C-2237b): the place's item's Provenance page, by way of `/cases/map/provenance`.
+  provenance: "Provenance",
   show: "Show",
   showOnMap: (name: string): string => `Show ${name} on the map`,
   chosen: "(shown)",
@@ -70,6 +72,8 @@ export const OFFERED_MAP_RESPOND_ACTIONS = [
   "close-the-detail-by-keyboard",
   "choose-a-place-from-the-table-by-keyboard",
   "switch-a-layer-by-keyboard",
+  // FC4 (C-2237b): Provenance in a place's panel, by Tab and Enter, opens its item's Provenance page.
+  "open-a-places-provenance-by-keyboard",
 ] as const;
 
 /** The words the module reads from the data block, with `{n}` and `{name}` for the number and the name it fills in. */
@@ -82,6 +86,7 @@ export const RESPOND_MODULE_WORDS = {
   eventsOne: RESPOND_WORDS.events(1),
   eventsMany: "{n} events",
   close: RESPOND_WORDS.close,
+  provenance: RESPOND_WORDS.provenance,
   chosen: RESPOND_WORDS.chosen,
   opened: RESPOND_WORDS.opened("{name}"),
   closedDetail: RESPOND_WORDS.closedDetail,

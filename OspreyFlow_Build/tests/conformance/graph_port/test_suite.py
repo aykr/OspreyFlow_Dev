@@ -4409,6 +4409,57 @@ async def test_get_nodes_returns_a_duplicated_id_once(factory: GraphAdapterFacto
         assert [n.id for n in nodes] == sorted([a, b])
 
 
+async def test_get_nodes_keeps_an_items_provenance_and_audit_whole(
+    factory: GraphAdapterFactory,
+) -> None:
+    """FC4 (the conductor's ruling C-2135; ADR-112 Amendment 15): an item's provenance route reads
+    the item through `get_nodes` and says where it came from from what that read gives: its state,
+    first seen, each source's document, locator and load, and the load and recipe behind it. So the
+    read must give them whole for an item the reader may see (rule 12: the route's answer is only
+    as true as this)."""
+    async with factory.context() as adapter:
+        write = _node(
+            "Person",
+            classification="OFFICIAL",
+            datasets=["enron"],
+            load_id="load-fc4",
+            recipe_id="harbour-loader",
+            recipe_version=3,
+            family_name="Crane",
+        )
+        write = write.model_copy(
+            update={
+                "provenance": Provenance(
+                    state=ProvenanceState.INFERRED,
+                    sources=[
+                        SourceRef(
+                            document_id="doc-7",
+                            locator="row 1184",
+                            excerpt_hash="b" * 64,
+                            load_id="load-fc4",
+                        )
+                    ],
+                    extracted_by="model-x",
+                    extraction_confidence=0.8,
+                    first_seen=datetime(2026, 3, 3, tzinfo=UTC),
+                )
+            }
+        )
+        written, _ = await _write(adapter, [write], [])
+        (node,) = await adapter.get_nodes([written[0]], READER)
+        assert node.provenance.state == ProvenanceState.INFERRED
+        assert (node.provenance.extracted_by, node.provenance.extraction_confidence) == ("model-x", 0.8)
+        assert node.provenance.first_seen == datetime(2026, 3, 3, tzinfo=UTC)
+        assert [(s.document_id, s.locator, s.load_id) for s in node.provenance.sources] == [
+            ("doc-7", "row 1184", "load-fc4")
+        ]
+        assert (node.audit.load_id, node.audit.recipe_id, node.audit.recipe_version) == (
+            "load-fc4",
+            "harbour-loader",
+            3,
+        )
+
+
 async def test_get_nodes_of_no_ids_is_empty(factory: GraphAdapterFactory) -> None:
     async with factory.context() as adapter:
         await _write(adapter, [_node("Person", classification="OFFICIAL", datasets=["enron"])], [])

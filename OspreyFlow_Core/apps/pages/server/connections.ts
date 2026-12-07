@@ -3,7 +3,7 @@
  * `find-connections`; scenario EX). One `GET` form, in steps, with no script (the owner's word of 29 November 2026 on GG4g's brief,
  * questions 7 to 10 (a)):
  *
- *   GET /cases/connections?case=<id>                                     the form: a name for From and for To
+ *   GET /cases/connections?case=<id>[&from_name=<text>]                  the form: a name for From and for To (From filled in from the Inspector)
  *   GET …&from_name=<text>&to_name=<text>&step=match                     each name matched by the case's suggest; the matches as radios
  *   GET …&step=find&from=<node>&to=<node>[&upto=<n>]                     the routes: the fewest degrees first, then each degree to `upto`
  *
@@ -65,7 +65,8 @@ export function queryOf(query: Request["query"]): ConnectionsQuery | undefined {
   if (step !== undefined && step !== "match" && step !== "find") return undefined;
   for (const end of [from, to]) if (end !== undefined && !plain(end)) return undefined;
   if (upto !== undefined && (typeof upto !== "string" || !/^[1-8]$/.test(upto))) return undefined;
-  if (step === undefined && (fromName !== undefined || toName !== undefined || from !== undefined || to !== undefined)) return undefined;
+  // PV-GRAPH item 5: the form with From filled in (the Inspector's Relationships) is `from_name` alone; nothing else comes without a step.
+  if (step === undefined && (toName !== undefined || from !== undefined || to !== undefined)) return undefined;
   if (step !== "find" && (from !== undefined || to !== undefined || upto !== undefined)) return undefined;
   return {
     caseId,

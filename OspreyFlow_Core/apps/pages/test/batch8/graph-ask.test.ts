@@ -124,7 +124,9 @@ describe("Ask beside the graph (R50 B, F)", () => {
     expect(closed.querySelectorAll("[data-open-asked], [autofocus]")).toHaveLength(0);
   });
 
-  it("B8G9: the rights unread, the case's models unread, or no model set up: the panel says so in words, never nothing, and offers no form", async () => {
+  // Four pages, each opened against its own recording: 5 to 8 seconds on a loaded machine, past vitest's 5-second default (seen at
+  // FC2's review, 6 December 2026, on C1's head as well), so it has its own limit.
+  it("B8G9: the rights unread, the case's models unread, or no model set up: the panel says so in words, never nothing, and offers no form", { timeout: 30_000 }, async () => {
     const cases: [Recording, string][] = [
       [answering("GET /v1/me/rights", 500, { detail: "down" }), ASK_BESIDE_WORDS.mayUnread],
       [answering(ENGINES, 500, { detail: "down" }), ASK_BESIDE_WORDS.modelUnread],
@@ -139,6 +141,69 @@ describe("Ask beside the graph (R50 B, F)", () => {
       expect(words(ask)).toContain(said);
       await checkPage(page);
     }
+  });
+
+  // FC3 (R97; the conductor's C-2108): under the latest answer, Try: How is A connected to B? for up to three pairs of the items the
+  // answer itself cites on the graph (`graph_citations`, filtered for the reader by the route), both on the reader's graph (the members
+  // route as this reader is sent it); each the Analyse panel's own address with `&via=ai`.
+  const cited = (citations: { node_ids: string[] }[], members: string[]): Recording => {
+    const base = recording("batch8-graph-ask");
+    const node = (id: string, name: string) => ({ id, type: "Person", properties: { name }, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] });
+    const NAMES: Record<string, string> = { "n-ryan": "Vance, Ryan", "n-handset": "Seized handset", "n-phone": "07700 900418", "n-callum": "Vance, Callum", "n-dana": "Mercer, Dana" };
+    return {
+      ...base,
+      answers: base.answers.map((a) => {
+        if (a.request === "GET /v1/investigations/c-harbour/questions") {
+          const list = a.body as Record<string, unknown>[];
+          const last = { ...list[list.length - 1], graph_citations: citations.map((c, i) => ({ number: i + 1, label: `[G-${i + 1}]`, node_ids: c.node_ids, link_ids: [], about: "named" })) };
+          return { ...a, body: [...list.slice(0, -1), last] };
+        }
+        if (a.request === "GET /v1/investigations/c-harbour/working-set/members") return { ...a, body: { nodes: members.map((id) => node(id, NAMES[id] ?? id)), edges: [] } };
+        return a;
+      }),
+    };
+  };
+  const tries = (doc: Document): { words: string; href: string | null }[] =>
+    Array.from(doc.querySelectorAll("#graph-ask [data-ask-try] a")).map((a) => ({ words: words(a), href: a.getAttribute("href") }));
+  const analyseHref = (source: string, target: string): string => `/cases/graph?case=c-harbour&analyse=connected&source=${source}&target=${target}&steps=6&via=ai#analyse`;
+
+  it("B8G-TRY: up to three pairs of the answer's own cited items, both on the reader's graph, each Analyse with via=ai; an item off the graph in none", async () => {
+    // Cited in this order: Ryan, Kestrel (not on this reader's graph), the handset and the phone; then Callum, Ryan again (said once).
+    const page = await openPage(OPEN, { recording: cited([{ node_ids: ["n-ryan", "n-kestrel"] }, { node_ids: ["n-handset", "n-phone"] }, { node_ids: ["n-callum", "n-ryan"] }], ["n-ryan", "n-handset", "n-phone", "n-callum"]) });
+    expect(page.status).toBe(200);
+    const doc = docOf(page.html);
+    expect(tries(doc)).toEqual([
+      { words: "How is Vance, Ryan connected to Seized handset?", href: analyseHref("n-ryan", "n-handset") },
+      { words: "How is Vance, Ryan connected to 07700 900418?", href: analyseHref("n-ryan", "n-phone") },
+      { words: "How is Vance, Ryan connected to Vance, Callum?", href: analyseHref("n-ryan", "n-callum") },
+    ]);
+    expect(page.html).not.toContain("n-kestrel");
+    expect(words(doc.querySelector("#graph-ask [data-ask-try]"))).toMatch(/^Try: /);
+    await checkPage(page);
+  });
+
+  it("B8G-TRY2: no Try where fewer than two of the answer's cited items are on the reader's graph, or the graph's items are unread", async () => {
+    for (const [citations, members] of [
+      [[{ node_ids: ["n-ryan", "n-kestrel"] }], ["n-ryan", "n-phone"]],
+      [[], ["n-ryan", "n-phone"]],
+      [[{ node_ids: ["n-ryan", "n-phone"] }], []],
+    ] as const) {
+      const page = await openPage(OPEN, { recording: cited(citations.map((c) => ({ node_ids: [...c.node_ids] })), [...members]) });
+      expect(page.status).toBe(200);
+      // A boolean, so a planted red says its own reason (the FC3 review, S1: jsdom's printing of a node hid it).
+      expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]") === null, JSON.stringify(citations)).toBe(true);
+    }
+    const rec = cited([{ node_ids: ["n-ryan", "n-phone"] }], ["n-ryan", "n-phone"]);
+    // The graph's items unread: the strip then reads the person's clearance (`GET /v1/me`), answered here.
+    const unread = {
+      ...rec,
+      answers: [
+        ...rec.answers.map((a) => (a.request === "GET /v1/investigations/c-harbour/working-set/members" ? { ...a, status: 500, body: { detail: "boom" } } : a)),
+        { request: "GET /v1/me", status: 200, body: { id: "kc-analyst-0001", clearance: "OFFICIAL-SENSITIVE", org_unit: "North unit", roles: ["analyst"], receivable_handling_codes: ["OPEN"] } },
+      ],
+    };
+    const page = await openPage(OPEN, { recording: unread });
+    expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]") === null, "the graph's items unread").toBe(true);
   });
 
   it("B8G6: any other ask of Ask (a typo, or twice) is the one 404, and nothing is opened", async () => {

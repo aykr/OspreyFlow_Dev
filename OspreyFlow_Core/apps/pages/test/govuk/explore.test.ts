@@ -373,14 +373,14 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
   });
 
   it("EX7: groups past the cap say both figures and offer nothing; every other block is still drawn", async () => {
-    const w = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "edges", cap: 250000, would_be: 300000, options: ["save_as_view", "filter", "promote_to_batch"] } } } });
+    const w = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "edges", cap: 250000, would_be: 300000, options: ["filter", "promote_to_batch"] } } } });
     const res = await getAs(w, pageOf(CASE));
     expect(res.status).toBe(200);
     const groups = sectionOf(res.text, "groups");
     expect(cappedProblems(groups, "Too large to group here: 300,000 links, more than 250,000.")).toEqual([]);
     expect(mainText(res.text)).not.toMatch(/save as a view|promote|batch|filter/i);
     for (const id of ["holds", "top", "types", "links", "days", "news"]) expect(sectionOf(res.text, id), id).not.toBe("");
-    const nodes = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61234, options: ["save_as_view", "filter", "promote_to_batch"] } } } });
+    const nodes = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61234, options: ["filter", "promote_to_batch"] } } } });
     expect(paragraphsOf(sectionOf((await getAs(nodes, pageOf(CASE))).text, "groups"))).toEqual(["Too large to group here: 61,234 entities, more than 50,000."]);
   });
 

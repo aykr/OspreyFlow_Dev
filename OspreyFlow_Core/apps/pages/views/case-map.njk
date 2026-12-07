@@ -144,7 +144,8 @@
 <dl class="case-map-detail__list"><dt>{{ rp.words.detailType }}</dt><dd>{{ rp.detail.type }}</dd><dt>{{ rp.words.detailWhere }}</dt><dd>{{ rp.detail.where }}</dd>{% if rp.detail.events !== null %}<dt>{{ rp.words.detailEvents }}</dt><dd>{{ rp.words.events(rp.detail.events) }}</dd>{% endif %}</dl>
 <h3>{{ rp.words.detailLinks }}</h3>
 {% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
-<p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
+{% if rp.detail.provenance %}<p><a href="{{ rp.detail.provenance }}" data-respond="provenance">{{ rp.words.provenance }}</a></p>
+{% endif %}<p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
 </div>
 {% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set row = [{ html: nameCell }, { text: p.type }, { text: p.where }] %}{% if view.dates and not view.dates.problem %}{% set row = (row.push({ text: datesWords.hasEvents if view.dates.rows[loop.index0] else datesWords.noEvents }), row) %}{% endif %}{% set rows = (rows.push(row), rows) %}{% endfor %}
 {% set head = [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }] %}{% if view.dates and not view.dates.problem %}{% set head = (head.push({ text: datesWords.header }), head) %}{% endif %}
@@ -171,7 +172,7 @@
 {% if view.links.length %}{% set rows = [] %}{% for l in view.links %}{% set rows = (rows.push([{ text: l.from }, { text: l.to }, { text: l.link }, { text: l.onMap }]), rows) %}{% endfor %}
 <div id="case-map-links">{{ table({ caption: words.linksCaption, head: [{ text: words.linkHeaders.from }, { text: words.linkHeaders.to }, { text: words.linkHeaders.link }, { text: words.linkHeaders.onMap }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}<p>{{ words.noLinks }}</p>
-{% endif %}{% if view.toMatrix %}<p><a href="{{ view.toMatrix }}">{{ words.toMatrix }}</a></p>{% endif %}
+{% endif %}
 </section>{% endset %}
 {{ details({ summary: words.linksHeading + ": " + fw.links(view.links.length), html: linksHtml, open: false, id: "case-map-fold-links" }) }}
 {#- The place search and the case's gazetteers (slice GG5d1): plain forms, whole with scripts off. -#}
@@ -203,7 +204,6 @@
 {% endif %}</section>{% endset %}
 {{ details({ summary: placesWords.gazetteersHeading + ": " + (fw.notRead if view.search.gazetteersProblem else fw.gazetteers(view.search.gazetteers.length if view.search.gazetteers else 0)), html: gazetteersHtml, open: view.said, id: "case-map-fold-gazetteers" }) }}
 </div>
-{% if view.toView %}<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>{% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
@@ -216,15 +216,9 @@
 <p>{{ viewWords.noPageYet }}</p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "cannot-place" %}
-<h1>{{ words.cannotPlaceTitle }}</h1>
-<div role="alert"><p>{{ words.cannotPlace }}</p><p>{{ words.cannotPlaceTodo }}</p></div>
-<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "change-failed" %}
 <h1>{{ placesWords.changeFailed }}</h1>
-<p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
+<p><a href="{{ view.toMap }}">{{ words.toMap }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% elif view.kind == "right" %}
 <h1>{{ view.title }}</h1>

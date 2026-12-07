@@ -76,7 +76,6 @@ const SNAPSHOT = {
 };
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const announce = (page: Page): Locator => page.locator("#live-graph-announce");
 const labelsButton = (page: Page): Locator => page.locator('button[data-action="labels"]');
 const picker = (page: Page, type: string): Locator => page.getByLabel(`Name each ${type} by`);
@@ -92,7 +91,7 @@ async function drawnLabels(page: Page): Promise<string[]> {
 /** Walks every item with Ctrl+Shift+arrow until the named one has the focus. */
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);

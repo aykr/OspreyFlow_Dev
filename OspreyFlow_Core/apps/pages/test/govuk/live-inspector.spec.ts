@@ -28,7 +28,7 @@ async function live(page: Page, base: string, path = LIVE_PATH): Promise<void> {
 }
 
 test.describe("the inspector on the live graph", () => {
-  test("IN1 (module): the focused item's name, type, marking, properties and links by type; no internal reference", async ({ page }) => {
+  test("IN1 (module): the focused item's name, type, marking, properties and each link by its type and the item at its other end; no internal reference", async ({ page }) => {
     await withLive(
       assets,
       async ({ base, inspectorCalls }) => {
@@ -36,14 +36,15 @@ test.describe("the inspector on the live graph", () => {
         await expect(box(page)).toHaveAttribute("data-inspector-shown", "node");
         await page.keyboard.press("Control+Shift+ArrowRight");
         await page.keyboard.press("Control+Shift+ArrowRight");
-        await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+        await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
         await expect(part(page, "details")).toContainText("Marking");
         await expect(part(page, "details")).toContainText("OFFICIAL");
         await expect(part(page, "details")).toContainText("Registered number");
         await expect(part(page, "details")).not.toContainText("Site ref");
         await expect(part(page, "details")).not.toContainText("depot:north:7");
-        await expect(part(page, "links")).toContainText("Owns: 1");
-        await expect(part(page, "links")).toContainText("Seen at: 1");
+        // PV-GRAPH item 5: each link named by its type and the item at its other end, under "Links in this case (n)".
+        await expect(part(page, "links").locator("summary")).toHaveText("Links in this case (2)");
+        await expect(part(page, "links").locator("li")).toHaveText(["Owns: White van", "Seen at: orders@harbour-freight.example"]);
         // Who shares its contacts is asked per type, only when asked: no read at selection.
         await expect(part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" })).toBeVisible();
         expect(inspectorCalls).toEqual([]);
@@ -65,7 +66,7 @@ test.describe("the inspector on the live graph", () => {
         await live(page, base);
         await page.keyboard.press("Control+Shift+ArrowRight");
         await page.keyboard.press("Control+Shift+ArrowRight");
-        await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+        await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
         await part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" }).focus();
         // An item elsewhere arrives: the panel's words are the same, so nothing in it is drawn again.
         push({ op: "add", nodes: [nodeOf("far", "Location", { name: "North yard" })], edges: [] });
@@ -73,7 +74,8 @@ test.describe("the inspector on the live graph", () => {
         await expect(part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" })).toBeFocused();
         // A link to the supplier arrives: its links are counted again, and focus is found again on the same control.
         push({ op: "add", nodes: [], edges: [{ ...edgeOf("link-n", "far", "sup"), type: "SEEN_AT" }] });
-        await expect(part(page, "links")).toContainText("Seen at: 2");
+        await expect(part(page, "links").locator("summary")).toHaveText("Links in this case (3)");
+        await expect(part(page, "links")).toContainText("Seen at: North yard");
         await expect(part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" })).toBeFocused();
       },
       { snapshots: [DEPOT], inspector: DEPOT_WORLD },

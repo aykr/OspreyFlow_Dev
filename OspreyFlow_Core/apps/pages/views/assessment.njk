@@ -2,8 +2,8 @@
     (0.7.5 batch 3, slice A1). Three tables, each with a caption, column headers and a row header, in the order the Conduit sent their
     rows: the judgements, the intelligence gaps and the assumptions. Nothing here counts or chooses: the evidence's figure and the linked
     entities' are the lengths of what was sent, worked out by `server/views/assessmentWords.ts`. For a holder of `record_assessment` or
-    `export` the view the evidence and the export come from follows, chosen by a plain GET form and its button (radios below seven views,
-    REQ-006; a select from seven); then, for a holder of `record_assessment`, the three forms, and for a holder of `export` the export's
+    `export` the evidence follows: the items on the case's graph (C-0413; no saved view is chosen since FC1), said in words, or the
+    graph's cap with its two options; then, for a holder of `record_assessment`, the three forms, and for a holder of `export` the export's
     form, its blocked items and, for a holder of `export_override`, the override's form. Each form is a POST with this session's
     anti-forgery token. The error summary links only to fields, each field saying its own problem (REQ-008); a problem with a whole form
     (or a blocked export) is said above the page with what to do; a refusal for want of a right names it (REQ-044). The words are
@@ -74,34 +74,16 @@
 <h2 id="record">{{ words.record }}</h2>
 <p role="alert">{{ words.formsUnread }}</p>
 {% elif forms.kind == "offered" %}
-<h2 id="view-choice">{{ words.chooseHeading }}</h2>
-<p>{{ words.chooseLede }}</p>
-{% if forms.chooser.choices.length %}
-<form method="get" action="/cases/assessment">
-<input type="hidden" name="case" value="{{ forms.chooser.caseId }}">
-{% if forms.chooser.choices.length < 7 %}
-{% set items = [] %}{% for c in forms.chooser.choices %}{% set items = (items.push({ value: c.id, text: c.name, checked: c.selected }), items) %}{% endfor %}
-{{ radios({ id: "evidence-view", name: "view", legend: words.chooseLabel, items: items }) }}
-{% else %}
-{% set items = [] %}{% for c in forms.chooser.choices %}{% set items = (items.push({ value: c.id, text: c.name, selected: c.selected }), items) %}{% endfor %}
-{{ select({ id: "evidence-view", name: "view", label: words.chooseLabel, items: items }) }}
-{% endif %}
-{{ button({ text: words.chooseButton, kind: "secondary" }) }}
-</form>
-{% else %}
-<p>{{ words.noViews }}</p>
-{% endif %}
+<h2 id="evidence">{{ words.evidenceHeading }}</h2>
+<p>{{ words.fromGraph }}</p>
 {% if forms.evidence.kind == "listed" %}
-<p>{{ words.chosen(forms.evidence.name) }}</p>
-{% if not forms.evidence.nodes.length %}<p>{{ words.emptyView }}</p>{% endif %}
+{% if not forms.evidence.nodes.length %}<p>{{ words.emptyGraph }}</p>{% endif %}
 {% elif forms.evidence.kind == "too-large" %}
 <div role="alert">
 <p>{{ forms.evidence.says }}</p>
 <p>{{ words.tooLargeOptions }}</p>
 <ul>{% for option in forms.evidence.options %}<li>{{ option }}</li>{% endfor %}</ul>
 </div>
-{% else %}
-<p>{{ words.notChosen }}</p>
 {% endif %}
 {% if forms.record %}
 {% set record = forms.record %}

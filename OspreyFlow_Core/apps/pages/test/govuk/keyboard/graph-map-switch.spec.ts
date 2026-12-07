@@ -109,17 +109,21 @@ test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)
     const items = menu.getByRole("menuitem");
     await expect(play).toHaveCount(1);
     // Play on the map heads the item's Actions (spec 02 §3.1d), so the entries that were there keep their places: End still reaches
-    // the menu's last entry, Find paths… (a reader with no mark to offer), and Play is the one above it.
+    // the menu's last entry, Find paths… (a reader with no mark to offer). FC4 (C-2135): the item's Provenance is between them, so Play is
+    // two above it.
     await page.keyboard.press("End");
     await expect(items.last()).toBeFocused();
     await expect(items.last()).toHaveText("Find paths…");
     await page.keyboard.press("ArrowUp");
+    await expect(menu.getByRole("menuitem", { name: "Provenance" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
     await expect(play).toBeFocused();
-    // Home goes to the menu's first entry and away from Play; End and ArrowUp come back to it.
+    // Home goes to the menu's first entry and away from Play; End and ArrowUp twice come back to it.
     await page.keyboard.press("Home");
     await expect(items.first()).toBeFocused();
     await expect(play).not.toBeFocused();
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await expect(play).toBeFocused();
     await page.keyboard.press("Enter");

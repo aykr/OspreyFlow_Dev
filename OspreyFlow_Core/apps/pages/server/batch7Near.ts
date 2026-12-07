@@ -3,19 +3,23 @@
  * page; R30, R33, R37, R47; the sketch's Throw-overs step 2). A page of the GOV.UK tree of its own (FUNCTIONS id `who-was-near`), reached
  * from a drawn boundary's result on the case map (`views/case-map.njk`'s boundary block), carrying the boundary:
  *
- *   GET /cases/map/near?case=<id>&view=<id>&boundary=<typed corners>[&minutes=<n>][&more=1][&from=<date>&to=<date>]
+ *   GET /cases/map/near?case=<id>&graph=now&boundary=<typed corners>[&minutes=<n>][&more=1][&from=<date>&to=<date>]
+ *
+ * (C-0154, Q3 (a): the case's own map only. It read a saved view until then; a `view` is now the page of a path nothing serves, and
+ * nothing is asked.)
  *
  * A GET form, whole with scripts off: the tolerance in whole minutes (15 unless changed, R33; 1 to 1440, said at the field and in a
  * summary), "more than once" (asked of the Conduit as `min_incidents: 2`: the page never filters, the owner's ruling of 27 November), and
  * an optional window of the incidents (both dates or neither, read as the timeline reads its own).
  *
  * It reads, as the person, through the same door as every page (`conduit.ts`):
- *  1. the view, `GET /v1/investigations/{id}/views/{view_id}` (GG2b's strict reader), behind the case's level: a refusal is the page of a
- *     path nothing serves, the same as no case. Its items name the subjects, by their labels, as the map names them;
+ *  1. the case (`GET /v1/investigations/{id}`, its gate) and its working set as the person may see it (`GET …/working-set/members`,
+ *     R68), as the map reads them: a refusal is the page of a path nothing serves; the right named (REQ-044); past the cap, its typed 409.
+ *     Its items name the subjects, by their labels, as the map names them;
  *  2. `POST /v1/analytics/near-incidents` (the "near" lane's route, behind `investigate`), both filters naming the case
  *     (`investigation_scope`), the incidents its `occurred_at` events, the reads its `present_at` events; with a window, the reads' own
  *     window widened by the tolerance either side, as only a read that close can be near an incident of the window;
- *  3. only when a subject has a match to name, the ontology and `POST /v1/analytics/geometries` for the view's places, as the map does, so
+ *  3. only when a subject has a match to name, the ontology and `POST /v1/analytics/geometries` for the graph's places, as the map does, so
  *     each match's place is named by the case's place at that exact position (R37), else "a camera".
  * Nothing is asked with no boundary, a boundary the typed form's reader refuses, or a tolerance or window that is not one.
  *
@@ -26,7 +30,7 @@
  * never the Conduit's detail; a 401 is the session ended; anything else could not be read (a 502).
  *
  * What it shows of a 200: the tolerance used (the answer's echo) beside the results (R33), how many incidents were looked at, and the
- * subjects in the answer's order (most incidents first), each named by its label in the view or, outside it, "an item not in this view"
+ * subjects in the answer's order (most incidents first), each named by its label on the case's graph or, off it, "an item not on the case's graph"
  * (no new read: the page reads no item it was not given), with "near N incidents on M days" and the places it was read at; the rest
  * counted (`total` less those shown, rule 2). "Seen near an incident" is said to be inferred wherever it appears. No node id and no
  * reference reaches the page (rule 7). It decides nothing about access: the Conduit does (rules 3 and 4).
@@ -43,11 +47,13 @@ import { readBoundary } from "./views/batch6Boundary.js";
 import type { Corner } from "./views/batch6Boundary.js";
 import { MORE_THAN_ONCE, NEAR_LIMIT, NEAR_WORDS, notAvailableYet, readNear, readNearLimit, toleranceOf } from "./views/batch7NearWords.js";
 import type { NearAnswer } from "./views/batch7NearWords.js";
-import { caseMapHref, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
+import { caseNameOf } from "./views/liveGraphWords.js";
 import type { Place } from "./views/caseMapWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
-import { SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
+import { SAVED_VIEW_WORDS, limitView, readMembers } from "./views/savedViewWords.js";
 import type { ItemRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { intervalOf, windowField, windowOf } from "./views/timelineWords.js";
@@ -106,7 +112,7 @@ function resultsOf(answer: NearAnswer, nodes: readonly ItemRead[], places: reado
       seen.set(name, (seen.get(name) ?? 0) + 1);
     }
     return {
-      who: labelOf.get(s.nodeId) ?? NEAR_WORDS.notInView,
+      who: labelOf.get(s.nodeId) ?? NEAR_WORDS.notOnGraph,
       near: NEAR_WORDS.near(s.incidents, s.days),
       where: [...seen.entries()].map(([name, n]) => NEAR_WORDS.times(name, n)).join(", "),
     };
@@ -124,7 +130,7 @@ function resultsOf(answer: NearAnswer, nodes: readonly ItemRead[], places: reado
 
 async function nearGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
-  const viewId = req.query["view"];
+  const graphField = req.query["graph"];
   const boundaryField = req.query["boundary"];
   const minutesField = req.query["minutes"];
   const moreField = req.query["more"];
@@ -133,9 +139,11 @@ async function nearGet(req: Request, res: Response): Promise<void> {
   const fromField = dateField(req.query["from"]);
   const toField = dateField(req.query["to"]);
   const notFound = (): void => void res.status(404).render("error", { ...NOT_FOUND });
-  if (!plain(caseId) || !plain(viewId) || !optional(boundaryField) || !optional(minutesField) || !optional(moreField) || !optional(fromField) || !optional(toField)) return notFound();
+  // C-0154, Q3 (a): the case's own map only; a `view` is a page that is not there, and nothing is asked.
+  if (req.query["view"] !== undefined || graphField !== "now") return notFound();
+  if (!plain(caseId) || !optional(boundaryField) || !optional(minutesField) || !optional(moreField) || !optional(fromField) || !optional(toField)) return notFound();
   if (moreField !== undefined && moreField !== "1") return notFound();
-  const mapHref = caseMapHref(caseId, viewId);
+  const mapHref = graphMapHref(caseId);
   const render = (status: number, title: string, view: Record<string, unknown>): void =>
     void res.status(status).render("case-map-near", { title, page: "case-map", words: NEAR_WORDS, view: { mapHref, ...view }, caseHeading: true });
   const unreadable = (status = 502): void => render(status, NEAR_WORDS.unreadableTitle, { kind: "unreadable" });
@@ -161,15 +169,20 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     return reply;
   };
   try {
-    // 1. The view: its gate, and the names of its items.
-    const viewReply = await call({ path: v1("investigations", caseId, "views", viewId) });
-    if (viewReply.status === 409) {
-      const limit = limitView(viewReply.json);
+    // 1. The case (its gate) and its working set as the person may see it (R68): the names of its items.
+    const found = await call({ path: v1("investigations", caseId) });
+    if (found.status === 403 || found.status === 404) return notFound();
+    if (found.status !== 200 || caseNameOf(caseId, found.json) === undefined) throw new Unreadable();
+    const members = await call({ path: v1("investigations", caseId, "working-set", "members") });
+    if (members.status === 409) {
+      const limit = limitView(members.json);
       if (limit === undefined) throw new Unreadable();
-      return render(409, SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, viewWords: SAVED_VIEW_WORDS });
+      return render(409, GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, viewWords: SAVED_VIEW_WORDS });
     }
-    if (viewReply.status === 403 || viewReply.status === 404) return notFound();
-    const opened = viewReply.status === 200 ? readOpened(caseId, viewId, viewReply.json) : undefined;
+    const membersRight = rightRequired(members.status, members.json);
+    if (membersRight !== undefined) return render(403, RIGHT_NEEDED_WORDS.title, { kind: "right", needed: rightNeeded(membersRight, NEAR_WORDS.rightDoing, { text: NEAR_WORDS.toMap, href: mapHref }) });
+    if (members.status === 403 || members.status === 404) return notFound();
+    const opened = members.status === 200 ? readMembers(members.json) : undefined;
     if (opened === undefined) throw new Unreadable();
 
     // The form, as asked: nothing is sent unless the boundary, the tolerance and the window are each one.
@@ -179,7 +192,6 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     const windowProblem = window !== null && "refused" in window ? { text: window.refused, field: windowField(fromField, toField, window.refused) } : undefined;
     const form = {
       caseId,
-      viewId,
       boundary: boundaryField ?? "",
       minutes: minutesField ?? String(tolerance ?? ""),
       more: moreField === "1",
@@ -189,7 +201,7 @@ async function nearGet(req: Request, res: Response): Promise<void> {
       fromProblem: windowProblem?.field === "from" ? windowProblem.text : undefined,
       toProblem: windowProblem?.field === "to" ? windowProblem.text : undefined,
     };
-    const base = { kind: "near", viewName: opened.name, form, changeHref: `${mapHref}#case-map-boundary` };
+    const base = { kind: "near", form, changeHref: `${mapHref}#case-map-boundary` };
     if (read === undefined || "problem" in read) return render(200, NEAR_WORDS.title, { ...base, noBoundary: true });
     const corners = new Set(read.corners.map((c) => `${c.lat},${c.lng}`)).size;
     const shown = { ...base, boundarySays: NEAR_WORDS.boundary(corners) };
@@ -215,7 +227,7 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     const answer = near.status === 200 ? readNear(near.json) : undefined;
     if (answer === undefined) throw new Unreadable();
 
-    // 3. The view's places, only when a match is to be named by one (R37).
+    // 3. The graph's places, only when a match is to be named by one (R37).
     let places: Place[] = [];
     if (answer.subjects.some((s) => s.matches.length > 0)) {
       const typesReply = await call({ path: v1("ontology") });

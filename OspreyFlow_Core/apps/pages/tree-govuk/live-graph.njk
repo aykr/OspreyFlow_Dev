@@ -1,5 +1,5 @@
 {#- The case's live working set (slice GG2e1; scenario GW). Drawn on the server: the case's name, a sentence that the live graph needs
-    scripts, and the case's saved views as links to their own pages, each of which draws its view as tables. With scripts on, the graph
+    scripts and that the case's map lists its items without them (FC1, the owner's R96, the conductor's ruling C-0154 Q1: no saved views). With scripts on, the graph
     module (`modules/graph/live-graph.page.ts`) hides the sentence, shows the canvas region, which stays hidden without it, and draws the
     case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
     among the view*, each filled by the module, which writes through the `/v1` forwarder), and a holder of `export` at Editor is offered
@@ -18,21 +18,19 @@
 {% from "graph-ask.njk" import graphAsk %}
 {% from "inspector.njk" import inspector as drawInspector %}
 {% from "ui/problem.njk" import problem %}
+{% from "analyse-panel.njk" import analysePanel %}
 {#- G4 GRAPH (d; the design-gap table's row 4): a working page, at the window's width less the gutters (`frame.njk`). -#}
 {% set frameWidth = "full" %}
 {% block content %}
 {% if view.kind == "live" %}
-{#- G4 GRAPH (d, A; wave2f screen 2): one title row: the case's title and the jumps (the Graph | Map switch is the case's views' tabs now: FE2, the frame's `views/case-tabs.njk`), the four
-    most used on one line and the rest under More tools, a native disclosure that works with scripts off. Batch 2 (0.7.5): the graph's
-    own pages, outside the canvas, so they are there with scripts off. -#}
-<div class="live-graph__title-row"><{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.heading }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}><nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
-<h2 class="govuk-visually-hidden" id="graph-tools-heading">{{ words.toolsHeading }}</h2>
-<ul class="live-graph__jumps-line">{% for t in view.tools %}{% if t.short %}<li><a href="{{ t.href }}">{{ t.short }}<span class="govuk-visually-hidden">{{ t.rest }}</span></a></li>{% endif %}{% endfor %}
-{%- set more = [] %}{% for t in view.tools %}{% if not t.short %}{% set more = (more.push(t), more) %}{% endif %}{% endfor %}
-{%- if more.length %}<li><details class="live-graph__more"><summary>{{ words.moreTools }}</summary><ul>{% for t in more %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul></details></li>{% endif %}</ul>
+{#- FC2 (the final prototype's `graph` screen): no title row, heading or sentence of the graph's own under the case's name, and no row of
+    jumps: the graph's tools are in the case's row's More tools (`caseBar.moreTools`, `server/caseTabs.ts`'s `withMoreTools`). What a
+    reader without the right to investigate is not offered is said here, above the toolbar. The graph's own heading stays, for a screen
+    reader alone: the page's h2 under the case's name (FE1, the owner's ruling (b)), or its one h1 where the case's name could not be read
+    (REQ-010). -#}
+{% set graphHeading = "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" %}
+<{{ graphHeading }} class="govuk-visually-hidden">{{ view.heading }}</{{ graphHeading }}>
 {% if view.toolsSay %}<p class="live-graph__tools-say">{{ view.toolsSay }}</p>{% endif %}
-</nav></div>
-<p class="live-graph__lede">{{ words.lede }}</p>
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
 {% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ view.errorTitle or matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
@@ -50,49 +48,41 @@
     the ranking's figures in the side column's Metrics panel (the module moves them there). -#}
 <button type="button" class="govuk-button govuk-button--secondary" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
 <fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
 </div>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button></p>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
-<p class="live-graph__export"><button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button>
+{#- The owner's look of 6 December 2026, 17:08, item 4: the toolbar one row at 1280, the less-used tools folded under More (a native
+    disclosure laid over the canvas, moving nothing); the module closes it once a tool in it is chosen, or on Escape, the focus back on
+    More. Each tool keeps its own markup and its own conditions for being shown. -#}
+<details class="live-graph__more" id="live-graph-more"><summary class="govuk-button govuk-button--secondary">{{ words.toolbarMore }}</summary>
+<div class="live-graph__more-items" role="group" aria-label="{{ words.toolbarMoreGroup }}">
+<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+</div>
+</details>
 </div>
 </div>
+{#- The Preview's graph gaps (the owner's prints, 6 December 2026, item 3; the final prototype has no help text on the page): what
+    Draw your graph does, the three jumps to the graph's main controls (REQ-033: still above the canvas) and the keyboard's help, behind
+    one native disclosure, closed at first and opened by keyboard or pointer with scripts off. The jumps and the keyboard's help name
+    what only the module draws, so the module shows them. -#}
+<details class="live-graph__how" id="live-graph-how"><summary>{{ words.howToUse }}</summary>
 <p id="graph-draw-hint" class="govuk-hint">{{ words.drawHint }}</p>
+<ul class="live-graph__jumps" id="live-graph-jumps" hidden><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
+<p id="live-graph-help" class="govuk-hint live-graph__help" hidden>{{ words.canvasHelp }}</p>
+</details>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
-{#- Batch 2 (REQ-033): the main controls, reached from above the canvas without searching the page. -#}
-<ul class="live-graph__jumps" id="live-graph-jumps"><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
-{#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
-    types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
+{#- GG2f3, as R146 left it: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page
+    cannot know): the cap's two options in words, and Try again. No smaller view is offered (no saved views in 0.7.5). -#}
 <div class="live-graph__over-cap" id="live-graph-over-cap" hidden>
-<h2 id="live-graph-over-cap-heading">{{ overCap.formTitle }}</h2>
-<p>{{ overCap.formLede }}</p>
-<form method="post" action="/cases/views" aria-labelledby="live-graph-over-cap-heading">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ view.caseId }}">
-<input type="hidden" name="kind" value="nodes" id="live-graph-over-cap-kind">
-<input type="hidden" name="back" value="graph">
-<div class="govuk-form-group"><label class="govuk-label" for="live-graph-over-cap-name">{{ overCap.name }}</label>
-<input class="govuk-input" id="live-graph-over-cap-name" name="name" type="text" maxlength="200" value="{{ overCap.defaultName(view.name) }}"></div>
-<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ overCap.types }}</legend>
-<div class="govuk-checkboxes" id="live-graph-over-cap-types" data-none="{{ overCap.noTypes }}"></div>
-</fieldset>
-{% for which, label in [["from", overCap.from], ["to", overCap.to]] %}
-<fieldset class="govuk-fieldset" role="group" aria-describedby="live-graph-over-cap-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
-<div class="govuk-date-input">
-<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-day">{{ overCap.day }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-day" name="{{ which }}-day" type="text" inputmode="numeric"></div>
-<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-month">{{ overCap.month }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-month" name="{{ which }}-month" type="text" inputmode="numeric"></div>
-<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-year">{{ overCap.year }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-year" name="{{ which }}-year" type="text" inputmode="numeric"></div>
-</div></fieldset>
-{% endfor %}
-<p id="live-graph-over-cap-hint" class="govuk-hint">{{ overCap.windowHint }}</p>
-<button type="submit" class="govuk-button">{{ overCap.save }}</button>
-</form>
+<h2 id="live-graph-over-cap-heading">{{ overCap.heading }}</h2>
+<ul>{% for option in overCap.options %}<li>{{ option }}</li>{% endfor %}</ul>
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="try-again">{{ overCap.tryAgain }}</button> <span class="govuk-hint">{{ overCap.tryAgainHint }}</span></p>
-<p>{{ overCap.batch }}</p>
 </div>
 <div class="live-graph__prompt" id="live-graph-export" role="dialog" aria-modal="true" aria-labelledby="live-graph-export-heading" hidden>
 <h2 id="live-graph-export-heading">{{ words.exportChart }}</h2>
@@ -140,10 +130,14 @@
 <section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
 <h2 id="live-graph-legend-heading"><button type="button" class="govuk-button govuk-button--secondary" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
 {#- G4 GRAPH (d, row 7): the item types on the graph, with how many of each, then its link types, each with its count and its switch. -#}
+{#- The Preview's graph gaps, item 4: the rows in a part of their own that scrolls when the box is taller than the canvas, so the
+    heading and Move the legend are always whole; on paper nothing scrolls (`graphPage.css`'s print rules). -#}
+<div class="live-graph__legend-body">
 <ul class="live-graph__legend-items" id="live-graph-legend-items" aria-label="{{ words.legendItems }}"></ul>
 <ul class="live-graph__legend-types" id="live-graph-legend-types" aria-label="{{ words.legendLinks }}"></ul>
 <h3 id="live-graph-legend-icons-heading" hidden>{{ words.legendIcons }}</h3>
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
+</div>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
 {#- The review's S5: an empty graph says on the canvas how to start; the module shows it while the graph holds nothing. -#}
@@ -154,20 +148,12 @@
 <p id="live-graph-selection-actions"></p>
 </div>
 </div>
-<p id="live-graph-help" class="govuk-hint live-graph__help">{{ words.canvasHelp }}</p>
-<p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
+{#- The item chosen, said to a screen reader alone (the B1 items 1-4 review, S3: the final prototype draws no such line). -#}
+<p class="live-graph__announce govuk-visually-hidden" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
 {#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="notice-close" hidden>{{ words.closeMessage }}</button></p>
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
-<div class="live-graph__save" id="live-graph-save" hidden>
-<h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>
-<label class="govuk-label" for="live-graph-save-name">{{ words.saveName }}</label>
-<input class="govuk-input" id="live-graph-save-name" type="text">
-<button type="button" class="govuk-button govuk-button--secondary" data-action="save-view">{{ words.save }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="save-cancel">{{ words.cancel }}</button>
-</div>
-<p id="live-graph-save-status" role="status" aria-live="polite"></p>
 <div class="live-graph__prompt" id="live-graph-reason" role="dialog" aria-modal="true" aria-labelledby="live-graph-reason-heading" hidden>
 <h2 id="live-graph-reason-heading">{{ words.markTitle }}</h2>
 <label class="govuk-label" for="live-graph-reason-text">{{ words.markReason }}</label>
@@ -232,15 +218,14 @@
 <h2 id="live-graph-prompt-heading"></h2>
 <div id="live-graph-prompt-body"></div>
 </div>
-{#- G4 GRAPH (d, row 8): the item chosen on the graph. The module moves it to the top of the side column's Inspector; it stays here, in
-    the region hidden with scripts off, so the side column's markup holds no control with scripts off (GW138). -#}
+{#- G4 GRAPH (d, row 8): what the module says of the item chosen on the graph beyond the Inspector's own view: Drawn and Group, each
+    row shown only when it holds something, and the item's picture. The item is named by the Inspector alone (the owner's look at
+    17:08, item 1: no "Selected item" block). The module moves this under the side column's Inspector; it stays here, in the region
+    hidden with scripts off, so the side column's markup holds no control with scripts off (GW138). -#}
 <div class="live-graph__panel" id="live-graph-panel">
-<h3>{{ words.panelTitle }}</h3>
-<dl>
-<dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
-<dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
-<dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
-<dt>{{ words.panelGroup }}</dt><dd id="live-graph-panel-group"></dd>
+<dl class="govuk-summary-list inspector__facts live-graph__panel-facts">
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.panelDrawn }}</dt><dd class="govuk-summary-list__value" id="live-graph-panel-drawn"></dd></div>
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.panelGroup }}</dt><dd class="govuk-summary-list__value" id="live-graph-panel-group"></dd></div>
 </dl>
 {#- GG2h1: the item's own picture, for an Editor holding edit_graph on an item a picture may depict; shown by the module. The form is
     sent by the module as one form upload through the /v1 forwarder, its anti-forgery token first. -#}
@@ -248,6 +233,10 @@
 <h4 id="live-graph-picture-heading">{{ words.pictureTitle }}</h4>
 <p id="live-graph-picture-now"></p>
 <p id="live-graph-picture-thumb"></p>
+{#- PV-GRAPH item 5 (the final prototype's graph screen): the form folded behind Add a picture, so the item's facts lead the column. -#}
+<details class="govuk-details live-graph__picture-add" id="live-graph-picture-add">
+<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ words.pictureAdd }}</span></summary>
+<div class="govuk-details__text">
 <p class="govuk-hint" id="live-graph-picture-hint">{{ words.pictureHint }}</p>
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-file">{{ words.pictureFile }}</label>
 <input class="govuk-file-upload" id="live-graph-picture-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="live-graph-picture-hint"></div>
@@ -255,6 +244,8 @@
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-legal-basis">{{ words.pictureBasis }}</label>
 <input class="govuk-input" id="live-graph-picture-legal-basis" type="text"></div>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="picture-set">{{ words.pictureSet }}</button>
+</div>
+</details>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="picture-remove" hidden>{{ words.pictureRemove }}</button>
 <p id="live-graph-picture-status" role="status" aria-live="polite"></p>
 </section>
@@ -301,13 +292,14 @@
 {% elif part == "inspector" %}
 {#- Batch 8 (R50 B): Ask beside the graph, at the top of the side column (the frame admits its four panels alone). -#}
 {% if view.ask %}{{ graphAsk(view.ask, csrfToken) }}{% endif %}
-{{ drawInspector(inspector, inspectorWords, csrfToken) }}
+{{ drawInspector(inspector, inspectorWords, csrfToken, inspectorLead) }}
 {% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
 {#- Batch 7 (R32, R62): an item open in the inspector (scripts off) offers to play it on the graph's map. -#}
 {% if view.playOnMap %}<p id="inspector-play"><a href="{{ view.playOnMap.href }}">{{ view.playOnMap.text }}</a></p>{% endif %}
+{% elif part == "connections" and analyse %}{{ analysePanel(analyse, view.caseId, csrfToken) }}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
-<p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
+<p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.mapHref }}">{{ words.openMap }}</a> {{ words.mapLists }}</p>
 {#- Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph, each the pack's fold, drawn open; *Hide this
     section* is a link to this page with `&below=hidden`, which draws none of them (scripts off), and the module folds them in place. -#}
 <section class="live-graph__below" id="graph-below" aria-label="{{ words.belowLabel }}">
@@ -345,12 +337,7 @@
 <p id="match-strictness-changed" role="status" aria-live="polite"></p>
 </section>
 {% endset %}{{ details({ summary: (matchWords.heading + ": " + s.setting) if s.setting else matchWords.heading, html: strictHtml, open: true, id: "graph-below-strictness" }) }}
-{% set viewsHtml %}{% if view.views.length %}<ul class="live-graph__views">
-{% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>
-{% endfor %}</ul>
-{% else %}<p>{{ words.noViews }}</p>
-{% endif %}
-{% endset %}{{ details({ summary: words.viewsCaption + ": " + words.viewsHolds(view.views.length), html: viewsHtml, open: true, id: "graph-below-views" }) }}
+{#- FC1 (R96, C-0154 Q1): the case's saved views are not listed: a case has none. -#}
 {% endif %}</section>
 {#- About this case, offered to a holder of the right to investigate alone (the R54 review's M1); the case bar says why not. -#}
 {% if view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>

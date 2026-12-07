@@ -1,0 +1,63 @@
+{#- One item's provenance (FC4; C-2135), drawn on the server and complete without a script: the prototype's Provenance drawer, in its
+    order. Each part is marked `data-provenance-part` (facts, reached, case, dossiers, other). No form and no script. The words are
+    `server/views/itemProvenanceWords.ts`'s; no id, type code or provenance word is drawn. No design system's class: plain headings,
+    paragraphs and lists, which the pack's plain type scale draws (`packages/themes/govuk/plain.css`), and the pack's table and summary
+    list (`seam.test.ts` S2e). -#}
+{% extends "layout.njk" %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
+{% block content %}
+{% if view.kind == "item" %}
+<h1>{{ words.title(view.label) }}</h1>
+<section data-provenance-part="facts">
+<h2>{{ words.facts }}</h2>
+{% if view.withheld %}<p>{{ words.withheld }}</p>
+{% endif %}{% if view.facts.length %}{% set rows = [] %}{% for fact in view.facts %}{% set rows = (rows.push([{ text: fact.name }, { text: fact.value }, { text: words.ownSources }]), rows) %}{% endfor %}
+{{ table({ head: [{ text: words.fact }, { text: words.value }, { text: words.source }], rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noFacts }}</p>
+{% endif %}<p>{{ words.perItem }}</p>
+</section>
+<section data-provenance-part="reached">
+<h2>{{ words.reached }}</h2>
+{% set reached = [] %}{% for row in view.reached %}{% set reached = (reached.push({ key: row.term, value: row.value }), reached) %}{% endfor %}
+{{ summaryList({ rows: reached }) }}
+{% if view.suggested %}<p>{{ view.suggested }}</p>
+{% endif %}{% if view.notLoaded %}<p>{{ words.notLoaded }}</p>
+{% endif %}</section>
+<section data-provenance-part="case">
+<h2>{{ words.inThisCase }}</h2>
+{% if view.steps.length %}<ul>
+{% for step in view.steps %}<li>{{ step }}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noSteps }}</p>
+{% endif %}</section>
+<section data-provenance-part="dossiers">
+<h2>{{ words.dossiers }}</h2>
+<p>{{ words.dossiersNotBuilt }}</p>
+</section>
+<section data-provenance-part="other">
+<h2>{{ words.other }}</h2>
+{% if view.others.length %}<p>{{ words.otherLede }}</p>
+<ul>
+{% for name in view.others %}<li>{{ name }}</li>
+{% endfor %}</ul>
+{% if view.othersCut %}<p>{{ words.otherCut }}</p>
+{% endif %}{% else %}<p>{{ words.otherNone }}</p>
+{% endif %}</section>
+<p>{{ words.closing }}</p>
+{% elif view.kind == "right" %}
+<h1>{{ words.rightTitle }}</h1>
+{{ problem({ happened: view.said, todo: words.rightNext, next: { text: words.toGraph, href: graphHref } }) }}
+{% elif view.kind == "gone" %}
+<h1>{{ words.goneTitle }}</h1>
+{{ problem({ happened: words.gone, todo: words.goneNext, next: { text: words.toGraph, href: graphHref } }) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.about }}</h1>
+<p role="alert">{{ view.said }}</p>
+{% else %}
+<h1>{{ words.unreadableTitle }}</h1>
+{{ problem({ happened: words.unreadable, todo: words.unreadableNext, next: { text: words.toGraph, href: graphHref } }) }}
+{% endif %}
+{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p><a href="{{ graphHref }}">{{ words.toGraph }}</a></p>
+{% endif %}{% endblock %}

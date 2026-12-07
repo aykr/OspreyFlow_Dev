@@ -1,7 +1,8 @@
 /**
  * Batch 2 (0.7.5): `/cases/risk` and `/cases/views` with a case alone. The F1 look (2 December 2026) found both "registered, but 404
  * even with a case": each needed an item (`&node=`) or a view (`&view=`) that no page a person reaches gives it. With the case alone,
- * the risk page finds the item and the views page lists the case's saved views. Opened with the kit against recorded answers.
+ * the risk page finds the item. The views page with a case alone listed the case's saved views until FC1 (the owner's R96; the
+ * conductor's ruling C-0154, Q1 (a)) took it away: it is a path nothing serves again. Opened with the kit against recorded answers.
  *
  * Which test fails if it is broken (rule 12):
  *  - the risk page with a case alone is a 404, or offers no way to find the item                               -> B2R1
@@ -9,9 +10,7 @@
  *  - the item found is not a link to its own risk, or a refused case is said as anything but a path not served  -> B2R3, B2R5
  *  - a search too short is not said in the summary and at the field (REQ-008)                                   -> B2R4
  *  - the scored page, moved to the pack, breaks an every-page rule                                              -> B2R6
- *  - the views page with a case alone is a 404, or its views are not links to their own pages                   -> B2V1
- *  - no saved view, and no next step (REQ-040)                                                                  -> B2V2
- *  - a refused case is said as anything but a path not served                                                    -> B2V3
+ *  - the views page with a case alone answered again, or asking anything (FC1)                                 -> B2V1
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -109,29 +108,10 @@ describe("the risk page with a case alone", () => {
   });
 });
 
-describe("the saved views page with a case alone", () => {
-  it("B2V1: answers 200 with the case's saved views, each a link to its own page", async () => {
+describe("the saved views page with a case alone (FC1: gone)", () => {
+  it("B2V1: is the page of a path nothing serves, and asks the Conduit nothing", async () => {
     const page = await openPage("/cases/views?case=c-harbour", { recording: "graph" });
-    expect(page.status).toBe(200);
-    await checkPage(page);
-    expect(linksIn(page.html)).toEqual(
-      expect.arrayContaining([
-        ["Quay contacts", "/cases/views?case=c-harbour&view=v-quay"],
-        ["Spring window", "/cases/views?case=c-harbour&view=v-spring"],
-      ]),
-    );
-  });
-
-  it("B2V2: with no saved view, it says so and where to save one", async () => {
-    const page = await openPage("/cases/views?case=c-harbour", { recording: graphWith({ request: "GET /v1/investigations/c-harbour/views", status: 200, body: [] }) });
-    expect(page.status).toBe(200);
-    await checkPage(page);
-    expect(linksIn(page.html)).toContainEqual(["Save a view on the case's page", "/cases?case=c-harbour#saved-views"]);
-  });
-
-  it("B2V3: a case the reader may not open is the page of a path nothing serves", async () => {
-    const page = await openPage("/cases/views?case=c-harbour", { recording: graphWith(caseRefused) });
     expect(page.status).toBe(404);
-    expect(page.calls).toEqual(["GET /v1/investigations/c-harbour"]);
+    expect(page.calls).toEqual([]);
   });
 });

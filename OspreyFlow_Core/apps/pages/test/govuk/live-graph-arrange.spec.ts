@@ -11,7 +11,7 @@ import { CANVAS_ACTIONS } from "@ospreyflow/glass-shared";
 import { ARRANGE_LIVE_ACTIONS, NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS } from "../../modules/graph/liveActions.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { CASE, READY, drawnNodeOf, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, READY, drawnNodeOf, edgeOf, moreTool, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
 import type { LiveServer } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -44,7 +44,6 @@ const SIX = {
 };
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const bar = (page: Page): Locator => page.locator("#live-graph-selection");
 const layoutOf = async (page: Page): Promise<string[]> => ((await canvasOf(page).getAttribute("data-layout")) ?? "").split(";");
 // The first-seen read (GG3h, GG3i) is a read the page makes on its first draw, not a write: it is left out here (GRAPH2 review).
@@ -59,7 +58,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", level);
         await canvasOf(page).focus();
-        await expect(label(page)).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         await body(page, server);
       },
       { snapshots: [SIX], level, world },
@@ -69,7 +68,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
 
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);
@@ -97,23 +96,30 @@ test.describe("arranging the live graph", () => {
   }));
 
   test("GW75: Show previous positions appears after a layout moves items and toggles by keyboard and pointer; Grid toggles both ways", run(async (page) => {
-    const previous = page.getByRole("button", { name: "Show previous positions" });
-    await expect(previous).toHaveCount(0);
+    // Both are under the toolbar's More (the owner's look at 17:08, item 4), opened before each is used; choosing one closes it.
+    const previous = moreTool(page, "previous-positions");
+    await openMore(page);
+    await expect(previous).toBeHidden();
     await page.getByRole("combobox", { name: "Layout" }).selectOption("circular");
+    await openMore(page);
     await expect(previous).toBeVisible();
+    await expect(previous).toHaveText("Show previous positions");
     await expect(previous).toHaveAttribute("aria-pressed", "false");
     await previous.focus();
     await page.keyboard.press("Enter");
     await expect(previous).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("list", { name: "Previous positions" }).getByRole("listitem")).toContainText(["Where Hale, Rowan was"]);
+    await openMore(page);
     await previous.click();
     await expect(previous).toHaveAttribute("aria-pressed", "false");
-    const grid = page.getByRole("button", { name: "Grid" });
+    const grid = moreTool(page, "grid");
     await expect(grid).toHaveAttribute("aria-pressed", "true");
+    await openMore(page);
     await grid.focus();
     await page.keyboard.press("Enter");
     await expect(grid).toHaveAttribute("aria-pressed", "false");
     await expect(canvasOf(page)).toHaveClass(/network-canvas--no-grid/);
+    await openMore(page);
     await grid.click();
     await expect(grid).toHaveAttribute("aria-pressed", "true");
     await expect(canvasOf(page)).not.toHaveClass(/network-canvas--no-grid/);
@@ -137,10 +143,10 @@ test.describe("arranging the live graph", () => {
     expect((await layoutOf(page)).slice(0, 6)).toEqual(settled.slice(0, 6));
   }));
 
-  test("GW77: Remove from view (Editor): one DELETE …/nodes with exactly the selected ids; the items go when the stream's frame says", run(async (page, server) => {
+  test("GW77: Remove from the case (Editor; FC1, R96): one DELETE …/nodes with exactly the selected ids; the items go when the stream's frame says", run(async (page, server) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    await bar(page).getByRole("button", { name: "Remove from view" }).focus();
+    await bar(page).getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "4");
     const removed = writesOf(server).filter((w) => w.path === `/v1/investigations/${CASE}/nodes`);
@@ -149,14 +155,19 @@ test.describe("arranging the live graph", () => {
   }));
 
   test("GW78: Clear the graph asks first; Escape sends nothing; Enter on Clear all sends every item once, the drawn item left", run(async (page, server) => {
-    const clear = page.getByRole("button", { name: "Clear the graph" });
+    const clear = moreTool(page, "clear-graph");
+    await openMore(page);
+    await expect(clear).toHaveText("Clear the graph");
     await clear.focus();
     await page.keyboard.press("Enter");
     const ask = page.getByRole("alertdialog", { name: "Clear the graph" });
     await expect(ask).toContainText("This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.");
     await page.keyboard.press("Escape");
     await expect(ask).toBeHidden();
+    // More closed when Clear the graph was chosen, so the focus goes back to More.
+    await expect(page.locator("details.live-graph__more summary")).toBeFocused();
     expect(writesOf(server)).toEqual([]);
+    await openMore(page);
     await clear.focus();
     await page.keyboard.press("Enter");
     await expect(ask.getByRole("button", { name: "Clear all 5" })).toBeFocused();
@@ -167,9 +178,12 @@ test.describe("arranging the live graph", () => {
     expect(((sent[0]!.body as { node_ids: string[] }).node_ids).sort()).toEqual(["a", "b", "c", "d", "e"]);
   }));
 
-  test("GW79: a Viewer is offered neither Remove from view nor Clear the graph; a hand-made DELETE is the route's 403", run(async (page) => {
-    await expect(page.getByRole("button", { name: "Clear the graph" })).toBeHidden();
-    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from view");
+  test("GW79: a Viewer is offered neither Remove from the case nor Clear the graph; a hand-made DELETE is the route's 403", run(async (page) => {
+    // Hidden with More open, so it is not offered at all (not merely folded).
+    await openMore(page);
+    await expect(moreTool(page, "clear-graph")).toBeHidden();
+    await expect(moreTool(page, "grid")).toBeVisible();
+    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from the case");
     const status = await page.evaluate(async (caseId) => {
       const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
       return (await fetch(`/v1/investigations/${caseId}/nodes`, { method: "DELETE", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ node_ids: ["a"] }) })).status;
@@ -177,17 +191,17 @@ test.describe("arranging the live graph", () => {
     expect(status).toBe(403);
   }, "viewer"));
 
-  test("GW80: a drawn item in the selection is never removed: Remove from view sends the rest; a drawn item alone is offered no Remove", run(async (page, server) => {
+  test("GW80: a drawn item in the selection is never removed: Remove from the case sends the rest; a drawn item alone is offered no Remove", run(async (page, server) => {
     await walkTo(page, "Sketched contact");
     await page.keyboard.press("Space");
-    await bar(page).getByRole("button", { name: "Remove from view" }).focus();
+    await bar(page).getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
-    expect(((writesOf(server)[0]!.body as { node_ids: string[] }).node_ids)).toEqual(["a"]);
+    expect(writesOf(server).map((w) => ({ method: w.method, path: w.path, body: w.body }))).toEqual([{ method: "DELETE", path: `/v1/investigations/${CASE}/nodes`, body: { node_ids: ["a"] } }]);
     await canvasOf(page).focus();
     await walkTo(page, "Sketched contact");
     await bar(page).getByRole("button").first().waitFor();
-    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from view");
+    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from the case");
   }));
 
   test("GW81: the arranging ids are offered on the page, each proved by keys alone in the keyboard folder, none left in the not-offered list", () => {
@@ -196,6 +210,6 @@ test.describe("arranging the live graph", () => {
       expect(OFFERED_LIVE_ACTIONS as readonly string[]).toContain(id);
       expect(Object.keys(NOT_OFFERED_LIVE_ACTIONS)).not.toContain(id);
     }
-    expect([...ARRANGE_LIVE_ACTIONS].sort()).toEqual(["clear-view-by-keyboard", "delete-removes-selected-nodes", "grid-toggles-by-keyboard", "layout-menu-chooses-force-directed-tree", "layout-menu-chooses-layout", "move-the-selection-with-shift-and-arrows", "show-previous-positions-by-keyboard"]);
+    expect([...ARRANGE_LIVE_ACTIONS].sort()).toEqual(["clear-view-by-keyboard", "delete-removes-selected-nodes", "grid-toggles-by-keyboard", "layout-menu-chooses-force-directed-tree", "layout-menu-chooses-layout", "move-the-selection-with-shift-and-arrows", "open-and-close-the-toolbars-more-by-keyboard", "show-previous-positions-by-keyboard"]);
   });
 });

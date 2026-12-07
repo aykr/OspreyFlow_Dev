@@ -33,6 +33,8 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "PANEL_FRAME_ACTIONS",
   // GG2h3: a same-as link's menu on the live graph.
   "LINK_MENU_ACTIONS",
+  // FC2: the Analyse panel on the live graph.
+  "ANALYSE_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [

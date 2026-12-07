@@ -257,6 +257,30 @@ class InvestigationHistoryStore:
             for row, label in zip(rows, shown, strict=True)
         ]
 
+    async def steps_holding(
+        self, investigation_id: str, node_id: str
+    ) -> list[tuple[str, datetime, bool]]:
+        """FC4 (ADR-112 Amendment 15, decision 1): for each of the case's steps that holds a canvas,
+        in order, its shown label, when, and whether its snapshot holds `node_id`. One item's
+        membership is all that is read of each snapshot (`nodes @> [{"id": …}]`, never a body), so
+        it tells a reader who may see that item nothing of any other. A step with no snapshot (an
+        edit to the brief) is left out: it never changed the canvas."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT label, created_at, "
+                "nodes @> jsonb_build_array(jsonb_build_object('id', $2::text)) AS held "
+                "FROM investigation_history WHERE investigation_id = $1 "
+                "ORDER BY seq ASC, created_at ASC",
+                investigation_id,
+                node_id,
+            )
+        shown = [row["label"] if row["label"] in _SHOWN_LABELS else CHANGED for row in rows]
+        return [
+            (label, row["created_at"], bool(row["held"]))
+            for row, label in zip(rows, shown, strict=True)
+            if label not in NOT_RESTORABLE
+        ]
+
     async def last_seq(self, investigation_id: str) -> int:
         """The sequence number of the case's latest step, 0 for a case with none. A step that is
         not a canvas change (a brief edit) takes it, so the working set's own sequence, which the

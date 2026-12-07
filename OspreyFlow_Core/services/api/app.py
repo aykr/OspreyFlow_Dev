@@ -601,6 +601,7 @@ from . import document_reader as document_reader_module
 from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
+from . import item_provenance as item_provenance_module
 from . import kyc as kyc_module
 from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
@@ -1340,6 +1341,7 @@ from .watch_routes import (
 )
 from .worker import JobWorker
 from .worker_main import register_all, registered_job_types, run_forever
+from .working_set import rebuild as working_set_rebuild
 from .working_set.models import (
     MAX_NODES,
     AddedByIds,
@@ -1780,7 +1782,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         judgement_store=judgements_store,
         compute=compute,
         batch=BatchExpandBindings(
-            views=case_view_store,
             investigations=lambda: investigations,
             datasets=datasets_store,
             jobs=jobs,
@@ -1964,6 +1965,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Every case's level check reads it (its packs, ADR-126 Amendment 2): a closed store left
         # on the state would answer a later app (a test's, with no lifespan) "pool is closed".
         app.state.target_models = None
+        # ADR-140 Amendment 24's graph of every dataset's live types: its ArcadeDB client closes
+        # with the run's resources, so a later app (a test's, with no lifespan) reaching Make live
+        # or a dataset's types must not meet it (review3's and B3's finding, 7 December 2026).
+        app.state.dataset_types = None
         await sites.close()
         await judgements_store.close()
         await link_notes_store.close()
@@ -4258,7 +4263,7 @@ async def _questions_too_large_handler(
     request: Request, exc: QuestionsTooLargeError
 ) -> JSONResponse:
     """Rule 2 (ADR-129 decision 1): the documents and the evidence brief, together longer than the
-    model reads at once, are refused with the typed `limit_exceeded` and its three options, never
+    model reads at once, are refused with the typed `limit_exceeded` and its two options, never
     cut. It was a 413 `documents_too_large` without the options."""
     return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=exc.body().model_dump())
 
@@ -5321,7 +5326,7 @@ async def working_set_members(
 
     A shared case's stored set may hold more than the cap (ADR-124 decision 2): the reader's own
     projected view is counted first, as `sync` counts it, and past a cap the route answers rule 2's
-    typed `limit_exceeded` (a 409, the reader's own figures and the three options), never the
+    typed `limit_exceeded` (a 409, the reader's own figures and the two options), never the
     bodies. It writes no item; like the stream, it first clears stored copies a settle re-marked."""
     # As the stream does before a snapshot (ADR-109 Amendment 10): a node a settle re-marked leaves
     # every stored copy before one is sent. A deployment's app always holds the alerts store.
@@ -5411,11 +5416,11 @@ async def get_batch_expansion(
     job_id: str,
     principal: PrincipalDep,
     jobs: JobsDep,
-    views: CaseViewsDep,
     graph: GraphDep,
 ) -> BatchExpansion:
-    """The job as its requester is told it; anyone else's is not found (ADR-151 decision 4)."""
-    return await read_batch_expansion(jobs, views, graph, investigation.id, job_id, principal)
+    """The job as its requester is told it; anyone else's is not found (ADR-151 decision 4). Its
+    kept result is read again as this reader is now (Amendment 1; R146: no view is saved)."""
+    return await read_batch_expansion(jobs, graph, investigation.id, job_id, principal)
 
 
 @app.get(
@@ -6522,7 +6527,7 @@ async def add_by_ids_route(
     """*Show all on graph* under an Ask & Chat answer (v0.6.0 #5): the answer's nodes and links put
     on the canvas by id, as the case's reader may see them (`WorkingSetService.add_by_ids`, `seed`'s
     own by-id reading; rule 3), and how many are not, never which. Past the working set's cap it is
-    refused with the typed `limit_exceeded` and its three choices, as any add is (rule 2)."""
+    refused with the typed `limit_exceeded` and its two choices, as any add is (rule 2)."""
     added = await working_set.add_by_ids(investigation.id, body.node_ids, body.link_ids, principal)
     await publish_delta(valkey, investigation.id, added.outcome.delta)
     await _record_history_step(
@@ -7169,6 +7174,43 @@ async def item_documents_route(
     other case reads here."""
     try:
         return await dossier_module.item_documents(extraction_candidates, graph, node_id, principal)
+    except dossier_module.ItemNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/nodes/{node_id}/provenance",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def item_provenance_route(
+    investigation: InvestigationViewerDep,
+    node_id: str,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    working_set: WorkingSetDep,
+    history: HistoryDep,
+    recipe_runs: RecipeRunsDep,
+    studio_recipes: StudioRecipesDep,
+    investigations: InvestigationsDep,
+) -> item_provenance_module.ItemProvenance:
+    """One item's provenance, for its Provenance page (FC4; the conductor's ruling C-2135; ADR-112
+    Amendment 15): the item read through the graph adapter as the caller (rule 3), its sources,
+    the pipeline that loaded it by name where the caller may open it, its cluster as their canvas
+    collapses it, this case's steps that brought it on or took it off, and the other cases the
+    caller may open that hold it, by name (decision 2). An item the caller may not see is the same
+    404 as one not there. Not audited, like the other case reads here."""
+    try:
+        return await item_provenance_module.item_provenance(
+            investigation_id=investigation.id,
+            node_id=node_id,
+            principal=principal,
+            graph=graph,
+            working_set=working_set,
+            history=history,
+            runs=recipe_runs,
+            recipes=studio_recipes,
+            cases=investigations,
+        )
     except dossier_module.ItemNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
 
@@ -22724,6 +22766,7 @@ async def system_status_route(
     # answering, so the identity provider's line stays green and the next line says what to run.
     credential = await identity_admin.credential_check()
     marking_changes = end_handling.BOOK.health()
+    rebuilds = working_set_rebuild.REBUILDS.health()
     components = [
         await check("Graph store", lambda: graph.type_counts(nobody)),
         await check("Case and rule stores (Postgres)", lambda: investigations.list_for(principal)),
@@ -22739,6 +22782,10 @@ async def system_status_route(
         # with its tries (the review's must-fix 2), from the loop's own book; no node is named.
         ComponentHealth(name=end_handling.SYSTEM_LINE, ok=marking_changes[0], millis=0,
                         detail=marking_changes[1]),
+        # Q4 (the conductor's C-1009): the working sets rebuilt from their record since start, and
+        # how many items could not be read back, counted and never named; an administrator's alone.
+        ComponentHealth(name=working_set_rebuild.SYSTEM_LINE, ok=rebuilds[0], millis=0,
+                        detail=rebuilds[1]),
     ]  # fmt: skip
     # ADR-114 decision 11, ADR-135: each role's model and where it runs, each engine and whether
     # its key is present, from names only — never a key.

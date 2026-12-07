@@ -69,17 +69,16 @@ export const TABLES_TAB_ORDER = [
   "a: Home",
   ...GLASS_PLACE_STOPS,
   ...NAV_SEARCH_STOPS, "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null),
+  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { analyse: true }),
   "a: Skip to the Matrix",
   ...["Name", "Type", "Marking", "Source", "Links in view", "Link", "From", "To", "Marking", "Source"].map((h) => `a: ${h}`),
-  // Batch 7's W5 (MP83, LK1): a saved view links to its map, before the ways back.
-  "a: See this view's places on a map",
+  // C-0154 Q3: a saved view's page links no map (GM12); the ways back follow the tables.
   "a: Back to this case",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
 ];
 /** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: See this view's places on a map", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { analyse: true }), "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export interface SavedViewServer {
   base: string;

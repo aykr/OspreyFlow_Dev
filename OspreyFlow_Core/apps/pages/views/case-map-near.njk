@@ -20,7 +20,7 @@
 {% if f.toProblem %}{% set errors = (errors.push({ text: f.toProblem, href: "#near-to" }), errors) %}{% endif %}
 {% if errors.length %}<div tabindex="-1" autofocus>{{ errorSummary({ title: words.problemTitle, errors: errors }) }}</div>{% endif %}
 <{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ words.title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
-<p>{{ words.inView(view.viewName) }}</p>
+<p>{{ words.onGraph }}</p>
 <p>{{ words.lede }}</p>
 {% if view.noBoundary %}
 {{ inset({ text: words.noBoundary }) }}
@@ -30,7 +30,7 @@
 <form method="get" action="/cases/map/near" id="near-form" aria-labelledby="near-form-heading" novalidate>
 <h2 id="near-form-heading">{{ words.formHeading }}</h2>
 <input type="hidden" name="case" value="{{ f.caseId }}">
-<input type="hidden" name="view" value="{{ f.viewId }}">
+<input type="hidden" name="graph" value="now">
 <input type="hidden" name="boundary" value="{{ f.boundary }}">
 {{ textField({ id: "near-minutes", name: "minutes", label: words.minutesLabel, hint: words.minutesHint, value: f.minutes, numeric: true, width: "short", error: f.minutesProblem or false }) }}
 {{ checkboxes({ id: "near-more", name: "more", legend: words.moreLegend, items: [{ value: "1", text: words.moreText, checked: f.more }] }) }}

@@ -39,7 +39,15 @@ export const INSPECTOR_WORDS = {
   history: "History",
   notes: "Notes",
   contacts: "Who shares its contacts",
-  links: "Its links in the case's graph",
+  // PV-GRAPH item 5 (the final prototype's graph screen): "Links in this case (n)", each "Link type: name", the name a way to that item.
+  links: (count: number): string => `Links in this case (${n(count)})`,
+  linkTo: (typeName: string): string => `${typeName}:`,
+  showIn: (name: string): string => `Show ${name} in the Inspector`,
+  linksListed: (shown: number, total: number): string => `The first ${n(shown)} of ${n(total)} are listed; every one is on the graph.`,
+  name: "Name",
+  // The row of links under the lead row: the item on the map, its relationships (Find connections from it) and its neighbourhood risk.
+  showOnMap: "Show on the map",
+  relationships: "Relationships",
   leftOutTitle: "Left out for now",
   linkHeading: "The selected link",
   itemHeading: "The selected item",
@@ -245,8 +253,9 @@ export interface InspectorItem {
   text: string;
   /** Lines under the item (a change's lines in words). */
   lines: string[];
-  /** A link from the item (an email to GG3b's reader), with its words and its full name. */
-  link?: { href: string; words: string; name: string };
+  /** A link from the item (an email to GG3b's reader), with its words and its full name; `go`, an item of the graph the module selects
+   * in place of following the address (PV-GRAPH item 5: a link's other end). */
+  link?: { href: string; words: string; name: string; go?: string };
   /** More links from the item (a note's own *Change* and *Remove*, GG3d2). */
   links?: { href: string; words: string; name: string }[];
 }
@@ -294,8 +303,21 @@ export interface InspectorPart {
   forms: InspectorForm[];
 }
 
+/** PV-GRAPH item 5: one link of the row under the item's heading, the same address with scripts on and off. */
+export interface InspectorJump {
+  kind: "map" | "relationships" | "risk";
+  href: string;
+  words: string;
+  /** Its full name, for a screen reader. */
+  name: string;
+}
+
 export interface InspectorView {
   heading: string;
+  /** The item's marking, beside its heading (PV-GRAPH item 5). */
+  marking?: string;
+  /** The row of links under the heading: Show on the map, Relationships, Neighbourhood risk (PV-GRAPH item 5). */
+  jumps?: InspectorJump[];
   parts: InspectorPart[];
 }
 
@@ -542,10 +564,25 @@ export interface InspectorNodeDetails {
   properties: Record<string, unknown>;
   /** Its links in the working set, by type name. */
   links: Record<string, number>;
+  /** PV-GRAPH item 5: each link's other end, by the link's type and the item's name (never its id as words: rule 7). Absent: only the
+   * counts are known. */
+  neighbours?: readonly InspectorNeighbour[];
   /** G4 GRAPH (d): its provenance as the stream sent it: the state, when first seen and last confirmed, and how many source records
    * (never which: rule 7), or that they are withheld (ADR-130 Amendment 2). Absent where the caller does not hold the item (the server). */
   provenance?: InspectorProvenance;
 }
+
+/** One link of the item, by the item at its other end. */
+export interface InspectorNeighbour {
+  id: string;
+  linkType: string;
+  /** Its name as the canvas labels it; empty where the canvas has none (the item's type then names it). */
+  name: string;
+  type?: string;
+}
+
+/** How many of an item's links the panel lists; the rest are said with the total (rule 2). */
+export const INSPECTOR_LINKS_LISTED = 50;
 
 export interface InspectorProvenance {
   state: string;
@@ -605,6 +642,9 @@ export interface NodeInspection {
   asks: readonly ContactsAsk[];
   /** GG3d3: whether the reader holds `trace_ownership` (the link to the risk page), or that it could not be read. Absent: not asked. */
   risk?: { may: boolean } | { unread: true };
+  /** PV-GRAPH item 5: the addresses of the row's first two links, which only the caller can make (the map's page and Find connections are
+   * the page service's own). Absent: neither is offered. */
+  jumps?: { map?: string; relationships?: string };
 }
 
 /** GG3d3: the risk page's address, with the name the panel showed (said there as "the item you chose", never trusted beyond it). */
@@ -617,23 +657,46 @@ export function nodeInspection(input: NodeInspection): InspectorView {
   const parts: InspectorPart[] = [];
   const name = details ? inspectorName(details) : "";
   if (details) {
+    // PV-GRAPH item 5: its name said as a fact (a person's is made of its parts, which stay), and its own `name` not said a second time.
+    const named = namedLabel({ type: details.type, properties: details.properties } as never);
+    const own = named === undefined || named === null ? details.properties : Object.fromEntries(Object.entries(details.properties).filter(([key]) => key !== "name"));
     parts.push(
       part("details", INSPECTOR_WORDS.details, {
         facts: [
           { term: INSPECTOR_WORDS.type, value: details.type },
+          ...(named ? [{ term: INSPECTOR_WORDS.name, value: named }] : []),
           ...(details.classification ? [{ term: INSPECTOR_WORDS.marking, value: details.classification }] : []),
-          ...propertyFacts(details.properties),
+          ...propertyFacts(own),
+          ...(details.provenance ? [{ term: INSPECTOR_WORDS.source, value: provenancePlain(details.provenance.state) }] : []),
         ],
       }),
     );
     if (details.provenance) parts.push(part("provenance", INSPECTOR_WORDS.provenance, { facts: provenanceFacts(details.provenance) }));
-    const byType = Object.entries(details.links).sort(([a], [b]) => a.localeCompare(b));
-    parts.push(
-      part("links", INSPECTOR_WORDS.links, {
-        says: byType.length === 0 ? [INSPECTOR_WORDS.noLinks] : [],
-        items: byType.map(([type, count]) => ({ text: INSPECTOR_WORDS.linkCount(linkTypeName(type, input.types ?? []), count), lines: [] })),
-      }),
-    );
+    const typeNames = input.types ?? [];
+    const total = Object.values(details.links).reduce((sum, count) => sum + count, 0);
+    if (details.neighbours) {
+      // Each link by its type's name and its other end's, in that order; the first listed, the rest said with the total (rule 2).
+      const listed = details.neighbours
+        // An item the canvas cannot name is said by its type, never as a link with no words (the review's S1).
+        .map((other) => ({ ...other, name: other.name.trim() !== "" ? other.name : INSPECTOR_WORDS.noName(other.type ?? "item"), typeName: linkTypeName(other.linkType, typeNames) }))
+        .sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
+      const all = Math.max(total, listed.length);
+      const shown = listed.slice(0, INSPECTOR_LINKS_LISTED);
+      parts.push(
+        part("links", INSPECTOR_WORDS.links(all), {
+          says: all === 0 ? [INSPECTOR_WORDS.noLinks] : shown.length < all ? [INSPECTOR_WORDS.linksListed(shown.length, all)] : [],
+          items: shown.map((other) => ({ text: INSPECTOR_WORDS.linkTo(other.typeName), lines: [], link: { href: nodeHref(place, other.id), words: other.name, name: INSPECTOR_WORDS.showIn(other.name), go: other.id } })),
+        }),
+      );
+    } else {
+      const byType = Object.entries(details.links).sort(([a], [b]) => a.localeCompare(b));
+      parts.push(
+        part("links", INSPECTOR_WORDS.links(total), {
+          says: byType.length === 0 ? [INSPECTOR_WORDS.noLinks] : [],
+          items: byType.map(([type, count]) => ({ text: INSPECTOR_WORDS.linkCount(linkTypeName(type, typeNames), count), lines: [] })),
+        }),
+      );
+    }
   } else parts.push(part("details", INSPECTOR_WORDS.details, { says: [INSPECTOR_WORDS.itemDetailsElsewhere] }));
 
   // Who shares its contacts: one ask per link type its type can start, each read only when asked; every cut said with the total.
@@ -663,16 +726,22 @@ export function nodeInspection(input: NodeInspection): InspectorView {
       groups,
     }),
   );
-  // GG3d3: the risk page, linked only for a reader the route would answer; a reader whose rights could not be read is told so.
+  // GG3d3: a reader whose rights could not be read is told so, and offered no link to the risk page.
   if (input.risk && "unread" in input.risk) parts.push(part("risk", INSPECTOR_WORDS.risk, { says: [INSPECTOR_WORDS.riskUnread] }));
-  else if (input.risk?.may)
-    parts.push(
-      part("risk", INSPECTOR_WORDS.risk, {
-        items: [{ text: INSPECTOR_WORDS.riskSays, lines: [], link: { href: riskHref(place.caseId, nodeId, details ? name : undefined), words: INSPECTOR_WORDS.risk, name: INSPECTOR_WORDS.riskName(details ? name : undefined) } }],
-      }),
-    );
   parts.push(part("left-out", INSPECTOR_WORDS.leftOutTitle, { says: [INSPECTOR_WORDS.leftOut] }));
-  return { heading: details ? `${name}, ${details.type}` : INSPECTOR_WORDS.itemHeading, parts };
+  // PV-GRAPH item 5: the row under the heading; the risk page linked only for a reader the route would answer (`trace_ownership`).
+  const shownName = details ? name : undefined;
+  const jumps: InspectorJump[] = [
+    ...(input.jumps?.map ? [{ kind: "map" as const, href: input.jumps.map, words: INSPECTOR_WORDS.showOnMap, name: shownName ? `${INSPECTOR_WORDS.showOnMap}: ${shownName}` : INSPECTOR_WORDS.showOnMap }] : []),
+    ...(input.jumps?.relationships ? [{ kind: "relationships" as const, href: input.jumps.relationships, words: INSPECTOR_WORDS.relationships, name: shownName ? `${INSPECTOR_WORDS.relationships} of ${shownName}` : INSPECTOR_WORDS.relationships }] : []),
+    ...(input.risk && "may" in input.risk && input.risk.may ? [{ kind: "risk" as const, href: riskHref(place.caseId, nodeId, shownName), words: INSPECTOR_WORDS.risk, name: INSPECTOR_WORDS.riskName(shownName) }] : []),
+  ];
+  return {
+    heading: details ? `${details.type}: ${name}` : INSPECTOR_WORDS.itemHeading,
+    ...(details?.classification ? { marking: details.classification } : {}),
+    ...(jumps.length > 0 ? { jumps } : {}),
+    parts,
+  };
 }
 
 /** The panel with nothing selected. */
@@ -682,7 +751,7 @@ export function emptyInspection(): InspectorView {
 
 /** Every word the view holds, in reading order: the parity of the module's drawing and the server's (GG3d1 case 13). */
 export function inspectionText(view: InspectorView): string[] {
-  const out: string[] = [view.heading];
+  const out: string[] = [view.heading, ...(view.marking ? [view.marking] : []), ...(view.jumps ?? []).map((j) => j.words)];
   const item = (i: InspectorItem): string[] => [i.text, ...i.lines, ...(i.link ? [i.link.words] : []), ...(i.links ?? []).map((l) => l.words)];
   const form = (f: InspectorForm): string[] => [f.title, ...(f.error ? [f.error] : []), ...f.says, ...(f.textarea ? [f.textarea.label, f.textarea.hint] : []), f.submit, ...(f.cancel ? [f.cancel.words] : [])];
   for (const p of view.parts) {

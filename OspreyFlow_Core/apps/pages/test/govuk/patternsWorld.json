@@ -4386,7 +4386,6 @@
      "cap": 3,
      "would_be": 4,
      "options": [
-      "save_as_view",
       "filter",
       "promote_to_batch"
      ]

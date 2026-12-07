@@ -28,10 +28,8 @@ export const EXPAND_WORDS = {
   refused: (subject: string): string => `Expanding ${subject} was refused.`,
   nothingAdded: "Nothing has been added.",
   oneInstead: "Expand by one relationship instead",
-  saveSmaller: "Save a smaller view…",
-  batchSays: "Or run the whole expansion on the server as a batch job; its result opens as a saved view when it finishes.",
+  batchSays: "Or run the whole expansion on the server as a batch job; when it finishes, it says what it found, kept for you alone for a day.",
   batch: "Run as a batch job",
-  batchName: "Name for the view (optional)",
   // The links among the view, past the cap: the same refusal.
   linksTitle: "Too many links to show",
   linksRefused: "Showing the links among the view was refused.",
@@ -92,7 +90,7 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 /** The cap's typed refusal (`LimitExceeded`), or `undefined` when the body is not one: a 409 that is not the cap's stays a failure. */
 export function limitOf(body: unknown): LimitExceeded | undefined {
   if (!isObject(body) || body["error"] !== "limit_exceeded" || !isCount(body["cap"]) || !isCount(body["would_be"])) return undefined;
-  return { error: "limit_exceeded", cap_kind: body["cap_kind"] === "nodes" ? "nodes" : "edges", cap: body["cap"], would_be: body["would_be"], options: ["save_as_view", "filter", "promote_to_batch"] };
+  return { error: "limit_exceeded", cap_kind: body["cap_kind"] === "nodes" ? "nodes" : "edges", cap: body["cap"], would_be: body["would_be"], options: ["filter", "promote_to_batch"] };
 }
 
 /** The cap's sentence, then that nothing was added: the refusal's figure (`capSentence`, the one both front ends say). */

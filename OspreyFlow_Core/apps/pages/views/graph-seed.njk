@@ -1,5 +1,5 @@
 {#- What an add from a search hit says when it was not done (slice GG2f1b; scenario GW129 to GW133): the route's refusal in the page's
-    words, the cap in spec/02's words with Save a smaller view and Cancel, or a failure. Nothing here is a form or a script. The words are
+    words, the cap in spec/02's words with Cancel (R146: no smaller view is offered), or a failure. Nothing here is a form or a script. The words are
     `server/graphSeed.ts`'s. Moved from `tree-govuk/` in 0.7.5 (batch 3). -#}
 {% extends "layout.njk" %}
 {% block content %}
@@ -7,7 +7,6 @@
 {% if cap %}<p>{{ said }}</p>
 <p>{{ cap.nothing }}</p>
 <ul>
-<li><a href="{{ cap.save }}">{{ words.saveSmaller }}</a></li>
 <li><a href="{{ back }}">{{ words.cancel }}</a></li>
 </ul>
 {% else %}<p role="alert">{{ said }}</p>

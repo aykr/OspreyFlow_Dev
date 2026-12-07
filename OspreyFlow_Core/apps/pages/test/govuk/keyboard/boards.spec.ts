@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
+import { PROVED_IN_BOARDS_SPEC } from "./boardActionsProved.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 // Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
@@ -133,25 +133,22 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
-  // 0.7.5 batch 3, REQ-071 (rule 13): starting a board from a saved view, by keyboard alone. The action has no id of its own in the shared
-  // registry (`packages/glass-shared`, not this batch's to edit): the lead is asked to add one, and this case to register it.
-  test("BK4b: a board is made from a saved view by keyboard: the arrow keys choose the view, Enter makes it, and its item is on it", async ({ page }) => {
+  // 0.7.5 batch 3, REQ-071: starting a board from a saved view went with the views (FC1; C-0154, Q1 (a)): with a view in the case, the
+  // form offers none, and the stop after the name is Make the board.
+  test("BK4b: with a saved view in the case, the form offers none: the stop after the board's name is Make the board, and the board starts blank", async ({ page }) => {
     await withBoards(
       assets,
       async (base) => {
         await openBoards(page, base);
         await tabTo(page, page.getByRole("textbox", { name: "Board name" }));
         await page.keyboard.type("From the berths");
-        // The choice is one tab stop, on the radio chosen (a blank board); the arrow key moves to the view and chooses it.
+        await expect(page.getByRole("radio")).toHaveCount(0);
         await page.keyboard.press("Tab");
-        await expect(page.getByRole("radio", { name: "A blank board" })).toBeFocused();
-        await page.keyboard.press("ArrowDown");
-        await expect(page.getByRole("radio", { name: "The items in the saved view Night berths" })).toBeChecked();
-        await tabTo(page, page.getByRole("button", { name: "Make the board" }));
+        await expect(page.getByRole("button", { name: "Make the board" })).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
         await expect(page.getByRole("heading", { level: 2, name: "From the berths", exact: true })).toBeVisible();
-        await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
+        await expect(page.getByRole("table", { name: "Loaded items on this board" })).toHaveCount(0);
       },
       DRAWS,
       VIEW_WORLD(),
@@ -348,8 +345,9 @@ test.describe("the boards page with scripts", () => {
   });
 });
 
-// I7 on the board page (slice GG4e2; scenario BD113): every `BOARD_ACTIONS` id the page offers was proved by a case, here or in
-// `board-module.spec.ts` (which runs before this file). The ids it does not offer are tabled in `pageRegistries.ts`.
-test("BK11: every board action the page offers was proved by a case above", () => {
-  assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS);
+// I7 on the board page (slice GG4e2; scenario BD113; C-0414): every `BOARD_ACTIONS` id this file proves was proved by a case above. It
+// checks this file's own list alone, so it holds whatever runs before it; `board-module.spec.ts` BM11 checks its own, and
+// `board-module.test.ts` BD113 holds the two lists to every id the page offers. The ids it does not offer are in `pageRegistries.ts`.
+test("BK11: every board action this file proves was proved by a case above", () => {
+  assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARDS_SPEC);
 });

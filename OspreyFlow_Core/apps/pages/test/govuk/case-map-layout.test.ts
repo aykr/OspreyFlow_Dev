@@ -40,16 +40,16 @@ const after = (a: Element, b: Element): boolean => (a.compareDocumentPosition(b)
 const foldOf = (d: Document, id: string): HTMLDetailsElement | null => d.getElementById(id)?.closest("details") ?? null;
 
 describe("the case map laid out as the prototype's map screen (PV-MAP item 5)", () => {
-  it("PL1: the case's heading and tabs only: no second heading for the map, on a view's map or the graph's", async () => {
-    const page = await openPage("/cases/map?case=c-quay&view=v-quay", { recording: "batch8-case-map" });
+  it("PL1: the case's heading and tabs only: no second heading for the map (the case's own map: C-0154, Q3)", async () => {
+    const page = await openPage("/cases/map?case=c-quay&graph=now", { recording: "batch8-case-map" });
     expect(page.status).toBe(200);
     await checkPage(page);
     const d = doc(page.html);
     const main = d.querySelector("main") as Element;
     expect(main.querySelectorAll("h1")).toHaveLength(1);
-    // The map's own title is "<view>: places on a map" (`CASE_MAP_WORDS.title`); no heading under the case's says it.
-    const mapTitle = CASE_MAP_WORDS.title("");
-    for (const h of Array.from(main.querySelectorAll("h1, h2, h3"))) expect(words(h).endsWith(mapTitle), words(h)).toBe(false);
+    // The map's own title is "<case>: the graph now, on a map" (`GRAPH_MAP_WORDS.title`, C-0154 Q3); no heading under the case's says it.
+    const mapTitle = GRAPH_MAP_WORDS.title("Quay lights");
+    for (const h of Array.from(main.querySelectorAll("h1, h2, h3"))) expect(words(h), words(h)).not.toBe(mapTitle);
 
     const graph = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
     expect(graph.status).toBe(200);

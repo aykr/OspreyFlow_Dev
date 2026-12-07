@@ -644,11 +644,6 @@
    }
   },
   {
-   "request": "GET /v1/investigations/c-harbour/views",
-   "status": 200,
-   "body": []
-  },
-  {
    "request": "GET /v1/investigations/c-harbour/resolution/threshold",
    "status": 200,
    "body": {

@@ -35,7 +35,7 @@ export const HISTORY_WORDS = {
   unreadable: "The case's history could not be read.",
   failed: "The graph could not be restored.",
   tooLargeTitle: "This step is too large to restore",
-  // The restore's 409 offers no form of its own for the three options (the saved view's own words lost theirs to GG2f3's form).
+  // The restore's 409 offers no form of its own for the two options (R146: no smaller view, on any page).
   noPageYet: "None of these has a page in this service yet.",
   // The route's typed refusal past the working-set cap (rule 2), read by the saved view page's strict reader: the restorer's own count.
   tooLarge: (wouldBe: number, kind: string, cap: number): string =>

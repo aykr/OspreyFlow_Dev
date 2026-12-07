@@ -3,9 +3,21 @@
 // no script. `../keyboard/ask.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
+import { ASK_FORM_WORDS } from "../../../server/views/askWords.js";
+
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { askWorld } from "../askConduit.js";
+
+/** Tab until `target` has the focus (at most 60 stops), as a keyboard reader reaches it with no script (the review's S2, 03:46). */
+async function tabUntil(page: import("@playwright/test").Page, target: import("@playwright/test").Locator): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the stop");
+}
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -72,48 +84,31 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
     });
   });
 
-  // Slice GA1d (scenario AC54 and AC56; invariant I4): GR1d's new link and a saved view's forms do their job with no script.
-  test("AO5: with no script, Ask about this view opens the view's page, whole, and Ask returns to it with the answer", async ({ page }) => {
+  // Slice GA1d (scenario AC54 and AC56): FC1 (C-0154, Q1 (a)) took the view's conversation away, and its link with GR1d's list.
+  test("AO5 (AC54, AC56): with no script, the case's page has no Ask about this view, and a view's conversation is the page of a path nothing serves", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${CASE_PATH}`);
-      await page.getByRole("link", { name: ASK_ABOUT }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
-      await expect(page.getByText(`Asked in the view “${VIEW_NAME}”: the model reads only this view's documents.`)).toBeVisible();
-      await expect(page.getByText("This view is private to you until you share it.")).toBeVisible();
-      expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
-      await page.getByRole("textbox", { name: "Your question" }).focus();
-      await page.keyboard.type(ASKED);
-      await page.getByRole("button", { name: "Ask", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
-      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
+      await expect(page.getByRole("link", { name: ASK_ABOUT })).toHaveCount(0);
+      const gone = await page.goto(`${base}${VIEW_PATH}`);
+      expect(gone?.status()).toBe(404);
+      await expect(page.getByText(`Asked in the view “${VIEW_NAME}”`)).toHaveCount(0);
     });
   });
 
-  test("AO6: with no script, Reject on a saved view's proposal returns to the view's answer, which says rejected", async ({ page }) => {
-    await withAsk(assets, async (base) => {
-      await page.goto(`${base}/session/sign-in`);
-      await page.goto(`${base}${VIEW_PATH}`);
-      await page.getByRole("button", { name: "Reject Person · HOLT, Robin · 64%" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
-      await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
-    });
-  });
-  // Slice GA1e (scenario AC70): an answer's two actions with no script.
-  test("AO7: with no script, Save as a view under the graph fact's answer returns to the answer, which says the view was saved", async ({ page }) => {
+  // Slice GA1e (scenario AC70): an answer's action with no script; past the cap the page's way back (R146 took Save as a view).
+  test("AO7: with no script, past the cap the page offers no Save as a view, and its way back returns to the conversation", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }).fill("Vance and his associate");
-      await page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` }).focus();
+      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await tabUntil(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");
-    });
+      await expect(page.getByRole("main")).toContainText("Nothing has been added.");
+      await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveCount(0);
+      await tabUntil(page, page.getByRole("main").getByRole("link", { name: ASK_FORM_WORDS.toConversation }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}${ASK_PATH.replace(/[?]/g, "\\?")}`));
+    }, { add_answer: askWorld().adding.cap as never });
   });
 
   test("AO8: with no script, Show all on graph lands on the live graph: the banner, then the sentence that the graph needs scripts", async ({ page }) => {

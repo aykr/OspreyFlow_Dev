@@ -6,9 +6,11 @@
 import type { Item, Link } from "./savedViewConduit.js";
 
 /** The nine links among the located depots, as the view's read sends them, and the one to an unlocated end. */
-export function ringLinks(prefix: string): Link[] {
-  const links: Link[] = Array.from({ length: 9 }, (_, i): Link => ({ id: `${prefix}-l-${i}`, type: "SUPPLIES", source: `${prefix}-depot-${i}`, target: `${prefix}-depot-${i + 1}`, marking: "OFFICIAL" }));
-  links.push({ id: `${prefix}-l-driver`, type: "DELIVERED_TO", source: `${prefix}-depot-0`, target: `${prefix}-person-1`, marking: "OFFICIAL" });
+export function ringLinks(prefix: string, padded = false): Link[] {
+  // `padded`: the Playwright map world's depot ids are zero-padded (`caseMapServer.ts`; C-0154, Q3: the members route sorts by id).
+  const depot = (i: number): string => `${prefix}-depot-${padded ? String(i).padStart(2, "0") : String(i)}`;
+  const links: Link[] = Array.from({ length: 9 }, (_, i): Link => ({ id: `${prefix}-l-${i}`, type: "SUPPLIES", source: depot(i), target: depot(i + 1), marking: "OFFICIAL" }));
+  links.push({ id: `${prefix}-l-driver`, type: "DELIVERED_TO", source: depot(0), target: `${prefix}-person-1`, marking: "OFFICIAL" });
   return links;
 }
 

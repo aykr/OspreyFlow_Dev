@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
@@ -162,7 +162,7 @@ export interface TimelineHistograms {
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; paths?: ExploreCase; pathsAnswer?: Canned; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] }; ask?: AskWorld; inspector?: InspectorWorld; chart?: Partial<ChartWorld>; chartClearance?: ChartMarking; histogram?: TimelineHistograms; answer?: (req: IncomingMessage, res: ServerResponse, tokens: readonly string[]) => boolean } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; paths?: ExploreCase; pathsAnswer?: Canned; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] }; ask?: AskWorld; inspector?: InspectorWorld; chart?: Partial<ChartWorld>; chartClearance?: ChartMarking; histogram?: TimelineHistograms; analyse?: { members: { nodes: unknown[]; edges: unknown[] }; paths: Record<string, unknown[]> }; provenance?: Record<string, unknown>; answer?: (req: IncomingMessage, res: ServerResponse, tokens: readonly string[]) => boolean } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -171,6 +171,10 @@ export async function withLive(
     readers: tokens.map((token, i) => ({ token, unit: UNIT, rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], levels: { [CASE]: options.levelsByReader?.[i] ?? options.level ?? ("viewer" as const) } })),
     cases,
     views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
+    // FC2: the Analyse panel's world, the case's working set and the routes the paths route finds.
+    ...(options.analyse ? { members: { [CASE]: options.analyse.members }, paths: options.analyse.paths } : {}),
+    // FC4 (C-2135): each item's provenance, as the route answers it in this case.
+    ...(options.provenance ? { provenance: { [CASE]: options.provenance } } : {}),
   }));
   const snapshots = options.snapshots ?? tokens.map(() => snapshotOf(1, 40));
   const wss = new WebSocketServer({ noServer: true });
@@ -475,6 +479,18 @@ export async function withLive(
 export async function openLive(page: Page, base: string, path = LIVE_PATH): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${path}`);
+}
+
+/** The owner's look at 17:08, item 4: a tool under the toolbar's More, found whether More is open or not. */
+export const moreTool = (page: Page, action: string): Locator => page.locator(`details.live-graph__more button[data-action="${action}"]`);
+
+/** Opens the toolbar's More as a reader does by keyboard (its summary focused, Enter), if it is closed; waits until it is open. */
+export async function openMore(page: Page): Promise<void> {
+  const more = page.locator("details.live-graph__more");
+  if (await more.evaluate((el) => (el as HTMLDetailsElement).open)) return;
+  await more.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await more.locator(".live-graph__more-items").waitFor({ state: "visible" });
 }
 
 /** The graph's ready mark (`modules/graph/index.ts`, `READY_ATTRIBUTE`). */

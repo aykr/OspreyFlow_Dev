@@ -25,6 +25,7 @@ import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
 import { NODE_SIZE, PICTURED_NODE_SIZE, mountGraph } from "./index.js";
+import { lookOf, sizeByLinks } from "./liveLook.js";
 import { ICON_WORDS, choiceOfValue, iconPickersOf, iconStore, nodeImageOf, ownPictureOf } from "./liveIcons.js";
 import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiFor, pictureCalls, picturesToRead } from "./livePictures.js";
 import { drawingUri, thumbnailOf } from "./liveThumbnail.js";
@@ -34,7 +35,7 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
-import { SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
+import { MAX_CHOSEN, SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, connectChosenHref, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
@@ -45,6 +46,7 @@ import type { BubblesBy } from "./liveGroups.js";
 import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
 import type { Community } from "@ospreyflow/glass-shared";
 import { dragTargets, nudgeFor } from "@ospreyflow/glass-shared";
+import { INSPECTOR_WORDS } from "@ospreyflow/glass-shared";
 import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
@@ -64,7 +66,8 @@ import { startTimeline } from "./liveTimeline.js";
 import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
-import { GRAPH_MAP_WORDS, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
+import { provenanceHref } from "../../server/views/itemProvenanceWords.js";
 
 interface PageData {
   page: string;
@@ -80,6 +83,8 @@ interface PageData {
   investigates?: boolean;
   /** FE5 (R97): what the case's search chose for How are these connected?, 2 to 25 ids (`server/searchConnect.ts`). */
   choose?: string[];
+  /** FC2 (R97): the route How are these connected? found, as this reader may see it (`server/analyse.ts`): lit on the graph. */
+  analyseLit?: { nodes: string[]; edges: string[] };
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
@@ -103,6 +108,10 @@ const SMALL_GRAPH_MOST = 200;
 const ALL_LABELS = 10_000;
 function setCanvasHeight(element: HTMLElement, pixels: number): void {
   element.style.height = `${pixels}px`;
+}
+/** The selection bar's height, so the legend ends above it (the B1 items 1-4 review, S2; `graphPage.css`); listed in `PATTERNS.md`. */
+function setSelectionHeight(element: HTMLElement, pixels: number): void {
+  element.style.setProperty("--selection-height", `${pixels}px`);
 }
 
 function pageData(): PageData | undefined {
@@ -169,11 +178,54 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
-  // G4 GRAPH (d, row 8): the item chosen on the graph, moved to the top of the side column's Inspector, above the inspector's parts.
-  // The server draws it in the region hidden with scripts off, so the side column's markup holds no control then (GW138).
+  // The owner's look at 17:08, item 4: More, the toolbar's less-used tools. A tool chosen there acts and More closes, the focus back on
+  // More unless the tool moved it (a dialog it opened); Escape inside it, or a press outside it, closes it the same way.
+  const more = document.querySelector<HTMLDetailsElement>("details.live-graph__more");
+  const moreSummary = more?.querySelector<HTMLElement>("summary") ?? null;
+  const closeMore = (refocus: boolean): void => {
+    if (!more?.open) return;
+    const within = more.contains(document.activeElement);
+    more.open = false;
+    if (refocus && within) moreSummary?.focus();
+  };
+  more?.querySelector(".live-graph__more-items")?.addEventListener("click", (event) => {
+    if ((event.target as Element | null)?.closest("button")) closeMore(true);
+  });
+  more?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !more.open) return;
+    event.preventDefault();
+    closeMore(true);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (more && !more.contains(event.target as Node)) closeMore(false);
+  });
+  // The B1 items 1-4 review, S4: More is drawn only while it holds a tool the reader is offered; each tool keeps its own conditions,
+  // set by `hidden` wherever the module decides them, so More follows them as they change.
+  const moreItems = more?.querySelector<HTMLElement>(".live-graph__more-items") ?? null;
+  const syncMore = (): void => {
+    if (!more || !moreItems) return;
+    const offered = Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
+    if (!offered) closeMore(false);
+    more.hidden = !offered;
+  };
+  if (moreItems) new MutationObserver(syncMore).observe(moreItems, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
+  syncMore();
+  /** A tool under More given the focus back (its dialog closed): More itself, while More is closed. */
+  const focusTool = (tool: HTMLElement | null): void => {
+    if (tool && more?.contains(tool) && !more.open) moreSummary?.focus();
+    else tool?.focus();
+  };
+  // The Preview's graph gaps, item 3: the jumps and the keyboard's help, behind How to use the graph, name what the module draws.
+  for (const id of ["live-graph-jumps", "live-graph-help"]) {
+    const part = byId(id);
+    if (part) part.hidden = false;
+  }
+  // G4 GRAPH (d, row 8): Drawn, Group and the picture of the item chosen, moved under the side column's Inspector, which alone names
+  // the item (the owner's look at 17:08, item 1). The server draws it in the region hidden with scripts off, so the side column's
+  // markup holds no control then (GW138).
   const chosenPanel = byId("live-graph-panel");
   const inspectorParts = byId("inspector");
-  if (chosenPanel && inspectorParts) inspectorParts.before(chosenPanel);
+  if (chosenPanel && inspectorParts) inspectorParts.after(chosenPanel);
   // The owner's answer 2: the ranking's figures in the side column's Metrics panel, in place of its empty words.
   const rankingSection = byId("live-metrics");
   const metricsBody = document.querySelector<HTMLElement>('[data-panel-body="metrics"]');
@@ -192,10 +244,6 @@ function start(): void {
   setCanvasHeight(canvas, canvasHeightNow());
   window.addEventListener("resize", () => setCanvasHeight(canvas, canvasHeightNow()));
   const announce = byId("live-graph-announce");
-  const panelLabel = byId("live-graph-panel-label");
-  const panelType = byId("live-graph-panel-type");
-  // The panel's own words for no selection, as the server drew them.
-  const noneSelected = panelLabel?.textContent ?? "";
   const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
   // GG2h2: the reader's label choice, kept in this browser only (or for this page, where its storage is refused), and their own icons.
   const storage = (): StorageLike | undefined => {
@@ -260,6 +308,23 @@ function start(): void {
           offered: (id) => expansion.canChange() && !isDrawn(dataOf(id) as never),
           run: (id) => expansion.expand(id),
         },
+        // PV-GRAPH item 5: Show on the map (the trail's own subjects played there, any other item on the graph's map) and Relationships
+        // (Find connections, From the item's name), the addresses the page's own other ways to them make.
+        jumps: (id, details) => {
+          const name = labelOfId(id);
+          return {
+            map: playable(details.type) && !isDrawn(dataOf(id) as never) ? playOnGraphMapHref(data.case, id) : graphMapHref(data.case),
+            relationships: `/cases/connections?case=${encodeURIComponent(data.case)}${name ? `&from_name=${encodeURIComponent(name)}` : ""}`,
+          };
+        },
+        // PV-GRAPH item 5: an item named in Links in this case, selected as choosing it on the canvas selects it.
+        go: (id) => {
+          if (!graph()?.hasNode(id)) return;
+          ring = [id];
+          focused = id;
+          link = null;
+          show();
+        },
       })
     : null;
   let edgeTypes: { name: string; label?: string | null; from: string[]; to: string[]; system?: boolean }[] = [];
@@ -284,9 +349,13 @@ function start(): void {
     } else if (focused !== null && g.hasNode(focused)) {
       const node = g.getNodeAttribute(focused, "data");
       const links: Record<string, number> = {};
+      // PV-GRAPH item 5: each link's other end, by its name as the canvas labels it, for Links in this case.
+      const neighbours: { id: string; linkType: string; name: string; type: string }[] = [];
       for (const id of g.edges(focused)) {
         const type = g.getEdgeAttribute(id, "data").type;
         links[type] = (links[type] ?? 0) + 1;
+        const other = g.opposite(focused, id);
+        neighbours.push({ id: other, linkType: type, name: labelOfId(other) ?? "", type: (g.getNodeAttribute(other, "data") as { type?: string } | undefined)?.type ?? "item" });
       }
       // G4 GRAPH (d, row 8): its provenance as the stream sent it, for the Inspector's Provenance part: how many source records, never which.
       const p = node.provenance as { state?: unknown; first_seen?: unknown; last_confirmed?: unknown; sources?: unknown; sources_withheld?: unknown } | undefined;
@@ -294,7 +363,7 @@ function start(): void {
         p && typeof p.state === "string" && typeof p.first_seen === "string"
           ? { state: p.state, firstSeen: p.first_seen, lastConfirmed: typeof p.last_confirmed === "string" ? p.last_confirmed : null, sources: Array.isArray(p.sources) ? p.sources.length : 0, withheld: p.sources_withheld === true }
           : undefined;
-      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, ...(provenance ? { provenance } : {}) } };
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, neighbours, ...(provenance ? { provenance } : {}) } };
     }
     inspector.select(selected, edgeTypes);
   };
@@ -334,7 +403,7 @@ function start(): void {
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
     // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person heads them, so the entries that were there keep their places from the end and
     // End still reaches the last of them (spec 02 §3.1d; `keyboard/live-graph.spec.ts` LM5, LF1; `keyboard/graph-map-switch.spec.ts` GS3).
-    nodeItems: (id) => [...playItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
+    nodeItems: (id) => [...playItems(id), ...provenanceItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -351,6 +420,10 @@ function start(): void {
     if (typeof item?.type !== "string" || !playable(item.type) || isDrawn(item as never)) return [];
     return [{ says: GRAPH_MAP_WORDS.playOnMap, act: () => window.location.assign(playOnGraphMapHref(caseOfPage, id)) }];
   };
+  /** FC4 (C-2135; rule 13, `menu-item-provenance`): the item's Provenance page, a plain address, as the Inspector's Provenance. */
+  const provenanceItems = (id: string): { says: string; act: () => void }[] => [
+    { says: INSPECTOR_WORDS.provenance, act: () => window.location.assign(provenanceHref(caseOfPage, id)) },
+  ];
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
   const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');
@@ -370,13 +443,17 @@ function start(): void {
     canvas.focus();
   });
 
-  // ------------------------------------------------------------------------------------------ the selection bar and saving a view (GG2g1)
+  // --------------------------------------------------------------------------------------------------------- the selection bar (GG2g1)
   const barBox = byId("live-graph-selection");
+  // The B1 items 1-4 review, S2: the bar's own height, so the legend ends above it (`graphPage.css`, --selection-height).
+  const stageBox = byId("live-graph-stage");
+  if (barBox && stageBox && typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      if (!barBox.hidden) setSelectionHeight(stageBox, Math.ceil(barBox.getBoundingClientRect().height));
+    }).observe(barBox);
+  }
   const barCount = byId("live-graph-selection-count");
   const barActions = byId("live-graph-selection-actions");
-  const saveBox = byId("live-graph-save");
-  const saveName = byId<HTMLInputElement>("live-graph-save-name");
-  const saveStatus = byId("live-graph-save-status");
   const drawBar = (): void => {
     if (!barBox || !barCount || !barActions) return;
     barBox.hidden = ring.length === 0;
@@ -391,50 +468,9 @@ function start(): void {
       }),
     );
   };
-  let saving: string[] = [];
-  const openSave = (): void => {
-    if (!saveBox || !saveName) return;
-    saving = [...ring];
-    saveName.value = SELECT_WORDS.defaultName(saving.length);
-    if (saveStatus) saveStatus.replaceChildren();
-    saveBox.hidden = false;
-    saveName.focus();
-    saveName.select();
-  };
-  const closeSave = (): void => {
-    if (saveBox) saveBox.hidden = true;
-    canvas.focus();
-  };
-  const sendSave = (): void => {
-    const drawn = handle?.graph;
-    const asked = saveRequestOf(saveName?.value ?? "", saving, (id) => (drawn?.hasNode(id) ? { x: Number(drawn.getNodeAttribute(id, "x")), y: Number(drawn.getNodeAttribute(id, "y")) } : undefined));
-    if ("refused" in asked) {
-      if (saveStatus) saveStatus.textContent = asked.refused;
-      return;
-    }
-    void saveView(data.case, csrf, asked.body).then((answer) => {
-      if (!saveStatus) return;
-      if ("refused" in answer) {
-        saveStatus.textContent = answer.refused;
-        return;
-      }
-      const link = el("a", SELECT_WORDS.open);
-      link.href = answer.href;
-      saveStatus.replaceChildren(el("span", answer.saved), document.createTextNode(" "), link);
-      if (saveBox) saveBox.hidden = true;
-      link.focus();
-    });
-  };
-  saveBox?.querySelector('button[data-action="save-view"]')?.addEventListener("click", sendSave);
-  saveBox?.querySelector('button[data-action="save-cancel"]')?.addEventListener("click", closeSave);
-  saveName?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") sendSave();
-    else if (event.key === "Escape") closeSave();
-    else return;
-    event.preventDefault();
-  });
   const doAction = (action: SelectionAction): void => {
     if (action === "remove") return removeSelected();
+    if (action === "connectChosen") return void window.location.assign(connectChosenHref(data.case, ring));
     if (action === "undoLit") {
       const back = lits.undoTo(ring);
       if (back === null) return;
@@ -448,7 +484,6 @@ function start(): void {
     if ((action === "manualLink" || action === "manualSplit") && ring.length === 2) return resolution.open(action === "manualLink" ? "link" : "split", ring[0] as string, ring[1] as string);
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
-    else if (action === "saveView") openSave();
     else if (action === "clear") {
       ring = [];
       show();
@@ -468,11 +503,19 @@ function start(): void {
       for (const id of lit) if (!now.includes(id) && handle.graph.hasNode(id)) handle.graph.setNodeAttribute(id, "highlighted", false);
       for (const id of now) handle.graph.setNodeAttribute(id, "highlighted", true);
       lit = now;
+      // The owner's look at 17:08, item 2: the item chosen ringed (the halo), and no other.
+      const chosen = focused;
+      handle.graph.forEachNode((id, a) => {
+        const ringed = id === chosen;
+        if ((a["halo"] === true) !== ringed) handle?.graph.setNodeAttribute(id, "halo", ringed);
+      });
+      canvas.setAttribute("data-halo", chosen !== null && handle.graph.hasNode(chosen) ? "1" : "0");
       handle.renderer.refresh();
     }
     const node = focused !== null && g?.hasNode(focused) ? g.getNodeAttribute(focused, "data") : undefined;
-    if (panelLabel) panelLabel.textContent = node ? (labelOfId(focused as string) ?? "") : noneSelected;
-    if (panelType) panelType.textContent = node ? node.type : "";
+    // The owner's look at 17:08, item 1: the item chosen is named in the column by the Inspector alone; the canvas carries its name, as
+    // it carries how many are chosen, so a reader of the page (and its walks) knows which it is before the Inspector's read returns.
+    canvas.setAttribute("data-selected-name", node ? (labelOfId(focused as string) ?? "") : "");
     const panelDrawn = byId("live-graph-panel-drawn");
     if (panelDrawn) {
       const board = node ? boardOf(node as never) : null;
@@ -526,12 +569,19 @@ function start(): void {
   /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
   /** The bar's actions; a lone drawn item is offered no Expand (ADR-143 C15, GG2g4). */
   const selectionNow = (): SelectionAction[] => [
-    ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never))),
+    ...withConnect(selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never)))),
     // GG3h: Undo, while the selection is what Select what is lit chose.
     ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
     // GG2h3: a manual link or split of exactly two items, to a reader who may resolve entities at the Editor level.
     ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualLink", "manualSplit"] as const) : []),
   ];
+  /** FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (B8O12: a tool that needs it is
+   * offered to a holder alone), after Expand and Show links, which also act on the chosen; Save, Remove and Clear after it. */
+  const withConnect = (actions: SelectionAction[]): SelectionAction[] => {
+    if (ring.length < 2 || ring.length > MAX_CHOSEN || data.investigates !== true) return actions;
+    const at = actions.filter((a) => a === "expand" || a === "linksAmong").length;
+    return [...actions.slice(0, at), "connectChosen", ...actions.slice(at)];
+  };
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {
     const ids = removable();
@@ -716,9 +766,12 @@ function start(): void {
   let routes: LiveRoute[] = [];
   let routeAt = routeCycle(1);
   let unlight: (() => void) | null = null;
+  /** The route lit now (Find paths' or Analyse's), so a redraw of the items' looks can light it again (the item 2 review, S1). */
+  let litRoute: LiveRoute | null = null;
   const putBack = (): void => {
     unlight?.();
     unlight = null;
+    litRoute = null;
     canvas.removeAttribute("data-path-lit");
     canvas.removeAttribute("data-path-quiet");
     handle?.renderer.refresh();
@@ -736,6 +789,7 @@ function start(): void {
     const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
     const lit = lightRoute(h.graph as never, route, quiet);
     unlight = lit.restore;
+    litRoute = route;
     canvas.setAttribute("data-path-lit", String(lit.lit.length));
     canvas.setAttribute("data-path-quiet", String(lit.quiet));
     h.renderer.refresh();
@@ -817,6 +871,44 @@ function start(): void {
     event.preventDefault();
     backToCanvas();
   });
+  /** The owner's look at 17:08, item 2: each item in its type's channel colour and shape, as the ontology assigns them (a type with no
+   * channel, or the ontology unread, in the tertiary text colour, a circle). Drawn-by-hand, lit and playback colours are laid over again
+   * after, so a look never undoes them; the looks drawn are said on the canvas by type, never by id. */
+  const applyLooks = (): void => {
+    const h = handle;
+    if (!h) return;
+    // A lit route is put back first, so the looks are drawn under it, and lit again last (the item 2 review, S1).
+    const routeHeld = litRoute;
+    if (routeHeld) {
+      unlight?.();
+      unlight = null;
+    }
+    const style = getComputedStyle(canvas);
+    const quiet = style.getPropertyValue("--text-tertiary").trim();
+    const said = new Set<string>();
+    h.graph.forEachNode((id) => {
+      const type = dataOf(id)?.type ?? "";
+      const look = lookOf(type, entityTypes as readonly { name: string; channel?: unknown; shape?: unknown }[]);
+      const colour = (look.channel ? style.getPropertyValue(`--ch-${look.channel}`).trim() : "") || quiet;
+      h.graph.setNodeAttribute(id, "shape", look.shape);
+      if (quietColours.has(id)) quietColours.set(id, colour);
+      else if (colour) h.graph.setNodeAttribute(id, "color", colour);
+      said.add(`${type}:${look.channel ?? "none"}:${look.shape}`);
+    });
+    canvas.setAttribute("data-item-looks", [...said].sort().join(";"));
+    markDrawn();
+    if (litNodes !== null) applyLit();
+    if (clock) drawClock(false);
+    applyImages();
+    drawLegendItems();
+    if (routeHeld) {
+      const lit = lightRoute(h.graph as never, routeHeld, style.getPropertyValue("--border").trim());
+      unlight = lit.restore;
+      canvas.setAttribute("data-path-lit", String(lit.lit.length));
+      canvas.setAttribute("data-path-quiet", String(lit.quiet));
+    }
+    h.renderer.refresh();
+  };
   /** Drawn items drawn as drawn: the drawing's quiet colour (a token), counted on the canvas (GG2g4). */
   const markDrawn = (): void => {
     const h = handle;
@@ -932,7 +1024,7 @@ function start(): void {
   };
   const closeExport = (): void => {
     if (exportBox) exportBox.hidden = true;
-    chartButton?.focus();
+    focusTool(chartButton);
   };
   chartButton?.addEventListener("click", () => {
     if (!exportBox) return;
@@ -1089,7 +1181,7 @@ function start(): void {
   });
   const closeClear = (): void => {
     if (clearBox) clearBox.hidden = true;
-    clearButton?.focus();
+    focusTool(clearButton);
   };
   clearBox?.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
@@ -1292,6 +1384,14 @@ function start(): void {
         .sort(([a], [b]) => a.localeCompare(b, "en-GB"))
         .map(([type, count]) => {
           const li = el("li", type);
+          // The owner's look at 17:08, item 2: the type's own mark (its channel's colour and its shape) before its name, as the canvas draws it.
+          const look = lookOf(type, entityTypes as readonly { name: string; channel?: unknown; shape?: unknown }[]);
+          const key = el("span");
+          key.className = "live-graph__key";
+          key.setAttribute("aria-hidden", "true");
+          key.setAttribute("data-shape", look.shape);
+          key.setAttribute("data-channel", look.channel ?? "none");
+          li.prepend(key, " ");
           const figure = el("span", String(count));
           figure.setAttribute("class", "live-graph__legend-count");
           li.append(" ", figure);
@@ -1420,14 +1520,13 @@ function start(): void {
       edgeTypes = Array.isArray(types) ? types.filter((t): t is (typeof edgeTypes)[number] => typeof t === "object" && t !== null && typeof (t as { name?: unknown }).name === "string" && Array.isArray((t as { from?: unknown }).from) && Array.isArray((t as { to?: unknown }).to)) : [];
       depictable = depictableTypes(body);
       ontologyRead = body === undefined ? "failed" : "read";
-      overCap.refill();
       if (labelsBox && !labelsBox.hidden) drawPickers();
       drawLegendIcons();
+      applyLooks();
       show();
     })
     .catch(() => {
       ontologyRead = "failed";
-      overCap.refill();
     });
 
   // ------------------------------------------------------------------------------------------ what is lit (GG3h)
@@ -1666,7 +1765,7 @@ function start(): void {
       else if (drawn.from === "type") typed += 1;
       if ((h.graph.getNodeAttribute(id, "image") ?? "") === drawn.image) return;
       h.graph.setNodeAttribute(id, "image", drawn.image);
-      h.graph.setNodeAttribute(id, "size", itemSize(h, drawn.image));
+      h.graph.setNodeAttribute(id, "size", itemSize(h, id, drawn.image));
     });
     canvas.setAttribute("data-pictured-items", String(own));
     canvas.setAttribute("data-icon-items", String(typed));
@@ -1730,6 +1829,9 @@ function start(): void {
           focused = id;
           if (!ring.includes(id)) ring = [id];
           show();
+          // PV-GRAPH item 5: the form is folded behind Add a picture; it is opened first, so the file field can take the focus.
+          const fold = byId<HTMLDetailsElement>("live-graph-picture-add");
+          if (fold) fold.open = true;
           partFile?.focus();
         },
       },
@@ -1876,6 +1978,24 @@ function start(): void {
   // FE5 (R97): what the case's search chose, selected once as the graph is first drawn, the first focused so focusing the canvas keeps
   // the choice; how many are not on the graph is said. FC2's analysis takes the selection from there (landing C2).
   let searchChoice = data.choose;
+  /** FC2: the Analyse panel's route, lit once the graph holds it, as Find paths lights one (`lightRoute`): the rest quiet, put back the
+   * same way. An item the route holds that the graph does not is the panel's to count, in words. */
+  let analyseRoute = data.analyseLit;
+  const lightAnalysed = (): void => {
+    const wanted = analyseRoute;
+    const h = handle;
+    if (!wanted || !h || !wanted.nodes.some((id) => h.graph.hasNode(id))) return;
+    analyseRoute = undefined;
+    putBack();
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
+    const route = { nodes: wanted.nodes.map((id) => ({ id, type: "", label: "" })), edges: wanted.edges.map((id) => ({ id, type: "" })) } as LiveRoute;
+    const lit = lightRoute(h.graph as never, route, quiet);
+    unlight = lit.restore;
+    litRoute = route;
+    canvas.setAttribute("data-path-lit", String(lit.lit.length));
+    canvas.setAttribute("data-path-quiet", String(lit.quiet));
+    h.renderer.refresh();
+  };
   const selectSearchChoice = (): void => {
     const wanted = searchChoice;
     searchChoice = undefined;
@@ -1951,14 +2071,17 @@ function start(): void {
     raiseStrip(store);
     showEmpty(store.order === 0);
     if (!handle) {
+      // The owner's look at 17:08, item 2: the item chosen ringed in the focus colour (a token: GOV.UK's yellow).
+      const haloColour = getComputedStyle(canvas).getPropertyValue("--focus").trim();
       handle = mountGraph(
         canvas,
         { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, _a, source, target) => ({ id, source, target })) },
         // G4 GRAPH (d, rows 6 and 7): the zoom, the legend and the selection bar lie on the canvas, so the drawing keeps a margin inside
         // its edges, where they sit, and an item drawn at an edge is not hidden under the selection bar it is chosen with.
-        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX } },
+        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX }, ...(haloColour ? { halo: haloColour } : {}) },
       );
       wire(handle);
+      applyLooks();
       selectAnswer();
     } else {
       const drawn = handle.graph;
@@ -1971,6 +2094,7 @@ function start(): void {
       const nodes = store.filterNodes((id) => !drawn.hasNode(id)).map((id) => ({ id, type: store.getNodeAttribute(id, "data").type }));
       const edges = store.filterEdges((id) => !drawn.hasEdge(id)).map((id) => ({ id, source: store.source(id), target: store.target(id) }));
       void handle.expand({ nodes, edges }).then(() => {
+        applyLooks();
         applyLegend();
         counts();
         if (handle) smallGraph(handle);
@@ -2009,6 +2133,7 @@ function start(): void {
     show();
     // FE5: the search's choice, once, with the graph whole (its own words said last, not lost to the item's above).
     selectSearchChoice();
+    lightAnalysed();
   };
 
   // ------------------------------------------------------------------------------------------ clear of the legend (the review's S1)
@@ -2108,8 +2233,18 @@ function start(): void {
     return { x: look.x, y: look.y, ratio: 1 / zoom, angle: 0 };
   };
   let refit = (): void => undefined;
-  /** The size an item is drawn at: a picture's size with a picture, or on a small graph; else `NODE_SIZE`. */
-  const itemSize = (h: GraphHandle, image: unknown): number => ((typeof image === "string" && image !== "") || h.graph.order <= SMALL_GRAPH_MOST ? PICTURED_NODE_SIZE : NODE_SIZE);
+  /** The size an item is drawn at: on a small graph by how connected it is (the owner's look at 17:08, item 2: a hub stands out); on a
+   * larger one a picture's size with a picture, else `NODE_SIZE`, which the frame budget is measured with. */
+  const itemSize = (h: GraphHandle, id: string, image: unknown): number => {
+    if (h.graph.order <= SMALL_GRAPH_MOST) {
+      let most = 0;
+      h.graph.forEachNode((other) => {
+        most = Math.max(most, h.graph.degree(other));
+      });
+      return sizeByLinks(h.graph.hasNode(id) ? h.graph.degree(id) : 0, most);
+    }
+    return typeof image === "string" && image !== "" ? PICTURED_NODE_SIZE : NODE_SIZE;
+  };
   /** Every label and visible items on a small graph, Sigma's thinning and `NODE_SIZE` on a larger one. The label setting is set only when
    * the graph crosses the line, as each setting redraws; the sizes are written while it is small, and once more as it crosses. */
   let wasSmall: boolean | null = null;
@@ -2118,12 +2253,15 @@ function start(): void {
     if (!small && wasSmall === false) return;
     let changed = false;
     h.graph.forEachNode((id, a) => {
-      const size = itemSize(h, a["image"]);
+      const size = itemSize(h, id, a["image"]);
       if (a["size"] !== size) {
         h.graph.setNodeAttribute(id, "size", size);
         changed = true;
       }
     });
+    // The owner's look at 17:08, item 2: the sizes drawn, least to most, said on the canvas (never which item is which).
+    const sizes = h.graph.mapNodes((_id, a) => Number(a["size"] ?? 0));
+    canvas.setAttribute("data-item-size-range", sizes.length === 0 ? "" : `${Math.min(...sizes)}-${Math.max(...sizes)}`);
     if (small !== wasSmall) {
       wasSmall = small;
       h.renderer.setSetting("labelDensity", small ? ALL_LABELS : 1);
@@ -2359,45 +2497,10 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ the case past the cap (GG2f3)
   const overCap = (() => {
     const box = byId("live-graph-over-cap");
-    const typesBox = byId("live-graph-over-cap-types");
-    const kind = byId<HTMLInputElement>("live-graph-over-cap-kind");
-    const fill = (): void => {
-      // The ontology's types (its read above, as the person), never the case's contents. The page is served with the box empty: the
-      // sentence that the types could not be read is the box's `data-none`, written only once the read has failed (B2G1).
-      if (!typesBox) return;
-      if (entityTypes.length === 0) {
-        if (ontologyRead !== "pending") typesBox.replaceChildren(el("p", typesBox.dataset["none"] ?? ""));
-        return;
-      }
-      typesBox.replaceChildren(
-        ...entityTypes.map((t, i) => {
-          const item = el("div");
-          item.className = "govuk-checkboxes__item";
-          const box = el("input");
-          box.type = "checkbox";
-          box.className = "govuk-checkboxes__input";
-          box.name = "type";
-          box.value = t.name;
-          box.id = `live-graph-over-cap-type-${i}`;
-          const label = el("label", t.name);
-          label.className = "govuk-label govuk-checkboxes__label";
-          label.htmlFor = box.id;
-          item.append(box, label);
-          return item;
-        }),
-      );
-    };
     box?.querySelector('button[data-action="try-again"]')?.addEventListener("click", () => live.tryAgain());
     return {
-      show(on: boolean, capKind: string): void {
-        if (!box) return;
-        if (on && box.hidden) fill();
-        box.hidden = !on;
-        if (kind) kind.value = capKind;
-      },
-      /** The ontology's read has answered: the box drawn again if the form is already shown. */
-      refill(): void {
-        if (box && !box.hidden) fill();
+      show(on: boolean): void {
+        if (box) box.hidden = !on;
       },
     };
   })();
@@ -2408,10 +2511,10 @@ function start(): void {
     createSocket: () => new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/investigations/${encodeURIComponent(data.case)}/stream`) as unknown as SocketLike,
     sessionStands,
     onState: (state) => {
-      // Past the cap (GG2f3): the figure, and Save a smaller view and Try again in place of the options in words.
+      // Past the cap (GG2f3; R146): the figure, then the cap's two options in words and Try again.
       status.textContent = state.kind === "live" ? "" : state.says;
       status.setAttribute("data-live-state", state.kind);
-      overCap.show(state.kind === "too-large", state.kind === "too-large" ? state.capKind : "nodes");
+      overCap.show(state.kind === "too-large");
     },
     onChange: draw,
     // The case's matches changed (another reader's change of match strictness): this reader's own groups come with a fresh snapshot of

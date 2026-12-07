@@ -32,6 +32,8 @@ interface RespondPlace {
   where: string;
   events: number | null;
   links: string[];
+  /** FC4 (C-2237b): the place's Provenance address, as the server gave it. */
+  provenance?: string;
 }
 
 interface RespondData {
@@ -156,7 +158,17 @@ export function wireRespond(context: CaseMapContext): void {
     shut.addEventListener("click", close);
     const actions = element("p");
     actions.append(shut);
-    panel.replaceChildren(heading, list, element("h3", word("detailLinks")), links, actions);
+    // FC4 (C-2237b): the place's Provenance, the address the server gave it (the place's index, never an id).
+    const provenance: HTMLElement[] = [];
+    if (typeof detail.provenance === "string") {
+      const a = element("a", word("provenance"), "govuk-link");
+      a.href = detail.provenance;
+      a.setAttribute("data-respond", "provenance");
+      const p = element("p");
+      p.append(a);
+      provenance.push(p);
+    }
+    panel.replaceChildren(heading, list, element("h3", word("detailLinks")), links, ...provenance, actions);
     panel.hidden = false;
     open = i;
     container.setAttribute("data-detail", String(i));

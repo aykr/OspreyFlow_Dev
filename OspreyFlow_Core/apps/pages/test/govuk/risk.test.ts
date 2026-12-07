@@ -180,9 +180,10 @@ describe("the link to it, offered only to a reader the route would answer", () =
     expect(c.text).not.toContain("/cases/risk");
     // The module's half: the same view model, given the name the store holds.
     const offered = nodeInspection({ place: { caseId: CASE }, nodeId: "n-pier", details: { type: "Location", properties: { name: "Pier office" }, links: {} }, contactTypes: [], asks: [], risk: { may: true } });
-    const part = offered.parts.find((p) => p.id === "risk");
-    expect(part?.items[0]?.link).toEqual({ href: `/cases/risk?case=${CASE}&node=n-pier&name=Pier%20office`, words: "Neighbourhood risk", name: "Neighbourhood risk of Pier office" });
+    // PV-GRAPH item 5: the link is in the row under the item's heading, beside Show on the map and Relationships (IG5).
+    expect(offered.jumps?.find((j) => j.kind === "risk")).toEqual({ kind: "risk", href: `/cases/risk?case=${CASE}&node=n-pier&name=Pier%20office`, words: "Neighbourhood risk", name: "Neighbourhood risk of Pier office" });
     const refused = nodeInspection({ place: { caseId: CASE }, nodeId: "n-pier", details: { type: "Location", properties: { name: "Pier office" }, links: {} }, contactTypes: [], asks: [], risk: { may: false } });
+    expect(refused.jumps?.find((j) => j.kind === "risk")).toBeUndefined();
     expect(refused.parts.find((p) => p.id === "risk")).toBeUndefined();
   });
 

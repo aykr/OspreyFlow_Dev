@@ -36,7 +36,6 @@ interface Started {
   node: string;
   depth: number;
   type: string | null;
-  name: string | null;
 }
 
 declare module "express-session" {
@@ -59,7 +58,6 @@ const plain = (value: unknown): value is string => typeof value === "string" && 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 export const jobHref = (caseId: string, jobId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}&job=${encodeURIComponent(jobId)}`;
 const liveHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
-const viewHref = (caseId: string, viewId: string): string => `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 
 function context(view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { title: BATCH_WORDS.title, page: "batch-expansion", words: BATCH_WORDS, view, ...extra };
@@ -114,7 +112,7 @@ async function batchGet(req: Request, res: Response): Promise<void> {
   const started = req.session.batchStarted?.[jobId];
   const again = started !== undefined && started.caseId === caseId;
   const words = job.state === "refused" ? refusedSaid(job.words) : job.words;
-  const pageData = JSON.stringify({ page: "batch-expansion", case: caseId, job: jobId, words: { nothingSaved: BATCH_WORDS.nothingSaved, open: BATCH_WORDS.open } }).replace(/</g, "\\u003c");
+  const pageData = JSON.stringify({ page: "batch-expansion", case: caseId, job: jobId, words: { nothingSaved: BATCH_WORDS.nothingSaved } }).replace(/</g, "\\u003c");
   res.render(
     "batch-expansion",
     context(
@@ -124,8 +122,6 @@ async function batchGet(req: Request, res: Response): Promise<void> {
         final: isFinal(job.state),
         words,
         said,
-        open: job.state === "done" && job.viewId !== undefined ? viewHref(caseId, job.viewId) : undefined,
-        holds: job.state === "done" && job.viewId !== undefined && job.nodes !== undefined && job.links !== undefined ? BATCH_WORDS.holds(job.nodes, job.links) : undefined,
         again: again ? { caseId, job: jobId } : undefined,
         checkAgain: jobHref(caseId, jobId),
         toGraph: liveHref(caseId),
@@ -165,19 +161,15 @@ async function batchPost(req: Request, res: Response): Promise<void> {
     const depth = Number(fields["depth"]);
     const type = fields["type"];
     if (!plain(node) || !/^[1-4]$/.test(fields["depth"] ?? "") || (type !== undefined && !/^[A-Za-z0-9_]{1,200}$/.test(type))) return notFound(res);
-    const name = (fields["name"] ?? "").trim();
-    if (name.length > 200) {
-      // Refused on the page, with the figure, and nothing sent: the form again, what was typed kept.
-      res.status(422).render("batch-expansion", context({ kind: "name", problem: BATCH_WORDS.nameTooLong(name.length), node, depth, type: type ?? "", name, caseId, toGraph: liveHref(caseId) }));
-      return;
-    }
-    asked = { caseId, node, depth, type: type ?? null, name: name === "" ? null : name };
+    // R146: no view is saved, so the form has no name; one posted by hand is no field of the form's.
+    if (fields["name"] !== undefined) return notFound(res);
+    asked = { caseId, node, depth, type: type ?? null };
   }
   const refused = (status: number, says: string): void => void res.status(status).render("batch-expansion", context({ kind: "refused", says, toGraph: liveHref(caseId) }));
   const conduit = await conduitAs(req, () => refused(502, BATCH_WORDS.notStarted));
   if (conduit === undefined) return;
-  // `ExpandRequest`'s three fields, picked by name (`packages/glass-shared/src/workingset/batchExpansionApi.ts`), and the name only when one was given.
-  const json = { request: { node_ids: [asked.node], depth: asked.depth, edge_types: asked.type === null ? null : [asked.type] }, ...(asked.name === null ? {} : { name: asked.name }) };
+  // `ExpandRequest`'s three fields, picked by name (`packages/glass-shared/src/workingset/batchExpansionApi.ts`); no name (R146).
+  const json = { request: { node_ids: [asked.node], depth: asked.depth, edge_types: asked.type === null ? null : [asked.type] } };
   const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "batch-expansions"), json });
   if (reply === undefined || reply.status >= 500) return refused(502, BATCH_WORDS.notStarted);
   if (reply.status === 401) return ended(res);

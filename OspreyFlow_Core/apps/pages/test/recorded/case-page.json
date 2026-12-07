@@ -71,28 +71,6 @@
       ]
     },
     {
-      "request": "GET /v1/investigations/c-quay/views",
-      "status": 200,
-      "body": [
-        {
-          "id": "v-night",
-          "case_id": "c-quay",
-          "name": "Night berths",
-          "created_by": "sub-kit-case",
-          "created_at": "2026-10-03T08:00:00Z",
-          "shared": false,
-          "filter": null,
-          "window": null,
-          "threshold": null,
-          "drawing": false,
-          "converted_from_case": null,
-          "merged_load": null,
-          "chosen": 1,
-          "first_item": "Quay crane 4"
-        }
-      ]
-    },
-    {
       "request": "GET /v1/me",
       "status": 200,
       "body": {

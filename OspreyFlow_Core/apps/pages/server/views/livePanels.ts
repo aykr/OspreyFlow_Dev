@@ -22,7 +22,9 @@ export const SIDE_PANELS: readonly { id: SidePanelId; title: string }[] = [
   { id: "inspector", title: "Inspector" },
   { id: "metrics", title: "Metrics" },
   { id: "query-builder", title: "Query builder" },
-  { id: "connections", title: "Find connections" },
+  // FC2 (R96): Analyse, where Find connections stood ("How are these two connected? (paths and connections merged), Query, Metrics"):
+  // the slot keeps its id, which the workspace's panel order shares (`SIDE_PANEL_IDS`).
+  { id: "connections", title: "Analyse" },
 ];
 
 export interface PanelFiller {

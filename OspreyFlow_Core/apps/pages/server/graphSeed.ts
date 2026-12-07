@@ -16,7 +16,7 @@
  * `not_shown` above 0, the same `303` and a message that the hit could not be added, that nothing has changed and that there is nothing
  * to do (REQ-028). The message is kept in the session by the node and the outcome alone, and its words are made when the search is drawn
  * again, from that search's own answer: a node the answer does not name is "This result", and no id is ever drawn. The route's 403 (a Viewer, or no right to investigate), its words for it (a 403); its 404 (another unit's case, no level, none),
- * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Save a smaller view…* and *Cancel*;
+ * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Cancel* alone (R146: no smaller view);
  * any other 409, "It could not be added just now. Try again."; a 401, sign in again; anything else, could not be carried out (a 502). A
  * post that is not this form's (another field, an empty or dotted node) is the 404 page and nothing is asked.
  */
@@ -54,7 +54,6 @@ export const SEED_WORDS = {
   needsRight: (right: string): string => `You need ${rightWords(right)} to change the case's graph. Ask an administrator to give it to you.`,
   capTitle: "Too many for the case's graph",
   nothingAdded: "Nothing has been added.",
-  saveSmaller: "Save a smaller view…",
   cancel: "Cancel",
   otherConflict: "It could not be added just now. Try again.",
   failed: "It could not be added just now. Nothing has changed. Try again in a few minutes.",
@@ -105,7 +104,7 @@ export async function seedPost(req: Request, res: Response, caseId: string): Pro
     const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
     if (refused?.error === "limit_exceeded" && isCount(refused.cap) && isCount(refused.would_be)) {
       return said(409, capSentence({ cap: refused.cap, would_be: refused.would_be, ...(typeof refused.cap_kind === "string" ? { cap_kind: refused.cap_kind } : {}) }), {
-        cap: { nothing: SEED_WORDS.nothingAdded, save: `/cases?case=${encodeURIComponent(caseId)}#saved-views` },
+        cap: { nothing: SEED_WORDS.nothingAdded },
       });
     }
     return said(409, SEED_WORDS.otherConflict);

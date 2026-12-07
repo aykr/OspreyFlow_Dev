@@ -162,6 +162,23 @@ export type ReviewRefusal = "no_right" | "no_right_no_case" | "engineer" | "unsh
 /** A fresh copy of the world each time, so a test that changes a body changes no other test's. */
 export const askWorld = (): World => JSON.parse(readFileSync(new URL("./askWorld.json", import.meta.url), "utf8")) as World;
 
+/** FC3 (C-2108): the world with one more answer, the latest in each reader's conversation, citing these items on the graph
+ * (`graph_citations`, as the route sends them, already filtered for the reader). */
+export function askWorldCiting(question: string, citations: string[][]): World {
+  const world = askWorld();
+  const latest = {
+    ...(world.sent.senior[0] as Answer),
+    id: "q-cites",
+    question,
+    answer: "These items are named in the case [G-1].",
+    graph_citations: citations.map((node_ids, i) => ({ number: i + 1, label: `[G-${i + 1}]`, node_ids, link_ids: [], about: "named in the case" })),
+    created_at: "2026-11-05T09:00:00Z",
+  } as Answer;
+  world.sent.senior.push(latest);
+  world.sent.junior.push(latest);
+  return world;
+}
+
 /** The rights each role of the world holds, of those the page and the routes ask about (`rights_for` in `packages/schemas/rights.py`,
  * which `test_govuk_ask_scenario.py` holds this to): `GET /v1/me/rights` answers these, sorted, for the page reads no other. */
 export const ROLE_RIGHTS: Record<string, string[]> = {

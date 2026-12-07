@@ -4,7 +4,7 @@
  * is a call: a word, or a function from an answer to what the template draws.
  *
  * A job's `words` are ADR-151's, "always a whole sentence" (`packages/schemas/batch_expansion.py`), and are said as given; the page adds
- * only "Nothing was saved." to a refusal whose words do not already say it, and never an exception's text. The add-by-list counts are
+ * only "Nothing was kept." to a refusal whose words do not already say it, and never an exception's text. The add-by-list counts are
  * said by the shared `countSentence`, exactly as the workspace says them.
  */
 import { capSentence, countSentence } from "@ospreyflow/glass-shared";
@@ -14,18 +14,15 @@ const COUNT = new Intl.NumberFormat("en-GB");
 
 export const BATCH_WORDS = {
   title: "Batch expansion",
-  lede: "A batch expansion runs on the server and saves what it finds as a view of this case, private to you. Nothing is added to the live graph.",
+  // R146 (no saved views in 0.7.5; ADR-151 Amendment 1): the result is kept with the job, for its requester, never as a view.
+  lede: "A batch expansion runs on the server and keeps what it finds with the job, for you alone, for a day. Nothing is added to the live graph and no view is saved.",
   closing: "Closing this page does not stop the job. While it runs, asking for a batch expansion in this case again follows it.",
   checkAgain: "Check again",
-  open: "Open the view",
-  holds: (nodes: number, links: number): string => `The view holds ${COUNT.format(nodes)} ${nodes === 1 ? "item" : "items"} and ${COUNT.format(links)} ${links === 1 ? "link" : "links"}.`,
-  nothingSaved: "Nothing was saved.",
+  nothingSaved: "Nothing was kept.",
   again: "Start it again",
   // The start form's own refusals, said by the page (the route's words are never an exception's text).
-  nameLabel: "Name for the view (optional)",
-  nameTooLong: (typed: number): string => `The name is ${COUNT.format(typed)} characters long; it can be at most 200. Nothing was started.`,
   startFixed: "Start the batch job",
-  editorNeeded: "You cannot run a batch job in this case: it needs the Editor level, since its result is saved as a view of the case. No job was started.",
+  editorNeeded: "You cannot run a batch job in this case: it needs the Editor level, as expanding the case's graph does. No job was started.",
   notStarted: "The batch job could not be started just now. No job was started. Try again in a few minutes.",
   unreadable: "This batch job could not be read just now. Try again in a few minutes.",
   toGraph: "Back to the live graph",
@@ -49,7 +46,6 @@ export const ADD_WORDS = {
   // The cap's refusal, the canvas's own sentence (`capSentence`): nothing is added in part.
   capTitle: "Too many for the graph",
   nothingAdded: "Nothing has been added.",
-  saveSmaller: "Save a smaller view…",
   fewer: "Add fewer at once",
   editorNeeded: "You need the Editor level on this case to change its graph. Nothing was added.",
   rightNeeded: "Adding items to the graph needs the right to investigate, which your account does not hold. Ask an administrator to give it to you. Nothing was added.",
@@ -68,14 +64,12 @@ const STATES = ["queued", "running", "done", "refused", "failed"] as const;
 export type BatchState = (typeof STATES)[number];
 /** `BatchExpansion`'s fields (`packages/schemas/batch_expansion.py`, `extra="forbid"`): a body missing a required one is not a job. */
 const REQUIRED = ["id", "state", "words"] as const;
-const FIELDS = ["id", "state", "words", "view", "nodes", "links", "refusal"];
+const FIELDS = ["id", "state", "words", "nodes", "links", "refusal"];
 
 export interface Job {
   id: string;
   state: BatchState;
   words: string;
-  /** Done and still there: the saved view's id, for the link alone (never said). */
-  viewId: string | undefined;
   nodes: number | undefined;
   links: number | undefined;
 }
@@ -83,17 +77,16 @@ export interface Job {
 /** The job as the route sent it, read strictly; `undefined` when the body is not one (a missing field, a state it does not name). */
 export function jobOf(jobId: string, body: unknown): Job | undefined {
   if (!isObject(body) || !REQUIRED.every((field) => field in body) || !Object.keys(body).every((key) => FIELDS.includes(key))) return undefined;
-  const { id, state, words, view, nodes, links } = body;
+  const { id, state, words, nodes, links } = body;
   if (id !== jobId || !STATES.includes(state as BatchState) || !isText(words)) return undefined;
-  const viewId = isObject(view) && isText(view["id"]) ? view["id"] : undefined;
-  return { id, state: state as BatchState, words, viewId, nodes: isCount(nodes) ? nodes : undefined, links: isCount(links) ? links : undefined };
+  return { id, state: state as BatchState, words, nodes: isCount(nodes) ? nodes : undefined, links: isCount(links) ? links : undefined };
 }
 
 export const isFinal = (state: BatchState): boolean => state === "done" || state === "refused" || state === "failed";
 
-/** A refusal's words, and "Nothing was saved." where they do not already say it. */
+/** A refusal's words, and "Nothing was kept." where they do not already say it. */
 export function refusedSaid(words: string): string {
-  return /nothing was saved/i.test(words) ? words : `${words} ${BATCH_WORDS.nothingSaved}`;
+  return /nothing was kept/i.test(words) ? words : `${words} ${BATCH_WORDS.nothingSaved}`;
 }
 
 /** The identifiers in what was pasted, split at a line break or a comma as `split_identifiers` first splits them, each tidied, empty

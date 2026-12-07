@@ -12,7 +12,7 @@ import { chartMarkFields, readPngTextChunks } from "@ospreyflow/glass-shared";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { exportedAt } from "./chartConduit.js";
-import { CASE, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, READY, edgeOf, moreTool, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
 import type { LiveServer } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -37,7 +37,7 @@ const world = {
   edges: [{ ...edgeOf("e1", "s1", "o1"), type: "PLACED" }, { ...edgeOf("e2", "o1", "d1"), type: "FULFILLED_BY" }, { ...edgeOf("e3", "s2", "d1"), type: "CARRIED" }],
 };
 
-const button = (page: Page): Locator => page.getByRole("button", { name: "Export the chart" });
+const button = (page: Page): Locator => moreTool(page, "export-chart");
 const panel = (page: Page): Locator => page.getByRole("dialog", { name: "Export the chart" });
 const exportsOf = (server: LiveServer) => server.chartCalls.filter((c) => c.method === "POST" && c.path.endsWith("/export"));
 
@@ -53,6 +53,8 @@ async function open(page: Page, server: LiveServer): Promise<void> {
   await openLive(page, server.base);
   await expect(page.locator(READY)).toHaveCount(1);
   await expect(page.locator("#graph")).toHaveAttribute("data-drawn-items", "4");
+  // Export the chart is under the toolbar's More (the owner's look at 17:08, item 4): opened, so the offer is seen or not for itself.
+  await openMore(page);
 }
 
 test.describe("exporting the chart from the live graph", () => {
@@ -133,10 +135,10 @@ test.describe("exporting the chart from the live graph", () => {
         expect(downloaded).toBe(0);
         await expect(page.locator("#graph")).not.toHaveAttribute("data-charts-exported", /.+/);
         expect(server.chartLedger).toHaveLength(0);
-        // Escape closes the panel and gives the focus back to the button.
+        // Escape closes the panel and gives the focus back to More, which closed when Export the chart was chosen in it.
         await page.keyboard.press("Escape");
         await expect(panel(page)).toBeHidden();
-        await expect(button(page)).toBeFocused();
+        await expect(page.locator("details.live-graph__more summary")).toBeFocused();
       },
       { snapshots: [world], level: "editor", rights: ["investigate", "export"], chart: { gateHides: ["o1"] } },
     );

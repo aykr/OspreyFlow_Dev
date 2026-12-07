@@ -74,7 +74,6 @@ export const CASES_WORDS = {
     { href: "#parts", text: "What you can do in this case" },
     { href: "#brief", text: "Brief" },
     { href: "#history", text: "History" },
-    { href: "#saved-views", text: "Saved views" },
   ],
   history: "History",
   historyLede: "This page only shows the steps. It restores none.",

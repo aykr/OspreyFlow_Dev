@@ -136,7 +136,8 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
   }, 30_000);
 
   it("RD6: with the heat read on (the default since A1), the chosen place's detail names its events, and the data block carries each place's count", async () => {
-    const page = await openPage(`${MAP}&place=2`, { recording: mapWorld() });
+    // Depot C is place 4: the places come in the members route's id order (C-0154, Q3: k-depot-0, -1, -10, -11, then -2).
+    const page = await openPage(`${MAP}&place=4`, { recording: mapWorld() });
     expect(page.status).toBe(200);
     await checkPage(page);
     const detail = doc(page.html).getElementById("case-map-detail");
@@ -144,7 +145,7 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     const pairs = Array.from(detail?.querySelectorAll("dt") ?? []).map((dt) => [text(dt), text(dt.nextElementSibling)]);
     expect(pairs[2]).toEqual([RESPOND_WORDS.detailEvents, RESPOND_WORDS.events(14)]);
     const data = dataOf(page.html);
-    expect(data.respond?.places[2]?.events).toBe(14);
+    expect(data.respond?.places[4]?.events).toBe(14);
     // A place with no bucket in the histogram that was read has 0 events, never null.
     expect(data.respond?.places.every((p) => typeof p.events === "number")).toBe(true);
   }, 30_000);

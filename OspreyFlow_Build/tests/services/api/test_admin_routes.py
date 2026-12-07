@@ -420,6 +420,40 @@ def _system(client: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return response
 
 
+def test_the_system_screen_says_the_working_sets_rebuilt_and_what_was_not_read_back(
+    client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Q4-2 (a) (the conductor's C-1009): the rebuild's counts, to an administrator alone, with no
+    case or item named; a reader is refused the screen (403), as before."""
+    from services.api import readiness as readiness_module
+    from services.api.working_set import rebuild as rebuild_module
+
+    async def ready() -> object:
+        return readiness_module.Readiness(ready=True, models=[])
+
+    async def reachable() -> None:
+        return None
+
+    monkeypatch.setattr(readiness_module, "deployment_readiness", ready)
+    client.identity.reachable = reachable
+    app.dependency_overrides[get_graph] = _Fine
+    app.dependency_overrides[get_investigations] = _Fine
+    app.dependency_overrides[get_valkey] = _Fine
+    book = rebuild_module.RebuildBook()
+    book.note(rebuild_module.RebuildOutcome(read=5, not_read=2))
+    monkeypatch.setattr(rebuild_module, "REBUILDS", book)
+    _as(ADMIN)
+    status = client.get("/v1/admin/system")
+    assert status.status_code == 200, status.text
+    line = {c["name"]: c for c in status.json()["components"]}[rebuild_module.SYSTEM_LINE]
+    assert line["ok"] is False
+    assert line["detail"] == (
+        "1 case's working set rebuilt since the Conduit started; 2 items could not be read back"
+    )
+    _as(ANALYST)
+    assert client.get("/v1/admin/system").status_code == 403
+
+
 def test_the_system_screen_counts_the_cases_made_views_in_the_administrators_unit(
     client: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -62,11 +62,11 @@ describe("the reads that waited for A1 (batch 6's review W4; group 2's landing w
     expect(MAP_HEAT.reads).toBe(false);
     expect(readsOn("heat")).toBe(false);
     expect(readsOn("trail")).toBe(true);
-    const off = await openPage("/cases/map?case=k-depots&view=k-twelve", { recording: "map-depots-heat" });
+    const off = await openPage("/cases/map?case=k-depots&graph=now", { recording: "map-depots-heat" });
     expect(off.calls.filter((c) => c === "POST /v1/analytics/geobins" || c === "POST /v1/analytics/histogram")).toEqual([]);
     switchReads({});
     expect(MAP_HEAT.reads).toBe(true);
-    const on = await openPage("/cases/map?case=k-depots&view=k-twelve", { recording: "map-depots-heat" });
+    const on = await openPage("/cases/map?case=k-depots&graph=now", { recording: "map-depots-heat" });
     expect(on.calls).toContain("POST /v1/analytics/geobins");
   }, 30_000);
 

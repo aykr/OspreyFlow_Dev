@@ -246,7 +246,6 @@ function draw(res: Response, frame: Frame, d: Drawn): void {
       errors,
       banner: d.banner,
       cap: d.cap,
-      saveSmaller: `/cases?case=${encodeURIComponent(frame.caseId)}#saved-views`,
       toGraph: `/cases/graph?case=${encodeURIComponent(frame.caseId)}`,
       parts: state.nodes.map((n) => ({ var: n.var, says: partSaid(n), conditions: Object.keys(n.where) })),
       links: state.edges.map((e) => ({ key: `${e.fromVar} to ${e.toVar}`, says: `${e.fromVar} is linked to ${e.toVar} by ${edgeLabel(e.edgeType)}` })),

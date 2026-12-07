@@ -12,7 +12,7 @@ import { CASE_MAP_WORDS } from "../../server/views/caseMapWords.js";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { NONE_PATH, READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
+import { NONE_GRAPH, NONE_PATH, READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -20,7 +20,7 @@ test.beforeAll(async () => {
 });
 
 const NEVER = '#map[data-map-state="never-matches"]';
-const MAP = "A map of the places in this view";
+const MAP = "A map of the places on the case's graph";
 
 /** What the focused element is called: its accessible name or its text. */
 async function focused(page: import("@playwright/test").Page): Promise<string> {
@@ -63,10 +63,12 @@ test.describe("the case map with scripts", () => {
       const archive = calls().filter((c) => c.url.startsWith("/v1/map/local-source/"));
       expect(archive.length).toBeGreaterThan(0);
       for (const read of archive) expect(read.range, read.url).toMatch(/^bytes=\d+-\d+$/);
-      // From the view's read on: the sign-in's landing on Home and the frame's own reads come before it (the 0.7.5 foundation's frame).
+      // From the case's read on (C-0154, Q3: the case's own map reads the case and its working set): the sign-in's landing on Home and
+      // the frame's own reads come before it (the 0.7.5 foundation's frame).
       const own = calls().filter((c) => !c.url.startsWith("/v1/map/local-source/")).map((c) => `${c.method} ${c.url}`);
-      expect(own.slice(own.indexOf("GET /v1/investigations/k-depots/views/k-twelve"))).toEqual([
-        "GET /v1/investigations/k-depots/views/k-twelve",
+      expect(own.slice(own.indexOf("GET /v1/investigations/k-depots"))).toEqual([
+        "GET /v1/investigations/k-depots",
+        "GET /v1/investigations/k-depots/working-set/members",
         "GET /v1/ontology",
         "GET /v1/map/providers",
         "POST /v1/analytics/geometries",
@@ -111,15 +113,20 @@ test.describe("the case map with scripts", () => {
   });
 
   test("MP27: no located place is the page's sentence and the basemap drawn at the archive's own centre", async ({ page }) => {
-    await withCaseMap(assets, async ({ base }) => {
-      await openMap(page, base, NONE_PATH);
-      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
-      await expect(page.locator("#map")).toHaveAttribute("data-drawn-places", "0");
-      await expect(page.locator("main")).toContainText("Nothing in this view has a map position.");
-      await expect(page.locator("#case-map-places")).toHaveCount(0);
-      const centre = await page.locator("#map").getAttribute("data-centre");
-      expect(centre).toBe("-1.14905,51.43025");
-    });
+    // C-0154, Q3 (a): the case's own map over a graph of the unplaced items alone (`NONE_GRAPH`).
+    await withCaseMap(
+      assets,
+      async ({ base }) => {
+        await openMap(page, base, NONE_PATH);
+        await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+        await expect(page.locator("#map")).toHaveAttribute("data-drawn-places", "0");
+        await expect(page.locator("main")).toContainText("Nothing on the case's graph has a map position.");
+        await expect(page.locator("#case-map-places")).toHaveCount(0);
+        const centre = await page.locator("#map").getAttribute("data-centre");
+        expect(centre).toBe("-1.14905,51.43025");
+      },
+      { graph: NONE_GRAPH },
+    );
   });
 
   test("MP30: each circle's colour is the --ch-* token of its type's channel, read from the page's own stylesheet", async ({ page }) => {
@@ -160,8 +167,8 @@ test.describe("the case map with scripts", () => {
         "button: 3D",
         "button: Fit to the places",
         `canvas: ${MAP}`,
-        // The side panel: Maps and sites (B2 FE8), the layer switches (batch 7, piece 3: Places, Buildings, Names, as this view has no
-        // links, shapes or heat), the trail's form (piece 5: the view's two people, the slice's two ends, the tolerance), then Draw a
+        // The side panel: Maps and sites (B2 FE8), the layer switches (batch 7, piece 3: Places, Buildings, Names, as this graph has no
+        // links, shapes or heat), the trail's form (piece 5: the graph's two people, the slice's two ends, the tolerance), then Draw a
         // boundary (batch 6, M4) and the pointer's grey button after it (piece 4; its other controls show only while drawing).
         "a: Maps and sites",
         "input: ",
@@ -179,11 +186,12 @@ test.describe("the case map with scripts", () => {
         // The folds below the map, each a stop by its summary, saying what it holds (this world's heat reads are not answered).
         "summary: Hotspot cells: not read just now",
         "summary: Where events are densest: not read just now",
-        "summary: The places in this view: 12 places",
-        "summary: The links between places in this view: 0 links",
+        // C-0154, Q3: the case's own map, with R68's fold of every item on its graph, and no way to a saved view.
+        "summary: The places on the case's graph: 12 places",
+        "summary: Items on the graph now: 17 items",
+        "summary: The links between places on the case's graph: 0 links",
         "summary: Find a place: by its name, in the gazetteers this case uses",
         "summary: Gazetteers: 0 gazetteers",
-        "a: See this view as a graph",
         "a: Back to this case",
         "a: Back to Home",
       ]);
@@ -197,7 +205,7 @@ test.describe("the case map with scripts", () => {
       // PV-MAP review S1: onto the places fold's summary, which is seen, so a sighted keyboard user sees where focus is.
       await page.getByRole("link", { name: "Skip to the table of places" }).focus();
       await page.keyboard.press("Enter");
-      expect(await focused(page)).toBe("span: The places in this view: 12 places");
+      expect(await focused(page)).toBe("span: The places on the case's graph: 12 places");
       await expect(page.locator("#case-map-places-summary")).toBeVisible();
       await expect(page.locator("#case-map-places-summary")).toBeFocused();
     });
@@ -228,7 +236,7 @@ test.describe("the case map with scripts off", () => {
       expect(stops[0]).toBe("a: Skip to main content");
       // PV-MAP item 5: the side panel's Maps and sites, trail and boundary (no layer switch or pointer button: they need a script), then each
       // fold by its summary.
-      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places in this view: 12 places", "summary: The links between places in this view: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places on the case's graph: 12 places", "summary: Items on the graph now: 17 items", "summary: The links between places on the case's graph: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: Back to this case", "a: Back to Home"]);
       // A fold opened by Enter on its summary: its places, each a link, are then reached by Tab.
       await page.locator("details:has(#places-heading) > summary").focus();
       await page.keyboard.press("Enter");

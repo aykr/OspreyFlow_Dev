@@ -36,7 +36,6 @@ const world = (boardId: string) => ({
 });
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const markItem = (page: Page): Locator => page.getByRole("menuitem", { name: "Mark for suppression (hides nothing yet)" });
 const reasonBox = (page: Page): Locator => page.getByRole("dialog", { name: "Mark this record for suppression (hides nothing yet)" });
 const marks = (server: LiveServer) => server.writes.filter((w) => w.path.endsWith("/suppression-mark"));
@@ -50,7 +49,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, options: {
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", options.level ?? "editor");
         await canvasOf(page).focus();
-        await expect(label(page)).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         await body(page, server);
       },
       { snapshots: [world(options.boardId ?? "")], level: options.level ?? "editor", rights: options.rights ?? ["investigate", "edit_graph"], world: { around: {}, marked: options.marked ?? [] } },
@@ -65,7 +64,7 @@ async function openMenu(page: Page): Promise<void> {
 
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 10; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);
@@ -150,7 +149,7 @@ test.describe("the suppression mark and drawn items", () => {
     await walkTo(page, "Sketched contact");
     await openMenu(page);
     const items = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
-    for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from view", "Expand"]) expect(items).not.toContain(editing);
+    for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from the case", "Expand"]) expect(items).not.toContain(editing);
   }));
 
   test("GW95: a drawn item that arrives in a later frame is drawn as drawn too (GRAPH1 review)", run(async (page, server) => {

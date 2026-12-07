@@ -84,8 +84,10 @@ PATH = "/cases/views"
 #: GG2b's rows, then GG2d's Matrix rows: each row names its slice's page test, and its own row of FUNCTIONS.yaml carries it.
 PAGE_IDS = [f"GV{n}" for n in range(1, 17)]
 MATRIX_IDS = [f"GV{n}" for n in range(17, 29)]
-#: GG2f3's: the view past the cap, its *Save a smaller view* form and *Try again*; carried by the page's own row, as its POST is the page's.
-OVERCAP_IDS = [f"GV{n}" for n in range(29, 38)]
+#: GG2f3's, as R146 left them: the view past the cap, its two options and *Try again*, and its
+#: form's post a path nothing serves; GV31 to GV34 and GV37, the *Save a smaller view* form's
+#: rows, went with R146 (no saved views in 0.7.5; C-0154 Q2 (b)).
+OVERCAP_IDS = ["GV29", "GV30", "GV35", "GV36"]
 #: GG3i's: the First seen table, with scripts off in place of playback (the owner's P1 (a)).
 FIRST_SEEN_IDS = [f"GV{n}" for n in range(38, 42)]
 #: GG2h3's: two of the view's items linked as the same or marked as not the same, scripts off; carried by the page's own row, as its POST is the page's.
@@ -142,15 +144,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the reader's label choice, scripts on only": ("GV26",),
     "no internal id in the Matrix": ("GV27",),
     "I1 and I13 for the Matrix": ("GV28",),
-    "past the cap: the form, Try again, the batch sentence, no 'None of these'": ("GV29",),
-    "the save's body in the route's own names, then one open, then a 303": ("GV30",),
-    "a window alone against an items cap, nothing sent": ("GV31",),
-    "nothing chosen, or a bad window, nothing sent": ("GV32",),
-    "still past the cap: deleted, said": ("GV33",),
-    "holding nothing: deleted, said": ("GV34",),
-    "every read and write as the person; the refusals (rule 4)": ("GV35",),
-    "the types from the ontology, never the case; no internal id": ("GV36",),
-    "the fixture refuses as the route does": ("GV37",),
+    "past the cap: the two options, Try again, no smaller view, no 'None of these'": ("GV29",),
+    "the over-cap form's post, of any shape, a path nothing serves (R146)": ("GV30",),
+    "every read as the person; the refusals (rule 4); nothing written": ("GV35",),
+    "the 409 page reads only the view; no internal id": ("GV36",),
     "the First seen table: one read of the view's own items, in order, undated last": ("GV38",),
     "the table's read as the person; an item no longer seen left out (rule 4)": ("GV39",),
     "the read failing said, the page standing": ("GV40",),
@@ -756,7 +753,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a cap option added to the model",
-        _source(WORKING_SET, 'LimitOption = Literal["save_as_view", "filter", "promote_to_batch"]', 'LimitOption = Literal["save_as_view", "filter", "promote_to_batch", "split"]'),
+        _source(WORKING_SET, 'LimitOption = Literal["filter", "promote_to_batch"]', 'LimitOption = Literal["filter", "promote_to_batch", "split"]'),
         values_problems,
         "LimitOption holds",
     ),

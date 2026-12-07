@@ -20,7 +20,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { CASE, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, READY, edgeOf, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -52,7 +52,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
         await canvasOf(page).focus();
-        await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         // Enter on an item: the right named, no count asked, nothing expanded.
         await page.keyboard.press("Enter");
         await expect(prompt(page)).toContainText(EXPAND_RIGHT);
@@ -70,6 +70,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await page.keyboard.press("Escape");
         // Show links among the view: drawn, and the same (asserted, not branched on: the N1 to N3 review's F4).
         const links = page.locator('button[data-action="links-among"]');
+        await openMore(page);
         await expect(links).toBeVisible();
         await links.focus();
         await page.keyboard.press("Enter");
@@ -96,7 +97,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
         await canvasOf(page).focus();
-        await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         // The page read the right as held, so the preview is asked; the route refuses it for want of the right: said so, nothing expanded.
         await page.keyboard.press("Enter");
         await expect(prompt(page)).toContainText(EXPAND_RIGHT);
@@ -107,6 +108,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await page.keyboard.press("Enter");
         // Show links among the view: sent, refused for want of the right, and said as the right.
         const links = page.locator('button[data-action="links-among"]');
+        await openMore(page);
         await expect(links).toBeVisible();
         await links.focus();
         await page.keyboard.press("Enter");

@@ -178,10 +178,10 @@ MODELS = {
 #: GA1b: each request model a post is a body of, and each model of the will-read's answer, read as pydantic has them.
 SENT_MODELS = {"AskRequest": AskRequest, "WillReadRequest": WillReadRequest}
 WILL_MODELS = {"WillRead": WillRead, "UnusableEngine": UnusableEngine}
-#: What a post sends, and what it leaves out: the selection, the timeline window and a choice of engine. A view's id is sent in a
-#: saved view's conversation alone (slice GA1d), and never on the case's own page.
-SENT_FIELDS = ["question", "read_from", "view_id"]
-LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "window"]
+#: What a post sends, and what it leaves out: the selection, the timeline window and a choice of engine, and a view's id (slice GA1d's
+#: conversation in a view went with FC1, C-0154 Q1 (a)).
+SENT_FIELDS = ["question", "read_from"]
+LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "view_id", "window"]
 #: GA1e: what each of the answer's two writes sends of its request model, and what it leaves out (`ACTION_SENT` in askWords.ts).
 ACTION_MODELS = {"AddByIdsRequest": conduit.AddByIdsRequest, "CaseViewInput": CaseViewInput}
 ACTION_FIELDS: dict[str, tuple[list[str], list[str]]] = {
@@ -238,18 +238,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the candidate's id only in a hidden field": ("AC43",),
     "keyboard and scripts off with the review forms": ("AC44",),
     "the fixture refuses a review as the routes do": ("AC45",),
-    # GA1d: a saved view's own conversation.
-    "the view's conversation alone, never the case's": ("AC46",),
-    "the view's name as the heading, and what it reads": ("AC47",),
-    "an ask in the view sends its id": ("AC48",),
-    "a review in the view sends its id": ("AC49",),
-    "a view the reader may not see: one 404": ("AC50",),
-    "a view deleted meanwhile: the same 404": ("AC51",),
-    "a private view said in the workspace's words": ("AC52",),
-    "one render, four reads": ("AC53",),
-    "Ask about this view on each row of the views": ("AC54",),
+    # GA1d: a saved view's own conversation, taken away by FC1 (C-0154, Q1 (a)); its rows prove it gone.
+    "a view's conversation: one 404, nothing asked": ("AC46",),
+    "a post naming a view: the same 404, nothing sent": ("AC47",),
+    "an ask and a check send no view's id": ("AC48",),
+    "a review sends no view's id": ("AC49",),
+    "the case's page draws no view's answers": ("AC50",),
+    "one render, three reads, never the views": ("AC51",),
+    "no view's sentence on the case's page": ("AC52",),
+    "a marker in a view: one 404": ("AC53",),
+    "no link to a view's conversation": ("AC54",),
     "the view's id in no words": ("AC55",),
-    "keyboard and scripts off in a view": ("AC56",),
+    "keyboard and scripts off: no way into a view": ("AC56",),
     "the fixture refuses with a view as the routes do": ("AC57",),
     # Slice GA1f: *Ask to search* is on the query builder's page (Scenario PQ's PQ24 to PQ37); this row points a reader of AC at it.
     "ask to search is the query builder's, not this page's": ("AC58",),
@@ -697,13 +697,12 @@ PROSE = (
     ("accept says inferred", "Accept as inferred: it is added to the case marked as the model's, until a person confirms it"),
     ("reject says nothing is added", "Reject: nothing is added"),
     ("reviewed meanwhile", "Someone has already reviewed this proposal"),
-    # GA1d: a saved view's own conversation.
-    ("what a view's conversation is", "**A saved view's conversation.**"),
+    # GA1d: a saved view's own conversation, taken away by FC1.
+    ("what a view's conversation was", "**A saved view's conversation.**"),
+    ("that FC1 took it away", "**FC1 took it away**"),
     ("who may see a view's conversation", "**Who may see it in a view.**"),
-    ("the view's address", "`/cases/ask?case=<id>&view=<id>`"),
-    ("the view's line", "the model reads only this view's documents"),
-    ("the private view in the workspace's words", "private to you until you share it"),
-    ("the conversations kept apart", "never the case's, and the case's page never the view's"),
+    ("the view's old address", "`/cases/ask?case=<id>&view=<id>`"),
+    ("that no view's id is sent", "sends no `view_id`"),
     ("one 404 for a view", "**the same 404 page as a path nothing serves**"),
     # GA1e: Show all on graph and Save as a view under an answer.
     ("what the actions are", "**What the actions are.**"),
@@ -2010,7 +2009,8 @@ def test_the_action_routes_refuse_in_the_fixtures_order() -> None:
     assert not set(GONE) & set(json.dumps(gone["body"]).split('"'))
     cap = real["adding"]["cap"]
     assert cap["status"] == 409 and cap["body"]["error"] == "limit_exceeded"
-    assert cap["body"]["options"][0] == "save_as_view" and len(cap["body"]["options"]) == 3
+    # R146 (no saved views in 0.7.5; C-0154 Q2): the cap's two options, never a view.
+    assert cap["body"]["options"] == ["filter", "promote_to_batch"]
     # The store is what refuses: with the cap lifted the same add passes.
     assert write_answer(data, "senior", "working-set/add-by-ids", _add_body(data, SHOWN), cap=50)[0] == 200
 
@@ -2261,7 +2261,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
 
     yield (
         "a post that sends the engine",
-        _replace("words", 'AskRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] }', 'AskRequest: { sent: ["question", "read_from", "view_id", "engine"], left: ["selected_node_ids", "selected_link_ids", "window"] }'),
+        _replace("words", 'AskRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] }', 'AskRequest: { sent: ["question", "read_from", "engine"], left: ["selected_node_ids", "selected_link_ids", "window", "view_id"] }'),
         sent_census_problems,
         "the page sends",
     )
@@ -2271,12 +2271,12 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         sent_census_problems,
         "WillRead.cost is neither",
     )
-    # GA1d: the view's id is sent in a view, so the sentence must name it as sent (it named it as left out before).
+    # GA1d went with FC1: the view's id is left out of every post now, so the sentence must name it as left out.
     yield (
         "the view's id dropped from the sent sentence",
-        _in_section("and in a saved view's conversation `view_id` too", "and in a saved view's conversation its id too"),
+        _in_section("and `view_id` (a saved view's conversation", "and its id (a saved view's conversation"),
         sent_census_problems,
-        "does not name what the page sends",
+        "and what it leaves out of it",
     )
     yield (
         "the proxies' timeouts not said",
@@ -2304,10 +2304,10 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         "one 404 for a view",
     )
     yield (
-        "the conversations not said to be kept apart",
-        _in_section("never the case's, and the case's page never the view's", "with the case's"),
+        "the view's conversation not said to be gone",
+        _in_section("**FC1 took it away**", "FC1 kept it"),
         prose_problems,
-        "the conversations kept apart",
+        "that FC1 took it away",
     )
     # GA1e: Show all on graph and Save as a view under an answer.
     yield (
@@ -2378,7 +2378,7 @@ PLANT_NAMES = [
     "an asking row naming the read-only page's test",
     "a view row naming the review page's test",
     "a view the reader may not see said apart",
-    "the conversations not said to be kept apart",
+    "the view's conversation not said to be gone",
     "an action row naming the view page's test",
     "a save that sends a layout",
     "a field the save sends not said",

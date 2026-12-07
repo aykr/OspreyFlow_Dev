@@ -8,7 +8,7 @@
  *
  * Which test fails if it is broken (rule 12):
  *  - the boards' page or its table still titled "Drawing boards"                                        -> B8W1
- *  - the case's list of parts, or its saved views' part, still saying drawing boards                     -> B8W2
+ *  - the case's list of parts still saying drawing boards (FC1 took the saved views' part away)          -> B8W2
  *  - no glossary entry, or one that does not replace the old words, so a page saying them passes          -> B8W3
  *  - any words module of the pages still saying drawing board                                            -> B8W4
  */
@@ -40,11 +40,10 @@ describe("Whiteboards (R50 C, words only)", () => {
     await checkPage(page);
   });
 
-  it("B8W2: the case's parts list and its saved views' part say whiteboards", () => {
+  it("B8W2: the case's parts list says whiteboards (FC1: the saved views' part, and its boards sentence, are gone)", () => {
     expect(casePartLinks("c-quay", new Set(["/cases/boards"])).flatMap((g) => g.links)).toEqual([expect.objectContaining({ href: "/cases/boards?case=c-quay", text: "Whiteboards in this case" })]);
     expect(CASES_WORDS.boards).toBe("Whiteboards in this case");
-    expect(VIEWS_WORDS.boards).toBe("Whiteboards are not listed here.");
-    expect(VIEWS_WORDS.boardsLink).toBe("See this case's whiteboards");
+    expect(Object.keys(VIEWS_WORDS)).not.toContain("boards");
     expect(BOARDS_WORDS.newTitle).toBe("New whiteboard");
   });
 

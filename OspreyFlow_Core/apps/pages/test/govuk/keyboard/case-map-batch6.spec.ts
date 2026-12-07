@@ -79,7 +79,7 @@ test.describe("the case map's batch 6 actions by keyboard", () => {
       {
         answers: {
           "POST /v1/analytics/geobins": { status: 200, body: [{ cell_id: "c9-1", centroid_lon: -1.14, centroid_lat: 51.43, count: 5 }] },
-          "POST /v1/analytics/histogram": { status: 200, body: { bucketing: "categorical", buckets: [{ label: "k-depot-2", count: 5 }], total: 5 } },
+          "POST /v1/analytics/histogram": { status: 200, body: { bucketing: "categorical", buckets: [{ label: "k-depot-02", count: 5 }], total: 5 } },
         },
       },
     );

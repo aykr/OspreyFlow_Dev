@@ -327,7 +327,9 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the Default tree", "answers `/cases/assessment` as a path nothing serves"),
         ("the filtering rule", "filters nothing after the answer comes"),
         ("the offer", "**an offer, never the control**"),
-        ("the evidence's source", "**The evidence is chosen from one saved view of the case**"),
+        # C-0413 (FC1) adapts the owner's E-1 (a) to R96: the case's graph now, no longer a saved view.
+        ("the evidence's source", "**The evidence is the items on the case's graph**"),
+        ("the ruling that adapts E-1 (a)", "**adapted to R96 by the conductor's ruling C-0413**"),
         ("the cap", "draws no checkbox (rule 2)"),
         ("no edit", "There is no edit and no delete"),
         ("the export", "**The export**"),

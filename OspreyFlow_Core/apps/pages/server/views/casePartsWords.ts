@@ -18,6 +18,8 @@
 /** A page of a case, opened with the case alone (`<path>?case=<id>`): the case page links to it. */
 export interface CasePart {
   path: string;
+  /** A field the link adds after the case, so the part opens on its own page and not on a 303 to it (the map's `graph=now`, C-0154 Q3). */
+  also?: string;
   text: string;
   /** One line under the link: what the page is for. */
   hint: string;
@@ -52,7 +54,8 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/cases/connections", text: "Find connections", hint: "Whether two items are connected, and through what." },
       { path: "/cases/paths", text: "Find paths", hint: "The routes between two items, link by link." },
       { path: "/cases/timeline", text: "The case's timeline", hint: "When things happened, by day and by hour of the week." },
-      { path: "/cases/map", text: "The case map", hint: "The places of a saved view on a map you can turn and tilt, and the trail of a vehicle or a person." },
+      // FC1 (C-0154): no saved view is listed on the case's page; the map is the case's own (Q3).
+      { path: "/cases/map", also: "graph=now", text: "The case map", hint: "The places of the items on the case's graph, on a map you can turn and tilt, and the trail of a vehicle or a person." },
       { path: "/cases/sites", text: "Site plans", hint: "Plans of a site with its places marked on them." },
       { path: "/cases/graph/add", text: "Add items from a list", hint: "Paste a list of names or numbers to add them to the graph together." },
       { path: "/connection-strength", text: "Connection strength", hint: "What makes a link count as strong in this case." },
@@ -95,13 +98,16 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
 ];
 
 export const ONE_THING_PAGES: readonly OneThingPage[] = [
-  { path: "/cases/views", needs: "a saved view", linkedFrom: "/cases" },
   { path: "/cases/map/near", needs: "a boundary drawn on the case map", linkedFrom: "/cases/map" },
   { path: "/cases/risk", needs: "an item", linkedFrom: "/cases/graph" },
   { path: "/cases/document", needs: "a document", linkedFrom: "/cases/graph" },
   { path: "/cases/graph/batch", needs: "a batch of items being added", linkedFrom: "/cases/graph" },
   { path: "/packs/trends", needs: "a pack", linkedFrom: "/packs" },
   { path: "/cases/dossier", needs: "an item", linkedFrom: "/cases/search" },
+  // FC4 (C-2135): one item's provenance, from the Inspector's Provenance and the item's menu on the case's graph.
+  { path: "/cases/provenance", needs: "an item", linkedFrom: "/cases/graph" },
+  // FC4 on the map (C-2237b): a place's Provenance, from a place's panel on the case map; it answers with a 303 to the item's page.
+  { path: "/cases/map/provenance", needs: "a place on the case map", linkedFrom: "/cases/map" },
 ];
 
 export const OTHER_PLACES: readonly OtherPlace[] = [
@@ -114,6 +120,8 @@ export const OTHER_PLACES: readonly OtherPlace[] = [
   { path: "/alert-queue", reachedFrom: "the navigation's Rules and alerts" },
   { path: "/alerts", reachedFrom: "the alert queue" },
   { path: "/studio/", reachedFrom: "the Load data frame's places" },
+  // R146 (review2's S3): no page links a saved view's page now; it answers its own address alone until FC1-C removes it.
+  { path: "/cases/views", reachedFrom: "no page: a saved view's own address alone, until FC1-C removes it" },
 ];
 
 const PARTS: readonly CasePart[] = CASE_PART_GROUPS.flatMap((g) => g.parts);
@@ -152,7 +160,7 @@ export function casePartLinks(caseId: string, served: ReadonlySet<string>, right
     links: group.parts
       .filter((part) => served.has(part.path))
       .map((part): PartLink => {
-        if (part.right === undefined || rights?.includes(part.right) === true) return { text: part.text, hint: part.hint, href: `${part.path}${query}` };
+        if (part.right === undefined || rights?.includes(part.right) === true) return { text: part.text, hint: part.hint, href: `${part.path}${query}${part.also === undefined ? "" : `&${part.also}`}` };
         return { text: part.text, hint: part.hint, refused: rights === undefined ? CASE_PARTS_WORDS.rightsUnread : CASE_PARTS_WORDS.needsRight(part.right) };
       }),
   })).filter((group) => group.links.length > 0);

@@ -5,7 +5,7 @@
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - a slot missing, out of order or unnamed                                                       -> GW137
- *  - a control written by the server; the scripts-off sentence or saved views gone                 -> GW138
+ *  - a control written by the server; the scripts-off sentence or its way to the case's map gone  -> GW138
  *  - a filler that needs the template edited, or that fills another slot                           -> GW139
  *  - a second filler for one slot silently winning                                                 -> GW140
  *  - the side column not its own scroll box                                                        -> GW141
@@ -87,8 +87,13 @@ function slotsIn(html: string): { id: string; title: string; body: string }[] {
     body: textOf(m[3] as string),
   }));
 }
-const NAMES = ["Inspector", "Metrics", "Query builder", "Find connections"];
-const INSPECTOR = { inspector: "Select an item or a link on the graph to see it here." };
+// FC2 (R96): the Analyse panel stands in Find connections' slot, and says its own words: its tabs, and (this fixture's members read
+// answering no items) that nothing is on the graph to analyse.
+const NAMES = ["Inspector", "Metrics", "Query builder", "Analyse"];
+const INSPECTOR = {
+  inspector: "Select an item or a link on the graph to see it here.",
+  connections: "How are these connected? Query Metrics Nothing is on this case's graph yet, so there is nothing to analyse.",
+};
 
 /** What the frame on this page must be: the four slots in order, each named and, unless filled, empty in words (GW137, GW139). */
 function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
@@ -126,12 +131,14 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     expect(LIVE_PANEL_WORDS.empty).toBe("Nothing to show here yet.");
   });
 
-  it("GW138: with scripts off the four panels are open with no control, and the sentence and the saved views are unchanged", async () => {
+  it("GW138: with scripts off the four panels are open with no control, and the sentence and its way to the case's map are unchanged", async () => {
     const w = await world();
     const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
     expect(markupProblems(res.text)).toEqual([]);
     expect(mainOf(res.text)).toContain('<p id="live-graph-scripts-off">');
-    expect(mainOf(res.text)).toMatch(/<a href="[^"]*v-quay[^"]*">Quay sketch<\/a>/);
+    // FC1 (R96, C-0154 Q1): no saved view is named; the sentence's way is the case's map (R68).
+    expect(mainOf(res.text)).toMatch(/<p id="live-graph-scripts-off">[^<]*<a href="\/cases\/map\?case=[^"&]+&amp;graph=now">the case(?:'|&#39;)s map<\/a>/);
+    expect(mainOf(res.text)).not.toContain("Quay sketch");
   });
 
   it("GW139: a slot is filled through the one list, with no edit to the template", () => {
@@ -174,17 +181,15 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     // GG2e1's page reads, and since GG4i3 its match strictness: the frame adds none (this fixture answers no threshold, so no case list follows).
     expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       `GET /v1/investigations/${CASE}`,
-      `GET /v1/investigations/${CASE}/views`,
+      // FC1 (C-0154 Q1): the reader's rights, R103's gate, read once and first; the graph's own list of pages uses the same answer.
+      "GET /v1/me/rights",
       `GET /v1/investigations/${CASE}/resolution/threshold`,
       // Batch 8 (R50 D): the timeline's histogram, which this fixture does not answer, so nothing more of it is read.
       "POST /v1/analytics/histogram",
-      // Batch 2 (0.7.5): the reader's rights, for the graph's own list of pages (neighbourhood risk to a holder of trace_ownership).
-      "GET /v1/me/rights",
       // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
       `GET /v1/investigations/${CASE}/working-set/members`,
       ...FRAME_READS,
-      // This fixture answers no members read, so what the graph draws is unread: the strip reads the person's clearance (never the floor).
-      "GET /v1/me",
+      // FC2: this fixture answers the members read (no items), so what the graph draws is read, and the strip asks no clearance.
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });

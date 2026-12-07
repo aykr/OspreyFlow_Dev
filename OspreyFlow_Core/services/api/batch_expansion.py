@@ -1,22 +1,24 @@
-"""Promote the expansion to a batch job (`06_DECISIONS.md` ADR-151): the working-set cap's third
-choice, `promote_to_batch`.
+"""Promote the expansion to a batch job (`06_DECISIONS.md` ADR-151, Amendment 1): the working-set
+cap's second choice, `promote_to_batch`.
 
 The expansion the cap refused is queued whole, run by the job worker under the requester's own
-access, and saved as a private view of the case (ADR-144), or refused with its figures. It is
-never cut to fit (rule 2). Nothing joins the case's working set or its delta stream.
+access, and its result kept in the job's own record, or refused with its figures. It is never cut to
+fit (rule 2). Nothing joins the case's working set or its delta stream, and no view is saved: R146
+(the owner's answer of 7 December 2026) keeps no saved views of any kind in 0.7.5, a slice of a case
+being kept in a dossier. The record keeps the result for the job's day (`JOB_TTL_SECONDS`).
 
 **Access (rules 3 and 4).** The payload carries the requester's principal as the route scoped it,
 as `pattern_match`'s does. At run time the job asks the case store whether they still hold Editor,
 re-scopes them to the case's datasets as they are now (`scope_to_case`, as `scope_a_monitor` does
 outside a request), and reads the graph through `GraphPort.expand` with that principal, the read the
 synchronous route makes. The filter is the adapter's, in the traversal: a node the requester may not
-read is never returned, so it is never in the view. Nothing here filters after retrieval, and no
-unscoped principal is ever made.
+read is never returned, so it is never in the result. Nothing here filters after retrieval, and no
+unscoped principal is ever made. **Read as the reader is now:** the status route reads the kept ids
+again as its reader (`_visible`: `get_nodes`, then `edges_among`), so a node they can no longer read
+since the job ran is counted nowhere and said nowhere (the clearance snapshot's cost, bounded).
 
-**The limit is a view's.** `open_view` refuses a view past the working-set cap
-(ADR-144 Amendment 2 decision 5), so a result past it is refused here with the figures rather than
-saved as a view that never opens. The links counted are those among the result that the requester
-may see: what opening the view reads (`edges_among`).
+**The limit is the working set's.** A result past the cap is refused here with the figures. The
+links counted are those among the result that the requester may see (`edges_among`).
 
 **Its words.** A job is its requester's alone: anyone else asking for it is told it does not exist.
 A failure is said in this module's words only (`FAILED_WORDS`), never the exception's (rule 7).
@@ -34,17 +36,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from valkey.asyncio import Valkey
 
 from conduit_common.identity import new_id
 from conduit_common.valkey_compat import reply
 from ports.graph import GraphPort
 from schemas.batch_expansion import BatchExpansion, BatchExpansionInput, BatchRefusal
-from schemas.case_views import CaseViewInput
-from schemas.domain import ExpandRequest, NodeId, Principal, TxId
+from schemas.domain import Edge, ExpandRequest, Node, Principal, TxId
 
-from .case_views import CaseViewStore, ViewNotFound, wired
 from .dataset_scope import holds_a_level_in, scope_to_case
 from .investigations import AccessLevel, InsufficientAccessError, InvestigationNotFoundError
 from .jobs import JOB_TTL_SECONDS, JobQueue, JobRecord
@@ -59,7 +59,7 @@ TIME_LIMIT_SECONDS = 600
 
 #: ADR-151 decision 4: the only words a failed job is told in.
 FAILED_WORDS = (
-    "The batch expansion could not finish, and nothing was saved. Try again, or narrow the "
+    "The batch expansion could not finish, and nothing was kept. Try again, or narrow the "
     "expansion."
 )
 QUEUED_WORDS = "Waiting for the batch expansion to start."
@@ -68,7 +68,6 @@ RUNNING_WORDS = (
     "A batch expansion of yours is already running in this case, so another was not started. "
     "Follow that one, or wait for it to finish."
 )
-GONE_WORDS = "The batch expansion finished, but the view it saved has since been deleted."
 _NARROW = "Narrow it by link type, depth or dates and try again."
 
 
@@ -104,24 +103,14 @@ class CaseLevels(Protocol):
     ) -> Any: ...
 
 
-class BatchViewInput(CaseViewInput):
-    """The view a batch saves (ADR-151 decision 5): `CaseViewInput` with every one of its
-    validators, its selection bounded by the view's cap instead of the 10,000 a client may post.
-    The selection is the adapter's answer for the requester, not a request body; a check later
-    added to `CaseViewInput` applies here too, by inheritance."""
-
-    node_ids: list[NodeId] | None = Field(default=None, max_length=MAX_NODES)
-
-
 @dataclass(frozen=True)
 class BatchExpandBindings:
     """What `run_batch_expand_job` is given besides its payload, bound once by
-    `worker_main.register_all` for the worker image and the Conduit alike: the view store it saves
-    into, the case store it re-checks the requester's level with (a getter, as `holds_a_level_in`
-    takes one), the dataset store it re-scopes with, the job queue it writes its stage to, and the
-    audit it records in."""
+    `worker_main.register_all` for the worker image and the Conduit alike: the case store it
+    re-checks the requester's level with (a getter, as `holds_a_level_in` takes one), the dataset
+    store it re-scopes with, the job queue it writes its stage to, and the audit it records in. No
+    view store: R146 saves no view."""
 
-    views: CaseViewStore
     investigations: Callable[[], CaseLevels]
     datasets: Any
     jobs: JobQueue
@@ -129,7 +118,6 @@ class BatchExpandBindings:
 
     def as_kwargs(self) -> dict[str, Any]:
         return {
-            "views": self.views,
             "investigations": self.investigations,
             "datasets": self.datasets,
             "jobs": self.jobs,
@@ -154,31 +142,26 @@ def _plural(n: int, one: str, many: str) -> str:
     return f"{n:,} {one if n == 1 else many}"
 
 
-def default_name(seeds: int, at: datetime) -> str:
-    """ADR-151 decision 5: "Expanded from 12 nodes, 14 Nov 2026 14:05"."""
-    return f"Expanded from {_plural(seeds, 'node', 'nodes')}, {at.day} {at:%b %Y %H:%M}"
-
-
 def refusal_words(refusal: BatchRefusal, *, stage: str | None = None) -> str:
     """Each refusal's sentence, with its figures where it has them."""
     if refusal.code == "too_many_nodes":
         return (
-            f"The expansion found {refusal.would_be:,} nodes, more than the {refusal.cap:,} a view "
-            f"can show, so nothing was saved. {_NARROW}"
+            f"The expansion found {refusal.would_be:,} nodes, more than the limit of "
+            f"{refusal.cap:,}, so nothing was kept. {_NARROW}"
         )
     if refusal.code == "too_many_links":
         return (
             f"The expansion found {refusal.would_be:,} links among its nodes, more than the "
-            f"{refusal.cap:,} a view can show, so nothing was saved. {_NARROW}"
+            f"limit of {refusal.cap:,}, so nothing was kept. {_NARROW}"
         )
     if refusal.code == "found_nothing":
-        return "The expansion found nothing you may see, so nothing was saved."
+        return "The expansion found nothing you may see, so nothing was kept."
     if refusal.code == "no_longer_an_editor":
         return (
-            "You can no longer edit this case, so the expansion was not run and nothing was saved."
+            "You can no longer edit this case, so the expansion was not run and nothing was kept."
         )
     reached = f" It had reached: {stage[0].lower()}{stage[1:]}." if stage else ""
-    return f"The expansion took longer than ten minutes, so nothing was saved.{reached} {_NARROW}"
+    return f"The expansion took longer than ten minutes, so nothing was kept.{reached} {_NARROW}"
 
 
 # --- submission (the route's half) -------------------------------------------------------------
@@ -219,7 +202,6 @@ async def submit(
         "principal": principal.model_dump(mode="json"),
         "request": body.request.model_dump(mode="json"),
         "justification": body.justification,
-        "name": body.name,
         "submitted_at": datetime.now(UTC).isoformat(),
     }
     await jobs.submit(JOB_TYPE_BATCH_EXPAND, payload, job_id=job_id)
@@ -229,9 +211,28 @@ async def submit(
 # --- reading a job (the status route's half) ---------------------------------------------------
 
 
+async def _visible(
+    graph: GraphPort, node_ids: list[str], reader: Principal
+) -> tuple[list[Node], list[Edge]]:
+    """The kept ids read again as `reader` is now (rule 3): the nodes the adapter gives them, and
+    the links among those it gives them. Nothing is counted that the reader cannot read now."""
+    nodes = await graph.get_nodes(list(node_ids), reader) if node_ids else []
+    shown = [n.id for n in nodes]
+    links = await graph.edges_among(shown, reader) if len(shown) > 1 else []
+    return list(nodes), list(links)
+
+
+def done_words(nodes: int, links: int) -> str:
+    """What a finished batch says (R146): what it found, kept for its requester for a day."""
+    return (
+        f"The batch expansion found {_plural(nodes, 'node', 'nodes')} and "
+        f"{_plural(links, 'link', 'links')} you may see. They are kept with this job for you alone "
+        "for a day; nothing was added to the case's graph and no view was saved."
+    )
+
+
 async def read(
     jobs: JobQueue,
-    views: CaseViewStore,
     graph: GraphPort,
     case_id: str,
     job_id: str,
@@ -257,22 +258,13 @@ async def read(
         return BatchExpansion(
             id=job_id, state="refused", words=str(result["words"]), refusal=refusal
         )
-    nodes, links = int(result["nodes"]), int(result["links"])
-    try:
-        view = await views.get(case_id, str(result["view_id"]), reader.id)
-    except ViewNotFound:
-        return BatchExpansion(id=job_id, state="done", words=GONE_WORDS, nodes=nodes, links=links)
-    words = (
-        f"Saved {_plural(nodes, 'node', 'nodes')} and {_plural(links, 'link', 'links')} as your "
-        f"private view “{view.name}”."
-    )
+    nodes, links = await _visible(graph, [str(i) for i in result["node_ids"]], reader)
     return BatchExpansion(
         id=job_id,
         state="done",
-        words=words,
-        view=await wired(graph, view, reader),
-        nodes=nodes,
-        links=links,
+        words=done_words(len(nodes), len(links)),
+        nodes=len(nodes),
+        links=len(links),
     )
 
 
@@ -297,7 +289,6 @@ async def run_batch_expand_job(
     *,
     graph: GraphPort,
     tx: TxId,
-    views: CaseViewStore,
     investigations: Callable[[], CaseLevels],
     datasets: Any,
     jobs: JobQueue,
@@ -305,11 +296,12 @@ async def run_batch_expand_job(
     audit: Audit | None,
     time_limit: float | None = None,
 ) -> dict[str, Any]:
-    """`JobWorker`'s handler for `batch_expand`. `tx` is unused: the job writes no graph element,
-    only a view, as `run_pattern_match_job` reads without writing. Runs in a task of its own, so
-    the case scope `scope_to_case` sets lives and dies with this job and never reaches the next
-    job the worker takes. Returns the outcome the status route reads: done, or refused with its
-    words; an exception is the worker's `failed`, said only in `FAILED_WORDS`."""
+    """`JobWorker`'s handler for `batch_expand`. `tx` is unused: the job writes no graph element and
+    no view (R146), as `run_pattern_match_job` reads without writing; its result is its record's.
+    Runs in a task of its own, so the case scope `scope_to_case` sets lives and dies with this job
+    and never reaches the next job the worker takes. Returns the outcome the status route reads:
+    done, or refused with its words; an exception is the worker's `failed`, said only in
+    `FAILED_WORDS`."""
     job_id = str(payload["job_id"])
     case_id = str(payload["case_id"])
     principal = Principal.model_validate(payload["principal"])
@@ -320,7 +312,7 @@ async def run_batch_expand_job(
         await jobs.mark_progress(job_id, words)
 
     work = asyncio.create_task(
-        _expand_and_save(payload, principal, say, graph, views, investigations, datasets, audit)
+        _expand_and_keep(payload, principal, say, graph, investigations, datasets, audit)
     )
     try:
         try:
@@ -347,12 +339,11 @@ async def run_batch_expand_job(
         await _release(valkey, case_id, principal.id, job_id)
 
 
-async def _expand_and_save(
+async def _expand_and_keep(
     payload: dict[str, Any],
     principal: Principal,
     say: Callable[[str], Awaitable[None]],
     graph: GraphPort,
-    views: CaseViewStore,
     investigations: Callable[[], CaseLevels],
     datasets: Any,
     audit: Audit | None,
@@ -386,34 +377,21 @@ async def _expand_and_save(
                 code="too_many_links", cap_kind="edges", cap=MAX_EDGES, would_be=len(links)
             )
         )
-    await say("Saving the view")
-    submitted = datetime.fromisoformat(str(payload["submitted_at"]))
-    # Validated as a client's view is, bar the 10,000-id bound on a posted body (`BatchViewInput`).
-    lens = BatchViewInput(
-        name=payload.get("name") or default_name(seeds, submitted),
-        node_ids=node_ids,
-        filter=None,
-        layout={},
-        window=request.temporal_window,
-        threshold=None,
-    )
-    view = await views.save(case_id, lens, principal.id)
-    try:
-        if audit is not None:
-            await audit.record(
-                principal=principal,
-                action="save_case_view",
-                investigation_id=case_id,
-                resolved_query={"view_id": view.id, "from_batch": str(payload["job_id"])},
-                result_cardinality=len(node_ids),
-                justification=payload.get("justification"),
-            )
-    except BaseException:
-        # A view saved and not audited is taken away again, so `FAILED_WORDS`' "nothing was saved"
-        # stays true (and a cancellation at the ten minutes does the same).
-        await views.delete(case_id, view.id, principal.id)
-        raise
-    return {"outcome": "done", "view_id": view.id, "nodes": len(node_ids), "links": len(links)}
+    # The done audit before the result is kept: an audit that fails fails the job, and nothing is
+    # kept, so `FAILED_WORDS`' "nothing was kept" stays true.
+    if audit is not None:
+        await audit.record(
+            principal=principal,
+            action="batch_expand_done",
+            investigation_id=case_id,
+            resolved_query={"job_id": str(payload["job_id"])},
+            result_cardinality=len(node_ids),
+            justification=payload.get("justification"),
+        )
+    # The ids alone (rule 3): the status route reads them again as its reader is then.
+    # No count is kept (review2's S1): one kept for a day is a figure a reader, after a clearance
+    # drop, must never be told; `read` counts again as its reader is then.
+    return {"outcome": "done", "node_ids": node_ids}
 
 
 async def _release(valkey: Valkey, case_id: str, requester: str, job_id: str) -> None:
@@ -434,7 +412,7 @@ __all__ = [
     "BatchExpandBindings",
     "BatchNotFound",
     "BatchRunning",
-    "default_name",
+    "done_words",
     "read",
     "refusal_words",
     "run_batch_expand_job",

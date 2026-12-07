@@ -29,7 +29,7 @@ import { announced, checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
 import { capturingConduit } from "./support/capturingConduit.js";
 
-const MAP = "/cases/map?case=k-depots&view=k-twelve";
+const MAP = "/cases/map?case=k-depots&graph=now";
 const NODE_IDS = ["k-depot-0", "k-depot-1", "k-depot-10", "k-depot-11", "k-depot-2", "k-depot-3", "k-depot-4", "k-depot-5", "k-depot-6", "k-depot-7", "k-depot-8", "k-depot-9", "k-order-1", "k-person-1"];
 
 const doc = (html: string): Document => new JSDOM(html).window.document;

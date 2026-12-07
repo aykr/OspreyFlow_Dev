@@ -1,6 +1,8 @@
 /**
  * A saved view's own conversation on the GOV.UK Ask & Chat page, scripts off (slice GA1d; ADR-144 decision 4; ADR-152 decisions 1, 4,
- * 5, 6 and 7; rules 3 and 5; FUNCTIONS row `ask-chat`, its fourth part; scenario AC's rows AC46 to AC57, written first).
+ * 5, 6 and 7; rules 3 and 5; FUNCTIONS row `ask-chat`, its fourth part; scenario AC's rows AC46 to AC57, written first). FC1 (the
+ * owner's R96; the conductor's ruling C-0154, Q1 (a)) took the view's conversation away: rows AC46 to AC56 now prove it gone, and AC57
+ * still holds the fixture to the real routes with a view.
  * `tests/glass_trees/test_govuk_ask_scenario.py` holds the rows and this file in step, and holds the fixture's answers and refusals with
  * a view to the real routes, run in its own process over the same world.
  *
@@ -9,18 +11,18 @@
  * and refuses with a view as the routes do, in their order. AC54 reads GR1d's list of saved views through GR1d's own fixture
  * (`casesConduit.ts`).
  *
- * Which test fails if the invariant is broken (rule 12), each with its planted fault (rule 15):
- *  - the page reading both conversations and drawing them together                                             -> AC46
- *  - the case's heading or the whole case's words on a view's page                                             -> AC47
- *  - an ask sent without `view_id` (it would land in the case's conversation)                                  -> AC48
- *  - a review sent without `view_id` (the route answers 404), or its banner said on the case's page            -> AC49
- *  - another's private view said as private (an oracle that it exists), or any word of the Conduit's            -> AC50
- *  - a view deleted meanwhile drawn from the conversation's read alone                                         -> AC51
- *  - the private sentence missing on one's own private view, or said of a shared one                           -> AC52
- *  - a second conversation read, the view itself read, or the list not read                                    -> AC53
- *  - a row with no link, or one carrying the view's name in place of its id                                    -> AC54
- *  - the view's id in the heading or the words                                                                 -> AC55
- *  - a form or a button out of the tab order, or a script                                                      -> AC56
+ * Which test fails if the invariant is broken (rule 12):
+ *  - a view's conversation still drawn, or anything asked for it                                               -> AC46
+ *  - a post naming a view still sent                                                                          -> AC47
+ *  - `view_id` sent by Ask or its check                                                                         -> AC48
+ *  - `view_id` sent by a review                                                                                 -> AC49
+ *  - a view's answers drawn on the case's page                                                                 -> AC50
+ *  - the views, or a view's conversation, read by the case's page                                              -> AC51
+ *  - a view's sentence said on the case's page                                                                 -> AC52
+ *  - a marker in a view still answered                                                                         -> AC53
+ *  - a link to a view's conversation on the case's page                                                        -> AC54
+ *  - a view's id on the case's Ask page                                                                        -> AC55
+ *  - a stop naming a view, or a script                                                                         -> AC56
  *  - a fixture that finds a view's proposal without the view, or says another's private view apart             -> AC57
  */
 import type { Express } from "express";
@@ -191,184 +193,84 @@ const viewIdProblems = (html: string, view: string): string[] => {
 
 // ------------------------------------------------------------------------------------------------ the rows
 
-describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts off (scenario AC, slice GA1d)", () => {
-  it("AC46: the view's page shows the view's two answers, the case's page its own, and no answer is on both", async () => {
-    const w = await signedIn();
-    const inView = await getAs(w);
-    const onCase = await getAs(w, THE_PAGE);
-    expect(inView.status).toBe(200);
-    expect(questionsSent("senior", OWN)).toHaveLength(2);
-    expect(conversationProblems(inView.text, questionsSent("senior", OWN), questionsSent("senior"))).toEqual([]);
-    expect(conversationProblems(onCase.text, questionsSent("senior"), questionsSent("senior", OWN))).toEqual([]);
-    // A view's proposal is never on the case's page, and the case's own never on the view's.
-    expect(mainText(onCase.text)).not.toContain("HOLT");
-    expect(mainText(inView.text)).not.toContain("MERCER");
-    // A view shared with the case has its own conversation again.
-    expect(conversationProblems((await getAs(w, viewPage(SHARED))).text, questionsSent("senior", SHARED), [...questionsSent("senior"), ...questionsSent("senior", OWN)])).toEqual([]);
-    // The plant: the two conversations read and drawn together.
-    const caseItems = /<ol>([\s\S]*?)<\/ol>/.exec(mainOf(onCase.text))?.[1] as string;
-    const merged = planted(inView.text, "</ol>", `${caseItems}</ol>`);
-    expect(conversationProblems(merged, questionsSent("senior", OWN), questionsSent("senior"))).not.toEqual([]);
-  });
+describe("a saved view's own conversation is gone from the GOV.UK Ask & Chat page (scenario AC, slice GA1d; FC1, C-0154 Q1 (a))", () => {
+  /** A page that is not there: the unknown path's page, byte for byte but for the session's tokens. */
+  const isNowhere = async (w: Signed, res: { status: number; text: string }): Promise<boolean> => res.status === 404 && steady(res.text) === steady((await getAs(w, NOWHERE)).text);
 
-  it("AC47: the heading is the view's name, then what the model reads; the form says what the view holds; no question in its own words", async () => {
+  it("AC46: a view's conversation (`&view=`) is the page of a path nothing serves for any view, and nothing is asked", async () => {
     const w = await signedIn();
-    const res = await getAs(w);
-    expect(h1Of(res.text)).toBe(W.heading);
-    expect(/<title>([^<]*)<\/title>/.exec(res.text)?.[1]).toContain(W.heading);
-    const text = mainText(res.text);
-    expect(text).toContain(W.readsOnly);
-    expect(text).toContain(W.lede);
-    expect(text).toContain(W.about);
-    expect(text).not.toContain(W.caseAbout);
-    expect(text).not.toContain(W.caseLede);
-    // The words come before the conversation.
-    expect(text.indexOf(W.readsOnly)).toBeLessThan(text.indexOf(questionsSent("senior", OWN)[0] as string));
-    const none = await getAs(await signedIn({ answer: { status: 200, body: [] } }));
-    expect(mainText(none.text)).toContain(W.noQuestions);
-    expect(mainText(none.text)).not.toContain(W.caseNoQuestions);
-    // The plant: the case's own heading on a view's page.
-    expect(h1Of(planted(res.text, `<h1>${W.heading}</h1>`, "<h1>Ask &amp; Chat</h1>"))).not.toBe(W.heading);
-  });
-
-  it("AC48: Ask in a view sends question, read_from and view_id, then a 303 to the view's page, where the answer is and the case's is not", async () => {
-    const w = await signedIn();
-    const check = await postAs(w, { action: "check", question: ASKED });
-    expect(check.status).toBe(200);
-    expect(h1Of(check.text)).toBe(W.heading);
-    w.conduit.calls.splice(0);
-    const res = await postAs(w, { action: "ask", question: ASKED });
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(OWN_PAGE);
-    expect(posts(w.conduit)).toEqual([{ url: QUESTIONS, body: { question: ASKED, read_from: "case", view_id: OWN } }]);
-    expect(questionsOf((await getAs(w)).text)).toEqual([...questionsSent("senior", OWN), ASKED]);
-    expect(questionsOf((await getAs(w, THE_PAGE)).text)).not.toContain(ASKED);
-    // The check sent the same body to will-read.
-    const checked = await signedIn();
-    await postAs(checked, { action: "check", question: ASKED });
-    expect(posts(checked.conduit)).toEqual([{ url: `${QUESTIONS}/will-read`, body: { question: ASKED, read_from: "case", view_id: OWN } }]);
-    // The plant: the body without `view_id`, as the fixture keeps it, lands in the case's conversation and not the view's.
-    const left = await signedIn();
-    const sent = await fetch(`${left.conduit.url}${QUESTIONS}`, { method: "POST", headers: { Authorization: `Bearer ${left.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ question: ASKED, read_from: "case" }) });
-    expect(sent.status).toBe(200);
-    expect(questionsOf((await getAs(left, THE_PAGE)).text)).toContain(ASKED);
-    expect(questionsOf((await getAs(left)).text)).not.toContain(ASKED);
-  });
-
-  it("AC49: a review in a view posts accept?view_id=, 303s to the view's answer, says it there once and not on the case's page", async () => {
-    const w = await signedIn();
-    const page = await getAs(w);
-    expect(stopsOf(page.text)).toContain(`Accept as inferred ${VIEW_NAMED}`);
-    w.conduit.calls.splice(0);
-    const res = await postAs(w, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" });
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`${OWN_PAGE}#answer-1`);
-    expect(calls(w.conduit)).toEqual([`POST ${routeOf(VIEW_CANDIDATE, "accept")}?view_id=${OWN}`]);
-    // The case's page says nothing of it, and keeps the banner for the view's.
-    expect(bannerOf((await getAs(w, THE_PAGE)).text)).toEqual([]);
-    const after = await getAs(w);
-    expect(bannerOf(after.text)).toEqual([W.accepted]);
-    expect(stateOf(after.text, VIEW_NAMED)).toBe(W.stateAccepted);
-    const rejected = await signedIn();
-    expect((await postAs(rejected, { action: "reject", candidate: VIEW_CANDIDATE, answer: "1" })).status).toBe(303);
-    expect(calls(rejected.conduit)).toEqual([`POST ${routeOf(VIEW_CANDIDATE, "reject")}?view_id=${OWN}`]);
-    expect(bannerOf((await getAs(rejected)).text)).toEqual([W.rejected]);
-    // The plant: the review sent without the view's id, as the case's page sends one, is the route's 404 and the page of a path nothing
-    // serves.
-    const bare = await signedIn();
-    const unknown = await getAs(bare, NOWHERE);
-    const without = await postAs(bare, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" }, THE_PAGE);
-    expect(calls(bare.conduit).filter((c) => c.startsWith("POST"))).toEqual([`POST ${routeOf(VIEW_CANDIDATE, "accept")}`]);
-    expect(without.status).toBe(404);
-    expect(steady(without.text)).toBe(steady(unknown.text));
-  });
-
-  it("AC50: another's private view, none at all, and an id the route refuses are the same 404 page, on the read and on every post", async () => {
-    const w = await signedIn();
-    const unknown = await getAs(w, NOWHERE);
-    const long = "v".repeat(65);
-    for (const view of [HIDDEN, "v-gone", long]) {
+    for (const view of [OWN, SHARED, HIDDEN, "v-gone", "v".repeat(65)]) {
       w.conduit.calls.splice(0);
       const res = await getAs(w, viewPage(view));
-      // An id longer than the routes take (64 characters) is no view's: nothing is asked (the page's own check, as for a slash).
-      expect(calls(w.conduit).length > 0, view).toBe(view !== long);
-      expect(res.status, view).toBe(404);
-      expect(steady(res.text), view).toBe(steady(unknown.text));
-      const forms: Record<string, string>[] = [{ action: "ask", question: ASKED }, { action: "check", question: ASKED }, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" }, { action: "reject", candidate: VIEW_CANDIDATE, answer: "1" }];
-      for (const fields of forms) {
-        const post = await postAs(w, fields, viewPage(view));
-        expect(post.status, `${view} ${fields.action}`).toBe(404);
-        expect(steady(post.text), `${view} ${fields.action}`).toBe(steady(unknown.text));
-      }
+      expect(await isNowhere(w, res), view).toBe(true);
+      expect(calls(w.conduit).filter((c) => !(FRAME_READS as readonly string[]).includes(c)), view).toEqual([]);
     }
-    // A view named twice, empty, or holding a slash: the same page, and nothing is asked.
-    w.conduit.calls.splice(0);
-    for (const path of [`${OWN_PAGE}&view=${SHARED}`, `${THE_PAGE}&view=`, `${THE_PAGE}&view=v%2Fberths`, `${THE_PAGE}&view=..`]) {
-      const res = await getAs(w, path);
-      expect(res.status, path).toBe(404);
-      const post = await postAs(w, { action: "ask", question: ASKED }, path);
-      expect(post.status, path).toBe(404);
-    }
-    expect(calls(w.conduit)).toEqual([]);
-    // The plant: an oracle that the view exists.
-    const hidden = await getAs(w, viewPage(HIDDEN));
-    expect(steady(planted(hidden.text, W.notFound, "This view is private."))).not.toBe(steady(unknown.text));
   });
 
-  it("AC51: a view deleted between the conversation's read and the list's is the same 404 page; a list that fails is could not be read", async () => {
-    const without = WORLD.views_sent["senior"]?.filter((v) => v["id"] !== OWN);
-    const w = await signedIn({ views_answer: { status: 200, body: without } });
-    const unknown = await getAs(w, NOWHERE);
-    w.conduit.calls.splice(0);
-    const res = await getAs(w);
-    expect(calls(w.conduit).slice(0, 2)).toEqual([`GET ${QUESTIONS}?view_id=${OWN}`, `GET /v1/investigations/${CASE}/views`]);
-    expect(res.status).toBe(404);
-    expect(steady(res.text)).toBe(steady(unknown.text));
-    for (const fail of [{ views_no_answer: true }, { views_answer: { status: 500, body: { detail: "boom" } } }, { views_answer: { status: 200, body: [{ id: OWN }] } }]) {
-      const f = await getAs(await signedIn(fail));
-      expect(f.status, JSON.stringify(fail)).toBe(502);
-      expect(mainText(f.text), JSON.stringify(fail)).toContain(W.unreadable);
-      expect(questionsOf(f.text), JSON.stringify(fail)).toEqual([]);
-    }
-    // The plant: the page drawn from the conversation's read alone, as it was before the view was deleted.
-    const stale = await getAs(await signedIn());
-    expect(stale.status).toBe(200);
-    expect(steady(stale.text)).not.toBe(steady(unknown.text));
-  });
-
-  it("AC52: one's own private view says it is private to you until you share it, above the form; a shared view does not", async () => {
+  it("AC47: every post naming a view (ask, check, review, an answer's actions) is the same page, and nothing is sent", async () => {
     const w = await signedIn();
-    const own = mainText((await getAs(w)).text);
-    expect(own).toContain(W.privateView);
-    expect(own.indexOf(W.privateView)).toBeLessThan(own.indexOf("Ask a question"));
-    expect(own.indexOf(W.privateView)).toBeGreaterThan(own.indexOf(questionsSent("senior", OWN)[1] as string));
-    expect(mainText((await getAs(w, viewPage(SHARED))).text)).not.toContain(W.privateView);
-    expect(mainText((await getAs(w, THE_PAGE)).text)).not.toContain(W.privateView);
-    // The junior's own private view: said to its creator too, though a Viewer is offered no form.
-    const junior = mainText((await getAs(await signedIn({ as: "junior" }), viewPage(HIDDEN))).text);
-    expect(junior).toContain(W.privateView);
-    expect(junior).not.toContain("Ask a question");
-    // The plant: the sentence left out.
-    expect(mainText(planted((await getAs(w)).text, W.privateView, ""))).not.toContain(W.privateView);
+    const forms: Record<string, string>[] = [
+      { action: "ask", question: ASKED },
+      { action: "check", question: ASKED },
+      { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" },
+      { action: "reject", candidate: VIEW_CANDIDATE, answer: "1" },
+      { action: "show", answer_id: "a-1" },
+    ];
+    for (const fields of forms) {
+      w.conduit.calls.splice(0);
+      const res = await postAs(w, fields, OWN_PAGE);
+      expect(await isNowhere(w, res), fields["action"]).toBe(true);
+      expect(posts(w.conduit), fields["action"]).toEqual([]);
+    }
   });
 
-  it("AC53: one render asks the view's conversation, the views' list, the rights and the cases, once each, and nothing else", async () => {
+  it("AC48: Ask and its check on the case's page send question and read_from alone, never a view's id", async () => {
     const w = await signedIn();
-    await getAs(w);
-    const want = [`GET ${QUESTIONS}?view_id=${OWN}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/me/rights", "GET /v1/investigations", ...FRAME_READS];
-    expect(calls(w.conduit)).toEqual(want);
-    // Never the case's own conversation, and never the view itself.
-    expect(calls(w.conduit)).not.toContain(`GET ${QUESTIONS}`);
-    expect(calls(w.conduit).some((c) => c.includes(`/views/${OWN}`))).toBe(false);
-    const readsProblems = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}`]);
-    expect(readsProblems(calls(w.conduit))).toEqual([]);
-    // The plants: a second conversation read without the view, the view itself read, and the list not read.
-    expect(readsProblems([...want.slice(0, 1), `GET ${QUESTIONS}`, ...want.slice(1)])).not.toEqual([]);
-    expect(readsProblems([...want.slice(0, 2), `GET /v1/investigations/${CASE}/views/${OWN}`, ...want.slice(2)])).not.toEqual([]);
-    expect(readsProblems([want[0] as string, ...want.slice(2)])).not.toEqual([]);
+    expect((await postAs(w, { action: "check", question: ASKED }, THE_PAGE)).status).toBe(200);
+    expect(posts(w.conduit)).toEqual([{ url: `${QUESTIONS}/will-read`, body: { question: ASKED, read_from: "case" } }]);
+    w.conduit.calls.splice(0);
+    expect((await postAs(w, { action: "ask", question: ASKED }, THE_PAGE)).status).toBe(303);
+    expect(posts(w.conduit)).toEqual([{ url: QUESTIONS, body: { question: ASKED, read_from: "case" } }]);
   });
 
-  it("AC54: GR1d's list has Ask about this view on each row, to the view's conversation by its id, named for a screen reader", async () => {
+  it("AC49: a review on the case's page sends no view's id, so a view's proposal is the route's 404 and the page of a path nothing serves", async () => {
+    const w = await signedIn();
+    const res = await postAs(w, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" }, THE_PAGE);
+    expect(calls(w.conduit).filter((c) => c.startsWith("POST"))).toEqual([`POST ${routeOf(VIEW_CANDIDATE, "accept")}`]);
+    expect(await isNowhere(w, res)).toBe(true);
+  });
+
+  it("AC50: the case's page draws the case's own conversation and nothing of any view's", async () => {
+    const w = await signedIn();
+    const res = await getAs(w, THE_PAGE);
+    const views = Object.values(WORLD.sent_in_view["senior"] ?? {}).flatMap((answers) => answers.map((a) => a["question"] as string));
+    expect(views.length).toBeGreaterThan(0);
+    expect(conversationProblems(res.text, questionsSent("senior"), views)).toEqual([]);
+  });
+
+  it("AC51: one render of the case's page asks its conversation, the rights and the cases, once each: never a view's conversation or the views", async () => {
+    const w = await signedIn();
+    await getAs(w, THE_PAGE);
+    expect(calls(w.conduit)).toEqual([`GET ${QUESTIONS}`, "GET /v1/me/rights", "GET /v1/investigations", ...FRAME_READS]);
+  });
+
+  it("AC52: the case's page says nothing of a view: not what a view's model reads, nor that a view is private", async () => {
+    const w = await signedIn();
+    const text = mainText((await getAs(w, THE_PAGE)).text);
+    expect(text).not.toContain(W.privateView);
+    expect(text).not.toContain("Asked in the view");
+    expect(text).not.toContain(W.about);
+  });
+
+  it("AC53: a marker chosen with a view named is the page of a path nothing serves, and nothing is asked", async () => {
+    const w = await signedIn();
+    w.conduit.calls.splice(0);
+    const res = await getAs(w, `${OWN_PAGE}&answer=a-1&marker=g1`);
+    expect(await isNowhere(w, res)).toBe(true);
+    expect(calls(w.conduit).filter((c) => !(FRAME_READS as readonly string[]).includes(c))).toEqual([]);
+  });
+
+  it("AC54: the case's page links to no view's conversation (GR1d's list and its Ask about this view are gone)", async () => {
     const token = bearer();
     const cases: CasesConduit = await casesConduit(byRole({
       readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [CASE]: "editor" }, account: "acct-senior" }],
@@ -387,48 +289,21 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     const cookie = cookieFrom(await request(app).get("/session/sign-in"));
     const page = await request(app).get(`/cases?case=${CASE}`).set("Cookie", cookie);
     expect(page.status).toBe(200);
-    const links = (html: string): { href: string; name: string }[] =>
-      [...strip(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
-        .map((m) => ({ href: unescape(attr(m[1] as string, "href") ?? ""), name: unescape(textOf(m[2] as string)).replace(/\s+/g, " ").trim() }))
-        .filter((l) => l.name.startsWith(W.askAbout));
-    const want = [
-      { href: viewPage(OWN), name: `${W.askAbout} Berth four watch` },
-      { href: viewPage(SHARED), name: `${W.askAbout} Shared crossings` },
-    ];
-    expect(links(page.text)).toEqual(want);
-    // Each in its own view's row.
-    const rows = [...strip(page.text).matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => unescape(m[1] as string));
-    for (const v of want) expect(rows.filter((r) => r.includes(`href="${v.href}"`) && r.includes(`>${v.name.slice(W.askAbout.length + 1)}</a></th>`)), v.href).toHaveLength(1);
-    // The plant: a link carrying the view's name in place of its id.
-    const named = planted(page.text, `/cases/ask?case=${CASE}&amp;view=${OWN}"`, `/cases/ask?case=${CASE}&amp;view=Berth%20four%20watch"`);
-    expect(links(named)).not.toEqual(want);
+    expect(page.text).not.toContain(W.askAbout);
+    expect(page.text).not.toMatch(/\/cases\/ask\?case=[^"]*(?:&amp;|&)view=/);
   });
 
-  it("AC55: no view's id is in the page's words or heading, only in an address", async () => {
+  it("AC55: no view's id is anywhere on the case's page", async () => {
     const w = await signedIn();
-    for (const path of [OWN_PAGE, viewPage(SHARED)]) {
-      const res = await getAs(w, path);
-      expect(viewIdProblems(res.text, path === OWN_PAGE ? OWN : SHARED), path).toEqual([]);
-    }
-    // An error page in a view links back to the view's conversation by its address alone.
-    const failed = await postAs(await signedIn({ ask_no_answer: true }), { action: "ask", question: ASKED });
-    expect(failed.status).toBe(502);
-    expect(failed.text).toContain(`<a href="/cases/ask?case=${CASE}&amp;view=${OWN}">`);
-    expect(viewIdProblems(failed.text, OWN)).toEqual([]);
-    // The plant: the id in the heading.
-    const real = (await getAs(w)).text;
-    expect(viewIdProblems(planted(real, `<h1>${W.heading}</h1>`, `<h1>${W.heading} (${OWN})</h1>`), OWN)).not.toEqual([]);
+    const res = await getAs(w, THE_PAGE);
+    for (const view of [OWN, SHARED, HIDDEN]) expect(viewIdProblems(res.text, view), view).toEqual([]);
   });
 
-  it("AC56: the view's page is whole with scripts off, its forms post to its own address, and its stops come in order", async () => {
+  it("AC56: the case's page is whole with scripts off, its forms post to its own address, and its stops name no view", async () => {
     const w = await signedIn();
-    const res = await getAs(w);
+    const res = await getAs(w, THE_PAGE);
     expect(scriptsOffProblems(res.text)).toEqual([]);
-    expect(stopsOf(res.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
-    // The plants: a form out of the tab order, and a form posting elsewhere.
-    // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
-    expect(stopsOf(planted(res.text, 'value="ask"', 'value="ask" tabindex="-1"'))).not.toContain("Ask");
-    expect(scriptsOffProblems(planted(res.text, /<form method="post" novalidate>\n/, `<form method="post" action="${THE_PAGE}" novalidate>\n`))).not.toEqual([]);
+    expect(stopsOf(res.text).filter((s) => s.startsWith(W.askAbout) || s.includes(W.heading))).toEqual([]);
   });
 
   it("AC57: the fixture refuses with a view as the routes do, keeps the conversations apart and finds a view's proposal only through it", async () => {

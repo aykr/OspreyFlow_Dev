@@ -36,9 +36,9 @@ def test_the_links_among_are_found_a_thousand_records_at_a_time() -> None:
 
 
 def test_what_a_user_sees_reads_edges_among() -> None:
-    assert "links = await graph.edges_among(node_ids, scoped)" in function("services/api/batch_expansion.py", "_expand_and_save")
+    assert "links = await graph.edges_among(node_ids, scoped)" in function("services/api/batch_expansion.py", "_expand_and_keep")
     assert "edges = await graph.edges_among([n.id for n in nodes], principal)" in function("services/api/case_views.py", "_read_selection")
     assert "among = await self._graph.edges_among(sorted(ids), principal)" in function("services/api/working_set/service.py", "links_among")
     guide = re.sub(r"\s+", " ", read("docs/user-guide.md"))
-    assert ("The links among the records are found a thousand records at a time, so a result up to that limit is saved "
-            "with its links and its view opens with them.") in guide  # fmt: skip
+    assert ("The links among the records are found a thousand records at a time, so a result up to that limit is "
+            "counted with its links.") in guide  # fmt: skip

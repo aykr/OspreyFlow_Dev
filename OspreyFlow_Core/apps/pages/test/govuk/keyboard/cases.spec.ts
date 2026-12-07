@@ -9,9 +9,9 @@
 // **The settings page** (slice GR1f1; scenario CS69): CK10 follows the case's "Settings and access" link by Enter, walks the page's
 // stops and goes back to the case by Enter. **Changing what a case reads** (slice GR1f3; scenario CS84): CK11 reaches the checked radio by
 // Tab, chooses another by the arrow keys and sends the change by Enter on the button, ending on the settings page with its sentence.
-// **The saved views** (slice GR1d) are forms: CK7 to CK9 save a view, share one and delete one by keyboard (Tab, typing and Enter; a
-// control is reached with `.focus()` where the tab order is proved by its own step, as GR1a's cases do), each ending on the case's page
-// with the sentence that says what was done.
+// **The save form** (slice GR1d): CK7 saves a view by keyboard (Tab, typing and Enter; a control is reached with `.focus()` where the tab
+// order is proved by its own step, as GR1a's cases do), ending on the case's page with the sentence that says so, then follows its link to
+// the view by Enter. FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)) took share and delete away with the list (CK8, CK9 gone).
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -19,7 +19,7 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
-import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, AUTHOR_CASE_TAB_ORDER, BEFORE_CONTENTS, caseTabOrder, focused, openCases, tabFromTop, withCases } from "../casesServer.js";
 import { CASE_BAR_STOPS_BY_LABEL, NAV_SEARCH_STOPS_BY_LABEL, caseNavStops } from "../../support/caseBar.js";
 
 let assets: Assets;
@@ -92,7 +92,7 @@ test.describe("the cases page with scripts", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
       await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await expect(page.getByText("Which vessels berth after dark?")).toBeVisible();
-      expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
+      expect(await caseTabOrder(page)).toEqual(AUTHOR_CASE_TAB_ORDER);
       // The case's drawing boards (slice GG4a): Enter on the link opens the boards page of this case; the boards page's own walk is
       // `boards.spec.ts`. Back by the browser's history.
       await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
@@ -152,14 +152,11 @@ test.describe("the cases page with scripts", () => {
       await expect(table.getByRole("columnheader")).toHaveText(["Step", "When", "Restore"]);
       await expect(table.getByRole("rowheader")).toHaveText(["Seeded", "Edited the brief"]);
       await expect(table.getByRole("row").last()).toContainText("Cannot be restored");
-      // The next stop is the first of the saved views: the History part holds no stop of its own (this says nothing of where the link
-      // went: `:target` does).
+      // The next stop is the way back to the cases: the History part holds no stop of its own, and R146 took the save form that
+      // followed it (this says nothing of where the link went: `:target` does).
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "Night berths", exact: true })).toBeFocused();
-      await page.getByRole("link", { name: "Saved views", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#saved-views$`));
-      await expect(page.locator(":target")).toHaveText("Saved views");
+      await expect(page.getByRole("link", { name: "Back to your cases" })).toBeFocused();
+      await expect(page.getByRole("link", { name: "Save a view", exact: true })).toHaveCount(0);
     });
   });
 
@@ -258,75 +255,24 @@ test.describe("New case by keyboard", () => {
   });
 });
 
-test.describe("a case's saved views with scripts", () => {
-  test("CK7 (CS60): Tab and typing fill the save form, Enter saves the view, and the case's page says so and lists it", async ({ page }) => {
+test.describe("a case's page saves no view, with scripts (R146)", () => {
+  test("CK7 (CS60, CS126; R146): no save form by keyboard: from Change the brief, Tab reaches the way back, and no field or Save the view is a stop", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "See this case's whiteboards" }).focus();
+      await page.getByRole("link", { name: "Change the brief" }).focus();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
-      await page.keyboard.type("Spring arrivals");
-      for (const typed of ["1", "3", "2026", "30", "4", "2026"]) {
-        await page.keyboard.press("Tab");
-        await page.keyboard.type(typed);
-      }
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Save the view" })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("status")).toHaveText("Your view was saved. Only you can see it until you share it with the case.");
-      const table = page.getByRole("table", { name: "Saved views in this case" });
-      await expect(table.getByRole("rowheader")).toHaveText(["Night berths", "Shared manifests", "Spring arrivals"]);
-      // A wrong form is said in a summary, each problem a link to its field.
-      await page.getByRole("textbox", { name: "Name" }).focus();
-      await page.getByRole("button", { name: "Save the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("There is a problem");
-      await expect(page.getByRole("alert").getByRole("link", { name: "Enter a name for the view" })).toBeVisible();
-      await expect(page.getByRole("alert").getByRole("link", { name: "Enter a start date, an end date, or both" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back to your cases" })).toBeFocused();
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Save the view" })).toHaveCount(0);
+      await expect(page.getByRole("status")).toHaveCount(0);
     });
   });
 
-  test("CK8 (CS60): Enter on Share with the case shares the person's own view, and its row then says so", async ({ page }) => {
-    await withCases(assets, async (base) => {
-      await openCases(page, base, "/cases?case=k-harbour");
-      expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
-      await page.getByRole("button", { name: /^Share with the case ?: Night berths$/ }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("status")).toHaveText("Your view is now shared with the case.");
-      const row = page.getByRole("table", { name: "Saved views in this case" }).getByRole("row", { name: /Night berths/ });
-      await expect(row.getByRole("cell").first()).toHaveText("Shared with the case");
-      await expect(page.getByRole("button", { name: /Share with the case/ })).toHaveCount(0);
-    });
-  });
-
-  test("CK9 (CS60): Enter on Delete asks first; Enter on its button deletes the view; the way back changes nothing", async ({ page }) => {
-    await withCases(assets, async (base) => {
-      await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "Delete Night berths" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&delete=kv-night$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete the view “Night berths”?");
-      expect(await caseTabOrder(page)).toEqual(ASKING_TAB_ORDER);
-      // The way back first: nothing is deleted.
-      await page.getByRole("link", { name: "No, go back to the case" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Night berths", "Shared manifests"]);
-      await page.getByRole("link", { name: "Delete Night berths" }).focus();
-      await page.keyboard.press("Enter");
-      await page.getByRole("button", { name: "Delete the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("status")).toHaveText("Your view was deleted. Nothing else was deleted with it.");
-      await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Shared manifests"]);
-    });
-  });
   test("CK10 (CS69): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The settings' link comes after the contents (slice C1), and before every page the case has.
-      await page.getByRole("link", { name: "Saved views", exact: true }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).focus();
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Tab");

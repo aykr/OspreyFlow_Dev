@@ -1,18 +1,22 @@
 /**
- * A saved view's places on a case map, read-only, with a table of the same places: a page of the GOV.UK tree (slice GG5b2; ADR-152 decisions
- * 1, 3, 5, 6, 8 and 9; FUNCTIONS row `map-and-site-plans`; scenario MP's case-map rows):
+ * The case's own map, read-only, with a table of the same places: a page of the GOV.UK tree (slice GG5b2; ADR-152 decisions 1, 3, 5, 6, 8
+ * and 9; FUNCTIONS row `map-and-site-plans`; scenario MP's case-map rows; R68's `graph=now`; FC1, the conductor's ruling C-0154, Q3 (a):
+ * the map is the case's own map only, never a saved view's):
  *
- *   GET /cases/map?case=<id>&view=<id>
- *       the view's located places as a table (name, type, where in words), drawn on the server and whole without a script; with scripts
- *       on, the map module (`modules/map/case-map.page.ts`) draws the same places, handed to it in the data block, as MapLibre's circles
- *       over the basemap, above the table; with the view's links between two places drawn over the same map by Sigma 4 through
- *       `@sigma/layer-maplibre` (slice GG5f), and every link listed in a links table drawn on the server.
+ *   GET /cases/map?case=<id>&graph=now
+ *       the located places of the items on the case's graph now as a table (name, type, where in words), drawn on the server and whole
+ *       without a script, and every item listed, placed or not; with scripts on, the map module (`modules/map/case-map.page.ts`) draws the
+ *       same places, handed to it in the data block, as MapLibre's circles over the basemap, above the table; with the links between two
+ *       places drawn over the same map by Sigma 4 through `@sigma/layer-maplibre` (slice GG5f), and every link listed in a links table.
+ *   GET /cases/map?case=<id>[&play=<item>]   a 303 to the case's own map (with `play`, to its Play on the map); nothing is asked
+ *   GET /cases/map?…&view=<id>               a saved view's map (C-0154, Q3): the page of a path nothing serves, and nothing is asked
  *
  * It reads, once per render and as the person, through the same door a script's call takes (`conduit.ts`), in this order:
- *  1. the view, `GET /v1/investigations/{id}/views/{view_id}`, read by GG2b's strict reader (`readOpened`), behind the case's level;
+ *  1. the case (`GET /v1/investigations/{id}`, its gate and name) and its working set as the person may see it
+ *     (`GET …/working-set/members`, R68), behind the case's level and `investigate`;
  *  2. the ontology, `GET /v1/ontology`, for which types are placeable and each type's channel;
  *  3. the map's providers, `GET /v1/map/providers`, for the default basemap's local source (the workspace reads the same);
- *  4. when any node carries a reference, one `POST /v1/analytics/geometries` with the view's unique references, behind `investigate`.
+ *  4. when any node carries a reference, one `POST /v1/analytics/geometries` with the graph's unique references, behind `investigate`.
  * The Conduit authorises every call (rules 3 and 4): the geometries route reads each reference under the person, and its adapter leaves
  * out a row the person may not see by its own handling. This page checks no level or right of its own, filters nothing after an answer
  * and counts only the places of the person's own answers. The answers are never kept between renders: each render is the person's own
@@ -20,15 +24,12 @@
  * type, a position and a colour token.
  *
  * What the page answers:
- *  - a refusal of the view (a 404 or a 403) and a `case` or `view` that is missing, empty, repeated, a dot segment or holds a slash:
- *    a 404 with the page of a path nothing serves, with none of the Conduit's words; but a plain `case` with no other field is the
- *    choice of one of the case's saved views (0.7.5 batch 6, slice M1, `chooseView` below), and a `case` with a plain `play` the same
- *    choice, each view's link carrying `play` on (batch 7, piece 5: "Play on the map", R32);
- *  - a view past the working-set cap: GG2b's typed refusal, a 409 page with its three options in words, and no map and no table (rule 2);
- *  - the geometries route's refusal of the right (a 403): a 403 page saying the person cannot look up where places are, and no map and
- *    no table (never an empty one);
+ *  - a refusal of the case or its working set (a 404 or a 403), any `view`, and a `case` or `graph` that is missing, empty, repeated, a
+ *    dot segment or holds a slash: a 404 with the page of a path nothing serves, with none of the Conduit's words;
+ *  - the working set past the cap: its typed refusal, a 409 page with its two options in words, and no map and no table (rule 2);
+ *  - the geometries route's refusal of the right (a 403): the graph's items listed, and in words why no place is drawn (R68);
  *  - a 401 from any read: the Studio's words, to sign in again;
- *  - the view, the ontology or the geometries failing, not answering, or answering what the page cannot read: could not be read (a 502),
+ *  - the working set, the ontology or the geometries failing, not answering, or answering what the page cannot read: could not be read (a 502),
  *    with no map and no table. The providers read failing leaves the module no basemap to draw, and the table whole.
  * The basemap itself is read by the module, by range, through the `/v1` forwarder; a basemap not built is the module's to say, in the
  * page's words (`CASE_MAP_WORDS.basemapNotBuilt`), never the route's detail, which names a server path.
@@ -47,6 +48,7 @@ import { SessionEnded } from "./accessToken.js";
 import { heatPart } from "./caseMapHeat.js";
 import type { MapPart, MapPartOutput } from "./caseMapParts.js";
 import { drawPart } from "./caseMapDraw.js";
+import { placeCheck } from "./caseMapProvenance.js";
 import { respondPart } from "./caseMapRespond.js";
 import { trailPart } from "./caseMapTrail.js";
 import type { HeatPart } from "./caseMapHeat.js";
@@ -55,23 +57,20 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
-import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
-import { PLAY_CHOOSE_WORDS } from "./views/batch7TrailWords.js";
-import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
+import { BOUNDARY_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
-import { viewsPart } from "./views/caseViewsWords.js";
-import { caseGraphHref, caseHref } from "./views/casesWords.js";
-import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
+import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
 import { windowOf } from "./views/timelineWords.js";
 import { datesPart, dimmedLinks } from "./caseMapDates.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } from "./views/savedViewWords.js";
+import { SAVED_VIEW_WORDS, limitView, readMembers } from "./views/savedViewWords.js";
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
-import { saveOffer } from "./viewsList.js";
 import { basemapFor } from "./basemapChoice.js";
 import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 import { markingsDrawn } from "./markingStrip.js";
@@ -160,7 +159,7 @@ const optional = (value: unknown): value is string | undefined => value === unde
 /** What the page says once, after a gazetteer's change (GG5d1): the route's `said`, the page's own words, or a refusal's sentence. */
 declare module "express-session" {
   interface SessionData {
-    /** Keyed by the map's own address (a view's, or the graph's: R68), so it is said on that map alone. */
+    /** Keyed by the map's own address (the graph's: R68), so it is said on that map alone. */
     caseMapSaid?: { mapHref: string; said: string; refused: boolean };
   }
 }
@@ -204,73 +203,24 @@ function atHref(mapHref: string, lat: number, lng: number, name: string): string
   return `${mapHref}&at=${lat},${lng}&name=${encodeURIComponent(name)}`;
 }
 
-/**
- * The map with a case and no view (0.7.5 batch 6, slice M1): the case's saved views, each a link to its own map. Two reads as the person
- * (and, for a case with none, a third, `GET /v1/me/rights`: the way to save one is offered only to a holder of the right to investigate,
- * O1 of the sweep's review):
- * the views (`GET /v1/investigations/{id}/views`, behind the case's level) and `GET /v1/me` (whose each view is). A case the reader may
- * not see, or none, is the page of a path nothing serves, as a view's refusal is.
- */
-async function chooseView(req: Request, res: Response, caseId: string, play?: string): Promise<void> {
-  const toCase = caseGraphHref(caseId);
-  const settings = req.app.locals["studio"] as Settings;
-  const auth = req.session.auth;
-  const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
-  if (!auth || !settings.forward) return unreadable(503);
-  let conduit: Conduit;
-  try {
-    conduit = await conduitFor(settings.forward, auth, settings.log);
-  } catch (error) {
-    if (error instanceof SessionEnded) throw error;
-    return unreadable();
-  }
-  try {
-    const views = await conduit({ path: v1("investigations", caseId, "views") });
-    if (views.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
-    // R103 (REQ-044): the views ask the right to investigate; a reader without it is told the right, with the way Home.
-    const right = rightRequired(views.status, views.json);
-    if (right !== undefined) {
-      return void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
-    }
-    if (refused(views)) return notFound(res);
-    const me = await conduit({ path: v1("me") });
-    if (me.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
-    const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
-    if (part === undefined) return unreadable();
-    // "Play on the map" (batch 7, piece 5; R32): each view's link carries the subject on, for its map to choose.
-    const carry = play === undefined ? "" : "&play=" + encodeURIComponent(play);
-    const rows = part.rows.map((row) => ({ name: row.name, who: row.shared ? MAP_CHOOSE_WORDS.shared : MAP_CHOOSE_WORDS.onlyYou, href: caseMapHref(caseId, row.id) + carry }));
-    // O1 (the sweep review): saving a view needs the right to investigate (About this case answers anyone else with the 404 page), so the
-    // way to save one is offered only to a holder; anyone else is told the right in words (REQ-044).
-    const rights = rows.length === 0 ? await conduit({ path: v1("me", "rights") }) : undefined;
-    if (rights?.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
-    const saving = saveOffer(rights);
-    const save = saving === "held" ? { saveHref: `${caseHref(caseId)}#saved-views` } : { saveSays: saving === "not held" ? MAP_CHOOSE_WORDS.noneNeedsRight : MAP_CHOOSE_WORDS.noneUnread };
-    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase, ...save, playing: play === undefined ? undefined : PLAY_CHOOSE_WORDS.playing } });
-  } catch (error) {
-    if (error instanceof ConduitUnreachable) return unreadable();
-    throw error;
-  }
-}
-
 async function caseMapGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
-  const viewId = req.query["view"];
-  // R68: `graph=now` in place of a view, the case's graph now on the map; given once, as `now`, and never beside a view.
+  // C-0154, Q3 (a): the map is the case's own map only. A saved view's map is a page that is not there, and nothing is asked.
+  if (req.query["view"] !== undefined) return notFound(res);
+  // R68: `graph=now`, the case's graph now on the map; given once, as `now`.
   const graphField = req.query["graph"];
-  const graphMode = graphField !== undefined;
-  // A case and no view: the choice of a view; with `play` (batch 7, piece 5), each view's link carries it on.
+  // The case alone (the choice of a saved view, before Q3), and with `play` ("Play on the map", R32, R62): a 303 to the case's own map.
   const fields = Object.keys(req.query);
-  if (!graphMode && viewId === undefined && plain(caseId) && fields.length === 1) return chooseView(req, res, caseId);
-  if (!graphMode && viewId === undefined && plain(caseId) && fields.length === 2 && plain(req.query["play"])) return chooseView(req, res, caseId, req.query["play"] as string);
-  if (graphMode && (graphField !== "now" || viewId !== undefined)) return notFound(res);
+  if (graphField === undefined && plain(caseId) && fields.length === 1) return void res.redirect(303, graphMapHref(caseId));
+  if (graphField === undefined && plain(caseId) && fields.length === 2 && plain(req.query["play"])) return void res.redirect(303, playOnGraphMapHref(caseId, req.query["play"] as string));
+  if (graphField !== "now") return notFound(res);
   const find = req.query["find"];
   const atField = req.query["at"];
   const nameField = req.query["name"];
   const cellField = req.query["cell"];
   const boundaryField = req.query["boundary"];
   const insideField = req.query["inside"];
-  if (!plain(caseId) || (!graphMode && !plain(viewId)) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
+  if (!plain(caseId) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
   // 0.7.5 group 4 (e, D): the dates, the graph timeline's own `from` and `to`, read as the graph reads them (both or neither, plain days,
   // not reversed). A refused pair is said and dims nothing; the trail's own clock is its own.
@@ -281,11 +231,12 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   // A failed read: what the map draws is unread, and its strip is never the floor (the owner, 5 December 2026; `markingInFrame`).
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase, markingsUnread: true }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
-  // R103 (REQ-044): the view and the working set's members ask the right to investigate; a reader without it is told the right, with
-  // the way Home, as the choice of a view tells them (`chooseView`), never Page not found.
+  // R103 (REQ-044): the working set's members ask the right to investigate; a reader without it is told the right, with the way Home,
+  // never Page not found.
   const rightPage = (right: string): void =>
     void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
   const settings = req.app.locals["studio"] as Settings;
+  const placeKey = req.app.locals["placeCheckKey"] as Buffer | undefined;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(503);
   let conduit: Conduit;
@@ -304,20 +255,20 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       throw error;
     }
   };
-  // The map's own address and the fields its forms keep: the view's, or the graph's (R68).
+  // The map's own address and the fields its forms keep: the graph's (R68).
   // The dates chosen go with every link and form of the page, so a place's detail or a hotspot keeps them.
   const datesKept = datesWindow ? `&from=${datesWindow.from}&to=${datesWindow.to}` : "";
-  const mapHref = `${graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string)}${datesKept}`;
+  const mapHref = `${graphMapHref(caseId)}${datesKept}`;
   const keep = [
-    ...(graphMode ? [{ name: "graph", value: "now" }] : [{ name: "view", value: viewId as string }]),
+    { name: "graph", value: "now" },
     ...(datesWindow ? [{ name: "from", value: datesWindow.from }, { name: "to", value: datesWindow.to }] : []),
   ];
   try {
-    // 1. The view, or (R68) the case and its working set as the person may see it.
+    // 1. The case and its working set as the person may see it (R68).
     let opened: { name: string; heading: string; nodes: ItemRead[]; edges: LinkRead[] };
     // 0.7.5 group 4 (f): the classifications of what was opened, for the strip (ADR-115 decision 2): only what the person was sent.
     let markings: string[] = [];
-    if (graphMode) {
+    {
       const found = await call({ path: v1("investigations", caseId) });
       if (found.status === 401) throw new Ended();
       if (refused(found)) return notFound(res);
@@ -325,7 +276,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (name === undefined) throw new Unreadable();
       const members = await call({ path: v1("investigations", caseId, "working-set", "members") });
       if (members.status === 401) throw new Ended();
-      // The reader's own view past the cap (ADR-124 decision 2; the review's M1): the cap's own words and its three options, as a view's
+      // The reader's own view past the cap (ADR-124 decision 2; the review's M1): the cap's own words and its two options, as a view's
       // map says them (rule 2), and nothing more is asked.
       if (members.status === 409) {
         const limit = limitView(members.json);
@@ -340,22 +291,6 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (read === undefined) throw new Unreadable();
       opened = { name, heading: GRAPH_MAP_WORDS.title(name), ...read };
       markings = markingsDrawn(members.json);
-    } else {
-      const reply = await call({ path: v1("investigations", caseId, "views", viewId as string) });
-      if (reply.status === 401) throw new Ended();
-      if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
-        const limit = limitView(reply.json);
-        if (limit === undefined) throw new Unreadable();
-        res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, markingsUnread: true }));
-        return;
-      }
-      const viewRight = rightRequired(reply.status, reply.json);
-      if (viewRight !== undefined) return rightPage(viewRight);
-      if (refused(reply)) return notFound(res);
-      const read = reply.status === 200 ? readOpened(caseId, viewId as string, reply.json) : undefined;
-      if (read === undefined) throw new Unreadable();
-      opened = { ...read, heading: CASE_MAP_WORDS.title(read.name) };
-      markings = markingsDrawn(reply.json);
     }
     // 2. The ontology.
     const typesReply = await call({ path: v1("ontology") });
@@ -371,16 +306,11 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     let places: Place[] = [];
     let shapes: PlaceShape[] = [];
     let indexOf: ReadonlyMap<string, number> = new Map();
-    // R68: on the graph's map, a reader the geometries read refuses (the right to investigate) is shown the graph's items, and told why
-    // no place is drawn; a view's map is the cannot-place page, as before.
+    // R68: a reader the geometries read refuses (the right to investigate) is shown the graph's items, and told why no place is drawn.
     let noPlaces: string | undefined;
     if (unique.length > 0) {
       const geometries = await call({ method: "POST", path: v1("analytics", "geometries"), json: { geometry_refs: unique } });
       if (geometries.status === 401) throw new Ended();
-      if (geometries.status === 403 && !graphMode) {
-        res.status(403).render("case-map", context(CASE_MAP_WORDS.cannotPlaceTitle, { kind: "cannot-place", toCase, toView: savedViewHref(caseId, viewId as string) }));
-        return;
-      }
       if (geometries.status === 403) noPlaces = GRAPH_MAP_WORDS.noPlaces;
       else {
         const records = geometries.status === 200 ? readGeometries(geometries.json, new Set(unique)) : undefined;
@@ -388,7 +318,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         ({ places, indexOf, shapes } = placedOf(opened.nodes, byNode, records, ontology));
       }
     }
-    // The links (GG5f): every one listed, only those between two places drawn, from this render's own read of the view.
+    // The links (GG5f): every one listed, only those between two places drawn, from this render's own read of the working set.
     const links = linksOf(opened.nodes, opened.edges, indexOf);
     const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
     // 5. The heat layer and the hotspot cells (0.7.5 batch 6, slice M3): asked only once the analytics fix A1 is in.
@@ -413,7 +343,6 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       const out: MapPartOutput = await part({
         call,
         caseId,
-        ...(graphMode ? {} : { viewId: viewId as string }),
         keep,
         query: req.query,
         places: drawnBoundary.places,
@@ -426,6 +355,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         ended: () => {
           throw new Ended();
         },
+        // FC4 (the review of C-2237b, M1): a place's Provenance address carries a check of its item, never the id.
+        ...(placeKey === undefined ? {} : { itemCheck: (nodeId: string) => placeCheck(placeKey, caseId, "graph", nodeId) }),
       });
       if (out.notFound === true) return notFound(res);
       if (out.view !== undefined) partViews[name] = out.view;
@@ -443,15 +374,13 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     });
     if (dates !== undefined) partData["dates"] = { from: dates.from, to: dates.to, lit: dates.lit, dimmedLinks: dimmedLinks(drawnBoundary.drawn, dates.lit) };
     // R68: on the graph's map, every item on the graph now, placed or not, by its name (never its id).
-    const items = graphMode
-      ? { caption: GRAPH_MAP_WORDS.itemsCaption(opened.nodes.length), rows: opened.nodes.map((n) => ({ name: n.label, type: n.type, onMap: indexOf.has(n.id) ? GRAPH_MAP_WORDS.onMap : GRAPH_MAP_WORDS.notOnMap })) }
-      : undefined;
+    const items = { caption: GRAPH_MAP_WORDS.itemsCaption(opened.nodes.length), rows: opened.nodes.map((n) => ({ name: n.label, type: n.type, onMap: indexOf.has(n.id) ? GRAPH_MAP_WORDS.onMap : GRAPH_MAP_WORDS.notOnMap })) };
     const view = {
       kind: "map",
       markings,
       name: opened.name,
       heading: opened.heading,
-      lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
+      lede: GRAPH_MAP_WORDS.lede,
       // B2 FE8: the map the person chose (Maps and sites), drawn from the map region's own tokens, and the link there.
       basemapChoice: basemapFor(req),
       maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
@@ -466,11 +395,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       boundary: drawnBoundary.part,
       boundaryWords: BOUNDARY_WORDS,
       toCase,
-      toView: graphMode ? undefined : savedViewHref(caseId, viewId as string),
-      toMatrix: graphMode ? undefined : `${savedViewHref(caseId, viewId as string)}#matrix-heading`,
       links: links.rows,
       caseId,
-      viewId,
       search,
       said,
       centredOn: at === undefined ? undefined : PLACES_WORDS.centredOn(at.name),
@@ -492,7 +418,7 @@ function changeFields(req: Request): Record<string, string> | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
-    if (typeof value !== "string" || !["_csrf", "case", "view", "graph", "action", "dataset", "gazetteer"].includes(key)) return undefined;
+    if (typeof value !== "string" || !["_csrf", "case", "graph", "action", "dataset", "gazetteer"].includes(key)) return undefined;
     if (key !== "_csrf") fields[key] = value;
   }
   return fields;
@@ -508,16 +434,13 @@ function changeFields(req: Request): Record<string, string> | undefined {
 async function caseMapPost(req: Request, res: Response): Promise<void> {
   const fields = changeFields(req);
   const caseId = fields?.["case"];
-  const viewId = fields?.["view"];
   const action = fields?.["action"];
   const datasetId = fields?.["dataset"];
   const gazetteerId = fields?.["gazetteer"];
-  // R68: from the graph's map, `graph=now` in place of the view, and back to it.
-  const graph = fields?.["graph"];
-  const fromGraph = graph !== undefined && graph === "now" && viewId === undefined;
-  if (!plain(caseId) || (!fromGraph && (graph !== undefined || !plain(viewId))) || !plain(datasetId) || !plain(gazetteerId) || (action !== "add" && action !== "remove")) return notFound(res);
-  const back = fromGraph ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string);
-  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseGraphHref(caseId) }));
+  // R68: from the case's own map, `graph=now`, and back to it; a `view` (C-0154, Q3) is no field of this page's forms.
+  if (fields?.["graph"] !== "now" || !plain(caseId) || !plain(datasetId) || !plain(gazetteerId) || (action !== "add" && action !== "remove")) return notFound(res);
+  const back = graphMapHref(caseId);
+  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toMap: back, toCase: caseGraphHref(caseId) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return failed(503);

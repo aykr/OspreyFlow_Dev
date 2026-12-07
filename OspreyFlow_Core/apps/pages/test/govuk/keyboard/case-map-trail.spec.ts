@@ -49,7 +49,8 @@ const CAMERAS: Item[] = [
   { id: "t-cam-dock", type: "Location", properties: { name: "Dock Approach camera", geometry_ref: "t-g-dock" }, marking: "OFFICIAL" },
 ];
 const VAN: Item = { id: "t-v-van", type: "Vehicle", properties: { name: "ZZ26 VXA" }, marking: "OFFICIAL" };
-const HATCH: Item = { id: "t-v-hatch", type: "Vehicle", properties: { name: "ZZ19 KPT" }, marking: "OFFICIAL" };
+// Its id sorts after the van's, so the members route (sorted by id: C-0154, Q3) lists the van, then the hatchback, as the view did.
+const HATCH: Item = { id: "t-v-zhatch", type: "Vehicle", properties: { name: "ZZ19 KPT" }, marking: "OFFICIAL" };
 const ONTOLOGY = {
   version: 1,
   entity_types: [
@@ -74,7 +75,7 @@ const WORLD: Partial<CaseMapConduitOptions> = {
     [HATCH.id as string]: [at("07:33", DOCK)],
   },
 };
-const PATH = `/cases/map?case=${CASE}&view=k-trail&trail=0&trail=1&trail_from=${encodeURIComponent("8 March 2026 07:00")}&trail_to=${encodeURIComponent("8 March 2026 09:00")}`;
+const PATH = `/cases/map?case=${CASE}&graph=now&trail=0&trail=1&trail_from=${encodeURIComponent("8 March 2026 07:00")}&trail_to=${encodeURIComponent("8 March 2026 09:00")}`;
 
 const attr = async (page: Page, name: string): Promise<string> => (await page.locator("#map").getAttribute(name)) ?? "";
 
@@ -201,7 +202,7 @@ test.describe("the case map's trail (batch 7, piece 5)", () => {
   test("MT7: whom to play is chosen by keyboard: two vehicles ticked by Space, the slice typed, Show the trail sent by Enter (R32)", async ({ page }) => {
     switchReads({ trail: true });
     await withCaseMap(assets, async ({ base }) => {
-      await openMap(page, base, `/cases/map?case=${CASE}&view=k-trail`);
+      await openMap(page, base, `/cases/map?case=${CASE}&graph=now`);
       await expect(page.locator(DRAWN)).toHaveCount(1, { timeout: 30_000 });
       await expect(page.locator("#case-map-trail-form legend")).toContainText(TRAIL_WORDS.subjectsLegend);
       await tabTo(page, "the first vehicle", (el) => el.name === "trail" && el.value === "0");

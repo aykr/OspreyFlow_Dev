@@ -54,7 +54,8 @@ describe("a case's list of site plans (slice S1, to A11's answer)", () => {
     // The ways on: add a plan (the page's main action), and the case's map.
     expect(page.html).toContain('href="/cases/sites?case=c-harbour&amp;add=1"');
     const map = await follow(page, MAPS_WORDS.toMap);
-    expect(map.url).toBe("/cases/map?case=c-harbour");
+    // C-0154, Q3 (a): the case's own map, linked straight.
+    expect(map.url).toBe("/cases/map?case=c-harbour&graph=now");
   }, 30_000);
 
   it("SL2: a reader without the right to add site plans sees the list, no upload, and which right adding a plan needs (ADR-112 Amendment 11)", async () => {

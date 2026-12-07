@@ -151,7 +151,7 @@ async def a_view_past_the_cap_is_refused_with_the_readers_own_figures(h: Harness
         "cap_kind": "nodes",
         "cap": 2,
         "would_be": 3,
-        "options": ["save_as_view", "filter", "promote_to_batch"],
+        "options": ["filter", "promote_to_batch"],
     }
     for held in ("open", "near", *HIDDEN):
         assert held not in past.text

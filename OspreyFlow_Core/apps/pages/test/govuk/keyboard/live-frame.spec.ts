@@ -158,7 +158,8 @@ test("LW5: resize the side column, and a stacked panel, by their separators and 
 // box beside it; and a panel's own body, once taller than its slot, scrolls inside the slot, not the page.
 test("LW6: frame-scroll: the last panel reached by Tab is in view; the canvas keeps its size and column; a panel's body scrolls in its slot", run(async (page) => {
   const canvasBefore = await page.locator("#graph").boundingBox();
-  const last = button(page, "Find connections");
+  // FC2: the last panel is Analyse, in the slot Find connections had.
+  const last = button(page, "Analyse");
   await tabTo(page, last);
   await expect(last).toBeInViewport();
   const canvasAfter = await page.locator("#graph").boundingBox();

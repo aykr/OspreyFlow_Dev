@@ -1,7 +1,8 @@
 /**
  * The case's own navigation on every case page (FE2; R100; the final prototype's case pages): **Views of this case** as tabs (Graph, Map,
  * Timeline, Board, Submitted data), the page's own current and said, not linked; then **This case** as a row of links (Where to start,
- * Reports, Dossiers, Case settings) and **More tools**, folded, for the case's other pages. Reports comes before Dossiers (R100).
+ * Analyse, Reports, Dossiers, Case settings) and **More tools**, folded, for the case's other pages. Reports comes before Dossiers (R100).
+ * On the graph, its own tools join More tools (`withMoreTools`, FC2): the graph has no row of its own (the final prototype).
  *
  * Each link is drawn only where the tree serves its page (`served`): a link to a path nothing serves would be a dead link. Submitted data
  * (FC11) and the case's Dossiers (FS2) join as their pages land. Presentation only, never a gate: each page's own read decides.
@@ -21,6 +22,8 @@ export interface CaseLink {
   href: string;
   /** A right the page's own read asks: a reader without it is not offered the link (R54: nothing offered leads to Page not found). */
   needs?: string;
+  /** Where the reader is, within the page (FC2's Analyse on `&analyse=…`; the review of FC2, S6): still a link, said `aria-current`. */
+  current?: boolean;
 }
 
 export interface CaseTabs {
@@ -44,10 +47,11 @@ const VIEWS: readonly { text: string; path: string; also?: readonly string[]; ta
 const MORE: readonly { text: string; path: string; needs?: string }[] = [
   { text: "Explore the case's data", path: "/cases/explore", needs: "investigate" },
   { text: "Query builder", path: "/cases/patterns", needs: "investigate" },
-  { text: "Find connections", path: "/cases/connections" },
-  { text: "Find paths", path: "/cases/paths" },
+  // FC2: these three ask the right to investigate, as the graph's own tools have always offered them (B8O12).
+  { text: "Find connections", path: "/cases/connections", needs: "investigate" },
+  { text: "Find paths", path: "/cases/paths", needs: "investigate" },
   { text: "Site plans", path: "/cases/sites" },
-  { text: "Add items from a list", path: "/cases/graph/add" },
+  { text: "Add items from a list", path: "/cases/graph/add", needs: "investigate" },
   // R121: a holder's alone (`caseBar.ts`'s HOLDER_ONLY).
   { text: "Link types in this case", path: "/cases/link-types", needs: "investigate" },
   { text: "The case's assessment", path: "/cases/assessment", needs: "investigate" },
@@ -68,7 +72,7 @@ export function datesOf(query: Record<string, unknown> | undefined): { from: str
 
 /** The case's navigation for a page at `path` in case `caseId`, with the paths the tree serves, and the dates chosen, if any, which the
  * Graph and Map tabs carry (the switch they replaced did: G4 GRAPH e, D). */
-export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>, dates?: { from: string; to: string } | null): CaseTabs {
+export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>, dates?: { from: string; to: string } | null, analysing = false): CaseTabs {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const kept = dates && DAY.test(dates.from) && DAY.test(dates.to) ? `&from=${dates.from}&to=${dates.to}` : "";
   const views = VIEWS.filter((v) => served.has(v.path)).map((v) => {
@@ -77,6 +81,9 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
   });
   const links = [
     ...(served.has("/cases/explore") ? [{ text: "Where to start", href: `/cases/explore${q}#starters`, needs: "investigate" }] : []),
+    // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, How are these connected? first.
+    // S6: marked where the reader is when the graph's address asks for the panel (`&analyse=…`).
+    ...(served.has("/cases/graph") ? [{ text: "Analyse", href: `/cases/graph${q}&analyse=connected#analyse`, needs: "investigate", ...(analysing && path === "/cases/graph" ? { current: true } : {}) }] : []),
     // R100: Reports before Dossiers. The case's Dossiers (FS2) join here once their page is served.
     ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports" }] : []),
     ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}` }] : []),
@@ -84,6 +91,19 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
   ];
   const more = MORE.filter((m) => served.has(m.path) && m.path !== path).map((m) => ({ text: m.text, href: `${m.path}${q}`, ...(m.needs ? { needs: m.needs } : {}) }));
   return { views, links, more };
+}
+
+/** A page's own tools added to More tools after the case's (FC2: the graph's), each address once: one the row already holds is not
+ * repeated. The page has already offered only what its reader may open; the rights filter below still applies to the case's own. */
+export function withMoreTools(tabs: CaseTabs, tools: readonly { text: string; href: string }[]): CaseTabs {
+  const held = new Set([...tabs.links, ...tabs.more].map((l) => l.href));
+  const added: CaseLink[] = [];
+  for (const tool of tools) {
+    if (held.has(tool.href)) continue;
+    held.add(tool.href);
+    added.push({ text: tool.text, href: tool.href });
+  }
+  return { ...tabs, more: [...tabs.more, ...added] };
 }
 
 /** The navigation for a reader with `rights` (`null`: unread): a link whose page asks a right they do not hold is left out (R54). */

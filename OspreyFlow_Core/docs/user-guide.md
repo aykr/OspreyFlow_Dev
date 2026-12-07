@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.91** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.92** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.92 | 2026-12-07 | §5.2: the working set's limit offers two choices, **Expand by one relationship instead** and **Run as a batch job**, and no **Save a smaller view…**; a batch job keeps what it finds with the job, for you alone, for a day, counted again as you are each time you look, and saves no view (the owner's ruling R146: no saved views of any kind in 0.7.5, a slice of a case kept in a dossier; ADR-151 Amendment 1). The graph's scripts-off sentence points to the case's map, the selection bar offers **Remove from the case**, and the case map is the case's own, with no saved view's map (FC1, C-0154). |
 | 1.91 | 2026-12-07 | §7's stopped reason for a watch whose owner is not held on Entra ID reads "Its owner is not held in Admin › People.", the section being called *People* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame; ADR-148 Amendment 19). PDF made again. |
 | 1.90 | 2026-12-07 | §9: the Figures count held rows for a data engineer who is the case's Editor or Author, not for every Editor; an Analyst sees none (ADR-112 Amendment 13; the owner's ruling R128; the conductor's C-0137a). |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
@@ -424,12 +425,12 @@ then the link types, each with its count. **Zoom in**, **Zoom out** and **Fit to
 at its foot. The drawing keeps a margin inside the canvas's edges, so an item is not hidden under them.
 
 **The graph needs scripts.** Without them the page says "The live graph needs scripts switched on." and
-points to the case's saved views, each of which can be read as tables on its own page.
+points to the case's map, which lists every item on the case's graph by name.
 
 **Selecting.** Click an item; Ctrl-click, or Space from the keyboard, adds or removes one. The selection
 bar then says how many are selected and offers, as your level allows: **Expand** (one item, an Editor),
-**Show links** (two or more, an Editor), **Save as a view**, **Remove from view** (an Editor; not for an
-item drawn on a whiteboard), **Clear**, and **Undo select what is lit** after a selection made from the
+**Show links** (two or more, an Editor), **Remove from the case** (an Editor; not for an item drawn on a
+whiteboard; it never touches the dataset), **Clear**, and **Undo select what is lit** after a selection made from the
 timeline. With exactly two selected, someone who may resolve records, at Editor, also has **Link as the
 same** and **Mark as not the same**, each asking "Why?" (required, kept with the change, up to 1,000
 characters). **Remove from view** and **Clear the graph** take items off the case's graph for everyone in
@@ -440,23 +441,23 @@ may edit the graph sets or removes its **Picture** there, with its marking and l
 **Expanding.** Press Enter on an item, or choose from its menu, to draw its links. Every expansion is
 counted first. One that would add more than **500** nodes asks first ("Large expansion"): **Add all**,
 **Expand by** one type with its count, or **Cancel**. One past the graph's own limit is refused ("This
-expansion is too large", "Nothing has been added."), with **Expand by one relationship instead**, **Save a
-smaller view…** and **Run as a batch job**. Expanding needs the Editor level and the right to
-investigate; without either the page says so and adds nothing.
+expansion is too large", "Nothing has been added."), with **Expand by one relationship instead** and
+**Run as a batch job**. There are no saved views: a slice of a case is kept in a dossier. Expanding needs
+the Editor level and the right to investigate; without either the page says so and adds nothing.
 
-**A batch job** runs the same expansion on the server as you, reading only what you may see, and saves
-what it finds as a private view of the case; nothing is added to the case's own graph. Give it a **Name
-for the view (optional)**. Its page, **Batch expansion**, says where the job has got to, with **Check
-again**; when it is done it says how many items and links the view holds, and with **Open the view**, its
-result opens as your private view. A result too large for a view to show, more than **50,000** nodes or
-**250,000** links, is refused with its figures and saves nothing: narrow it by link type, depth or dates.
-The links among the records are found a thousand records at a time, so a result up to that limit is saved
-with its links and its view opens with them. A batch job needs the Editor level on the case, since its
-result is saved as a view of it, and the right to expand; without the level the page says "You cannot run
-a batch job in this case: it needs the Editor level, since its result is saved as a view of the case. No
-job was started." One that would take longer than ten minutes is stopped and saves nothing. One batch job
-of yours runs in a case at a time, and its page says so: "Closing this page does not stop the job. While it
-runs, asking for a batch expansion in this case again follows it."
+**A batch job** runs the same expansion on the server as you, reading only what you may see, and keeps
+what it finds with the job, for you alone, for a day; nothing is added to the case's own graph and no view
+is saved. Its page, **Batch expansion**, says where the job has got to, with **Check again**; when it is
+done it says how many items and links it found that you may see, counted again as you are each time you
+look, so anything you can no longer read is not counted. A result past the graph's own limit, more than
+**50,000** nodes or **250,000** links, is refused with its figures and keeps nothing: narrow it by link
+type, depth or dates. The links among the records are found a thousand records at a time, so a result up
+to that limit is counted with its links. A batch job needs the Editor level on the case, as expanding does, and the right to
+expand; without the level the page says "You cannot run a batch job in this case: it needs the Editor
+level, as expanding the case's graph does. No job was started." One that would take longer than ten
+minutes is stopped and keeps nothing. One batch job of yours runs in a case at a time, and its page says
+so: "Closing this page does not stop the job. While it runs, asking for a batch expansion in this case
+again follows it."
 
 **An item's menu** opens on the selection with `\`, the menu key or Shift+F10; it has no mouse route yet.
 It holds the selection's actions, an expand entry for each kind of link with its count (the kinds with no
@@ -530,21 +531,9 @@ the keyboard, `L` steps through the focused item's links).
 on a map": "The places among the items on this case's graph now, as you may see them, on the case's basemap. Nothing on
 this page changes the graph." The **Graph** tab goes back. Under the map, **Items on the graph now** lists every item on the
 graph, with its **Type** and whether it is **On the map** ("Yes" or "No map position"). Someone without the right
-**Investigate** sees the items listed and no places drawn, and is told which right draws them. Everything below works
-the same on the graph's map as on a saved view's.
-
-**A saved view's map** shows the places in one saved view of the case instead. Open it
-from a saved view's page (**See this view's places on a map**), from the case's views (**Show ‹view›
-on a map**) or from the case's parts (**The case map**). Opened with no view, the page is **Places on
-a map**: "Choose a view to see its places on a map.", with the case's saved views listed, each marked
-"(Shared with the case)" or "(Only you)". A case with no saved view says so; save a view on the case's
-page first (section 5.13), which needs the right to investigate. On a saved view's map, the tabs mark
-neither Graph nor Map, since it is neither.
-
-The page is headed "‹view›: places on a map": "The places in a saved view of this case that have a
-map position, on the case's basemap. Nothing on this page changes the view." A place you may not see is
-not drawn, not listed and not counted. Seeing places on a map needs the right **Investigate**; without
-it the page says "You cannot see places on a map in this case", and the view stays on its own page.
+**Investigate** sees the items listed and no places drawn, and is told which right draws them. The case map
+is always the case's own: there is no map of a saved view, as there are no saved views (R146). The case's
+parts (**The case map**) open it. A place you may not see is not drawn, not listed and not counted.
 
 **The map.** With scripts on, the map is drawn on the case's basemap, with **Zoom in**, **Zoom out**,
 **Turn left**, **Turn right**, **North up, flat**, **3D** and **Fit to the places**. From the keyboard:

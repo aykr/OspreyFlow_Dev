@@ -21,7 +21,8 @@ const minutes = (n: number): string => plural(n, "minute", "minutes");
 
 export const NEAR_WORDS = {
   title: "Who was read near an incident",
-  inView: (name: string): string => `In the saved view “${name}”.`,
+  // C-0154, Q3 (a): the case's own map only, so the subjects are the items on the case's graph.
+  onGraph: "Of the items on the case's graph now.",
   lede: "The people and vehicles read inside a boundary close in time to one of this case's incidents, most incidents first.",
   boundary: (corners: number): string => `Inside the boundary of ${plural(corners, "corner", "corners")} drawn on the map.`,
   changeBoundary: "Change the boundary on the map",
@@ -46,7 +47,7 @@ export const NEAR_WORDS = {
   caption: (n: number): string => `Seen near an incident (inferred), within ${minutes(n)}, most incidents first`,
   headers: { who: "Who", near: "Near an incident (inferred)", where: "Where they were read" },
   near: (incidents: number, days: number): string => `Near ${plural(incidents, "incident", "incidents")} on ${plural(days, "day", "days")}`,
-  notInView: "An item not in this view",
+  notOnGraph: "An item not on the case's graph",
   aCamera: "a camera",
   times: (name: string, n: number): string => (n === 1 ? name : `${name} (${counted(n)} times)`),
   others: (n: number, least: number): string =>
@@ -74,9 +75,9 @@ export const NEAR_WORDS = {
   unreadable: "Who was near could not be read just now. Try again later.",
 } as const;
 
-/** The page's address for a boundary (its typed corners, as the map's address holds them). */
-export function nearHref(caseId: string, viewId: string, boundary: string): string {
-  return `/cases/map/near?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}&boundary=${encodeURIComponent(boundary)}`;
+/** The page's address for a boundary (its typed corners, as the map's address holds them), on the case's own map (`graph=now`). */
+export function nearHref(caseId: string, boundary: string): string {
+  return `/cases/map/near?case=${encodeURIComponent(caseId)}&graph=now&boundary=${encodeURIComponent(boundary)}`;
 }
 
 /** The tolerance field: absent is the standard 15; otherwise whole minutes, 1 to 1440; `undefined` for anything else. */

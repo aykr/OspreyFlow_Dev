@@ -57,13 +57,18 @@
 .live-graph__tools { flex: 1 1 24rem; font-size: var(--fs-16); line-height: var(--lh-16); }
 .live-graph__jumps-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0; padding: 0; }
 .live-graph__jumps-line > li { margin: 0; }
+/* The owner's look at 17:08, item 4: More, the toolbar's last control, a secondary button with its tools in a box laid over the canvas
+   under it (right-aligned, so it never runs under the side column), one tool to a line; nothing below moves when it opens. */
 .live-graph__more { position: relative; }
-.live-graph__more > summary { cursor: pointer; color: var(--brass); text-decoration: underline; }
-.live-graph__more[open] > ul {
-  position: absolute; z-index: 30; left: 0; top: calc(100% + var(--sp-4)); min-width: 22rem; margin: 0; padding: var(--sp-8) var(--sp-16);
-  list-style: none; background: var(--surface-raised); border: 1px solid var(--border-subtle);
+.live-graph__more > summary { list-style: none; cursor: pointer; }
+.live-graph__more > summary::-webkit-details-marker { display: none; }
+.live-graph__more > summary::after { content: " \25BE"; }
+.live-graph__more-items {
+  position: absolute; z-index: 30; right: 0; top: calc(100% + var(--sp-4)); display: flex; flex-direction: column; align-items: stretch;
+  gap: var(--sp-4); min-width: 14rem; padding: var(--sp-8); background: var(--surface-raised); border: 1px solid var(--border-subtle);
 }
-.live-graph__more[open] > ul > li { margin: var(--sp-4) 0; }
+.live-graph__more-items > button { margin: 0; text-align: left; }
+.live-graph__more-items > [hidden] { display: none; }
 .live-graph__tools-say { margin: var(--sp-4) 0 0; }
 .live-graph__lede { margin: 0 0 var(--sp-8); }
 
@@ -73,14 +78,18 @@
 .live-graph__toolbar-canvas { flex: 1 1 0; min-width: 0; align-items: center; }
 .live-graph__toolbar-canvas p { display: contents; }
 .live-graph__toolbar-canvas .live-graph__arrange { align-items: center; }
-.live-graph__toolbar :is(button, a[role="button"], select, label, legend) { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
-.live-graph__toolbar :is(button, a[role="button"]) { padding: var(--sp-6) var(--sp-12) var(--sp-4); }
+.live-graph__toolbar :is(button, a[role="button"], select, label, legend, summary) { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__toolbar :is(button, a[role="button"], summary) { padding: var(--sp-6) var(--sp-8) var(--sp-4); }
 .live-graph__toolbar fieldset { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: 0; border: 0; }
 .live-graph__toolbar legend { float: left; padding: 0; }
 .live-graph__toolbar > a[role="button"] { align-self: flex-start; }
 .live-graph__toolbar select { width: auto; min-width: 0; max-width: 11rem; height: auto; padding: var(--sp-4) var(--sp-8); }
-.live-graph__toolbar + #graph-draw-hint { margin: var(--sp-4) var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
-#live-graph-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0 var(--sp-8) var(--sp-4); padding: 0; font-size: var(--fs-16); }
+/* The Preview's graph gaps, item 3: How to use the graph, a native disclosure under the bar, its words at the dense size. */
+.live-graph__how { margin: var(--sp-4) 0; padding: 0 var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__how > summary { cursor: pointer; color: var(--brass); text-decoration: underline; }
+.live-graph__how #graph-draw-hint, .live-graph__how p.live-graph__help { margin: var(--sp-4) 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+#live-graph-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); list-style: none; margin: var(--sp-4) 0; padding: 0; font-size: var(--fs-16); }
+#live-graph-jumps[hidden] { display: none; }
 .live-graph__status { margin: 0 var(--sp-8); font-size: var(--fs-16); }
 .live-graph__status:empty { display: none; }
 
@@ -92,9 +101,36 @@
 .live-graph__zoom button { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }
 .live-graph__legend {
   position: absolute; z-index: 10; top: var(--sp-16); right: var(--sp-16); box-sizing: border-box; width: 15rem;
-  max-height: calc(100% - 2 * var(--sp-16)); overflow: auto; padding: var(--sp-8) var(--sp-12);
+  /* The Preview's graph gaps, item 4: a column whose rows scroll, its heading and Move the legend never cut. */
+  display: flex; flex-direction: column;
+  max-height: calc(100% - 2 * var(--sp-16)); overflow: hidden; padding: var(--sp-8) var(--sp-12);
   background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
 }
+.live-graph__legend > * { flex: none; }
+/* The B1 items 1-4 review, S2: with the selection bar drawn, the legend ends above it, as the prototype runs the bar below the legend
+   (the bar's height measured by the module into --selection-height). */
+.live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend { max-height: calc(100% - 3 * var(--sp-16) - var(--selection-height, 3rem)); }
+.live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend:is([data-position="bottom-right"], [data-position="bottom-left"]) { bottom: calc(2 * var(--sp-16) + var(--selection-height, 3rem)); }
+/* The owner's look at 17:08, item 2: each item type's mark in the legend, its channel's colour (a token) and its shape, as the canvas draws it. */
+.live-graph__key { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: var(--sp-4); background: var(--text-tertiary); }
+.live-graph__legend li:has(> .live-graph__key) { justify-content: flex-start; }
+.live-graph__legend li > .live-graph__legend-count { margin-left: auto; }
+.live-graph__key[data-shape="circle"] { border-radius: 50%; }
+.live-graph__key[data-shape="diamond"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.live-graph__key[data-shape="triangle"] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.live-graph__key[data-shape="hexagon"] { clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+.live-graph__key[data-shape="page"] { clip-path: polygon(14% 0, 66% 0, 86% 20%, 86% 100%, 14% 100%); }
+.live-graph__key[data-shape="pin"] { clip-path: polygon(50% 100%, 18% 50%, 14% 30%, 22% 12%, 38% 2%, 62% 2%, 78% 12%, 86% 30%, 82% 50%); }
+.live-graph__key[data-channel="ochre"] { background: var(--ch-ochre); }
+.live-graph__key[data-channel="rose"] { background: var(--ch-rose); }
+.live-graph__key[data-channel="plum"] { background: var(--ch-plum); }
+.live-graph__key[data-channel="violet"] { background: var(--ch-violet); }
+.live-graph__key[data-channel="indigo"] { background: var(--ch-indigo); }
+.live-graph__key[data-channel="azure"] { background: var(--ch-azure); }
+.live-graph__key[data-channel="cyan"] { background: var(--ch-cyan); }
+.live-graph__key[data-channel="jade"] { background: var(--ch-jade); }
+.live-graph__key[data-channel="moss"] { background: var(--ch-moss); }
+.live-graph__legend > .live-graph__legend-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .live-graph__legend[data-position="bottom-right"] { top: auto; bottom: var(--sp-16); }
 .live-graph__legend[data-position="bottom-left"] { top: auto; right: auto; bottom: var(--sp-16); left: var(--sp-16); }
 .live-graph__legend[data-position="top-left"] { right: auto; left: var(--sp-16); }
@@ -132,11 +168,13 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 :is(.live-graph__groups, .live-metrics) button { margin: 0 var(--sp-8) var(--sp-4) 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }
 .live-metrics > h2 { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
 
-/* Row 8: the item chosen on the graph, at the top of the side column's Inspector, as compact as the inspector's own parts. */
-.live-graph__panel :is(h3, h4) { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
-.live-graph__panel dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-2) var(--sp-12); margin: 0 0 var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
-.live-graph__panel dd { margin: 0; }
-.live-graph__panel dd:empty::after { content: "–"; color: var(--text-secondary); }
+/* Row 8: what is said of the item chosen beyond the Inspector's view (Drawn, Group, its picture), under the Inspector, in its facts'
+   own form; a row with nothing to say is not shown (the owner's look at 17:08, item 1). */
+.live-graph__panel h4 { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__panel-facts { margin: 0 0 var(--sp-8); }
+.live-graph__panel-facts :is(dt, dd) { font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__panel-facts .govuk-summary-list__row:has(> dd:empty) { display: none; }
+.live-graph__panel-facts:not(:has(dd:not(:empty))) { display: none; }
 /* The Inspector's parts at the dense size, their facts in two compact columns. */
 .inspector :is(p, summary, dt, dd, li, a, button) { font-size: var(--fs-16); line-height: var(--lh-16); }
 .inspector details { margin-bottom: var(--sp-8); }
@@ -144,6 +182,15 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 .inspector dl { margin: 0; }
 .inspector dl > div { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--sp-8); border: 0; }
 .inspector dl :is(dt, dd) { margin: 0; padding: var(--sp-2) 0; border: 0; width: auto; }
+/* PV-GRAPH item 5 (the final prototype's graph screen): the item's marking under its heading, and the row of links (Show on the map,
+   Relationships, Neighbourhood risk) as one line that wraps only when the column is too narrow for it. */
+.inspector .inspector__heading { margin: 0 0 var(--sp-4); font-weight: 700; }
+.inspector__marking { margin: 0 0 var(--sp-8); }
+.inspector__marking .govuk-tag { padding: 0 var(--sp-4); }
+.inspector__lead { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); }
+.inspector__lead .govuk-button { margin: 0; }
+.inspector__jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
+.inspector__jumps li { margin: 0; }
 /* Row 10: the Matrix view as a readable table at the dense size: rows of words on the light ground, left-aligned, a rule under each. */
 #live-matrix table { width: 100%; border-collapse: collapse; margin: 0 0 var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
 #live-matrix caption { text-align: left; padding: 0 0 var(--sp-8); font-size: var(--fs-16); }
@@ -155,4 +202,12 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
   position: absolute; z-index: 5; left: 50%; top: 40%; transform: translate(-50%, -50%); box-sizing: border-box; width: max-content;
   max-width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0; padding: var(--sp-12) var(--sp-16); text-align: center;
   background: var(--surface-raised); border: 1px solid var(--border-subtle);
+}
+
+/* The Preview's graph gaps, items 4 and 7 (the owner's prints, 6 December 2026): on paper the legend is a whole box, nothing behind a
+   scroll, drawn in the page's flow above the canvas; the keyboard's help, the jumps and the bar's own controls are not printed. */
+@media print {
+  .live-graph__legend { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 var(--sp-8); }
+  .live-graph__legend > .live-graph__legend-body { overflow: visible; }
+  .live-graph__legend button[data-action="legend-move"], .live-graph__how, .live-graph__zoom { display: none; }
 }

@@ -458,7 +458,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(removed).toBe(Object.entries(REQUIRED).filter(([m]) => m !== "LimitExceeded").reduce((n, [, f]) => n + f.length, 0));
     // Each of the cap's fields, removed in turn, is not the cap's refusal.
     for (const field of REQUIRED.LimitExceeded) {
-      const body: Record<string, unknown> = { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 40, options: ["save_as_view", "filter", "promote_to_batch"] };
+      const body: Record<string, unknown> = { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 40, options: ["filter", "promote_to_batch"] };
       delete body[field];
       const planted = await world({ answer: { status: 409, body } });
       expect((await getAs(planted, viewPath("v-small"))).status, `LimitExceeded.${field}`).toBe(502);

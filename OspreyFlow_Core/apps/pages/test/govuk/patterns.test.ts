@@ -625,14 +625,14 @@ describe("adding the set to the case's graph", () => {
     expect(mainText(big.text)).toContain("These items are too many to add from this page at once. Add a condition or pin a part, and run the pattern again.");
   });
 
-  it("PQ11: the add past the cap is the canvas's sentence, nothing added, a 409, with Save a smaller view… and the pattern kept", async () => {
+  it("PQ11: the add past the cap is the canvas's sentence, nothing added, a 409, no smaller view offered (R146), and the pattern kept", async () => {
     const e = await world({ capReached: true });
     const refused = await postAs(e, [["step", "add"], ["pattern", json(b19())], ...["n-desk-a", "n-dock", "n-haulage", "n-pallet"].map((id) => ["id", id] as [string, string])]);
     expect(refused.status).toBe(409);
     expect(calls(e.conduit)).toEqual([ADD, ...FRAME]);
     const summary = textOf(/<div class="govuk-error-summary"[^>]*>([\s\S]*?)<\/div>/.exec(mainOf(refused.text))?.[1] ?? "");
-    expect(summary).toBe("Too many for the graph Too many for the canvas: 4 nodes against a limit of 3. Nothing has been added. Save a smaller view… Or add a condition or pin a part, and run the pattern again.");
-    expect(refused.text).toContain(`href="/cases?case=${CASE}#saved-views"`);
+    expect(summary).toBe("Too many for the graph Too many for the canvas: 4 nodes against a limit of 3. Nothing has been added. Or add a condition or pin a part, and run the pattern again.");
+    expect(refused.text).not.toContain("#saved-views");
     expect(stateOf(refused.text)).toEqual(b19());
     expect(refused.text).not.toContain("limit_exceeded");
   });

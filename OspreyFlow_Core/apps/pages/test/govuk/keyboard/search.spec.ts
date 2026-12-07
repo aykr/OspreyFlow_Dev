@@ -173,7 +173,7 @@ test("CK1: results chosen by Space and How are these connected? by Enter: one is
     await page.keyboard.press("Space");
     await page.getByRole("button", { name: "How are these connected?" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&choose=nd-k-1&choose=nd-k-2`);
+    await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&analyse=connected&choose=nd-k-1&choose=nd-k-2#analyse`);
     expect(searches(conduit)).toHaveLength(2);
   });
 });

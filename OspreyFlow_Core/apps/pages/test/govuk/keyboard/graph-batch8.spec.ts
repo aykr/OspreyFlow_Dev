@@ -16,7 +16,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { askWorld } from "../askConduit.js";
+import { askWorld, askWorldCiting } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
@@ -84,7 +84,6 @@ test("B8K2: Hide this section by Tab and Enter folds the sections under the grap
   await page.keyboard.press("Enter");
   await expect(page.locator("#graph-below-matrix")).toBeHidden();
   await expect(page.locator("#graph-below-strictness")).toBeHidden();
-  await expect(page.locator("#graph-below-views")).toBeHidden();
   await expect(page).toHaveURL(/[?&]below=hidden/);
   // In place: the same page, its one stream still open, the focus kept on the control, which now brings them back.
   expect(streams).toHaveLength(1);
@@ -193,6 +192,40 @@ test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side
   );
 });
 
+// FC3 (R97; the conductor's C-2108; rule 13): under Ask's latest answer, Try: How is A connected to B? for the answer's own cited items on
+// the graph, reached by Tab and followed by Enter: the Analyse panel with both ends filled, its one paths call, the route lit, and the
+// answer labelled Asked through AI.
+test("B8K-TRY: Ask's Try link by Tab and Enter opens Analyse on the two cited items, the route lit and labelled Asked through AI", async ({ page }) => {
+  const nodes = WORLD.nodes;
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, `${GRAPH}&ask=open`);
+      await expect(page.locator(READY)).toHaveCount(1);
+      const tryLink = page.locator("#graph-ask [data-ask-try]").getByRole("link", { name: "How is Northgate Supplies connected to Delivery 9?" });
+      await tabTo(page, tryLink);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected&source=ls&target=ld&steps=6&via=ai#analyse$`));
+      await expect(page.locator(READY)).toHaveCount(1);
+      const panel = page.locator("[data-panel-slot='connections']");
+      await expect(panel.locator("[data-analyse-via]")).toHaveText("Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.");
+      await expect(panel.locator("[data-analyse-said]")).toHaveText("2 steps, shown on the graph:");
+      await expect(canvas(page)).toHaveAttribute("data-path-lit", "3");
+      expect(server.caseCalls.filter((c) => c.url.endsWith("/paths"))).toHaveLength(1);
+    },
+    {
+      snapshots: [WORLD],
+      level: "editor",
+      routeLevel: "editor",
+      rights: ["investigate", "ask_model", "extract_files"],
+      ask: askWorldCiting("Who supplied Delivery 9?", [["ls", "ld"]]),
+      analyse: { members: { nodes, edges: WORLD.edges }, paths: { "ls>ld": [{ nodes, edges: WORLD.edges, length: 2 }] } },
+      world: { around: {} } as ExpandWorld,
+      histogram: HISTOGRAM,
+    },
+  );
+});
+
 // PV-ASK (the owner, 6 December ~12:05; rule 13): with the side column hidden and the panel holding Ask folded, the bar's Ask opens
 // the column, unfolds the panel and puts focus on the question, which is sent by Enter as Everything on the graph.
 test("B8K7: Ask with the side column hidden and its panel folded: the column opens, the panel unfolds, focus is on the question; sent by Enter, it reads the graph", async ({ page }) => {
@@ -230,21 +263,25 @@ test("B8K6: from the graph, About this case in the case bar by Tab and Enter ope
   await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
 }));
 
-// G4 GRAPH (d, A): the title row's jumps by keyboard (rule 13): More tools, a native disclosure, opened by Enter, its tool reached by Tab
-// and followed by Enter; and a link on the one line followed by Enter, named by the tool's whole words.
+// G4 GRAPH (d, A), FC2: More tools by keyboard (rule 13), now the case row's, where the graph's tools are: a native disclosure, opened by
+// Enter, its tool reached by Tab and followed by Enter.
 test("B8K-G1: More tools by keyboard: Enter opens it, Tab reaches its tool, Enter follows it", run(GRAPH, async (page) => {
-  const more = page.locator("details.live-graph__more");
+  const more = page.locator("main nav[aria-label='This case'] details");
   await tabTo(page, more.locator("summary"));
   await expect(more).not.toHaveAttribute("open", "");
   await page.keyboard.press("Enter");
   await expect(more).toHaveAttribute("open", "");
-  await tabTo(page, more.getByRole("link", { name: "Explore the case" }));
+  await tabTo(page, more.getByRole("link", { name: "Explore the case's data" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
 }));
 
-test("B8K-G2: a jump on the title row's line is followed by Enter, its name the tool's whole words", run(GRAPH, async (page) => {
-  await tabTo(page, page.locator(".live-graph__jumps-line").getByRole("link", { name: "Find paths between two items" }));
+test("B8K-G2: a tool in the case row's More tools is followed by Enter (FC2: the graph's tools are there, its title row gone)", run(GRAPH, async (page) => {
+  const more = page.locator("main nav[aria-label='This case'] details");
+  await tabTo(page, more.locator("summary"));
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("open", "");
+  await tabTo(page, more.getByRole("link", { name: "Find paths" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases/paths\\?case=${CASE}$`));
 }));

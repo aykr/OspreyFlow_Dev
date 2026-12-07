@@ -11,9 +11,50 @@ import type { Item, Link } from "../../govuk/savedViewConduit.js";
 import { recording } from "../../kit/page.js";
 import type { Answer, Recording } from "../../kit/page.js";
 
-export const MAP = "/cases/map?case=k-depots&view=k-twelve";
+/** The case's own map (C-0154, Q3 (a): the map is never a saved view's; R68's `graph=now`). */
+export const MAP = "/cases/map?case=k-depots&graph=now";
 const UNIT = "supply-unit";
 const VIEW = "GET /v1/investigations/k-depots/views/k-twelve";
+const CASE_READ = "GET /v1/investigations/k-depots";
+const MEMBERS = "GET /v1/investigations/k-depots/working-set/members";
+
+/**
+ * The case's own read and its working set's members (`working_set_members`: a `Subgraph`, sorted by id), holding what the recorded saved
+ * view holds, so the case's own map draws what the view's map drew (C-0154, Q3). A view answer a test planted that is not a `200` is
+ * the members route's own refusal of the same kind, in the route's own words (rule 15; the review of 6c53ba38c, S1): `memberRefusal`.
+ */
+export const CASE_NOT_FOUND_BODY = { error: "investigation_not_found" };
+export const RIGHT_REQUIRED_BODY = { detail: { error: "right_required", right: "investigate" } };
+
+/**
+ * What the real `working_set_members` refuses, and in which words (`services/api/app.py`): `investigate` refused is a 403
+ * `right_required` (`CASE_GRAPH_READS`); the case's gate (no case, another unit's, no level) is the 404 `investigation_not_found`
+ * handler's body; past the cap, the 409 `limit_exceeded` handler's body, as the view's own 409 is the same handler's; an expired sign-in a
+ * 401. It never says `view_not_found`, nor a bare `Forbidden`: a view's 403 or 404 becomes the case's, and anything else the server's 500.
+ */
+export function memberRefusal(status: number, body: unknown): { status: number; body: unknown } {
+  const error = (body as { detail?: { error?: unknown } } | undefined)?.detail?.error;
+  if (status === 409) return { status, body };
+  if (status === 403 && error === "right_required") return { status, body: RIGHT_REQUIRED_BODY };
+  if (status === 403 || status === 404) return { status: 404, body: CASE_NOT_FOUND_BODY };
+  if (status === 401) return { status, body: { detail: "Not authenticated" } };
+  return { status: 500, body: { detail: "Internal Server Error" } };
+}
+
+function withMembers(answers: Answer[], planted: readonly Answer[]): void {
+  const view = answers.find((a) => a.request === VIEW);
+  if (!answers.some((a) => a.request === CASE_READ)) answers.push({ request: CASE_READ, status: 200, body: { id: "k-depots", name: "Depots watch" } });
+  if (planted.some((a) => a.request === MEMBERS) || view === undefined) return;
+  const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const body = view.body as { nodes?: { id: string }[]; edges?: { id: string }[] } | undefined;
+  const members: Answer =
+    view.status === 200 && body?.nodes !== undefined && body.edges !== undefined
+      ? { request: MEMBERS, status: 200, body: { nodes: [...body.nodes].sort(byId), edges: [...body.edges].sort(byId) } }
+      : { request: MEMBERS, ...memberRefusal(view.status, view.body) };
+  const at = answers.findIndex((a) => a.request === MEMBERS);
+  if (at >= 0) answers[at] = members;
+  else answers.push(members);
+}
 const GEOMETRIES = "POST /v1/analytics/geometries";
 
 /** A WKB polygon of one ring, base64 (the Conduit's `GeometryRecord.geometry_wkb`: little-endian, closed ring, lon then lat). */
@@ -85,7 +126,8 @@ export function mapWorld(change: WorldChange = {}): Recording {
     if (at >= 0) answers[at] = extra;
     else answers.push(extra);
   }
-  return { about: `${base.about ?? ""} With batch 7's additions.`, answers };
+  withMembers(answers, change.answers ?? []);
+  return { about: `${base.about ?? ""} With batch 7's additions, and the case's own read and members (C-0154, Q3).`, answers };
 }
 
 /** The depots and the prison's three shapes, with a link between the wing and its yard. */

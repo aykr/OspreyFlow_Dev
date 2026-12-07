@@ -192,7 +192,7 @@ describe("add many from a list", () => {
     }
   });
 
-  it("GW58: the add past the cap:the canvas's refusal in its words, Save a smaller view…, nothing added and the copy dropped", async () => {
+  it("GW58: the add past the cap: the canvas's refusal in its words, no smaller view offered (R146), nothing added and the copy dropped", async () => {
     const w = await worldOf({ world: { counts: { found: 40 }, addCap: { cap: 50000, wouldBe: 50038 } } });
     await postAs(w, FORM, [["step", "count"], ["identifiers", FORTY]]);
     const res = await postAs(w, FORM, [["step", "add"]]);
@@ -200,7 +200,8 @@ describe("add many from a list", () => {
     const text = mainText(res.text);
     expect(text).toContain("Too many for the canvas: 50,038 nodes against a limit of 50,000.");
     expect(text).toContain("Nothing has been added.");
-    expect(res.text).toContain(`href="/cases?case=${CASE}#saved-views"`);
+    expect(res.text).not.toContain("#saved-views");
+    expect(res.text).not.toContain("Save a smaller view");
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
 

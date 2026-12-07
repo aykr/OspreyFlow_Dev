@@ -17,14 +17,14 @@
     "version": "2.60"
   },
   "architecture-guide.md": {
-    "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",
+    "body": "c115e7f131de676fa468c0229b813c369f632ff7abf8319d1fdcf6558492c299",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "4f5c923f8c04f660cb689b00c76b63e0336e2cdc36a81e99b820ecdbdfd17934",
-    "source": "3fd2170299e73bca7feb3f861271ed546554e33daa67f6bb3788d6a29cd1c88b",
-    "version": "1.17"
+    "pdf": "a02f2c58563af5f170587b931cafcad470d961d3b2a6e57554d23698b43a150f",
+    "source": "c41165b97ef916987724e039600da30456bf25782601b786130f7ecbffa3005c",
+    "version": "1.18"
   },
   "developer-guide.md": {
     "body": "317f4e454d726680ac2bf7f8582da5d46060b18661053109f1d06dd0d0bb2efc",
@@ -50,7 +50,7 @@
     "version": "1.50"
   },
   "user-guide.md": {
-    "body": "06076d453aa6b31d817fb9b3e9c5a9555c7b5baa78f9ce7e5726edb644d044d1",
+    "body": "1899744d2239200e0a9f4a0e2f105dcdfd6807217065c7ff320c84c91a962287",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "ca92ffea4f06e5e17847c98badf259c5c3af978e0c3012c7d201a5bd4aec3445",
-    "source": "b04f4bb33ddb24f03c52a4982332fc53675f01c879db865040809c4f8a0f132d",
-    "version": "1.91"
+    "pdf": "97dcf7092ad4ea7d44c0aaecaf4751289cef038b97d52cb2cd254ff034eaf9f3",
+    "source": "1ca08d488f06ed95166d08fe2745fe2f3d71d1a169005771b1f4150239a0fc7f",
+    "version": "1.92"
   }
 }

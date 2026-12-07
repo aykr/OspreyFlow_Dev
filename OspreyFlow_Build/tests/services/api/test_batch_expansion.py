@@ -8,19 +8,26 @@ hands back its result unfiltered, which would accept a job that expanded as no o
 third example: the fake refuses what the real adapter refuses). The adapter's own filter is
 ArcadeDB's conformance suite, and live on a lease (`process/lanes/rules-b/v052batch/`).
 
-What a mistake here would do, and the case that catches it (each planted red in
-`process/lanes/rules-b/v052batch/plants.py`):
+R146 (the owner's answer of 7 December 2026: no saved views of any kind in 0.7.5; C-0154 Q2 (b);
+ADR-151 Amendment 1): the batch saves no view. Its result, the ids of what the requester could read,
+is kept in the job's own record, read only by its requester, and counted as the reader may see them
+now.
 
-- a node the requester may not read saved in the view: `test_a_hidden_node_never_lands_in_the_batch_view`;
+What a mistake here would do, and the case that catches it (each planted red in
+`process/lanes/rules-b/v052batch/plants.py`, or beside the case):
+
+- a node the requester may not read kept in the result:
+  `test_a_hidden_node_never_lands_in_the_batch_result`;
+- a view saved, or offered: `test_done_says_what_was_found_and_saves_no_view`;
+- the result counted as it was stored, not as the reader may see it now:
+  `test_a_batch_result_read_after_a_clearance_drop_hides_what_was_lost` and its plant;
 - a reader below Editor starting one: `test_a_principal_who_cannot_edit_the_case_cannot_start_a_batch`;
 - a requester who lost Editor since still saving one:
   `test_a_batch_whose_requester_lost_edit_is_refused_and_saves_nothing`;
-- a result past the cap cut to fit, or saved as a view that never opens:
+- a result past the cap cut to fit:
   `test_a_batch_past_the_cap_is_refused_with_figures_and_saves_nothing`;
 - another member reading the job: `test_another_members_batch_is_not_found`;
-- an exception's own words served: `test_a_failed_batch_says_this_adrs_words_not_the_exception`;
-- a lowered clearance not applied when the view is next opened:
-  `test_a_batch_view_opened_after_a_clearance_drop_hides_what_was_lost`.
+- an exception's own words served: `test_a_failed_batch_says_this_adrs_words_not_the_exception`.
 """
 
 from __future__ import annotations
@@ -33,11 +40,9 @@ import pytest
 from fastapi.testclient import TestClient
 from services.api import app as conduit
 from services.api import batch_expansion, worker_main
-from services.api import case_views as case_views_module
 from services.api.app import app
 from services.api.batch_expansion import (
     FAILED_WORDS,
-    GONE_WORDS,
     JOB_TYPE_BATCH_EXPAND,
     BatchExpandBindings,
 )
@@ -144,7 +149,6 @@ class _World:
             alerts=None,
             judgement_store=None,
             batch=BatchExpandBindings(
-                views=self.views,
                 investigations=lambda: self.investigations,
                 datasets=self.datasets,
                 jobs=self.jobs,
@@ -222,29 +226,36 @@ def _status(job_id: str, who: str = "bob") -> dict[str, Any]:
 
 
 def _stored(world: _World) -> list[Any]:
+    """Every view saved: since R146 a batch saves none, so this stays empty."""
     return list(world.views.views.values())
+
+
+def _kept(world: _World, job_id: str) -> list[str] | None:
+    """The result the job's own record keeps: the ids its requester could read, or `None`."""
+    record = asyncio.run(world.jobs.get_status(job_id))
+    assert record is not None
+    if record.result is None or record.result.get("outcome") != "done":
+        return None
+    return sorted(record.result["node_ids"])
 
 
 # --- access (rules 3 and 4) ---------------------------------------------------------------------
 
 
-def test_a_hidden_node_never_lands_in_the_batch_view(world: _World) -> None:
-    """Bob (OFFICIAL) promotes an expansion from `open`: the saved view holds `open` and `near`,
-    never the SECRET node or the node in a dataset the case does not read, though both are a link
-    away. Alice (SECRET), opening it once shared, does not see them either: they were never chosen."""
+def test_a_hidden_node_never_lands_in_the_batch_result(world: _World) -> None:
+    """Bob (OFFICIAL) promotes an expansion from `open`: the job keeps `open` and `near`, never the
+    SECRET node or the node in a dataset the case does not read, though both are a link away; it
+    saves no view (R146); and Alice, the case's Author, is told the job does not exist."""
     job_id = _started()
     world.run_queued()
     done = _status(job_id)
     assert done["state"] == "done", done
     assert (done["nodes"], done["links"]) == (2, 1)
-    [view] = _stored(world)
-    assert sorted(view.node_ids) == ["near", "open"]
-    assert view.created_by == "bob" and view.shared is False
-    assert _as("bob").post(f"{VIEWS}/{view.id}/share").status_code == 200
-    opened = _as("alice").get(f"{VIEWS}/{view.id}")
-    assert sorted(n["id"] for n in opened.json()["nodes"]) == ["near", "open"]
+    assert _kept(world, job_id) == ["near", "open"]
+    assert _stored(world) == []
+    assert _as("alice").get(f"{BATCHES}/{job_id}").status_code == 404
     for hidden in ("secret", "elsewhere"):
-        assert hidden not in opened.text and hidden not in str(done)
+        assert hidden not in str(done)
 
 
 def test_the_expansion_is_read_with_the_requesters_own_scope(world: _World) -> None:
@@ -295,7 +306,7 @@ def test_a_batch_whose_requester_lost_edit_is_refused_and_saves_nothing(
     assert refused["state"] == "refused"
     assert refused["refusal"]["code"] == "no_longer_an_editor"
     assert refused["words"] == (
-        "You can no longer edit this case, so the expansion was not run and nothing was saved."
+        "You can no longer edit this case, so the expansion was not run and nothing was kept."
     )
     assert _stored(world) == [] and world.graph.expand_requests == []
 
@@ -327,7 +338,7 @@ def test_a_batch_past_the_cap_is_refused_with_figures_and_saves_nothing(
         "code": "too_many_nodes", "cap_kind": "nodes", "cap": 1, "would_be": 2
     }  # fmt: skip
     assert refused["words"] == (
-        "The expansion found 2 nodes, more than the 1 a view can show, so nothing was saved. "
+        "The expansion found 2 nodes, more than the limit of 1, so nothing was kept. "
         "Narrow it by link type, depth or dates and try again."
     )
     monkeypatch.setattr(batch_expansion, "MAX_NODES", 50_000)
@@ -343,7 +354,7 @@ def test_a_batch_past_the_cap_is_refused_with_figures_and_saves_nothing(
 
 
 def test_the_caps_are_the_working_sets() -> None:
-    """The batch's limit is the view's, which `open_view` refuses past (ADR-151 decision 5)."""
+    """The batch's limit is the working set's (ADR-151 decision 5, R146: no view is saved)."""
     from services.api.working_set import models
 
     assert (batch_expansion.MAX_NODES, batch_expansion.MAX_EDGES) == (
@@ -359,7 +370,7 @@ def test_a_batch_finding_nothing_is_refused(world: _World) -> None:
     world.run_queued()
     refused = _status(job_id)
     assert refused["refusal"]["code"] == "found_nothing"
-    assert refused["words"] == "The expansion found nothing you may see, so nothing was saved."
+    assert refused["words"] == "The expansion found nothing you may see, so nothing was kept."
     assert _stored(world) == []
 
 
@@ -402,7 +413,7 @@ def test_a_batch_that_takes_too_long_is_refused_with_its_stage(
     refused = _status(job_id)
     assert refused["refusal"]["code"] == "took_too_long"
     assert refused["words"] == (
-        "The expansion took longer than ten minutes, so nothing was saved. It had reached: "
+        "The expansion took longer than ten minutes, so nothing was kept. It had reached: "
         "expanding from 1 node. Narrow it by link type, depth or dates and try again."
     )
     assert _stored(world) == []
@@ -421,30 +432,34 @@ def test_a_failed_batch_says_this_adrs_words_not_the_exception(world: _World) ->
     response = _as("bob").get(f"{BATCHES}/{job_id}")
     assert response.json() == {
         "id": job_id, "state": "failed", "words": FAILED_WORDS,
-        "view": None, "nodes": None, "links": None, "refusal": None,
+        "nodes": None, "links": None, "refusal": None,
     }  # fmt: skip
+    assert FAILED_WORDS == (
+        "The batch expansion could not finish, and nothing was kept. Try again, or narrow the "
+        "expansion."
+    )
     assert "secret-17" not in response.text and "gremlin" not in response.text
 
 
-def test_a_view_saved_but_not_audited_is_taken_away_and_the_job_fails(world: _World) -> None:
-    """`FAILED_WORDS` says nothing was saved: a failure after the save deletes the view."""
+def test_a_result_not_audited_is_not_kept_and_the_job_fails(world: _World) -> None:
+    """`FAILED_WORDS` says nothing was kept: a failure of the done audit leaves no result."""
 
     async def refusing(**kwargs: Any) -> None:
-        if kwargs["action"] == "save_case_view":
+        if kwargs["action"] == "batch_expand_done":
             raise RuntimeError("audit down")
 
     world.audit.record = refusing  # type: ignore[method-assign]
     job_id = _started()
     world.run_queued()
     assert _status(job_id)["state"] == "failed"
-    assert _stored(world) == []
+    assert _kept(world, job_id) is None and _stored(world) == []
 
 
 def test_queued_and_running_are_said_in_words(world: _World) -> None:
     job_id = _started()
     assert _status(job_id) == {
         "id": job_id, "state": "queued", "words": "Waiting for the batch expansion to start.",
-        "view": None, "nodes": None, "links": None, "refusal": None,
+        "nodes": None, "links": None, "refusal": None,
     }  # fmt: skip
     asyncio.run(world.jobs.mark_running(job_id))
     asyncio.run(world.jobs.mark_progress(job_id, "Counting the links among 41,203 nodes"))
@@ -455,81 +470,93 @@ def test_queued_and_running_are_said_in_words(world: _World) -> None:
     )
 
 
-def test_done_names_what_was_saved_and_says_so_once_the_view_is_gone(world: _World) -> None:
-    job_id = _started(body={**FROM_OPEN, "name": "Open's contacts"})
-    world.run_queued()
-    done = _status(job_id)
-    assert done["words"] == "Saved 2 nodes and 1 link as your private view “Open's contacts”."
-    assert done["view"]["name"] == "Open's contacts" and done["view"]["chosen"] == 2
-    assert _as("bob").delete(f"{VIEWS}/{done['view']['id']}").status_code in (200, 204)
-    gone = _status(job_id)
-    assert (gone["state"], gone["words"], gone["view"]) == ("done", GONE_WORDS, None)
-
-
-def test_the_view_is_named_after_its_seeds_when_no_name_is_given(world: _World) -> None:
+def test_done_says_what_was_found_and_saves_no_view(world: _World) -> None:
+    """R146: done says what the job found and keeps, for its requester alone, and that nothing was
+    added to the graph; no view is saved, and the answer names none."""
     job_id = _started()
     world.run_queued()
-    assert _status(job_id)["view"]["name"].startswith("Expanded from 1 node, ")
+    done = _status(job_id)
+    assert done == {
+        "id": job_id, "state": "done", "nodes": 2, "links": 1, "refusal": None,
+        "words": (
+            "The batch expansion found 2 nodes and 1 link you may see. They are kept with this job "
+            "for you alone for a day; nothing was added to the case's graph and no view was saved."
+        ),
+    }  # fmt: skip
+    assert _stored(world) == []
+    # A name given, as a client once sent one for the view, is no field of the request now.
+    named = _as("bob").post(BATCHES, json={**FROM_OPEN, "name": "Open's contacts"})
+    assert named.status_code == 422
 
 
-# --- the saved view -----------------------------------------------------------------------------
+# --- the result, kept in the job's record -------------------------------------------------------
 
 
-def test_the_saved_view_opens_as_the_lens(world: _World) -> None:
+def test_the_done_audit_names_the_job_and_its_justification(world: _World) -> None:
     job_id = _started(body={**FROM_OPEN, "justification": "Kestrel's contacts"})
     world.run_queued()
-    view_id = _status(job_id)["view"]["id"]
-    opened = _as("bob").get(f"{VIEWS}/{view_id}")
-    assert opened.status_code == 200
-    assert sorted(n["id"] for n in opened.json()["nodes"]) == ["near", "open"]
-    assert [e["id"] for e in opened.json()["edges"]] == ["e-open-near"]
-    assert opened.json()["missing"] == 0
     actions = [r["action"] for r in world.audit.records]
-    assert "batch_expand" in actions and "save_case_view" in actions
-    saved = next(r for r in world.audit.records if r["action"] == "save_case_view")
-    assert saved["resolved_query"] == {"view_id": view_id, "from_batch": job_id}
-    assert saved["justification"] == "Kestrel's contacts"
+    assert "batch_expand" in actions and "batch_expand_done" in actions
+    assert "save_case_view" not in actions
+    done = next(r for r in world.audit.records if r["action"] == "batch_expand_done")
+    assert done["resolved_query"] == {"job_id": job_id}
+    assert done["result_cardinality"] == 2
+    assert done["justification"] == "Kestrel's contacts"
 
 
-def test_a_batch_view_opened_after_a_clearance_drop_hides_what_was_lost(
+def test_a_batch_result_read_after_a_clearance_drop_hides_what_was_lost(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The cost of ADR-151's clearance snapshot, bounded: Alice (SECRET) saves the SECRET node in
-    her view; her clearance then drops to OFFICIAL, and her next open of the view does not show it
-    and counts it nowhere: `missing` is nothing, since a number of chosen nodes she can no longer
-    read is how many are above her (C045, `test_case_view_counts.py`). ADR-144's own case proves a
-    different reader; this is the same reader later. Red with `open_view` returning the stored
-    selection (the plant below)."""
+    """The cost of ADR-151's clearance snapshot, bounded: Alice (SECRET) runs a batch that keeps the
+    SECRET node; her clearance then drops to OFFICIAL, and her next read of the job counts it
+    nowhere and says nothing of it: the kept ids are read again as she is now (rule 3)."""
     job_id = _started("alice")
     world.run_queued()
-    view = _status(job_id, "alice")["view"]
-    assert sorted(_stored(world)[0].node_ids) == ["near", "open", "secret"]
+    assert _kept(world, job_id) == ["near", "open", "secret"]
+    assert (_status(job_id, "alice")["nodes"], _status(job_id, "alice")["links"]) == (3, 2)
     lowered = views_world.PEOPLE["alice"].model_copy(update={"clearance": "OFFICIAL"})
     monkeypatch.setitem(views_world.PEOPLE, "alice", lowered)
-    opened = _as("alice").get(f"{VIEWS}/{view['id']}")
-    assert sorted(n["id"] for n in opened.json()["nodes"]) == ["near", "open"]
-    assert opened.json()["missing"] == 0
-    assert opened.json()["view"]["chosen"] == 2
-    assert "secret" not in opened.text
+    now = _status(job_id, "alice")
+    assert (now["nodes"], now["links"]) == (2, 1)
+    assert "secret" not in str(now)
 
 
-def test_the_clearance_drop_check_fails_with_the_stored_selection_returned(
-    world: _World, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Rule 15: `_read_selection` planted to read what the view stored as its saver could."""
+def _kept_problems(result: dict[str, Any] | None) -> list[str]:
+    """What the job's record keeps beyond the ids (review2's S1): a count kept for a day is a figure a
+    later reader, after a clearance drop, must never be told."""
+    if result is None:
+        return ["nothing kept"]
+    return [f"the record keeps {key!r}" for key in sorted(set(result) - {"outcome", "node_ids"})]
+
+
+def test_the_record_keeps_the_ids_alone(world: _World) -> None:
     job_id = _started("alice")
     world.run_queued()
-    view = _status(job_id, "alice")["view"]
+    record = asyncio.run(world.jobs.get_status(job_id))
+    assert record is not None
+    assert _kept_problems(record.result) == []
+    # The plant, in the shape a regression would take (rule 15): the job-time counts kept beside the
+    # ids, as the record kept them before review2's S1.
+    planted = {**(record.result or {}), "nodes": 3, "links": 2}
+    assert _kept_problems(planted) == ["the record keeps 'links'", "the record keeps 'nodes'"]
 
-    async def stored(graph: Any, node_ids: Any, principal: Principal) -> Any:
-        unscoped = principal.model_copy(update={"datasets": None, "clearance": "SECRET"})
+
+def test_the_clearance_drop_check_fails_with_the_stored_counts_returned(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15: `_visible` planted to count what the job kept as its requester could then."""
+    job_id = _started("alice")
+    world.run_queued()
+
+    async def stored(graph: Any, node_ids: Any, reader: Principal) -> Any:
+        unscoped = reader.model_copy(update={"datasets": None, "clearance": "SECRET"})
         nodes = await graph.get_nodes(list(node_ids), unscoped)
         return nodes, await graph.edges_among([n.id for n in nodes], unscoped)
 
-    monkeypatch.setattr(case_views_module, "_read_selection", stored)
+    monkeypatch.setattr(batch_expansion, "_visible", stored)
     lowered = views_world.PEOPLE["alice"].model_copy(update={"clearance": "OFFICIAL"})
     monkeypatch.setitem(views_world.PEOPLE, "alice", lowered)
-    assert "secret" in _as("alice").get(f"{VIEWS}/{view['id']}").text
+    assert _status(job_id, "alice")["nodes"] == 3
 
 
 # --- where it runs ------------------------------------------------------------------------------
@@ -556,39 +583,6 @@ def test_the_case_scope_ends_with_the_job(world: _World) -> None:
     assert asyncio.run(run_and_look()) in (None, [], ())
 
 
-# --- the view's input ---------------------------------------------------------------------------
-
-
-def test_a_batch_view_passes_the_same_validators_a_client_view_does(world: _World) -> None:
-    """The orchestrator's ruling on ADR-151: the batch's view is validated as a client's is, its
-    selection bound alone raised to the view's cap. Every validator `CaseViewInput` has,
-    `BatchViewInput` has; and a job whose payload names a view no client could post (a name past
-    200 characters) fails and saves nothing. Red with the input built by `model_construct`, which
-    skips them all (`process/lanes/rules-b/v052batch/plants.py`)."""
-    from schemas.case_views import CaseViewInput
-    from services.api.batch_expansion import BatchViewInput
-
-    client = CaseViewInput.__pydantic_decorators__
-    batch = BatchViewInput.__pydantic_decorators__
-    assert set(client.model_validators) <= set(batch.model_validators)
-    assert set(client.field_validators) <= set(batch.field_validators)
-    assert BatchViewInput.model_fields["name"].metadata == CaseViewInput.model_fields["name"].metadata
-    assert BatchViewInput(name="n", node_ids=["a"] * 50_000).node_ids is not None
-    with pytest.raises(ValueError, match="exactly one"):
-        BatchViewInput(name="n")
-
-    async def overlong() -> Any:
-        job_id = _started()
-        record = await world.jobs.get_status(job_id)
-        assert record is not None
-        payload = {**record.payload, "name": "x" * 201}
-        await world.jobs._save(record.model_copy(update={"payload": payload}))  # noqa: SLF001
-        return job_id
-
-    job_id = asyncio.run(overlong())
-    world.run_queued()
-    assert _status(job_id)["state"] == "failed"
-    assert _stored(world) == []
 
 
 def test_a_job_left_running_by_a_stopped_worker_is_failed_and_does_not_block(world: _World) -> None:

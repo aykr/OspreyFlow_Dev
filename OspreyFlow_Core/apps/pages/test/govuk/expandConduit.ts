@@ -26,7 +26,7 @@ const RANK: Record<Level, number> = { viewer: 1, editor: 2, author: 3 };
 
 export const NOT_FOUND_CASE = { error: "investigation_not_found" };
 export const RIGHT_REQUIRED = { detail: { error: "right_required", right: "investigate" } };
-export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"];
+export const OPTIONS = ["filter", "promote_to_batch"];
 export const limitOf = (capKind: "nodes" | "edges", cap: number, wouldBe: number) => ({ error: "limit_exceeded", cap_kind: capKind, cap, would_be: wouldBe, options: OPTIONS });
 
 export interface ExpandReader {

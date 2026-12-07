@@ -229,6 +229,10 @@ class CodesSource(_Source):
     groups: dict[str, list[str]] | None = None
 
 
+#: The prefix of every identity the Conduit makes for itself; no token may name one.
+SYSTEM_IDENTITY_PREFIX = "system:"
+
+
 class ClaimMapping(BaseModel):
     """The deployment's claim settings.
 
@@ -1022,8 +1026,15 @@ def _verified_parts(claims: Mapping[str, Any], mapping: ClaimMapping) -> _Verifi
     groups = _token_groups(claims, mapping) if uses_groups else []
     clearance = _single_value(claims, mapping.clearance, "clearance", groups)
     org_unit = _single_value(claims, mapping.org_unit, "organisational unit", groups)
+    principal_id = str(claims["oid"]) if mapping.is_entra else str(claims["sub"])
+    # `system:` names the Conduit's own identities (the working set's rebuild, the resolution
+    # trigger): made in its own code, never by a token (Q4; the conductor's C-0956b).
+    if principal_id.startswith(SYSTEM_IDENTITY_PREFIX):
+        raise PrincipalResolutionError(
+            "the token names the Conduit's own identity, which no person is"
+        )
     return _Verified(
-        id=str(claims["oid"]) if mapping.is_entra else str(claims["sub"]),
+        id=principal_id,
         clearance=clearance,
         org_unit=org_unit,
         codes=_handling_codes(claims, mapping.handling_codes, groups),

@@ -232,12 +232,16 @@ function draw(root: HTMLElement, state: PanelFrameState): void {
  * which the browser could not focus while the column was hidden. Once, on load; the reader's own hide and folds otherwise stand.
  */
 function openAsked(root: HTMLElement, store: ReturnType<typeof createPanelFrameStore>): void {
-  const asked = root.querySelector<HTMLElement>("[data-open-asked]");
-  if (!asked || !root.querySelector(SIDE)?.contains(asked)) return;
+  // FC2: more than one may be asked for (Ask, and the Analyse panel on `&analyse=…`): each is unfolded, and focus goes to the first's.
+  const side = root.querySelector(SIDE);
+  const asked = Array.from(root.querySelectorAll<HTMLElement>("[data-open-asked]")).filter((el) => side?.contains(el));
+  if (asked.length === 0) return;
   if (store.getState().sideMode === "collapsed") store.actions.showSidePanel();
-  const id = asked.closest("[data-panel-slot]")?.getAttribute("data-panel-slot") as SidePanelId | null;
-  if (id && store.getState().folded.includes(id)) store.actions.toggleFold(id);
-  asked.querySelector<HTMLElement>("[autofocus]")?.focus();
+  for (const panel of asked) {
+    const id = panel.closest("[data-panel-slot]")?.getAttribute("data-panel-slot") as SidePanelId | null;
+    if (id && store.getState().folded.includes(id)) store.actions.toggleFold(id);
+  }
+  asked.map((panel) => panel.querySelector<HTMLElement>("[autofocus]")).find((el) => el !== null)?.focus();
 }
 
 function mount(): void {

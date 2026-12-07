@@ -56,9 +56,8 @@ export const SAVED_VIEW_WORDS = {
   whatYouCanDo: "The ways on from here",
   // The canvas prompt's choices (`apps/workspace/src/canvas/CapRefusalPrompt.tsx`), in words.
   optionWords: {
-    save_as_view: "Save a smaller view: a view of this case that holds fewer items.",
     filter: "Narrow what is shown: some types of item, or a window of dates.",
-    promote_to_batch: "Run it on the server as a batch job: its result opens as a saved view when it finishes.",
+    promote_to_batch: "Run it on the server as a batch job: when it finishes, it says what it holds.",
   },
   unreadable: "This view could not be read just now. Nothing is shown. Try again in a few minutes.",
   unnamed: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
@@ -103,7 +102,7 @@ export const REQUIRED = Object.fromEntries(
 ) as Record<Model, string[]>;
 
 // The values each closed field may take: the models' own, which the scenario test holds these lists to.
-export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;
+export const OPTIONS = ["filter", "promote_to_batch"] as const;
 export const CAP_KINDS = ["nodes", "edges", "pairs"] as const;
 export const BASES: readonly string[] = ["direct", "probabilistic"];
 /** `ProvenanceState`'s values (`packages/schemas/domain.py`): the Matrix says each in words (rule 5). */

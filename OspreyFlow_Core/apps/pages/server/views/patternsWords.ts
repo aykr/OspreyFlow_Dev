@@ -130,7 +130,6 @@ export const PATTERNS_WORDS = {
   // The cap's refusal: the canvas's sentence (`capSentence`), nothing added in part.
   capTitle: "Too many for the graph",
   nothingAdded: "Nothing has been added.",
-  saveSmaller: "Save a smaller view…",
   narrow: "Or add a condition or pin a part, and run the pattern again.",
   editorToAdd: "You need the Editor level on this case to change its graph. Nothing was added.",
   editorToSave: "You need the Editor level on this case to save a pattern. Nothing was saved.",

@@ -47,7 +47,7 @@ test("IK1 (IN16): a part of the inspector folds and opens again by keyboard", as
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       const summary = part(page, "details").locator("summary");
       await tabTo(page, summary);
       await expect(part(page, "details")).toHaveJSProperty("open", true);
@@ -313,8 +313,8 @@ test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the ri
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
-      const link = page.locator('#inspector [data-part="risk"]').getByRole("link", { name: "Neighbourhood risk of Harbour Freight Ltd" });
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      const link = page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Neighbourhood risk of Harbour Freight Ltd" });
       await tabTo(page, link);
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Neighbourhood risk");
@@ -330,29 +330,33 @@ test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the ri
 // FE4 (R97; the final prototype's graph screen): the item open in the Inspector has Expand and, beside it, a grey Provenance button.
 const lead = (page: Page, which: "expand" | "provenance"): Locator => page.locator(`#inspector [data-inspector-lead="${which}"]`);
 
-test("IK13 (FE4, R97): Provenance beside Expand opens the item's own Provenance part and puts the focus on it; a Viewer is offered no Expand", async ({ page }) => {
+/** FC4 (C-2135): the item's provenance, as the route answers it. */
+const SUP_PROVENANCE = {"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false};
+
+test("IK13 (FE4, R97; FC4, C-2135): Provenance beside Expand, by Tab and Enter, opens the item's Provenance page; a Viewer is offered no Expand", async ({ page }) => {
   await withLive(
     assets,
     async ({ base }) => {
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
-      // The part folded first, so what is proved is that the button opens it, not that it was open.
-      await tabTo(page, part(page, "provenance").locator("summary"));
-      await page.keyboard.press("Enter");
-      await expect(part(page, "provenance")).toHaveJSProperty("open", false);
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       await expect(lead(page, "expand")).toHaveCount(0);
       await expect(lead(page, "provenance")).toHaveText("Provenance");
       await expect(lead(page, "provenance")).toHaveClass(/govuk-button--secondary/);
+      await expect(lead(page, "provenance")).toHaveAttribute("href", "/cases/provenance?case=k-harbour&node=sup");
       await tabTo(page, lead(page, "provenance"));
       await page.keyboard.press("Enter");
-      await expect(part(page, "provenance")).toHaveJSProperty("open", true);
-      await expect(part(page, "provenance").locator("summary")).toBeFocused();
-      await expect(part(page, "provenance")).toContainText("Recorded");
+      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-harbour&node=sup$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Harbour Freight Ltd");
+      await expect(page.getByRole("heading", { level: 2, name: "Where each fact comes from" })).toBeVisible();
+      // The way back to the graph, by Tab and Enter, with the item open in the Inspector.
+      await tabTo(page, page.getByRole("link", { name: "Back to the case's graph" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/graph\?case=k-harbour&node=sup$/);
       registerCovered("INSPECTOR_ACTIONS", "open-an-items-provenance-from-the-inspector-by-keyboard");
     },
-    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD, provenance: { sup: SUP_PROVENANCE } },
   );
 });
 
@@ -364,9 +368,10 @@ test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by 
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       const before = Number(await canvasOf(page).getAttribute("data-drawn-items"));
-      const buttons = page.locator("#inspector .inspector__lead button");
+      // FC4 (C-2135): Provenance is now a link styled as a button (IK13 follows it), so the row is read by its lead marks.
+      const buttons = page.locator("#inspector .inspector__lead [data-inspector-lead]");
       await expect(buttons).toHaveText(["Expand", "Provenance"]);
       await expect(lead(page, "expand")).not.toHaveClass(/govuk-button--secondary/);
       await tabTo(page, lead(page, "expand"));
@@ -376,6 +381,64 @@ test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by 
       registerCovered("INSPECTOR_ACTIONS", "expand-a-node-from-the-inspector-by-keyboard");
     },
     { snapshots: [DEPOT], inspector: DEPOT_WORLD, level: "editor", world: { around: { sup: { OWNS: 2 } } } },
+  );
+});
+
+// PV-GRAPH item 5 (the final prototype's graph screen; the owner's look at 17:08, item 3): Links in this case, each item a way to it, and the
+// row of links under the heading, by Tab and Enter.
+test("IK15 (PV-GRAPH 5): an item named in Links in this case, by Tab and Enter, is chosen on the graph and shown in the Inspector", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await expect(part(page, "links").locator("summary")).toHaveText("Links in this case (2)");
+      await tabTo(page, part(page, "links").getByRole("link", { name: "Show White van in the Inspector" }));
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#inspector-heading")).toHaveText("Vehicle: White van");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "White van");
+      // Chosen in place: no new page was opened.
+      await expect(page).toHaveURL(new RegExp(`${LIVE_PATH.replace("?", "\\?")}$`));
+      registerCovered("INSPECTOR_ACTIONS", "choose-a-linked-item-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+  );
+});
+
+test("IK16 (PV-GRAPH 5): Relationships under the heading, by Tab and Enter, opens Find connections with From filled in", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await tabTo(page, page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Relationships of Harbour Freight Ltd" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/connections\?case=k-harbour&from_name=Harbour%20Freight%20Ltd$/);
+      await expect(page.locator("#connections-from")).toHaveValue("Harbour Freight Ltd");
+      registerCovered("INSPECTOR_ACTIONS", "open-an-items-relationships-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+  );
+});
+
+test("IK17 (PV-GRAPH 5): Show on the map under the heading, by Tab and Enter, opens the graph's map", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await tabTo(page, page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Show on the map: Harbour Freight Ltd" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/map\?case=k-harbour&graph=now$/);
+      registerCovered("INSPECTOR_ACTIONS", "show-an-item-on-the-map-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
   );
 });
 

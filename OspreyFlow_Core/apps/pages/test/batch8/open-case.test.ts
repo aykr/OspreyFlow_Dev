@@ -74,9 +74,9 @@ const toAbout = (html: string, id: string): string[] =>
   Array.from(doc(html).querySelectorAll("main a"))
     .map((a) => a.getAttribute("href") ?? "")
     .filter((href) => href === aboutHref(id) || href.startsWith(`${aboutHref(id)}#`));
-/** The graph's tools, as their links' words and addresses. */
+/** The graph's tools, as their links' words and addresses: in the case's row of links and its More tools (FC2). */
 const toolsOf = (html: string): [string, string][] =>
-  Array.from(doc(html).querySelectorAll("main nav.live-graph__tools a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
+  Array.from(doc(html).querySelectorAll("main nav[aria-label='This case'] a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
 const TOOLS_NEED_RIGHT =
   "Where to start, the query builder, Explore the case, Find connections, Find paths, Add many items, Connection strength and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
 const TOOLS_UNREAD =
@@ -217,11 +217,12 @@ describe("opening a case goes to its graph (R54)", () => {
   });
 
   it("B8O9: on the graph, a reader without the right to investigate is offered no About this case, and told which right", async () => {
+    // FC1 (C-0154 Q1): the graph is R103's page for them, on its rights read (as it was on the views read the real Conduit refused them).
     const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE] }, QUAY()) });
-    expect(graph.status).toBe(200);
+    expect(graph.status).toBe(403);
     // Neither the case bar's link nor the graph's own way to the case's page.
     expect(aboutLinks(graph.html)).toEqual([]);
-    expect(words(doc(graph.html).querySelector(".app-context-bar"))).toContain(NEEDS_RIGHT);
+    expect(words(doc(graph.html).querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
     await checkPage(graph);
     // The holder of the right is offered it, in the bar and below the graph.
     const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
@@ -249,7 +250,7 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/graph", { case: "c" }],
       ["/cases/graph/add", { case: "c" }],
       ["/cases/graph/batch", { case: "c", job: "j" }],
-      ["/cases/views", { case: "c" }],
+      ["/cases/views", { case: "c", view: "v" }],
       ["/cases/map", { case: "c" }],
       ["/cases/search", { case: "c" }],
       ["/cases/search", { case: "c", q: "boat" }],
@@ -267,11 +268,8 @@ describe("opening a case goes to its graph (R54)", () => {
   });
 
   it("B8O14: the real pages hold the bar's rule: none on a page answered on the level alone, the right named on the settings, none on a holder-only page's refusal", async () => {
-    // The real page: the case's saved views, answered on the case's level alone, reading no rights: no About this case, nothing said.
-    const views = await openPage("/cases/views?case=c-quay", { recording: "case-page" });
-    expect(views.status).toBe(200);
-    expect(doc(views.html).querySelector(".app-context-bar [data-case-bar]")).not.toBeNull();
-    expect(aboutLinks(views.html)).toEqual([]);
+    // FC1 (C-0154, Q1 (a)) took away the case's saved views as a page of their own, which was this row's page answered on the level alone;
+    // the settings below are one too.
     // The settings, answered on the case's level alone, read the rights: without the right, the bar says which is needed.
     const settings = await openPage("/cases?case=c-quay&settings=1", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
     expect(settings.status).toBe(200);
@@ -311,19 +309,19 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(holder.text).not.toContain(TOOLS_NEED_RIGHT);
     // Without the right: none of the four, the right named beside the tools, and no link to About this case anywhere on the page, the
     // timeline's own refusal included.
+    // FC1 (C-0154 Q1): the graph is R103's page for them (its rights read): none of the tools, the right said, no way to About this case.
     const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE, HISTOGRAM_NO_RIGHT] }, QUAY()) });
-    expect(graph.status).toBe(200);
-    const hrefs = toolsOf(graph.html).map(([, href]) => href);
-    for (const href of needs) expect(hrefs).not.toContain(href);
-    expect(hrefs).toContain("/cases/views?case=c-quay");
-    expect(words(doc(graph.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_NEED_RIGHT);
+    expect(graph.status).toBe(403);
+    const hrefs = Array.from(doc(graph.html).querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    for (const href of [...needs, "/cases/views?case=c-quay"]) expect(hrefs).not.toContain(href);
+    expect(words(doc(graph.html).querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
     expect(toAbout(graph.html, "c-quay")).toEqual([]);
     await checkPage(graph);
     // Rights that cannot be read: none of the four, and said so.
     const unread = await openPage(graphHref("c-quay"), { recording: joined({ answers: [RIGHTS_UNREAD] }, QUAY()) });
     const unreadHrefs = toolsOf(unread.html).map(([, href]) => href);
     for (const href of needs) expect(unreadHrefs).not.toContain(href);
-    expect(words(doc(unread.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_UNREAD);
+    expect(words(doc(unread.html).querySelector("main .live-graph__tools-say"))).toContain(TOOLS_UNREAD);
     await checkPage(unread);
   });
 
@@ -334,10 +332,10 @@ describe("opening a case goes to its graph (R54)", () => {
       ["search", "/cases/search?case=c-quay&q=harbour", "search-results", 200],
       ["paths", "/cases/paths?case=c-quay", "case-page", 200],
       ["connections", "/cases/connections?case=c-quay", "case-page", 200],
-      ["saved views", "/cases/views?case=c-quay", "case-page", 200],
       ["ownership", "/cases/ownership?case=c-harbour", "ownership-analyst", 200],
       ["ownership, no right", "/cases/ownership?case=c-harbour", "ownership-no-right", 403],
-      ["map", "/cases/map?case=c-harbour", "map-choose", 200],
+      // C-0154, Q3 (a): the case's own map (its address with the case alone is a 303 there, MC1).
+      ["map", "/cases/map?case=c-quay&graph=now", "batch8-case-map", 200],
       ["sites", "/cases/sites?case=c-harbour", "sites-list", 200],
       ["add a file", "/cases/document?case=c-quay&add=1", "document-add", 200],
       ["timeline, no right", "/cases/timeline?case=c-harbour", "timeline-no-right", 403],
@@ -359,7 +357,7 @@ describe("opening a case goes to its graph (R54)", () => {
     // The map of a saved view, to a reader without the right: since R103 the view and the graph both ask `investigate`, so its way is
     // Home, as the map's choice of a view is (the G4 map fix). Where a Reports viewer lands from a case is the owner's open question;
     // until it is answered, Home.
-    const map = await openPage("/cases/map?case=k-depots&view=k-twelve", { recording: "map-depots-no-investigate" });
+    const map = await openPage("/cases/map?case=k-depots&graph=now", { recording: "map-depots-no-investigate" });
     expect(map.status, "map, no right").toBe(403);
     expect(toAbout(map.html, "k-depots"), "map, no right").toEqual([]);
     const mapHrefs = Array.from(doc(map.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));

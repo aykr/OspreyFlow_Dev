@@ -30,7 +30,7 @@ async def _layers() -> set[str]:
 
 #: ADR-151's batch expansion's stores; the cases here run other jobs, so none is asked anything.
 _BATCH = BatchExpandBindings(
-    views=object(), investigations=object, datasets=object(), jobs=object(), audit=None  # type: ignore[arg-type]
+    investigations=object, datasets=object(), jobs=object(), audit=None  # type: ignore[arg-type]
 )
 
 

@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKING_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
+import { AUTHOR_CASE_TAB_ORDER, BEFORE_CONTENTS, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, caseTabOrder, openCases, tabFromTop, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -43,9 +43,7 @@ test.describe("the cases page with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
       await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await expect(page.getByText("A saved trend")).toBeVisible();
-      expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
-      await openCases(page, base, "/cases?case=k-harbour&delete=kv-night");
-      expect(await caseTabOrder(page)).toEqual(ASKING_TAB_ORDER);
+      expect(await caseTabOrder(page)).toEqual(AUTHOR_CASE_TAB_ORDER);
     });
   });
 
@@ -82,9 +80,8 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
-      await page.getByRole("link", { name: "Saved views", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.locator(":target")).toHaveText("Saved views");
+      // R146: no save form, and no contents link to one.
+      await expect(page.getByRole("link", { name: "Save a view", exact: true })).toHaveCount(0);
       await expect(page.getByRole("table", { name: "Changes to this case, in the order the case records them" }).getByRole("rowheader")).toHaveText(["Seeded", "Edited the brief"]);
       await openCases(page, base, "/cases?case=k-ferry");
       await expect(page.getByText("Nothing has changed in this case yet.")).toBeVisible();
@@ -119,38 +116,16 @@ test.describe("the cases page with scripts switched off", () => {
     );
   });
 
-  test("CO5 (CS60): with no script a view is saved, shared and deleted by its forms, each saying what was done", async ({ page }) => {
+  test("CO5 (CS60, CS126; R146): with no script no view can be saved: no form, no field, and the page says nothing of a saved view", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("textbox", { name: "Name" }).focus();
-      await page.keyboard.type("Spring arrivals");
-      for (const typed of ["1", "3", "2026"]) {
-        await page.keyboard.press("Tab");
-        await page.keyboard.type(typed);
-      }
-      await page.getByRole("button", { name: "Save the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toHaveText("Your view was saved. Only you can see it until you share it with the case.");
-      await page.getByRole("button", { name: /^Share with the case ?: Spring arrivals$/ }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toHaveText("Your view is now shared with the case.");
-      await page.getByRole("link", { name: "Delete Spring arrivals" }).focus();
-      await page.keyboard.press("Enter");
-      await page.getByRole("button", { name: "Delete the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toHaveText("Your view was deleted. Nothing else was deleted with it.");
-      await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Night berths", "Shared manifests"]);
-      // A window that ends before it starts is said with no script, against the end date.
-      await page.getByRole("textbox", { name: "Name" }).focus();
-      await page.keyboard.type("Backwards");
-      for (const typed of ["2", "3", "2026", "1", "3", "2026"]) {
-        await page.keyboard.press("Tab");
-        await page.keyboard.type(typed);
-      }
-      await page.getByRole("button", { name: "Save the view" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert").getByRole("link", { name: "The end date must be the same as or after the start date" })).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Backwards");
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Save the view" })).toHaveCount(0);
+      // No list, and no share or delete (FC1, C-0154 Q1 (a)); no save's sentence (R146).
+      await expect(page.getByRole("table", { name: "Saved views in this case" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Share with the case/ })).toHaveCount(0);
+      await expect(page.getByRole("status")).toHaveCount(0);
+      expect(await caseTabOrder(page)).toEqual(AUTHOR_CASE_TAB_ORDER);
     });
   });
   test("CO6 (CS69): with no script the settings page is whole, its link and its way back work by Enter, and its stops come in order", async ({ page }) => {

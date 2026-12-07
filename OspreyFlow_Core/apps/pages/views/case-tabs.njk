@@ -10,7 +10,7 @@
 {% for v in t.views %}<li class="app-sub-tabs__item{% if v.current %} app-sub-tabs__item--current{% endif %}">{% if v.current %}<strong aria-current="page">{{ v.text }}</strong>{% else %}<a href="{{ v.href }}">{{ v.text }}</a>{% endif %}</li>
 {% endfor %}</ul></nav>
 <nav class="app-case-links" aria-label="This case"><ul class="app-case-links__list">
-{% for l in t.links %}<li><a href="{{ l.href }}">{{ l.text }}</a></li>
+{% for l in t.links %}<li>{% if l.current %}<a class="app-case-links__current" href="{{ l.href }}" aria-current="true">{{ l.text }}</a>{% else %}<a href="{{ l.href }}">{{ l.text }}</a>{% endif %}</li>
 {% endfor %}{% if t.more.length %}<li><details class="app-case-links__more"><summary>More tools</summary><ul class="app-case-links__tools">
 {% for m in t.more %}<li><a href="{{ m.href }}">{{ m.text }}</a></li>
 {% endfor %}</ul></details></li>

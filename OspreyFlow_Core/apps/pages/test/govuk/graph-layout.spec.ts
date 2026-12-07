@@ -157,19 +157,18 @@ for (const width of [1280, 1440]) {
     });
   });
 
-  test(`GLB1 at ${width}: one title row; the toolbar one or two rows across the column; the canvas close under the title`, async ({ page }) => {
+  test(`GLB1 at ${width}: no title row of the graph's own; the toolbar one or two rows across the column; the canvas close under the case's name`, async ({ page }) => {
     await open(page, width, 900, async () => {
-      // FE1 (the owner's ruling (b)): the case's name is the view's h1; the graph's own title, in the title row, its h2.
-      const h1 = await box(page.locator("main .live-graph__title-row > h2"));
-      const jumps = await box(page.locator("main .live-graph__jumps-line"));
-      // One row: each part's middle lies within the title's own height.
-      for (const part of [jumps]) expect(Math.abs(part.y + part.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(h1.height / 2 + 4);
+      // FE1 (the owner's ruling (b)): the case's name is the view's h1. FC2 (the final prototype): no "Live graph: …" row under it.
+      await expect(page.locator("main .live-graph__title-row")).toHaveCount(0);
+      const row = await box(page.locator("main nav[aria-label='This case']"));
       const toolbar = await box(page.locator(".live-graph__toolbar"));
       const main = await box(page.locator(".panel-frames__main"));
       expect(toolbar.height).toBeLessThanOrEqual(2 * 48 + 24);
       expect(toolbar.width).toBeGreaterThan(main.width - 2);
       const canvas = await box(canvasOf(page));
-      expect(canvas.y - h1.y).toBeLessThan(260);
+      // Close under the case's row of links: the toolbar and its one line of help between them, nothing more.
+      expect(canvas.y - (row.y + row.height)).toBeLessThan(200);
     });
   });
 
@@ -292,13 +291,17 @@ for (const width of [1280, 1440]) {
     );
   });
 
-  test(`GLB4 at ${width}: the chosen item is at the top of the side column's Inspector, with its Provenance`, async ({ page }) => {
+  // The owner's look at 17:08, item 1: the chosen item is named by the Inspector's heading alone, at the top of the side column's
+  // Inspector; what the page says beyond the Inspector's view (Drawn, Group, the picture) follows it.
+  test(`GLB4 at ${width}: the chosen item heads the side column's Inspector, with its Provenance`, async ({ page }) => {
     await open(page, width, 900, async () => {
       await canvasOf(page).focus();
+      await expect(canvasOf(page)).not.toHaveAttribute("data-selected-name", "");
+      const heading = page.locator('[data-panel-body="inspector"] #inspector-heading');
+      await expect(heading).toBeVisible();
+      await expect(heading).toContainText((await canvasOf(page).getAttribute("data-selected-name")) ?? "");
       const chosen = page.locator('[data-panel-body="inspector"] #live-graph-panel');
-      await expect(chosen).toBeVisible();
-      await expect(page.locator("#live-graph-panel-label")).not.toHaveText("Nothing selected");
-      expect(await chosen.evaluate((el) => (el.compareDocumentPosition(document.getElementById("inspector") as Node) & 4) === 4)).toBe(true);
+      expect(await chosen.evaluate((el) => (el.compareDocumentPosition(document.getElementById("inspector") as Node) & 2) === 2)).toBe(true);
       const provenance = page.locator('#inspector [data-part="provenance"]');
       await expect(provenance).toContainText("Provenance");
       await expect(provenance).toContainText("Recorded");

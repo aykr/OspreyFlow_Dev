@@ -13,9 +13,9 @@
  *  - an action offered on an answer with no item, Save on links alone, Show all to a Viewer, an action in a view   -> AC59
  *  - the ids of another answer, or of every answer, sent; an id twice; a second write                             -> AC60
  *  - the items not shown named, or not counted                                                                    -> AC61
- *  - past the cap a part of the ids sent again to fit, Save as a view not first                                   -> AC62
- *  - a layout, a filter or a window sent with the save; the banner said twice                                     -> AC63
- *  - the first 10,000 nodes saved, a wrong name sent                                                              -> AC64
+ *  - past the cap a part of the ids sent again to fit; a view offered to keep them (R146)                          -> AC62
+ *  - Save as a view offered or sent again (R146: no saved views in 0.7.5)                                          -> AC63
+ *  - a save posted, of any name or size, sent on or said in a form                                                -> AC64
  *  - the add sent for an answer not in the conversation, or with no ids                                            -> AC65
  *  - a refusal shown raw, said as done, or a 404 told apart                                                        -> AC66
  *  - a node's or a link's id written into the page, its hidden fields included                                     -> AC67
@@ -251,24 +251,25 @@ const addOf = (answer: string) => {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice GA1e)", () => {
-  it("AC59: an Editor is offered both actions under each answer with items, a Viewer Save alone, links alone Show all alone; none in a view", async () => {
+  it("AC59: an Editor is offered Show all on graph under each answer with items, a Viewer nothing; Save as a view under none (FC1); none in a view", async () => {
     const editor = await getAs(await signedIn());
-    expect(offered(editor.text)).toEqual([`show ${SHOWN}`, `save ${SHOWN}`, `show ${FOUND}`, `save ${FOUND}`]);
+    expect(offered(editor.text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`]);
     const forms = actionForms(editor.text);
-    expect(forms.map((f) => f.name)).toEqual([undefined, shownName, undefined, foundName]);
+    expect(forms.map((f) => f.name)).toEqual([undefined, undefined]);
     expect(forms.every((f) => f.csrf && f.address === undefined)).toBe(true);
-    expect(forms.filter((f) => f.action === "save").every((f) => f.labelled)).toBe(true);
     // Named for a screen reader by the question, so each is told apart.
-    expect(forms.map((f) => f.button)).toEqual([`${W.showAll} for “Who is Vance linked to?”`, `${W.saveAsView} for “Who is Vance linked to?”`, `${W.showAll} for “Where is the Kestrel mentioned?”`, `${W.saveAsView} for “Where is the Kestrel mentioned?”`]);
+    expect(forms.map((f) => f.button)).toEqual([`${W.showAll} for “Who is Vance linked to?”`, `${W.showAll} for “Where is the Kestrel mentioned?”`]);
+    // FC1 (C-0154, Q1 (a)): no Save as a view under an answer, for an Editor or a Viewer; it is the cap page's (AC62, held with Q2).
+    expect(mainText(editor.text)).not.toContain(W.saveAsView);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(offered(viewer.text)).toEqual([`save ${SHOWN}`, `save ${FOUND}`]);
+    expect(offered(viewer.text)).toEqual([]);
     // An answer whose facts name a link and no node: Show all alone, as the workspace offers it.
     const linksAlone = conversationWith((a) => (answerOf(a, SHOWN).graph_citations = [{ ...answerOf(a, SHOWN).graph_citations[0], node_ids: [] }]));
-    expect(offered((await getAs(await signedIn({ answer: { status: 200, body: linksAlone } }))).text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`, `save ${FOUND}`]);
-    // Rights that cannot be read offer neither; a saved view's conversation offers neither, even of answers that stand for items.
+    expect(offered((await getAs(await signedIn({ answer: { status: 200, body: linksAlone } }))).text)).toEqual([`show ${SHOWN}`, `show ${FOUND}`]);
+    // Rights that cannot be read offer neither; a saved view's conversation is the page of a path nothing serves (FC1, AC46), so neither.
     expect(offered((await getAs(await signedIn({ rights_answer: { status: 500, body: { detail: "down" } } }))).text)).toEqual([]);
     const inView = await getAs(await signedIn({ answer: { status: 200, body: WORLD.sent.senior } }), `${THE_PAGE}&view=v-berths`);
-    expect(inView.status).toBe(200);
+    expect(inView.status).toBe(404);
     expect(offered(inView.text)).toEqual([]);
     // The plant: an action drawn under an answer with no item (the first).
     const first = /<p id="answer-1" tabindex="-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;
@@ -313,65 +314,52 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(itemIdProblems(planted(live.text, W.notShown(2), `${W.notShown(2)} (n-marchbank, l-assoc)`))).not.toEqual([]);
   });
 
-  it("AC62: past the cap nothing is added, and the three choices are offered, Save as a view first; one add, never part of the ids again", async () => {
+  it("AC62: past the cap nothing is added, the cap is said, and no view is offered to keep them (R146); one add, never part of the ids again", async () => {
     const w = await signedIn({ add_answer: WORLD.adding.cap });
     const res = await show(w, SHOWN);
     expect(res.status).toBe(409);
     const text = mainText(res.text);
-    for (const said of [W.capTitle, W.capSays, W.nothingAdded, W.keepsAll]) expect(text).toContain(said);
+    for (const said of [W.capTitle, W.capSays, W.nothingAdded]) expect(text).toContain(said);
+    expect(text).not.toMatch(/Save as a view|Save a smaller view|keeps them all/);
     expect(writeCountProblems(writes(w.conduit), 1)).toEqual([]);
-    // The choices in order: Save as a view (its form, the name filled), then Save a smaller view…, then the way back.
+    // The way back alone: no form, no field, no link to a save form.
     const choices = stopsOf(res.text).slice(4);
-    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
-    expect(actionForms(res.text).map((f) => [f.action, f.answer, f.name])).toEqual([["save", SHOWN, shownName]]);
-    expect(mainOf(res.text)).toContain(`href="/cases?case=${CASE}#saved-views"`);
+    expect(choices).toEqual([W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(actionForms(res.text)).toEqual([]);
+    expect(mainOf(res.text)).not.toContain("#saved-views");
     expect(itemIdProblems(res.text)).toEqual([]);
     // The plant: a part of the ids sent again to fit.
     const again = `${ADD_PATH} ${JSON.stringify({ node_ids: ["n-vance"], link_ids: [] })}`;
     expect(writeCountProblems([...writes(w.conduit), again], 1)).not.toEqual([]);
   });
 
-  it("AC63: Save as a view sends exactly the name and the answer's nodes, then 303s to the answer, where the saved view is said once", async () => {
-    const w = await signedIn();
-    const res = await save(w, SHOWN, shownName);
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`${THE_PAGE}#answer-3`);
-    expect(calls(w.conduit)).toEqual([QUESTIONS, `POST ${SAVE_PATH}`]);
-    expect(bodyProblems(writes(w.conduit), SAVE_PATH, { name: shownName, node_ids: ["n-vance", "n-marchbank"] })).toEqual([]);
-    const page = await getAs(w);
-    expect(mainText(page.text)).toContain(W.saved(shownName));
-    expect(mainOf(page.text)).toContain(`<a href="/cases/views?case=${CASE}&amp;view=${savedViewId(1)}">${W.open}</a>`);
-    expect(mainText((await getAs(w)).text)).not.toContain(W.saved(shownName));
-    // A name typed is sent as typed, its spaces at either end taken off; a Viewer saves too.
-    const viewer = await signedIn({ as: "junior" });
-    expect((await save(viewer, FOUND, "  Kestrel sightings ")).headers["location"]).toBe(`${THE_PAGE}#answer-4`);
-    expect(bodyProblems(writes(viewer.conduit), SAVE_PATH, { name: "Kestrel sightings", node_ids: ["n-vance"] })).toEqual([]);
-    expect(SAVED_AT).toBe("2026-11-29T12:00:00Z");
-    // The plant: a layout sent with it.
-    expect(bodyProblems([`${SAVE_PATH} ${JSON.stringify({ name: shownName, node_ids: ["n-vance", "n-marchbank"], layout: {} })}`], SAVE_PATH, { name: shownName, node_ids: ["n-vance", "n-marchbank"] })).not.toEqual([]);
+  it("AC63: Save as a view is never offered, and a save posted, by an Editor or a Viewer, is the 404 page with nothing sent (R146)", async () => {
+    for (const as of [undefined, "junior"] as const) {
+      const w = await signedIn(as === undefined ? {} : { as });
+      const page = await getAs(w);
+      expect(mainText(page.text), String(as)).not.toContain("Save as a view");
+      expect(actionForms(page.text).filter((f) => f.action === "save"), String(as)).toEqual([]);
+      const nowhere = await getAs(w, NOWHERE);
+      w.conduit.calls.splice(0);
+      const res = await save(w, SHOWN, shownName);
+      expect(res.status, String(as)).toBe(404);
+      expect(mainOf(res.text), String(as)).toBe(mainOf(nowhere.text));
+      expect(writes(w.conduit), String(as)).toEqual([]);
+    }
   });
 
-  it("AC64: 10,001 nodes are refused on the page with the figure; a name empty, of spaces or too long is the error summary; nothing sent", async () => {
+  it("AC64: a save posted with any name, or for an answer of any size, is the same 404 page, and nothing is sent", async () => {
     const many = conversationWith((a) => (answerOf(a, SHOWN).graph_citations = [{ ...answerOf(a, SHOWN).graph_citations[0], node_ids: Array.from({ length: 10_001 }, (_, i) => `n-many-${i}`) }]));
     const w = await signedIn({ answer: { status: 200, body: many } });
-    const res = await save(w, SHOWN, shownName);
-    expect(res.status).toBe(422);
-    expect(mainText(res.text)).toContain(W.tooManyToSave);
-    expect(writeCountProblems(writes(w.conduit), 0)).toEqual([]);
+    expect((await save(w, SHOWN, shownName)).status).toBe(404);
     const n = await signedIn();
-    for (const [name, says] of [["", W.enterName], ["   ", W.enterName], ["x".repeat(201), W.longName]] as const) {
-      const wrong = await save(n, SHOWN, name);
-      expect(wrong.status, JSON.stringify(name)).toBe(422);
-      expect(mainOf(wrong.text)).toContain(`<a href="#view-name-3">${says}</a>`);
-      expect(actionForms(wrong.text).find((f) => f.answer === SHOWN && f.action === "save")?.name).toBe(name);
+    for (const name of ["", "   ", "x".repeat(201), "𝒜".repeat(200), shownName]) {
+      n.conduit.calls.splice(0);
+      const res = await save(n, SHOWN, name);
+      expect(res.status, JSON.stringify(name)).toBe(404);
+      expect(n.conduit.calls, JSON.stringify(name)).toEqual([]);
     }
-    // 200 characters, each two code units long, are 200 characters.
-    const wide = "𝒜".repeat(200);
-    expect((await save(n, SHOWN, wide)).status).toBe(303);
-    expect(writes(n.conduit)).toHaveLength(1);
-    // The plant: the first 10,000 sent.
-    const cut = { name: shownName, node_ids: Array.from({ length: 10_000 }, (_, i) => `n-many-${i}`) };
-    expect(writeCountProblems([`${SAVE_PATH} ${JSON.stringify(cut)}`], 0)).not.toEqual([]);
+    expect(writeCountProblems([...writes(w.conduit), ...writes(n.conduit)], 0)).toEqual([]);
   });
 
   it("AC65: an answer not in the reader's conversation, empty, twice, with no item, a view named or another field: the 404 page, nothing written", async () => {
@@ -409,7 +397,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(writes(w.conduit)).toHaveLength(1);
   });
 
-  it("AC66: a Viewer's Show all is the route's 403 in words; no answer is may-or-may-not; a 401 is to sign in; the route's 404 is the 404 page", async () => {
+  it("AC66: a Viewer's Show all is the route's 403 in words; no add is may-or-may-not; a 401 is to sign in; the route's 404 is the 404 page", async () => {
     const viewer = await signedIn({ as: "junior" });
     const refused = await show(viewer, SHOWN);
     expect(refused.status).toBe(403);
@@ -423,15 +411,8 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(mainText(silent.text)).not.toContain(W.put(3));
     const failed = await show(await signedIn({ add_answer: { status: 500, body: { detail: "Internal Server Error" } } }), SHOWN);
     expect(failed.status).toBe(502);
-    const unsaved = await save(await signedIn({ save_no_answer: true }), SHOWN, shownName);
-    expect(unsaved.status).toBe(502);
-    expect(mainText(unsaved.text)).toContain(W.notSaved);
-    expect(mainText(unsaved.text)).not.toContain("Saved as a view:");
-    const noRight = await save(await signedIn({ save_answer: WORLD.saving.refusals.no_right }), SHOWN, shownName);
-    expect(noRight.status).toBe(403);
-    // 0.7.5 slice A2 (REQ-044): the route's 403 names the right it wants, so the page says that right in words and who gives it.
-    expect(mainText(noRight.text)).toContain("You need the right “Investigate” to save a view. Nothing was saved.");
-    expect(mainText(noRight.text)).toContain("Ask an administrator to give it to you.");
+    // R146: a save is no action of this page, so neither a silent save route nor its refusal is ever reached.
+    expect((await save(await signedIn({ save_no_answer: true }), SHOWN, shownName)).status).toBe(404);
     const ended = await show(await signedIn({ add_answer: { status: 401, body: { detail: "Not authenticated" } } }), SHOWN);
     expect(ended.status).toBe(401);
     const gone = await show(await signedIn({ add_answer: WORLD.adding.refusals.no_case }), SHOWN);
@@ -488,14 +469,14 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
       "Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
       // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
       "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis",
-      `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
+      `${W.showAll} for “Who is Vance linked to?”`,
       "[S-1] VANCE, Callum",
-      `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
+      `${W.showAll} for “Where is the Kestrel mentioned?”`,
       "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);
     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
     const w = await signedIn();
     await show(w, SHOWN);

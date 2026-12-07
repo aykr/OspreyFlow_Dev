@@ -88,7 +88,8 @@ GLYPH_IDS = ["MP92", "MP93"]
 BATCH6_IDS = [f"MP{n}" for n in range(94, 106)]
 #: 0.7.5 batch 7's rows (the owner's rulings R68, the Graph | Map switch and the graph's map, and R32/R62, Play on the map; spec
 #: commit 7ea28096c), their own block after batch 6's: the section's newest, so its last.
-R68_IDS = [f"MP{n}" for n in range(106, 110)]
+# FC1 (C-0154, Q3 (a)): MP110 to MP113, the case's own map only, join R68's block, whose map they make the only one.
+R68_IDS = [f"MP{n}" for n in range(106, 114)]
 GRAPH_TESTS = {
     "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
     "keyboard/case-map-camera.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "case-map-camera.spec.ts",

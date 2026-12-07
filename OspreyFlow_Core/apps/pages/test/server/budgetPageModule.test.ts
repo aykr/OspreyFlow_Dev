@@ -29,7 +29,8 @@ const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[],
 
 // The picture layer's two imports (slice GG2h1): Sigma's rendering pieces and `@sigma/node-image` reach for WebGL as they load, so
 // each is a stand-in that only names what it would make; the module draws with them only when a page asks for pictures (`images`).
-vi.mock("sigma/rendering", () => ({ sdfCircle: () => "circle", layerFill: () => "fill" }));
+// The live graph draws its types' shapes (the 17:08 graph item 2, `d66b304bc`): the module imports each of them.
+vi.mock("sigma/rendering", () => ({ sdfCircle: () => "circle", sdfSquare: () => "square", sdfDiamond: () => "diamond", sdfTriangle: () => "triangle", layerFill: () => "fill" }));
 vi.mock("@sigma/node-image", () => ({ layerImage: (options: unknown) => ({ image: options }) }));
 
 vi.mock("sigma", async () => {
@@ -143,12 +144,24 @@ describe("the budget page's Sigma settings", () => {
 
   it("are the same with pictures asked for, with the picture layer over Sigma's own circle and fill (GG2h1), and no node larger", () => {
     const { graph } = mountGraph(container(), generateFixture(10, 9), { images: true });
+    // The live graph draws its types' seven shapes (the 17:08 graph item 2, `d66b304bc`; C-2039): Sigma's four, by the mock's names,
+    // and the module's own three, by their names (their GLSL is the module's, not this test's).
+    const options = seen.options as { primitives: { nodes: { shapes: unknown[] } } }[];
+    expect(options[0]?.primitives.nodes.shapes.map((shape) => (typeof shape === "string" ? shape : (shape as { name: string }).name))).toEqual([
+      "circle",
+      "square",
+      "diamond",
+      "triangle",
+      "hexagon",
+      "page",
+      "pin",
+    ]);
     expect(seen.options).toEqual([
       {
         settings: { hideEdgesOnMove: true, renderLabels: true, renderEdgeLabels: true, enableEdgeEvents: true, labelRenderedSizeThreshold: 0 },
         primitives: {
           nodes: {
-            shapes: ["circle"],
+            shapes: options[0]?.primitives.nodes.shapes,
             variables: { image: { type: "string", default: "" } },
             layers: ["fill", { image: { drawingMode: "image", padding: 0, imageAttribute: "image" } }],
           },

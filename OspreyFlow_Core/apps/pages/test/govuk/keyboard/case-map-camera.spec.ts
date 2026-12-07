@@ -30,7 +30,7 @@ const num = async (page: Page, name: string): Promise<number> => Number(await at
 const centre = async (page: Page): Promise<[number, number]> => (await attr(page, "data-centre")).split(",").map(Number) as [number, number];
 
 /** The depots and the nine links among them (GG5f's world). */
-const LINKS = { links: ringLinks("k") };
+const LINKS = { links: ringLinks("k", true) };
 
 async function drawn(page: Page, base: string, path = TWELVE_PATH): Promise<void> {
   await openMap(page, base, path);

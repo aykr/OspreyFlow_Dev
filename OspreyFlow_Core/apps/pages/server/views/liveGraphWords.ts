@@ -2,12 +2,10 @@
  * The live graph page's words and the views it is drawn from (slice GG2e1; ADR-152 decisions 1, 5 and 6; FUNCTIONS row `working-set`;
  * scenario GW). Nothing here is a call: a word, or a function from what the Conduit answered to what the template draws.
  *
- * The page reads two answers, each in part and strictly: the case (`Investigation`: its `id`, which must be the one asked for, and its
- * `name`, the heading) and the case's saved views (`CaseView`, read against the cases page's own field list, `VIEWS_REQUIRED`, so a field
- * the model adds or drops is the cases page's census's to name). Each view is a link to GG2b's page, by name; its id is only in the link's
- * query (rule 7). A body that is not the route's is "could not be read" (rule 2), never an empty list.
+ * The page reads the case in part and strictly (`Investigation`: its `id`, which must be the one asked for, and its `name`, the
+ * heading); a body that is not the route's is "could not be read" (rule 2). It reads no saved view (FC1, the owner's R96, the
+ * conductor's ruling C-0154 Q1): with no script it points at the case's map, which lists every item on the graph by name (R68).
  */
-import { VIEWS_REQUIRED, viewHref } from "./caseViewsWords.js";
 import { ASSESSMENT_WORDS } from "./assessmentWords.js";
 import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
@@ -17,14 +15,18 @@ export const LIVE_WORDS = {
   rightDoing: "open the case's graph",
   // Batch 2 (0.7.5, REQ-052): what a person can do here, in place of where they are. The workspace is gone, so it is not named.
   lede: "See the people, things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change to the case appears here without reloading the page.",
-  needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
+  needsScripts: "The live graph needs scripts switched on.",
   // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
   toolsHeading: "Work with this case's graph",
   // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
   // tooltip) says what it does.
   graphTools: "Graph tools",
+  toolbarMore: "More",
+  toolbarMoreGroup: "More graph tools",
   drawGraph: "Draw your graph",
   drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
+  // The Preview's graph gaps, item 3: the disclosure that holds the hint, the jumps and the keyboard's help.
+  howToUse: "How to use the graph",
   tools: {
     whereToStart: "Where to start: the most connected items and starter questions",
     patterns: "Build a query, with measures and cross-filter (query builder)",
@@ -32,7 +34,6 @@ export const LIVE_WORDS = {
     connections: "Find connections between two items",
     paths: "Find paths between two items",
     add: "Add many items to the graph by their identifiers",
-    views: "Saved views, each with its matrix view",
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
     history: "History and restore",
@@ -40,7 +41,8 @@ export const LIVE_WORDS = {
   },
   // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
   // the rest are under More tools.
-  toolsShort: ["Where to start", "Find connections", "Find paths", "Saved views"],
+  // FC1 (R96, C-0154 Q1): three on the title row's line; wave2f screen 2's fourth, Saved views, is gone.
+  toolsShort: ["Where to start", "Find connections", "Find paths"],
   moreTools: "More tools",
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
@@ -62,21 +64,20 @@ export const LIVE_WORDS = {
   starterGone: "That starter question is no longer offered for this case, so nothing was put on the graph.",
   starterEditor: "You need to be an Editor of this case to put a question's answer on the graph.",
   starterFailed: "The starter question could not be run just now, so nothing was put on the graph. Try again in a few minutes.",
+  // FC1 (R96, C-0154 Q1): no saved views; the case's map lists every item on the graph by name with scripts off (R68).
   withoutScripts: "Without scripts,",
-  openSaved: "open a saved view",
-  asTables: "to see it as tables.",
-  viewsCaption: "Saved views of this case",
+  openMap: "the case's map",
+  mapLists: "lists every item on its graph by name.",
   // Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph fold, and one control hides them all.
   belowLabel: "Under the graph",
   hideBelow: "Hide this section",
   hideBelowSays: "hides everything but the graph and its side column; each section below also folds on its own.",
   showBelow: "Show the sections under the graph",
-  showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
-  matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Each saved view below has its own matrix view, as tables.",
-  noViews: "This case has no saved views.",
+  showBelowSays: "The matrix view and match strictness are hidden, so the graph and its side column are the focus.",
+  // FC1 (R96, C-0154 Q1): no saved views; the case's map lists the graph's items by name with scripts off.
+  matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Without scripts, the case's map lists every item on the graph by name.",
   // G4 GRAPH (d, E): each fold under the graph says what it holds, folded or open.
   matrixHolds: "the graph's items and links, as two tables",
-  viewsHolds: (count: number): string => (count === 0 ? "none yet" : count === 1 ? "1 saved view" : `${count} saved views`),
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
   // GG2e2: the read-only actions, the legend and the live Matrix.
@@ -104,6 +105,8 @@ export const LIVE_WORDS = {
   iconsKept: "Kept in this browser only: never sent, and not part of the case.",
   iconsClose: "Close",
   pictureTitle: "Picture",
+  // PV-GRAPH item 5: the form folded behind these words.
+  pictureAdd: "Add a picture",
   pictureHint: "A picture is added to the case as evidence, with its marking and legal basis. Any earlier one is kept.",
   pictureFile: "Picture file",
   pictureMarking: "Marking",
@@ -119,10 +122,6 @@ export const LIVE_WORDS = {
   play: "Play",
   speed: "Speed",
   playStart: "Back to the start",
-  panelTitle: "Selected item",
-  panelItem: "Item",
-  panelType: "Type",
-  nothingSelected: "None selected",
   matrix: "Matrix view",
   matrixKeys:
     "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",
@@ -130,12 +129,9 @@ export const LIVE_WORDS = {
   sortRarity: "Sort links by rarity",
   // GG2f1a: the expansion's one control drawn by the server (the menu and the prompts are the module's, `modules/graph/liveExpand.ts`).
   showLinksAmong: "Show links among the view",
-  // GG2g1: the selection bar, hidden links, and saving the selection as a view (the module's words are `modules/graph/liveSelection.ts`).
+  // GG2g1: the selection bar and hidden links (the module's words are `modules/graph/liveSelection.ts`; FC1: no Save as a view).
   selection: "Selection",
   showHidden: "Show hidden links",
-  saveTitle: "Save as a view",
-  saveName: "Name of the view",
-  save: "Save the view",
   cancel: "Cancel",
   // GG2g2: arranging and clearing (the module's words are `modules/graph/liveArrange.ts`).
   arrange: "Arrange",
@@ -222,13 +218,12 @@ export const LIVE_MODULE_WORDS = {
   connecting: LIVE_WORDS.connecting,
   ended: "Your session has ended, so the live graph has stopped. Sign in again to carry on.",
   retrying: "The live graph could not be reached. Trying once more…",
-  unreachable: "The live graph could not be reached. Try again in a few minutes, or read the case's saved views below.",
+  unreachable: "The live graph could not be reached. Try again in a few minutes, or open the case's map, which lists its items by name.",
   tooLargeTitle: SAVED_VIEW_WORDS.tooLargeTitle,
   /** The canvas's figure (`ViewOverCapDialog.tsx`'s `figure`), and that nothing was drawn in part. */
   kinds: { nodes: "nodes", edges: "links" },
   nothingChanged: "Nothing on the graph has changed.",
   options: {
-    save_as_view: SAVED_VIEW_WORDS.optionWords.save_as_view,
     filter: SAVED_VIEW_WORDS.optionWords.filter,
     promote_to_batch: SAVED_VIEW_WORDS.optionWords.promote_to_batch,
   },
@@ -245,19 +240,3 @@ export function caseNameOf(caseId: string, body: unknown): string | undefined {
   return body["name"];
 }
 
-export interface ViewLink {
-  href: string;
-  name: string;
-}
-
-/** The case's saved views as links, in the route's order; `undefined` when the body is not the route's list for this case. */
-export function viewLinksOf(caseId: string, body: unknown): ViewLink[] | undefined {
-  if (!Array.isArray(body)) return undefined;
-  const links: ViewLink[] = [];
-  for (const row of body as unknown[]) {
-    if (!isObject(row) || !VIEWS_REQUIRED.every((field) => field in row) || !Object.keys(row).every((key) => VIEWS_REQUIRED.includes(key))) return undefined;
-    if (!isFilled(row["id"]) || row["case_id"] !== caseId || !isFilled(row["name"])) return undefined;
-    links.push({ href: viewHref(caseId, row["id"]), name: row["name"] });
-  }
-  return links;
-}

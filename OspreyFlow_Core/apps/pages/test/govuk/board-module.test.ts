@@ -27,6 +27,7 @@ import { BOARD_ACTIONS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PROVED_IN_BOARDS_SPEC, PROVED_IN_BOARD_MODULE_SPEC, splitProblems } from "./keyboard/boardActionsProved.js";
 import { BIG_STEP, MOVE_WORDS, OFFERED_BOARD_ACTIONS, PAUSE_MS, STEP, fractionOf, linkFormHref, moveQueue, nudge, sendMove } from "../../modules/board/move.js";
 import type { Clock, Place, Sent } from "../../modules/board/move.js";
 import { createApp } from "../../server/app.js";
@@ -329,8 +330,24 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(PAGE_REGISTRIES).toContain("BOARD_ACTIONS");
     for (const id of OFFERED_BOARD_ACTIONS) expect(BOARD_ACTIONS as readonly string[], id).toContain(id);
     expect(OFFERED_BOARD_ACTIONS).toEqual(expect.arrayContaining(["move-an-item-by-the-arrow-keys", "draw-a-link-from-the-selected-item-by-keyboard"]));
-    const spec = read(PAGES_DIR, "test", "govuk", "keyboard", "boards.spec.ts") + read(PAGES_DIR, "test", "govuk", "keyboard", "board-module.spec.ts");
-    expect(spec).toContain('assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS)');
+    // C-0414: each keyboard spec checks the ids it proves itself, and the two lists together are every id the page offers, each once.
+    const texts = { boards: read(PAGES_DIR, "test", "govuk", "keyboard", "boards.spec.ts"), module: read(PAGES_DIR, "test", "govuk", "keyboard", "board-module.spec.ts") };
+    expect(texts.boards).toContain('assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARDS_SPEC)');
+    expect(texts.module).toContain('assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARD_MODULE_SPEC)');
+    const lists = { boards: PROVED_IN_BOARDS_SPEC as readonly string[], module: PROVED_IN_BOARD_MODULE_SPEC as readonly string[] };
+    expect(splitProblems(OFFERED_BOARD_ACTIONS, lists, texts)).toEqual([]);
+    // The review's S3 (04:26): and every BOARD_ACTIONS id is in one spec's list or tabled as not yet offered, so an id neither offered nor
+    // tabled is named too (BD114 holds the same two sets apart).
+    const tabled = NOT_YET_OFFERED.filter((n) => n.registry === "BOARD_ACTIONS").map((n) => n.id);
+    expect([...lists.boards, ...lists.module, ...tabled].sort()).toEqual([...(BOARD_ACTIONS as readonly string[])].sort());
+    // Planted (rule 15), in the shapes the lists and the files really take: a new action offered and in neither list; an id in both; a
+    // proving case dropped from its own file; an id listed for the file that does not prove it.
+    expect(splitProblems([...OFFERED_BOARD_ACTIONS, "a-new-board-action"], lists, texts)).toEqual(["a-new-board-action is offered but in neither spec's list"]);
+    expect(splitProblems(OFFERED_BOARD_ACTIONS, { ...lists, boards: [...lists.boards, "move-an-item-by-the-arrow-keys"] }, texts)).toContain("move-an-item-by-the-arrow-keys is in both specs' lists");
+    const dropped = texts.module.replace('registerCovered("BOARD_ACTIONS", "arrange-the-board-by-keyboard")', "");
+    expect(splitProblems(OFFERED_BOARD_ACTIONS, lists, { ...texts, module: dropped })).toEqual(["arrange-the-board-by-keyboard is proved 0 times in board-module.spec.ts, not once"]);
+    const misplaced = { boards: [...lists.boards, "arrange-the-board-by-keyboard"], module: lists.module.filter((id) => id !== "arrange-the-board-by-keyboard") };
+    expect(splitProblems(OFFERED_BOARD_ACTIONS, misplaced, texts)).toEqual(["arrange-the-board-by-keyboard is proved 0 times in boards.spec.ts, not once"]);
   });
 
   it("BD114: every BOARD_ACTIONS id is offered or listed, never both, each listed one with the part that will offer it", () => {

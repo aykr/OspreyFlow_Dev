@@ -47,60 +47,56 @@ const withRights = (...held: string[]): Recording => {
 };
 
 describe("the live graph page's layout (G4 GRAPH d)", () => {
-  it("GL1: a working page at the window's width, with the case's title and the jumps in one title row, the views the case's tabs above it", async () => {
+  it("GL1: a working page at the window's width: the case's name, its views' tabs and its row of links, then the toolbar, with no title row of the graph's own", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     // Row 4 (the owner's answer 3 of 10:37): the graph is a working page, so its column is the window's, less the gutters.
     expect(doc.querySelector("main")?.closest(".app-width-container--full")).not.toBeNull();
-    // A: one title row, in this order.
-    const row = doc.querySelector("main .live-graph__title-row");
-    expect(row).not.toBeNull();
-    const parts = Array.from(row?.children ?? []);
-    // FE1 (the owner's ruling (b)): on a view's own page the case's name is the h1, so the graph's own title is an h2.
-    expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h2", "nav"]);
-    expect(parts[0]?.textContent).toBe("Live graph: Harbour inquiry");
-    expect(parts[1]?.classList.contains("live-graph__tools")).toBe(true);
-    // The Graph | Map switch is the case's views' tabs now (FE2), above the title row, with no switch of its own.
+    // FC2 (the final prototype's `graph` screen; the conductor's comparison of 09:38): one row of the case's links, no "Live graph: …"
+    // heading, no sentence under it, no second row of jumps.
+    expect(doc.querySelector("main .live-graph__title-row")).toBeNull();
+    expect(doc.querySelector("main .live-graph__jumps-line")).toBeNull();
+    expect(doc.querySelector("main .live-graph__lede")).toBeNull();
+    // Its heading stays for a screen reader alone, the h2 under the case's name (FE1, the owner's ruling (b)), and nothing shows it.
+    const heading = Array.from(doc.querySelectorAll("main h2")).find((h) => words(h) === "Live graph: Harbour inquiry");
+    expect(heading?.classList.contains("govuk-visually-hidden")).toBe(true);
+    // The Graph | Map switch is the case's views' tabs (FE2), then the case's links, then the graph's toolbar.
     expect(doc.querySelector("main .app-graph-map-switch")).toBeNull();
     const tabs = doc.querySelector("main nav[aria-label='Views of this case']");
+    const row = doc.querySelector("main nav[aria-label='This case']");
+    const toolbar = doc.querySelector("main .live-graph__toolbar");
     expect(tabs).not.toBeNull();
-    // The title row follows the tabs (4: DOCUMENT_POSITION_FOLLOWING).
+    expect(row).not.toBeNull();
+    expect(toolbar).not.toBeNull();
     expect(((tabs as Element).compareDocumentPosition(row as Element) & 4) !== 0).toBe(true);
+    expect(((row as Element).compareDocumentPosition(toolbar as Element) & 4) !== 0).toBe(true);
     await checkPage(page);
   });
 
-  it("GL2: the jumps are one line of four, each link named in full, and More tools holds the rest, every one there with scripts off", async () => {
+  it("GL2: the graph's own tools are in the case row's More tools, each once, every one there with scripts off; a reader without investigate is told why", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
-    const tools = doc.querySelector("main nav.live-graph__tools");
-    // The list's heading names the landmark for a screen reader; the row shows none.
-    expect(tools?.getAttribute("aria-labelledby")).toBe("graph-tools-heading");
-    expect(doc.querySelector("#graph-tools-heading")?.classList.contains("govuk-visually-hidden")).toBe(true);
-    const line = Array.from(tools?.querySelectorAll(".live-graph__jumps-line > li > a") ?? []);
-    expect(line.map((a) => seen(a))).toEqual(["Where to start", "Find connections", "Find paths", "Saved views"]);
-    // Each link's whole name is its words (the visible ones first, WCAG 2.5.3): nothing lost to the short line.
-    expect(line.map((a) => words(a))).toEqual([
-      "Where to start: the most connected items and starter questions",
-      "Find connections between two items",
-      "Find paths between two items",
-      "Saved views, each with its matrix view",
-    ]);
-    const more = tools?.querySelector("details.live-graph__more");
+    const row = doc.querySelector("main nav[aria-label='This case']");
+    const shown = Array.from(row?.querySelectorAll(":scope > ul > li > a") ?? []).map((a) => words(a));
+    expect(shown.slice(0, 2)).toEqual(["Where to start", "Analyse"]);
+    const more = row?.querySelector("details");
     expect(more?.hasAttribute("open")).toBe(false);
     expect(words(more?.querySelector("summary"))).toBe("More tools");
-    expect(Array.from(more?.querySelectorAll("a") ?? []).map((a) => [words(a), a.getAttribute("href")])).toEqual([
-      ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
-      ["Explore the case", "/cases/explore?case=c-harbour"],
-      ["Add many items to the graph by their identifiers", "/cases/graph/add?case=c-harbour"],
-      ["Neighbourhood risk of an item", "/cases/risk?case=c-harbour"],
-      ["Connection strength", "/connection-strength?case=c-harbour"],
-      ["History and restore", "/cases/history?case=c-harbour"],
-    ]);
-    // A reader without the right to investigate: the line holds Saved views alone, and the sentence says why the rest are not offered.
+    const hrefs = Array.from(more?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
+    // The graph's tools that no case page names already, after the case's own: the risk, Connection strength (FC1, C-0154 Q1: no Saved
+    // views).
+    expect(hrefs).toEqual(expect.arrayContaining(["/cases/risk?case=c-harbour", "/connection-strength?case=c-harbour"]));
+    expect(hrefs.filter((h) => h.startsWith("/cases/views"))).toEqual([]);
+    // Each address once: Find paths, Explore and the history are the case's own links already, not again.
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    // A reader without the right to investigate: the graph is R103's page for them (its rights read; FC1, C-0154 Q1), which says the
+    // right and offers none of the tools.
     const without = await openPage(GRAPH, { recording: withRights() });
-    const theirs = docOf(without.html).querySelector("main nav.live-graph__tools");
-    expect(Array.from(theirs?.querySelectorAll(".live-graph__jumps-line > li > a") ?? []).map((a) => seen(a))).toEqual(["Saved views"]);
-    expect(words(theirs)).toContain("need the right to investigate, which your account does not hold.");
+    expect(without.status).toBe(403);
+    const theirs = docOf(without.html);
+    expect(words(theirs.querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
+    const theirHrefs = Array.from(theirs.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    for (const asks of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour", "/cases/views?case=c-harbour"]) expect(theirHrefs).not.toContain(asks);
   });
 
   it("GL3: the timeline is open when the case has dated events, and folded when it has none", async () => {
@@ -124,6 +120,7 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     const summaries = Array.from(doc.querySelectorAll("#graph-below details > summary")).map((s) => words(s));
-    expect(summaries).toEqual(["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced", "Saved views of this case: 2 saved views"]);
+    // FC1 (R96, C-0154 Q1): no saved views section under the graph.
+    expect(summaries).toEqual(["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced"]);
   });
 });

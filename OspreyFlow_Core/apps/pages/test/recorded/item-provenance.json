@@ -1,0 +1,110 @@
+{
+  "about": "FC4 (C-2135): one item's provenance page. The route's answer is the shape the Conduit's ItemProvenance gives (services/api/item_provenance.py), written here before it; the frame's reads are dossier-item.json's.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/nodes/n-crane/provenance",
+      "status": 200,
+      "body": {
+        "node": {
+          "id": "n-crane",
+          "label": "Quay crane 4",
+          "entity_type": "Asset"
+        },
+        "state": "asserted",
+        "stays_inferred": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-03-03T00:00:00Z",
+        "last_confirmed": null,
+        "drawn": false,
+        "sources_withheld": false,
+        "sources_per_item": true,
+        "facts": [
+          {
+            "name": "name",
+            "value": "Quay crane 4"
+          },
+          {
+            "name": "operator",
+            "value": "Harbour Board"
+          }
+        ],
+        "loaded": {
+          "pipeline": "Harbour log loader",
+          "run_started_at": "2026-03-02T06:00:00Z",
+          "run_finished_at": "2026-03-02T06:05:00Z"
+        },
+        "cluster": {
+          "members": [
+            {
+              "id": "n-four",
+              "label": "Crane four",
+              "entity_type": "Asset"
+            }
+          ]
+        },
+        "in_this_case": [
+          {
+            "label": "Seeded",
+            "created_at": "2026-03-04T09:00:00Z",
+            "change": "added"
+          },
+          {
+            "label": "Removed",
+            "created_at": "2026-03-05T09:00:00Z",
+            "change": "removed"
+          },
+          {
+            "label": "Expanded",
+            "created_at": "2026-03-06T09:00:00Z",
+            "change": "added"
+          }
+        ],
+        "other_cases": [
+          {
+            "name": "Quay review"
+          }
+        ],
+        "other_cases_limited": false
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-quay",
+          "name": "Quay lights",
+          "level": "viewer",
+          "created_at": "2026-10-02T09:05:00Z",
+          "created_by": "acct-reader",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
+    }
+  ]
+}

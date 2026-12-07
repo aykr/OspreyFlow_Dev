@@ -154,7 +154,7 @@ export async function overCapConduit(options: OverCapOptions): Promise<OverCapCo
         ? visible.filter((item) => view.filter?.entity_types === null || (view.filter?.entity_types ?? []).includes(item.type))
         : visible.filter((item) => (view.items ?? []).includes(item.id));
       if (held.length > options.cap) {
-        return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: held.length, options: ["save_as_view", "filter", "promote_to_batch"] });
+        return send(409, { error: "limit_exceeded", cap_kind: "nodes", cap: options.cap, would_be: held.length, options: ["filter", "promote_to_batch"] });
       }
       return send(200, {
         view: { id: view.id, case_id: caseId, name: view.name, created_by: view.created_by, created_at: AT, shared: view.shared, chosen: held.length, first_item: null, filter: view.filter ?? null, window: null, threshold: null, drawing: false, converted_from_case: null, merged_load: null },

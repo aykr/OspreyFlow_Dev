@@ -33,8 +33,9 @@ const withRights = (...held: string[]): Recording => {
   const base = recording("graph");
   return { ...base, answers: base.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: held } } : a)) };
 };
-/** The list of the case's graph pages: the one navigation landmark the page's own main holds, named for it. */
-const toolsOf = (html: string): Element | null => mainOf(html).querySelector("nav[aria-labelledby='graph-tools-heading']");
+/** The case's graph pages: since FC2 (the final prototype's one row), the case's row of links, This case, and its More tools, drawn by
+ * the frame above the page's own content; the graph has no list of its own. */
+const toolsOf = (html: string): Element | null => new JSDOM(html).window.document.querySelector("nav[aria-label='This case']");
 
 describe("the graph page's ways to its family (F1 look: the query builder and the rest were unlinked)", () => {
   it("B2L1: links each page of the case's graph, with the case, outside the canvas, so it is there with scripts off", async () => {
@@ -42,20 +43,25 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const tools = toolsOf(page.html);
     expect(tools).not.toBeNull();
     expect(tools?.closest("[hidden]")).toBeNull();
-    expect(linksIn(tools)).toEqual([
-      // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. G4 GRAPH (d, A): the title row's
-      // line of four first, each named in full, then More tools (`test/batch8/graph-layout.test.ts`, GL2).
-      ["Where to start: the most connected items and starter questions", "/cases/explore?case=c-harbour#starters"],
-      ["Find connections between two items", "/cases/connections?case=c-harbour"],
-      ["Find paths between two items", "/cases/paths?case=c-harbour"],
-      ["Saved views, each with its matrix view", "/cases/views?case=c-harbour"],
-      ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
-      ["Explore the case", "/cases/explore?case=c-harbour"],
-      ["Add many items to the graph by their identifiers", "/cases/graph/add?case=c-harbour"],
-      ["Neighbourhood risk of an item", "/cases/risk?case=c-harbour"],
-      ["Connection strength", "/connection-strength?case=c-harbour"],
-      ["History and restore", "/cases/history?case=c-harbour"],
-    ]);
+    // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. FC2: each page of the graph's, by
+    // its address, once: in the row (Where to start) or its More tools, under the row's own name where the row already held it.
+    const hrefs = linksIn(tools).map(([, href]) => href);
+    expect(hrefs[0]).toBe("/cases/explore?case=c-harbour#starters");
+    for (const href of [
+      "/cases/explore?case=c-harbour#starters",
+      "/cases/connections?case=c-harbour",
+      "/cases/paths?case=c-harbour",
+      "/cases/patterns?case=c-harbour",
+      "/cases/explore?case=c-harbour",
+      "/cases/graph/add?case=c-harbour",
+      "/cases/risk?case=c-harbour",
+      "/connection-strength?case=c-harbour",
+      "/cases/history?case=c-harbour",
+    ]) {
+      expect(hrefs.filter((h) => h === href), href).toHaveLength(1);
+    }
+    // FC1 (R96, C-0154 Q1): no saved views, so no way to them among the graph's tools.
+    expect(hrefs.filter((h) => h.startsWith("/cases/views")), "saved views").toEqual([]);
   });
 
   it("B2L2: neighbourhood risk is offered only to a holder of trace_ownership; the rest are offered to every reader", async () => {
@@ -68,7 +74,8 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
   it("B2L3: the matrix view has its own entry point, a link to its section, above the canvas", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const main = mainOf(page.html);
-    const entry = linksIn(main.querySelector("#live-graph")).find(([words]) => words === "Matrix view: the graph as two tables");
+    // The Preview's graph gaps (item 3): one of the jumps behind How to use the graph, above the canvas.
+    const entry = linksIn(main.querySelector("#live-graph-jumps")).find(([words]) => words === "Matrix view: the graph as two tables");
     expect(entry?.[1]).toBe("#live-matrix");
     // Batch 8 (R50 E): the matrix is its own fold under the graph, named by the fold's summary, not a heading of its own.
     expect(main.querySelector("#live-matrix")?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view: the graph's items and links, as two tables");
@@ -94,8 +101,9 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
   it("B2L4: with scripts off, the page says how to see the case's graph as tables, and links there", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const said = mainOf(page.html).querySelector("#live-graph-scripts-off");
-    expect(said?.textContent).toContain("Without scripts, open a saved view to see it as tables.");
-    expect(linksIn(said)).toContainEqual(["open a saved view", "/cases/views?case=c-harbour"]);
+    // FC1 (R96, C-0154 Q1): no saved views; the case's map lists every item on the graph by name with no script (R68).
+    expect(said?.textContent).toContain("Without scripts, the case's map lists every item on its graph by name.");
+    expect(linksIn(said)).toContainEqual(["the case's map", "/cases/map?case=c-harbour&graph=now"]);
   });
 });
 

@@ -8,7 +8,7 @@
 //  - Ask beside the graph not taking focus on its question with scripts off, or the question not reading the graph -> B8S-ASK
 import { expect, test } from "@playwright/test";
 
-import { askWorld } from "../askConduit.js";
+import { askWorld, askWorldCiting } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, openLive, withLive } from "../liveGraphServer.js";
@@ -35,6 +35,9 @@ test("B8S1: Draw your graph is there with scripts off and opens the case's white
     assets,
     async ({ base, streams }) => {
       await openLive(page, base, GRAPH);
+      // The Preview's graph gaps (item 3): the hint is behind How to use the graph, opened with no script.
+      await expect(page.getByText('"Draw your graph" opens a whiteboard')).toBeHidden();
+      await page.locator("details.live-graph__how > summary").click();
       await expect(page.getByText('"Draw your graph" opens a whiteboard')).toBeVisible();
       await page.getByRole("button", { name: "Draw your graph" }).click();
       await expect(page).toHaveURL(new RegExp(`/cases/boards\\?case=${CASE}$`));
@@ -123,16 +126,49 @@ test("B8S-ASK: with scripts off, the bar's Ask opens Ask with focus on the quest
   );
 });
 
+// FC3 (R97; the conductor's C-2108): with no script, Ask's Try link is a plain link followed by Enter: the Analyse panel drawn by the
+// server with both ends filled, the route's steps listed and labelled Asked through AI.
+test("B8S-TRY: with scripts off, Ask's Try link by Enter opens Analyse on the two cited items, its steps listed and labelled Asked through AI", async ({ page }) => {
+  const node = (id: string, name: string) => ({ id, type: "Supplier", properties: { name }, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] });
+  const nodes = [node("ls", "Northgate Supplies"), node("lo", "Order 4471"), node("ld", "Delivery 9")];
+  const edges = [
+    { id: "le1", type: "PLACED", source: "ls", target: "lo", properties: {}, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] },
+    { id: "le2", type: "FULFILLED_BY", source: "lo", target: "ld", properties: {}, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] },
+  ];
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, `${GRAPH}&ask=open`);
+      const tryLink = page.locator("#graph-ask [data-ask-try]").getByRole("link", { name: "How is Northgate Supplies connected to Delivery 9?" });
+      await tryLink.focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected&source=ls&target=ld&steps=6&via=ai#analyse$`));
+      const panel = page.locator("[data-panel-slot='connections']");
+      await expect(panel.locator("[data-analyse-via]")).toHaveText("Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.");
+      await expect(panel.locator("ol[data-analyse-steps] li")).toHaveText(["Northgate Supplies", "PLACED → Order 4471", "FULFILLED_BY → Delivery 9"]);
+    },
+    {
+      histogram: HISTOGRAM,
+      level: "editor",
+      routeLevel: "editor",
+      rights: ["investigate", "ask_model", "extract_files"],
+      ask: askWorldCiting("Who supplied Delivery 9?", [["ls", "ld"]]),
+      analyse: { members: { nodes, edges }, paths: { "ls>ld": [{ nodes, edges, length: 2 }] } },
+    },
+  );
+});
+
 // G4 GRAPH (d, A): More tools opens with no script, and its tool is a plain link.
 test("B8S-G1: with scripts off, More tools opens and its tool is followed", async ({ page }) => {
   await withLive(
     assets,
     async ({ base }) => {
       await openLive(page, base, GRAPH);
-      const more = page.locator("details.live-graph__more");
-      await expect(more.getByRole("link", { name: "Explore the case" })).toBeHidden();
+      // FC2: the case row's More tools, where the graph's tools are.
+      const more = page.locator("main nav[aria-label='This case'] details");
+      await expect(more.getByRole("link", { name: "Explore the case's data" })).toBeHidden();
       await more.locator("summary").click();
-      await more.getByRole("link", { name: "Explore the case" }).click();
+      await more.getByRole("link", { name: "Explore the case's data" }).click();
       await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
     },
     { histogram: HISTOGRAM },

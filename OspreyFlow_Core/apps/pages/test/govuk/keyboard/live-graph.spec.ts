@@ -13,7 +13,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
-import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
+import { READY, edgeOf, moreTool, nodeOf, openLive, withLive } from "../liveGraphServer.js";
 import { RESOLUTION_WORLD } from "../resolutionConduit.js";
 
 let assets: Assets;
@@ -55,8 +55,14 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   throw new Error("Tab never reached the target");
 }
 
+/** The owner's look at 17:08, item 4: the toolbar's less-used tools are under More, reached by Tab and opened by Enter. */
+async function openMoreByTab(page: Page): Promise<void> {
+  await tabTo(page, page.locator("details.live-graph__more summary"));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("details.live-graph__more")).toHaveAttribute("open", "");
+}
+
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const said = (page: Page): Locator => page.locator("#live-graph-announce");
 const ratio = async (page: Page): Promise<number> => Number(await canvasOf(page).getAttribute("data-camera-ratio"));
 
@@ -85,7 +91,7 @@ const run = (body: (page: Page, base: string) => Promise<void>) => async ({ page
 test.describe("the live graph's canvas by keyboard", () => {
   test("LK1: focusing the canvas starts at the first item and selects it", run(async (page, base) => {
     await onCanvas(page, base);
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
     registerCovered("CANVAS_ACTIONS", "focus-establishes-ring");
   }));
@@ -111,9 +117,9 @@ test.describe("the live graph's canvas by keyboard", () => {
   test("LK4: an arrow key walks forward to the first neighbour", run(async (page, base) => {
     await onCanvas(page, base);
     await page.keyboard.press("ArrowRight");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     await page.keyboard.press("ArrowDown");
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     registerCovered("CANVAS_ACTIONS", "arrow-walk-forward");
   }));
 
@@ -121,7 +127,7 @@ test.describe("the live graph's canvas by keyboard", () => {
     await onCanvas(page, base);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
-    await expect(label(page)).toHaveText("North quay");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
     registerCovered("CANVAS_ACTIONS", "arrow-walk-backward");
   }));
 
@@ -130,7 +136,7 @@ test.describe("the live graph's canvas by keyboard", () => {
     const seen: string[] = [];
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press("Control+Shift+ArrowRight");
-      seen.push((await label(page).textContent()) ?? "");
+      seen.push((await page.locator("#graph").getAttribute("data-selected-name")) ?? "");
     }
     expect(seen).toEqual(["Morning Star", "North quay", "White van", "Night crew", "Lone caller", "Hale, Rowan"]);
     registerCovered("CANVAS_ACTIONS", "ctrl-shift-arrow-walks-every-node");
@@ -139,9 +145,9 @@ test.describe("the live graph's canvas by keyboard", () => {
   test("LK7: Ctrl and an arrow key move within the selection", run(async (page, base) => {
     await onCanvas(page, base);
     await page.keyboard.press("Control+Shift+ArrowRight");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     await page.keyboard.press("Control+ArrowRight");
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     registerCovered("CANVAS_ACTIONS", "ctrl-arrow-cycles-ring");
   }));
 
@@ -233,7 +239,7 @@ test.describe("the live Matrix by keyboard", () => {
     await tabTo(page, page.locator("#live-matrix-entities-grid tbody th").first());
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(label(page)).toHaveText("Lone caller");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Lone caller");
     await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
     registerCovered("MATRIX_ACTIONS", "selection-carried-to-the-canvas");
   }));
@@ -254,7 +260,7 @@ test.describe("the live Matrix by keyboard", () => {
     await page.keyboard.press("End");
     await expect(page.getByRole("button", { name: "Show Morning Star on the graph" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     registerCovered("MATRIX_ACTIONS", "show-a-row-on-the-graph-by-keyboard");
   }));
 
@@ -328,6 +334,7 @@ test.describe("expanding the live graph by keyboard", () => {
   }));
 
   test("LX4: Show links among the view by Enter adds the links among every item", asEditor({ around: {}, linksAmong: { added: 2 } }, async (page, _base, writes) => {
+    await openMoreByTab(page);
     await tabTo(page, page.getByRole("button", { name: "Show links among the view" }));
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-links", "6");
@@ -486,8 +493,9 @@ test.describe("the live graph's selection by keyboard", () => {
     const folded = page.getByRole("menuitem", { name: /types with no links$/ });
     await expect(folded).toBeVisible();
     // The item's own entries come last (GG4g2's Find paths… is one for every reader). Item a is a Person, so batch 7's Play on the map
-    // (R62) heads them, above Find paths…: the folded line is two above End.
+    // (R62) heads them, then FC4's Provenance (C-2135), above Find paths…: the folded line is three above End.
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await expect(folded).toBeFocused();
@@ -509,26 +517,26 @@ test.describe("the live graph's selection by keyboard", () => {
     registerCovered("CANVAS_ACTIONS", "show-hidden-links-by-keyboard");
   }));
 
-  test("LS7: Save as a view from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page) => {
+  // FC1 (R96, C-0154): Remove from the case takes the selection off the case (one DELETE …/nodes), never the dataset.
+  test("LS7: Remove from the case from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page, _base, writes) => {
     await tabTo(page, canvasOf(page));
-    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Name of the view")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
-    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-the-selection-bar");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, body: w.body }))).toEqual([{ method: "DELETE", body: { node_ids: ["a"] } }]);
+    registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-the-selection-bar");
   }));
 
-  test("LS8: Save as a view from a selected item's menu", asEditor({ around: {} }, async (page) => {
+  test("LS8: Remove from the case from a selected item's menu, by the arrows and Enter", asEditor({ around: {} }, async (page, _base, writes) => {
     await tabTo(page, canvasOf(page));
     await page.keyboard.press("\\");
-    const save = page.getByRole("menuitem", { name: "Save as a view" });
-    for (let i = 0; i < 8 && !(await save.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    const remove = page.getByRole("menuitem", { name: "Remove from the case" });
+    for (let i = 0; i < 8 && !(await remove.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await expect(remove).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Name of the view")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
-    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-a-selected-nodes-menu");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, body: w.body }))).toEqual([{ method: "DELETE", body: { node_ids: ["a"] } }]);
+    registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-a-selected-nodes-menu");
   }));
 });
 
@@ -565,7 +573,9 @@ test.describe("arranging the live graph by keyboard", () => {
     await tabTo(page, canvasOf(page));
     await tabTo(page, page.getByRole("combobox", { name: "Layout" }));
     await page.keyboard.press("ArrowDown");
-    const previous = page.getByRole("button", { name: "Show previous positions" });
+    await openMoreByTab(page);
+    const previous = moreTool(page, "previous-positions");
+    await expect(previous).toHaveText("Show previous positions");
     await tabTo(page, previous);
     await page.keyboard.press("Enter");
     await expect(previous).toHaveAttribute("aria-pressed", "true");
@@ -574,7 +584,8 @@ test.describe("arranging the live graph by keyboard", () => {
 
   test("LA5: Grid toggles by Enter", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
-    const grid = page.getByRole("button", { name: "Grid" });
+    await openMoreByTab(page);
+    const grid = moreTool(page, "grid");
     await tabTo(page, grid);
     await page.keyboard.press("Enter");
     await expect(grid).toHaveAttribute("aria-pressed", "false");
@@ -591,12 +602,24 @@ test.describe("arranging the live graph by keyboard", () => {
 
   test("LA7: Clear the graph by Tab and Enter, asked first, Clear all by Enter", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
+    await openMoreByTab(page);
     await tabTo(page, page.getByRole("button", { name: "Clear the graph" }));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Clear all 6" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "0");
     registerCovered("CANVAS_ACTIONS", "clear-view-by-keyboard");
+  }));
+
+  test("LA8: More on the toolbar opens by Enter, its first tool next by Tab, and closes by Escape with the focus back on it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await openMoreByTab(page);
+    await page.keyboard.press("Tab");
+    await expect(moreTool(page, "grid")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("details.live-graph__more")).not.toHaveAttribute("open", "");
+    await expect(page.locator("details.live-graph__more summary")).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "open-and-close-the-toolbars-more-by-keyboard");
   }));
 });
 
@@ -704,7 +727,7 @@ test("LL1: Labels by Tab and Enter, a type's picker by Tab, an arrow key chooses
       await expect(page.locator("#live-graph-labels")).toBeHidden();
       await expect(button).toBeFocused();
       await tabTo(page, canvasOf(page));
-      await expect(label(page)).toHaveText("Hale");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale");
       registerCovered("CANVAS_ACTIONS", "labels-menu-by-keyboard");
     },
     { snapshots: [LINE], world: { around: {}, entityTypes: LABEL_TYPES } },
@@ -740,7 +763,7 @@ test("LL2: the legend's value-icon line reached by Tab, folded and opened by Ent
   );
 });
 
-// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items saved as a view from the bar,
+// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items removed from the case from the bar (FC1),
 // Undo from the bar and from the selection's menu.
 const LIT_WORLD = {
   seq: 1,
@@ -764,15 +787,16 @@ const litRun = (body: (page: Page, writes: Recorded[]) => Promise<void>) => asyn
   );
 const litSelected = (page: Page): Locator => page.locator("#live-graph-selection-count");
 
-test("LT1: Select what is lit by Tab and Enter, then Save as a view from the bar by Tab and Enter", litRun(async (page) => {
+test("LT1: Select what is lit by Tab and Enter, then Remove from the case from the bar by Tab and Enter (FC1, R96)", litRun(async (page, writes) => {
   await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
   await page.keyboard.press("Enter");
   await expect(litSelected(page)).toHaveText("2 selected");
-  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 2 nodes");
-  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-save-as-a-view-by-keyboard");
+  await expect.poll(() => writes.filter((w) => w.path.endsWith("/nodes")).length).toBe(1);
+  const sent = writes.filter((w) => w.path.endsWith("/nodes")).map((w) => ({ method: w.method, ids: [...(w.body as { node_ids: string[] }).node_ids].sort() }));
+  expect(sent).toEqual([{ method: "DELETE", ids: ["lo", "ls"] }]);
+  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-remove-from-the-case-by-keyboard");
 }));
 
 test("LT2: Undo select what is lit from the bar by Tab and Enter", litRun(async (page) => {
@@ -835,7 +859,7 @@ const pictureRun = (body: (page: Page, server: import("../liveGraphServer.js").L
 
 test("LI1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Pier office");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Pier office");
   await page.keyboard.press("\\");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("End");
@@ -944,6 +968,7 @@ test("AS41: Export the chart reached by Tab, sent by Enter, ending in its downlo
     async ({ base, chartLedger }) => {
       await live(page, base);
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await openMoreByTab(page);
       const exportButton = page.getByRole("button", { name: "Export the chart" });
       await expect(exportButton).toBeVisible();
       await tabTo(page, exportButton);
@@ -954,9 +979,9 @@ test("AS41: Export the chart reached by Tab, sent by Enter, ending in its downlo
       await page.keyboard.press("Enter");
       expect((await arrived).suggestedFilename()).toMatch(/^osprey-chart-k-harbour-.+\.png$/);
       expect(chartLedger).toHaveLength(1);
-      // Escape puts the panel away and gives the focus back.
+      // Escape puts the panel away and gives the focus back: to More, which closed when Export the chart was chosen in it.
       await page.keyboard.press("Escape");
-      await expect(exportButton).toBeFocused();
+      await expect(page.locator("details.live-graph__more summary")).toBeFocused();
     },
     { snapshots: [LINE], level: "editor", rights: ["investigate", "export"] },
   );
@@ -968,6 +993,7 @@ test("AS41: a chart an originator must sign off, the override typed and sent by 
     async ({ base, chartCalls, chartLedger }) => {
       await live(page, base);
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await openMoreByTab(page);
       await tabTo(page, page.getByRole("button", { name: "Export the chart" }));
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");
@@ -1026,12 +1052,94 @@ async function findPathsTo(page: Page, downs: number): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+// The B1 item 2 review, S1: items arriving while a route is lit are drawn in their type's look and then the route is lit again, so
+/** How many of the canvas's pixels are drawn in the tertiary text colour (an item's look where its type has no channel), read from a
+ * screenshot of the canvas with the parts laid over it (the legend, the routes' panel, the zoom buttons, the bar) set aside. */
+async function lookColourPixels(page: Page): Promise<number> {
+  const over = "#live-graph-legend, #live-graph-paths-result, .live-graph__zoom, #live-graph-selection";
+  await page.locator(over).evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).style.visibility = "hidden")));
+  const look = await page.evaluate(() => getComputedStyle(document.getElementById("graph") as HTMLElement).getPropertyValue("--text-tertiary").trim());
+  // The canvas's own screenshot: the walk has scrolled the page, and the element's shot follows it there.
+  const shot = await canvasOf(page).screenshot();
+  await page.locator(over).evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).style.visibility = "")));
+  return page.evaluate(
+    async ({ png, hex }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const c = document.createElement("canvas");
+      c.width = image.width;
+      c.height = image.height;
+      const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+      ctx.drawImage(image, 0, 0);
+      const px = ctx.getImageData(0, 0, c.width, c.height).data;
+      const w = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if ([0, 1, 2].every((k) => Math.abs((px[i + k] ?? 0) - (w[k] ?? 0)) <= 6)) n += 1;
+      return n;
+    },
+    { png: shot.toString("base64"), hex: look },
+  );
+}
+
+// the route still stands out and the newcomer is quiet with the rest (`applyLooks` ends by re-lighting the route held).
+test("LF1b: a route lit by Find paths stays lit as an item arrives; the newcomer is drawn quiet with the rest", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await onCanvas(page, server.base);
+      await findPathsTo(page, 3);
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "3");
+      // What is drawn, not only counted (the S1 review): the items in the look's colour (the tertiary text colour, as no type here has a
+      // channel) are the route's three alone, before the newcomer and after it; were the looks drawn over the lit route, all seven
+      // would be.
+      const looked = await lookColourPixels(page);
+      expect(looked, "the route's three items drawn in their look").toBeGreaterThan(30);
+      server.push({ op: "add", nodes: [nodeOf("g", "Person", { name: "Late arrival" })], edges: [] });
+      await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "7");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "4");
+      await page.waitForTimeout(200);
+      const after = await lookColourPixels(page);
+      expect(after, `in the look's colour: ${looked} before the newcomer, ${after} after`).toBeLessThan(looked * 1.3);
+    },
+    { snapshots: [LINE], paths: PATHS_CASE },
+  );
+});
+
+// FC4 (C-2135; rule 13): the item's menu offers Provenance, which opens the item's Provenance page by Enter.
+test("LF0: Provenance in the item's menu by Enter opens the item's Provenance page", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await onCanvas(page, base);
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
+      await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      const item = page.getByRole("menuitem", { name: "Provenance" });
+      for (let i = 0; i < 30 && !(await item.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+      await expect(item).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-harbour&node=a$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Hale, Rowan");
+      registerCovered("CANVAS_ACTIONS", "menu-item-provenance");
+    },
+    {
+      snapshots: [LINE],
+      provenance: {
+        a: { ...{"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false}, node: { id: "a", label: "Hale, Rowan", entity_type: "Person" } },
+      },
+    },
+  );
+});
+
 test("LF1: Find paths… from the item's menu, To by the arrow keys, Enter: one read, the first route lit", async ({ page }) => {
   await withLive(
     assets,
     async ({ base, paths }) => {
       await onCanvas(page, base);
-      await expect(label(page)).toHaveText("Hale, Rowan");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
       await findPathsTo(page, 3);
       await expect(routesSaid(page)).toHaveText("Route 1 of 2: 2 links. Hale, Rowan → Owns → Morning Star → Moored at → North quay");
       await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
@@ -1134,7 +1242,7 @@ test("RS16a: the strictness form by keys alone: Tab to the setting, an arrow to 
 /** On the canvas, its first item (Dana Whitlock, in a group shown as one) focused, then the item's menu by `\` and its last entry by End. */
 async function explainByMenu(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("\\");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("End");
@@ -1205,16 +1313,16 @@ const reasonBox = (page: Page): Locator => page.getByLabel("Why? (required, kept
 /** On the canvas at Dana Whitlock, then D. Whitlock added by Space: the two selected. */
 async function thePair(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("Control+Shift+ArrowRight");
-  await expect(label(page)).toHaveText("D. Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "D. Whitlock");
   await page.keyboard.press(" ");
   await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
 }
 /** On the canvas at Dana Whitlock, the same-as link reached by L. */
 async function theLink(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("l");
   await expect(said(page)).toHaveText(/^Same as, from Dana Whitlock to D\. Whitlock/);
 }

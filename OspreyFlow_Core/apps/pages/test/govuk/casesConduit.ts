@@ -231,6 +231,28 @@ export interface Canned {
 export interface CasesConduitOptions {
   readers: Reader[];
   cases: Case[];
+  /** FC2: each case's working set as `GET …/working-set/members` answers it (`Subgraph`: nodes and edges). None: empty. */
+  members?: Record<string, { nodes: unknown[]; edges: unknown[] }>;
+  /** FC2: the routes `POST …/paths` finds, by `source>target`, each a `Path` (`nodes`, `edges`, `length`), shortest first. */
+  paths?: Record<string, unknown[]>;
+  /** FC3 (the review's S2): each case's conversation as `GET …/questions` answers it (a list of `QuestionAnswer`). None: empty. */
+  questions?: Record<string, unknown[]>;
+  /** FC4 (C-2135): each case's items' provenance, as `GET …/nodes/{node}/provenance` answers it (`ItemProvenance`). An item not
+   * listed is the route's 404 for one the reader may not see or that is not there: the same answer. */
+  provenance?: Record<string, Record<string, unknown>>;
+  /** The FC3 review: an answer for the conversation route, once its gates have passed (a refusal or a failure to read). */
+  questions_answer?: Canned;
+  /** FC2: each body the paths route was sent, as text. */
+  paths_calls?: string[];
+  /** FC1 (R96): each body `POST …/working-set/add-by-ids` was sent and took, parsed. */
+  add_calls?: unknown[];
+  /** FC1: an answer for the add, once its gates have passed (the cap's 409, a failure). */
+  add_answer?: Canned;
+  /** FC1 (the review's S2): ids the add reads as not readable for the reader now (an item or link re-marked since it was shown). */
+  add_unreadable?: string[];
+  /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
+  members_answer?: Canned;
+  paths_answer?: Canned;
   list_answer?: Canned;
   case_answer?: Canned;
   brief_answer?: Canned;
@@ -620,6 +642,111 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const reader = bearerOf();
       if (reader === undefined) return;
       return canned(options.me_answer, options.me_no_answer, () => send(200, meOf(reader)));
+    }
+    // FC2 (R96, R97): the case's working set as the reader may see it (`GET …/working-set/members`), and the paths route (`POST
+    // …/paths`), each as `app.py` declares it: `investigate` first (the members route's `CASE_GRAPH_READS`, R103; the paths route's own
+    // `require_right(Right.INVESTIGATE)`; the review of FC2, M2: `read_cases` is refused, as the real routes refuse it), then the case
+    // at Viewer, then, for paths, `PathRequest`: `max_hops` 1 to 8, `k` 1 to 10; a body FastAPI cannot read is its 422. Each answers
+    // what the options hold, nothing invented.
+    // FC3 (the review's S2): the case's conversation (`GET …/questions`), as `app.py`'s `list_questions_route` declares it:
+    // `investigate`, then the case at Viewer; its answers are the options', nothing invented.
+    // FC4 (C-2135): one item's provenance, as `item_provenance_route` declares it: `investigate`, then the case at Viewer, then the
+    // item through the graph's access step, where one the reader may not see and one not there are the one 404 `{"detail":"Not Found"}`.
+    const provenanceRoute = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/provenance$/.exec(path);
+    if (provenanceRoute) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const caseId = provenanceRoute[1] as string;
+      const found = cases.find((c) => c.id === caseId);
+      if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
+      const item = options.provenance?.[caseId]?.[decodeURIComponent(provenanceRoute[2] as string)];
+      return item === undefined ? send(404, { detail: "Not Found" }) : send(200, item);
+    }
+    // FC1 (R96): `POST …/working-set/add-by-ids`, as `app.py`'s `add_by_ids_route` declares it: `require_right(Right.INVESTIGATE)` first
+    // (403 `right_required`), then the case's gate (one 404 for none, another unit's and no level), then the Editor level (a Viewer is the
+    // gate's 403 `{"detail": "editor needed"}`), then `AddByIdsRequest` (two lists of strings; a plain `BaseModel`, so another key is
+    // dropped, as the real one drops it); then the add: each id the case's world holds and the graph does not is added, every other
+    // counted in `not_shown`, never named, as `WorkingSetService.add_by_ids` answers.
+    const addRoute = /^\/v1\/investigations\/([^/]+)\/working-set\/add-by-ids$/.exec(path);
+    if (addRoute) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const caseId = addRoute[1] as string;
+      const found = cases.find((c) => c.id === caseId);
+      const level = found && found.owning_unit === reader.unit ? levelOf(reader, found) : undefined;
+      if (!found || level === undefined) return send(404, NOT_FOUND_CASE);
+      if (level === "viewer") return send(403, { detail: "editor needed" });
+      let given: unknown;
+      try {
+        given = JSON.parse(sent);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
+      }
+      const g = (typeof given === "object" && given !== null ? given : {}) as Record<string, unknown>;
+      const listOk = (v: unknown): v is string[] => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === "string"));
+      if (!listOk(g["node_ids"]) || !listOk(g["link_ids"])) return send(422, { detail: [{ type: "list_type", loc: ["body", "node_ids"], msg: "Input should be a valid list" }] });
+      const body = { node_ids: (g["node_ids"] as string[] | undefined) ?? [], link_ids: (g["link_ids"] as string[] | undefined) ?? [] };
+      options.add_calls?.push(body);
+      if (options.add_answer) return send(options.add_answer.status, options.add_answer.body);
+      // As `WorkingSetService.add_by_ids` counts (the review of FC1 part 3, S2): `not_shown` is every distinct id asked, nodes and links,
+      // less the nodes it seeded (each it can read) and the links it kept (each it can read, with both ends read and on the graph after).
+      const held = options.members?.[caseId] ?? { nodes: [], edges: [] };
+      const onGraph = new Set((held.nodes as { id: string }[]).map((n) => n.id));
+      const unreadable = new Set(options.add_unreadable ?? []);
+      const world = new Map<string, unknown>();
+      const links = new Map<string, { source: string; target: string }>();
+      for (const route of Object.values(options.paths ?? {})) {
+        for (const p of route as { nodes: { id: string }[]; edges: { id: string; source: string; target: string }[] }[]) {
+          for (const n of p.nodes) if (!unreadable.has(n.id)) world.set(n.id, n);
+          for (const e of p.edges) if (!unreadable.has(e.id)) links.set(e.id, e);
+        }
+      }
+      const nodeIds = [...new Set(body.node_ids)];
+      const seeded = nodeIds.filter((id) => world.has(id));
+      const after = new Set([...onGraph, ...seeded]);
+      const linkIds = [...new Set(body.link_ids)];
+      const kept = linkIds.filter((id) => {
+        const l = links.get(id);
+        return l !== undefined && after.has(l.source) && after.has(l.target);
+      });
+      const added = seeded.filter((id) => !onGraph.has(id));
+      const notShown = nodeIds.length + linkIds.length - seeded.length - kept.length;
+      return send(200, { outcome: { delta: { seq: 2, op: "add", nodes: added.map((id) => world.get(id)), edges: [] }, links_among: "not_asked" }, not_shown: notShown });
+    }
+    const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);
+    if (analyseRoute) {
+      const caseId = analyseRoute[1] as string;
+      const route = analyseRoute[2] as string;
+      if (route === "working-set/members" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      if (route === "paths" && method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      if (route === "questions" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = cases.find((c) => c.id === caseId);
+      if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
+      if (route === "working-set/members") return canned(options.members_answer, false, () => send(200, options.members?.[caseId] ?? { nodes: [], edges: [] }));
+      if (route === "questions") return canned(options.questions_answer, false, () => send(200, options.questions?.[caseId] ?? []));
+      if (options.paths_answer) return send(options.paths_answer.status, options.paths_answer.body);
+      let given: unknown;
+      try {
+        given = JSON.parse(sent);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
+      }
+      const g = (typeof given === "object" && given !== null ? given : {}) as Record<string, unknown>;
+      const hops = g["max_hops"] ?? 6;
+      const k = g["k"] ?? 1;
+      if (typeof g["source"] !== "string" || typeof g["target"] !== "string") return send(422, { detail: [{ type: "missing", loc: ["body", typeof g["source"] !== "string" ? "source" : "target"], msg: "Field required" }] });
+      if (typeof hops !== "number" || !Number.isInteger(hops) || hops < 1 || hops > 8) return send(422, { detail: [{ type: "less_than_equal", loc: ["body", "max_hops"], msg: "Input should be less than or equal to 8" }] });
+      if (typeof k !== "number" || !Number.isInteger(k) || k < 1 || k > 10) return send(422, { detail: [{ type: "less_than_equal", loc: ["body", "k"], msg: "Input should be less than or equal to 10" }] });
+      options.paths_calls?.push(sent);
+      const routes = (options.paths?.[`${g["source"]}>${g["target"]}`] ?? []).filter((p) => (p as { length: number }).length <= hops).slice(0, k);
+      return send(200, routes);
     }
     // The saved views' routes (slice GR1d), in the real routes' order: router, bearer, right, the case's gate, the body, the view.
     const viewsRoute = /^\/v1\/investigations\/([^/]+)\/views(?:\/([^/]+)(\/share)?)?$/.exec(path);

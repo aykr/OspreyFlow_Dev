@@ -182,8 +182,12 @@ dichromat simulation:
 
 Tritanopia is not solvable with nine hues and is recorded as a known limit, not a pass. Mitigation
 is structural and applies to all users: **hue is never the only encoding** — every channel is paired
-with a node shape and, above 40% zoom, a label. Six shapes (circle, square, rounded square, diamond,
-triangle, ring) cross with the nine channels.
+with a node shape and, above 40% zoom, a label. Seven shapes cross with the nine channels: circle, square,
+diamond, hexagon, triangle, page and pin, the shapes the ontology loader accepts and refuses any other
+(`packages/glass-shared/src/ontology/schema.ts`, `KNOWN_SHAPES`). The map and legends draw them from
+`color/nodeVisual.ts`, and the GOV.UK live graph's canvas draws each as its own (`modules/graph/index.ts`), never one folded into
+another (the conductor's ruling C-2039, 6 December 2026). Where two types share a shape their hue tells them apart, and their
+labels do too.
 
 Minimum contrast of every channel against its own theme's panel surface: 3.1:1 dark, 3.3:1 light.
 
@@ -377,6 +381,11 @@ Intentional breaks of common detector rules. Anything not listed here is a genui
 5. **Dense repeated rows in result tables.** Tabular data is repetitive; that is the point.
 6. **Tritanopia ΔE below threshold** in the 9-channel categorical palette — recorded in 3.4 with
    its structural mitigation rather than waved away.
+7. **The GOV.UK pages' side column at the smaller size** (R132, the owner, 6 December 2026; narrows R80's one
+   text size). The Inspector, Analyse, Metrics, the Query builder and every panel beside them take GOV.UK's
+   small body, 16px, against the page's 19px, so the column holds more without scrolling; its section headings
+   19px, its smaller headings 16px bold. Nowhere else on those pages. `packages/themes/govuk/plain.css` holds
+   it; `apps/pages/test/kit/frame-look.test.ts` FL3 measures it, red on a planted page in its FL0.
 
 ## 10. Pre-flight self-audit — foundations round
 

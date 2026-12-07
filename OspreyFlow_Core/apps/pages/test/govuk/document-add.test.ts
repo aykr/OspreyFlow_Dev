@@ -427,7 +427,7 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     expect(mainText(mixed.text)).not.toContain(COMPOSITE_WORDS);
     const drawn = await post(w, filled(w, file), "c-drawn");
     expect(mainText(drawn.text)).toContain(ADD_WORDS.drawn);
-    w.fixture.upload_answer = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 5000, would_be: 5001, options: ["save_as_view", "filter", "promote_to_batch"] } };
+    w.fixture.upload_answer = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 5000, would_be: 5001, options: ["filter", "promote_to_batch"] } };
     const full = await post(w, filled(w, file));
     expect(mainText(full.text)).toContain(ADD_WORDS.limit);
     w.fixture.upload_answer = { status: 409, body: { detail: "A file with that name is already here." } };

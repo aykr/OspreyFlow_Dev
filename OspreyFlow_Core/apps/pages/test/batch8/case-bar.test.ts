@@ -61,7 +61,7 @@ const CASE_PAGES: [string, string, Recording | string, string][] = [
   ["the timeline", "/cases/timeline?case=c-quay", "timeline-days", "c-quay"],
   ["the whiteboards", "/cases/boards?case=c-quay", "batch8-boards", "c-quay"],
   ["Ask", "/cases/ask?case=c-harbour", "ask-editor", "c-harbour"],
-  ["the map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", "c-quay"],
+  ["the map", "/cases/map?case=c-quay&graph=now", "batch8-case-map", "c-quay"],
 ];
 
 /** Checks the bar on a page of `caseId`, with its search box (every case page but the search page's own). */

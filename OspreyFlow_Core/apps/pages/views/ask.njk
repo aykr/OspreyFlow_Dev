@@ -14,12 +14,12 @@
     For a reader who may review (slice GA1c), each pending proposal carries two forms, *Accept as inferred* and *Reject*, each a
     secondary button, the proposal's id in a hidden field alone, with what each does said once above them; each answer's time carries
     its position (`answer-<n>`) for the way back after a review. What a review or a save did is the pack's success notification above
-    the conversation, in the page's flow, said once and gone when the page is read again (REQ-028). In a saved view (slice GA1d) the
-    heading is the view's name, then what the model reads, then the view's own conversation; a private view is said so above the form.
-    Under each answer of the case's own conversation whose markers stand for any item (slice GA1e), its actions, each a form with the
-    anti-forgery token and the answer's own id in a hidden field, never an item's: *Show all on graph*, and *Save as a view* with the
-    view's name in the pack's text field, each a secondary button named for a screen reader by its question. Past the graph's cap the
-    refusal page offers *Save as a view* first, its one main action.
+    the conversation, in the page's flow, said once and gone when the page is read again (REQ-028). A saved view's own conversation (slice
+    GA1d) went with FC1 (C-0154, Q1 (a)).
+    Under each answer of the case's own conversation whose markers stand for any item (slice GA1e), *Show all on graph*, a form with the
+    anti-forgery token and the answer's own id in a hidden field, never an item's, a secondary button named for a screen reader by its
+    question. FC1 (C-0154, Q1 (a)) took *Save as a view* from under each answer; past the graph's cap the refusal page still offers it
+    first, its one main action, with the view's name in the pack's text field (the cap's held option, Q2).
 
     Where *Show all on graph* is offered, each marker of the answer (a graph fact, a record the search found) is a link, its words the
     marker and the name (slice A3; REQ-004, REQ-070), to the page's own address with the answer's id and the marker's place, never an
@@ -41,18 +41,10 @@
 {% from "ui/problem.njk" import problem %}
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/textField.njk" import textField %}
-{% macro saveForm(id, at, name, forQuestion, error, kind) -%}
-<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ id }}">
-{{ textField({ name: "name", id: "view-name-" + at, label: actionWords.viewName, value: name, error: error, attributes: { "aria-label": actionWords.viewName + forQuestion } }) }}
-{{ button({ text: actionWords.saveAsView, kind: kind, name: "action", value: "save", attributes: { "aria-label": actionWords.saveAsView + forQuestion } }) }}
-</form>
-{%- endmacro %}
 {% block content %}
 <h1>{{ heading }}</h1>
 {% if banner %}{{ notification({ kind: "success", text: banner }) }}
-{% endif %}{% if saved %}{% set savedHtml %}{{ saved.says }} <a href="{{ saved.href }}">{{ actionWords.open }}</a>{% endset %}{{ notification({ kind: "success", html: savedHtml }) }}
 {% endif %}{% if summary.length %}{{ errorSummary({ title: formWords.problem, errors: summary }) }}
-{% endif %}{% if inView %}<p>{{ inView.readsOnly }}</p>
 {% endif %}{% if view.kind == "conversation" %}
 <p>{{ words.lede }}</p>
 <ol>
@@ -77,12 +69,11 @@
 {% for line in entry.read %}<p>{{ line }}</p>
 {% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
 <ul>{% for citation in entry.citations %}<li>{{ citation }}</li>{% endfor %}</ul>
-{% endif %}{% if actions and entry.items and (actions.show or (actions.save and entry.items.save)) %}<div role="group" aria-label="{{ actionWords.items }}">
-{% if actions.show %}<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}">
+{% endif %}{% if actions and entry.items and actions.show %}<div role="group" aria-label="{{ actionWords.items }}">
+<form method="post"{% if formAction %} action="{{ formAction }}"{% endif %} novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}">
 {{ button({ text: actionWords.showAll, kind: "secondary", name: "action", value: "show", attributes: { "aria-label": actionWords.showAll + entry.items.forQuestion } }) }}
 </form>
-{% endif %}{% if actions.save and entry.items.save %}{% set mine = saving and saving.at == loop.index %}{{ saveForm(entry.items.id, loop.index, saving.typed if mine else entry.items.name, entry.items.forQuestion, saving.problem if mine else undefined, "secondary") }}
-{% endif %}</div>
+</div>
 {% endif %}{% if entry.proposals.length %}{% set at = loop.index %}<h3>{{ words.proposed }}</h3>
 <p>{{ words.proposalNote }}</p>
 {% if review and entry.reviewable %}<p>{{ reviewWords.acceptSays }}</p>
@@ -115,23 +106,13 @@
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "cap" %}
 <div role="alert"><p>{{ view.says }}</p><p>{{ actionWords.nothingAdded }}</p></div>
-{% if view.save %}<p>{{ actionWords.keepsAll }}</p>
-{{ saveForm(view.save.id, view.save.at, view.save.name, view.save.forQuestion, undefined, "primary") }}
-{% endif %}<p><a href="{{ view.saveSmaller }}">{{ actionWords.saveSmaller }}</a></p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "not-added" %}
 <p role="alert">{{ actionWords.notAdded }}</p>
 <p><a href="{{ view.toGraph }}">{{ actionWords.toGraph }}</a></p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
-{% elif view.kind == "not-saved" %}
-<p role="alert">{{ actionWords.notSaved }}</p>
-<p><a href="{{ caseHref }}#saved-views">{{ actionWords.toViews }}</a></p>
-<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "cannot-add" %}
 <p>{{ actionWords.editorNeeded }}</p>
-<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
-{% elif view.kind == "cannot-save" %}
-<p>{{ actionWords.cannotSave }}</p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "needs-right" %}
 {{ problem({ happened: view.happened, todo: view.todo }) }}
@@ -139,7 +120,6 @@
 <p role="alert">{{ ended }}</p>
 {% else %}
 <p role="alert">{{ words.unreadable }}</p>
-{% endif %}{% if inView and inView.privateView %}<p>{{ inView.privateView }}</p>
 {% endif %}{% if offer and offer.kind == "form" %}
 <h2 id="ask">{{ formWords.heading }}</h2>
 {% if offer.will %}<h3>{{ formWords.willReadHeading }}</h3>

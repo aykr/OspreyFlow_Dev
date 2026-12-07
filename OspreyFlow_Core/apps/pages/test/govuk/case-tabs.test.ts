@@ -47,15 +47,17 @@ describe("the case's own navigation (FE2)", () => {
   it("CT2: each view's page marks its own tab: the graph, the map, the whiteboards", async () => {
     const current = async (path: string, rec: string): Promise<string | undefined> => tabs(doc((await openPage(path, { recording: rec })).html)).find(([, , on]) => on)?.[0];
     expect(await current("/cases/graph?case=c-harbour", "graph")).toBe("Graph");
-    expect(await current("/cases/map?case=c-quay&view=v-quay", "batch8-case-map")).toBe("Map");
+    expect(await current("/cases/map?case=c-quay&graph=now", "batch8-case-map")).toBe("Map");
     expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
   });
 
-  it("CT3: This case: Where to start, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served and each the reader's rights open (R54)", async () => {
+  it("CT3: This case: Where to start, Analyse, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served and each the reader's rights open (R54)", async () => {
     // The timeline's reader holds investigate alone: no Reports, whose page asks read_reports.
     const own = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
     expect(links(own)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
+      // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, to a holder of the right to investigate.
+      ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
     ]);
@@ -64,15 +66,18 @@ describe("the case's own navigation (FE2)", () => {
     const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: reports })).html);
     expect(links(d)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
+      ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
       ["Reports", "/reports?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
     ]);
-    // Without investigate, the pages that ask it are not offered: Where to start, Case settings, Explore, Query builder, the history.
+    // Without investigate, the pages that ask it are not offered: Where to start, Analyse, Case settings, Explore, Query builder, the
+    // history, and Find connections, Find paths and Add items from a list (the graph's own tools ask it: B8O12).
     const none = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_reports"] } } : a)) };
     const bare = doc((await openPage("/cases/timeline?case=c-quay", { recording: none })).html);
     expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);
-    expect(Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a))).not.toContain("Query builder");
+    const bareMore = Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
+    for (const text of ["Query builder", "Find connections", "Find paths", "Add items from a list"]) expect(bareMore).not.toContain(text);
     const more = Array.from(d.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
     expect(more).toEqual(expect.arrayContaining(["Explore the case's data", "Query builder", "Find connections", "Find paths", "Site plans", "The case's history"]));
   });
@@ -109,7 +114,7 @@ describe("the case's own navigation (FE2)", () => {
     for (const [path, rec] of [
       ["/cases/timeline?case=c-quay", "timeline-days"],
       ["/cases/graph?case=c-harbour", "graph"],
-      ["/cases/map?case=c-quay&view=v-quay", "batch8-case-map"],
+      ["/cases/map?case=c-quay&graph=now", "batch8-case-map"],
       ["/cases/boards?case=c-quay", "batch8-boards"],
     ] as const) {
       const d = doc((await openPage(path, { recording: rec })).html);
@@ -122,7 +127,8 @@ describe("the case's own navigation (FE2)", () => {
       // its own; its title is still its own name (CT6b).
       if (path.startsWith("/cases/map")) {
         expect(words(d.querySelector("title")).endsWith(words(h1)), path).toBe(false);
-        expect(words(d.querySelector("title")), path).toContain("places on a map");
+        // The case's own map (C-0154, Q3) is titled in R68's words: "<case>: the graph now, on a map".
+        expect(words(d.querySelector("title")), path).toContain("on a map");
         continue;
       }
       const own = Array.from(d.querySelectorAll("main h2")).find((h) => (h1.compareDocumentPosition(h) & 4) === 4 && h.closest(".app-case-header") === null);

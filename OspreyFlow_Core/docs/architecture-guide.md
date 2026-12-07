@@ -98,10 +98,11 @@ its own.
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.17** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.18** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.18 | 2026-12-07 | *Nothing is cut silently*: a result over the working set's limit is refused with two choices, filter first or run it as a batch job, whose result is kept with the job; there are no saved views in 0.7.5 (the owner's ruling R146). |
 | 1.17 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.16 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
 | 1.15 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -281,8 +282,8 @@ person confirms it. No confidence threshold promotes it on anyone's behalf.
 - **The Glass never sees** a store's query language, a source system's identifier or an unfiltered
   count.
 - **Nothing is cut silently.** A result over the working set's limit is refused with a typed
-  `limit_exceeded` and three choices (save a smaller view, filter first, or run it as a batch job),
-  never truncated.
+  `limit_exceeded` and two choices (filter first, or run it as a batch job, whose result is kept with
+  the job), never truncated. There are no saved views in 0.7.5 (R146).
 - **Reads and writes of case data are audited**, with who, when and what. Case reads, refusals of access
   to a case and changes are recorded; an expansion that crosses a handling boundary needs a
   justification, which is recorded with it. A failed audit write fails the request. Here *access* means

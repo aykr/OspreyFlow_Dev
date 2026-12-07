@@ -172,7 +172,6 @@ async def main() -> int:  # pragma: no cover - exercised as a process, not in-pr
     from .assessments import JudgementStore
     from .audit import AuditWriter
     from .batch_expansion import BatchExpandBindings
-    from .case_views import PostgresCaseViewStore
     from .config import ApiConfig, PostgresConfig
     from .datasets import PostgresDatasetStore
     from .investigations import InvestigationStore
@@ -209,10 +208,9 @@ async def main() -> int:  # pragma: no cover - exercised as a process, not in-pr
     alerts = await AlertStore.connect(PostgresConfig.from_env().dsn)
     # The supersede job flags the judgements citing a corrected node, as the Conduit's does.
     judgements = await JudgementStore.connect(PostgresConfig.from_env().dsn)
-    # ADR-151: the batch expansion checks its requester's level, saves its view and audits both.
+    # ADR-151: the batch expansion checks its requester's level and audits its run (R146: no view).
     investigations = await InvestigationStore.connect(PostgresConfig.from_env().dsn)
     batch = BatchExpandBindings(
-        views=await PostgresCaseViewStore.connect(PostgresConfig.from_env().dsn),
         investigations=lambda: investigations,
         datasets=datasets,
         jobs=queue,

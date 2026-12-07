@@ -985,9 +985,11 @@ def write_problems(data: dict[str, Any]) -> list[str]:
     body = re.search(r"class BoardInput\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
     if body is None or 'ConfigDict(extra="forbid")' not in body.group(0):
         found.append("BoardInput no longer forbids an extra field, which the fixture refuses")
-    # 0.7.5 batch 3, REQ-071: from the name and a blank start, or the name and the saved view chosen.
-    if '{ name, start: "blank" }' not in data["page_module"] or '{ name, start: "view", view_id: viewId }' not in data["page_module"]:
-        found.append("the page does not build a new board's body itself, from the name and a blank start or the view chosen")
+    # 0.7.5 batch 3 built REQ-071's start from a view; FC1 (C-0154, Q1 (a)) took it away: the name and a blank start alone.
+    if 'json: { name, start: "blank" }' not in data["page_module"]:
+        found.append("the page does not build a new board's body itself, from the name and a blank start")
+    if "view_id" in data["page_module"]:
+        found.append("the page sends a saved view's id with a new board: a board starts blank since FC1")
     if re.search(r"json:\s*(?:req\.body|fields|body)\b", data["page_module"]):
         found.append("the page passes a form through to the Conduit")
     section = section_of(data["spec_08"])
@@ -1405,7 +1407,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         write_problems,
         "forbids an extra field",
     ),
-    ("the form passed through", _replace("page_module", 'json: viewId === "" ? { name, start: "blank" } : { name, start: "view", view_id: viewId }', "json: req.body"), write_problems, "passes a form through"),
+    ("the form passed through", _replace("page_module", 'json: { name, start: "blank" }', "json: req.body"), write_problems, "passes a form through"),
+    ("a view sent with a new board", _replace("page_module", 'json: { name, start: "blank" }', 'json: { name, start: "view", view_id: field(req.body, "view") }'), write_problems, "a board starts blank since FC1"),
     (
         "the refusal's words changed",
         _replace("words", '"You cannot make boards in this case"', '"You are not allowed to make boards"'),
@@ -1519,7 +1522,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a cap option dropped from the page",
-        _replace("words", 'export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;', 'export const OPTIONS = ["save_as_view", "filter"] as const;'),
+        _replace("words", 'export const OPTIONS = ["filter", "promote_to_batch"] as const;', 'export const OPTIONS = ["filter"] as const;'),
         values_problems,
         "the page's OPTIONS",
     ),

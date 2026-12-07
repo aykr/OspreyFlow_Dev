@@ -27,8 +27,7 @@ afterEach(async () => {
 const SCHEME: Answer = { request: "GET /v1/handling-scheme", status: 200, body: { name: "synthetic", classification: ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } };
 const FLOOR = { app: { frame: { phase: "none" as const, serviceName: "OspreyFlow", marking: "PUBLIC" } } };
 /** The owner's answer of 5 December (10:37): past the cap, or when the read fails, the strip is never the floor. */
-const OVER_CAP = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["save_as_view", "filter", "promote_to_batch"] } };
-const VIEW = "GET /v1/investigations/k-depots/views/k-twelve";
+const OVER_CAP = { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["filter", "promote_to_batch"] } };
 const ME = (clearance: string): Answer => ({ request: "GET /v1/me", status: 200, body: { id: "sub-kit-map", clearance, org_unit: "supply-unit", roles: [], receivable_handling_codes: [] } });
 const strip = (html: string): string => (new JSDOM(html).window.document.querySelector(".classification-strip")?.textContent ?? "").trim();
 const withScheme = (rec: Recording, ...extra: Answer[]): Recording => {
@@ -58,13 +57,10 @@ describe("the case map's marking strip", () => {
     expect(strip(none.html)).toBe("PUBLIC");
   }, 30_000);
 
-  it("MK3a: past the cap (the too-large page, 409), the graph's map and a view's map say the person's clearance, never the floor", async () => {
+  it("MK3a: past the cap (the too-large page, 409), the case's map says the person's clearance, never the floor (a view's map is no page: C-0154, Q3)", async () => {
     const graphMap = await openPage(GRAPH_MAP, { recording: withScheme(graphMapWorld(), { ...OVER_CAP, request: MEMBERS }, ME("OFFICIAL-SENSITIVE")), ...FLOOR });
     expect(graphMap.status).toBe(409);
     expect(strip(graphMap.html)).toBe("OFFICIAL-SENSITIVE");
-    const viewMap = await openPage(MAP, { recording: withScheme(mapWorld(), { ...OVER_CAP, request: VIEW }, ME("OFFICIAL-SENSITIVE")), ...FLOOR });
-    expect(viewMap.status).toBe(409);
-    expect(strip(viewMap.html)).toBe("OFFICIAL-SENSITIVE");
   }, 30_000);
 
   it("MK3b: a failed read (the could-not-be-read page, 502) says the person's clearance; with their record unreadable too, the scheme's highest", async () => {

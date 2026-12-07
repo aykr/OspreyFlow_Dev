@@ -26,8 +26,9 @@ export function membersOf(rec: Recording): Answer {
   return { request: MEMBERS, status: 200, body: { nodes: [...view.nodes].sort(byId), edges: [...view.edges].sort(byId) } };
 }
 
-/** `rec` with the case's own read and the members of its saved view added. */
+/** `rec` with the case's own read and the members of its saved view added (a world from `mapWorld` has them already: C-0154, Q3). */
 export function withGraphNow(rec: Recording): Recording {
+  if (rec.answers.some((a) => a.request === MEMBERS)) return rec;
   const caseRead: Answer = { request: `GET /v1/investigations/${CASE}`, status: 200, body: { id: CASE, name: CASE_NAME } };
   return { about: `${rec.about ?? ""} With the working set's members (R68).`, answers: [...rec.answers, caseRead, membersOf(rec)] };
 }

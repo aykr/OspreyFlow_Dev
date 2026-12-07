@@ -42,7 +42,8 @@ const CORE = join(PAGES_DIR, "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 const CASE = "c-ring";
 const UNIT = "ring-unit";
-const PATH = `/cases/map?case=${CASE}&view=v-ring`;
+// C-0154, Q3 (a): the case's own map; its graph is the fixture's first view's items (`v-ring`).
+const PATH = `/cases/map?case=${CASE}&graph=now`;
 const PROVIDER = "synthetic-local";
 const MODULE_FILE = "case-map.page-ABCD1234.js";
 
@@ -184,12 +185,12 @@ describe("the graph over the case map (scenario MP)", () => {
     expect(read(PAGES_DIR, "modules", "map", "case-map.page.ts")).not.toMatch(/disableRotation\(\)|dragRotate\.disable/);
   });
 
-  it("MP88: with scripts off the places table, the links table and a link to the view's Matrix are whole", async () => {
+  it("MP88: with scripts off the places table and the links table are whole, and no link to a saved view (C-0154, Q3)", async () => {
     const w = await world();
     const res = await page(w);
     expect(mainOf(res.text)).toMatch(/<caption[^>]*>Links between places<\/caption>/);
     expect(linkRows(res.text)[0]).toEqual(["Depot A", "Depot B", "Supplies", "Drawn on the map"]);
-    expect(mainOf(res.text)).toContain(`href="/cases/views?case=${CASE}&amp;view=v-ring#matrix-heading"`);
+    expect(mainOf(res.text)).not.toContain("/cases/views?");
     expect(mainOf(res.text)).toMatch(/<caption[^>]*>[^<]*places?[^<]*<\/caption>/i);
   });
 
@@ -204,7 +205,7 @@ describe("the graph over the case map (scenario MP)", () => {
     expect((dataOf((await page(low)).text)["links"] as unknown[]).length).toBe(9);
   });
 
-  it("MP90: a view past the cap draws no map, places or links", async () => {
+  it("MP90: the case's graph past the cap draws no map, places or links", async () => {
     const w = await world({ cap: 3 });
     const res = await page(w);
     expect(res.status).toBe(409);

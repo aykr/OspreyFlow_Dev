@@ -164,6 +164,10 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-082 Amendment 1 | Hide and Narrow are remembered per person, and Hide leaves a visible Show | lane B1 | 2026-12-05 | written |
 | ADR-100 Amendment 10 | A starter question is offered only where the case's data forms it | lane B1 | 2026-12-05 | written |
 | ADR-128 Amendment 7 | Add many from a list says which kinds it reads, and what it did not | lane B1 | 2026-12-05 | written |
+| ADR-112 Amendment 15 | One item's provenance: its case-history steps and the other cases its reader may open (FC4; the conductor's ruling C-2135; the three reads with no reader fenced; reserved by the conductor, 6 Dec 21:39) | v075 b1 (FC4) | 2026-12-06 | written |
+| ADR-082 Amendment 1 | Hide and Narrow are remembered per person, and Hide leaves a visible Show (the side column's Hide; G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
+| ADR-100 Amendment 10 | A starter question is offered only where the case's data forms it (G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
+| ADR-128 Amendment 7 | Add many from a list says which kinds it reads, and what it did not (G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
 
 ## Baseline
 

@@ -1,19 +1,14 @@
-{#- The new-board form (0.7.5 batch 3: REQ-071, REQ-005, REQ-008, REQ-054, REQ-002), on the pack's components: the board's name, what
-    it starts with (a blank board or a saved view's items, one control: radios, or a select past six views), who can see it, and one
-    main button. `form` is `server/views/boardsWords.ts`'s `newBoardForm`; the error summary above the page's heading is the page's. -#}
+{#- The new-board form (0.7.5 batch 3: REQ-005, REQ-008, REQ-054, REQ-002), on the pack's components: the board's name, who can see
+    it, and one main button. A board starts blank: FC1 (C-0154, Q1 (a)) took REQ-071's choice of a saved view away with the views.
+    `form` is `server/views/boardsWords.ts`'s `newBoardForm`; the error summary above the page's heading is the page's. -#}
 {% from "ui/textField.njk" import textField %}
-{% from "ui/radios.njk" import radios %}
-{% from "ui/select.njk" import select %}
 {% from "ui/button.njk" import button %}
 {% macro newBoard(form, csrf, words) %}
 <form method="post" action="{{ form.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrf }}">
 <input type="hidden" name="action" value="make">
 {{ textField({ name: "name", id: "board-name", label: words.nameLabel, hint: words.nameHint, value: form.name.value, error: form.name.error }) }}
-{% if form.start.kind == "radios" %}{{ radios({ name: "view", id: "board-view", legend: words.startLegend, hint: words.startHint, items: form.start.items, error: form.start.error }) }}
-{% elif form.start.kind == "select" %}{{ select({ name: "view", id: "board-view", label: words.startLegend, hint: words.startHint, items: form.start.items, error: form.start.error }) }}
-{% else %}<p>{{ form.start.says }}</p>
-{% endif %}<p>{{ words.newVisible }}</p>
+<p>{{ words.newVisible }}</p>
 {{ button({ text: words.makeButton }) }}
 </form>
 {% endmacro %}
