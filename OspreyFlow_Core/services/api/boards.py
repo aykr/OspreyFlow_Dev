@@ -56,6 +56,7 @@ from schemas.boards import (
     Board,
     BoardInput,
     BoardOpened,
+    BoardReference,
     DrawnItemEdit,
     DrawnItemInput,
     DrawnItemMade,
@@ -1202,6 +1203,36 @@ class Boards:
         if missing:
             raise ItemNotFound(missing[0])
         return [found[i] for i in node_ids]
+
+    async def place(
+        self, board: StoredCaseView, given: BoardReference, principal: Principal
+    ) -> list[NodeId]:
+        """*Add to the board* (FC9; R94 (2)): an item, or a link's two ends, placed on this board
+        as references, each read as the principal first (rule 3: a link or an item not seen, or a
+        link with an end not seen, is a missing one, and nothing is placed). What is already on
+        the board, placed or drawn on it, is not placed again. The data is untouched (rule 6)."""
+        if given.edge_id is not None:
+            edges = await self.graph.get_edges([given.edge_id], principal)
+            if not edges:
+                raise ItemNotFound(given.edge_id)
+            wanted = list(dict.fromkeys([edges[0].source, edges[0].target]))
+            missing_as = given.edge_id
+        else:
+            assert given.node_id is not None
+            wanted = [given.node_id]
+            missing_as = given.node_id
+        seen = {n.id for n in await self.graph.get_nodes(wanted, principal)}
+        if any(node_id not in seen for node_id in wanted):
+            raise ItemNotFound(missing_as)
+        held = set(board.node_ids or []) | {
+            i.element_id
+            for i in await self.items.on_board(board.case_id, board.id)
+            if i.kind == "node" and i.withdrawn_at is None
+        }
+        added = [node_id for node_id in wanted if node_id not in held]
+        if added:
+            await self.views.update_board(board.case_id, board.id, principal.id, add_node_ids=added)
+        return added
 
     async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
         """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this

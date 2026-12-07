@@ -54,6 +54,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/boards/{board_id}/matches"): V,
     ("POST", P + "/boards/{board_id}/matches"): E,
     ("POST", P + "/boards/{board_id}/same-as"): E,
+    ("POST", P + "/boards/{board_id}/references"): E,
     ("PUT", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("POST", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("GET", P + "/boards/{board_id}/pictures"): V,

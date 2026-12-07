@@ -1008,8 +1008,7 @@ def test_what_the_reader_cannot_see_is_placed_as_a_missing_one(world: SimpleName
     ]
     assert secret_link.status_code == 201, secret_link.text
     assert [a.status_code for a in answers] == [404, 404, 404, 404]
-    assert answers[0].json()["detail"] == answers[1].json()["detail"].replace("no-such-item", "p-secret")
-    assert answers[2].json()["detail"] == answers[3].json()["detail"].replace("no-such-link", secret_link.json()["element_id"])
+    assert len({a.content for a in answers}) == 1, [a.content for a in answers]
     assert _placed(board, "bob") == []
     assert not [r for r in world.audit.records if r["action"] == "place_on_board"]
     assert link  # the visible link exists; only the hidden one is refused
