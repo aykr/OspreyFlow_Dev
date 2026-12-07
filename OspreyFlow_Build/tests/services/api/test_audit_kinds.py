@@ -191,7 +191,7 @@ def test_a_writer_the_scan_cannot_read_is_reported(tmp_path: pathlib.Path) -> No
     assert unclassified(tmp_path) == ["unresolved planted.py:3 self.kind"]
 
 
-#: Every action whose words and count Audit shows (*People and roles* to `manage_people`,
+#: Every action whose words and count Audit shows (*People* to `manage_people`,
 #: *Datasets* to `administer_system`; Amendment 6 decision 3), named here so that moving an action
 #: into a kind that shows words is a change to this list too, made on purpose (rule 12). Every
 #: other action's words and count are withheld, whatever its kind.
@@ -225,7 +225,7 @@ def test_only_the_named_actions_ever_show_their_words() -> None:
     """The actions whose words and count are shown to a reader holding every right are exactly
     `WORDS_SHOWN_ACTIONS`, asked two ways the stream asks: `words_shown(kind_of(action), …)` over
     every action written and every action classified, and `shown_actions`, the set the dataset
-    filter looks into. Red with an action added to *People and roles* or *Datasets* (G4), or with
+    filter looks into. Red with an action added to *People* or *Datasets* (G4), or with
     another kind made to show words (G5)."""
     from schemas.rights import Right
     from services.api.audit_section import (

@@ -786,7 +786,7 @@ TRUST_EMAIL_FIX = (
     "Keep it on only with the organisation's security officer's written sign-off that every "
     "address its provider gives is verified and cannot be changed by the person who holds it. "
     "Otherwise set trust_email: false (the default): a person whose email an account holds is "
-    "refused in words, and an administrator joins them in Admin, People and roles."
+    "refused in words, and an administrator joins them in Admin, People."
 )
 
 

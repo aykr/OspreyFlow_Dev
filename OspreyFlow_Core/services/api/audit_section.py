@@ -21,7 +21,7 @@ One view over the records that already exist, read under the reader's own princi
 **The words an entry holds.** No read of the stream existed before this one to decide what an
 entry's `resolved_query` may tell, and it can name nodes, documents and queries. So its words and
 its count are withheld (`words_withheld`), except for the two kinds whose words the reader's own
-section already shows them: *People and roles* to a holder of `manage_people`, *Datasets* to a
+section already shows them: *People* to a holder of `manage_people`, *Datasets* to a
 holder of `administer_system`. Its existence (who, when, which action, which case of their own unit)
 is shown, as ADR-052 §4 lets an administrator of the unit see its cases.
 """

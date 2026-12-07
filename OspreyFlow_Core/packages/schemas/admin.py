@@ -171,7 +171,7 @@ class RolesInput(BaseModel):
 
 class SignInKind(BaseModel):
     """`GET /v1/admin/sign-in`: how this deployment's people sign in (ADR-148 Amendment 8), so
-    Admin › People and roles offers what it can do: invite on Keycloak; add by object id on Entra
+    Admin › People offers what it can do: invite on Keycloak; add by object id on Entra
     ID, where Entra holds the accounts."""
 
     kind: Literal["keycloak", "entra"]
@@ -201,7 +201,7 @@ class GuestSignInInput(BaseModel):
 
 
 class AddPersonInput(BaseModel):
-    """A person added to Admin › People and roles by their Entra object id, ahead of their first
+    """A person added to Admin › People by their Entra object id, ahead of their first
     sign-in (ADR-148 Amendment 8). Only on Entra ID sign-in; Graph gives the object id."""
 
     object_id: str = Field(

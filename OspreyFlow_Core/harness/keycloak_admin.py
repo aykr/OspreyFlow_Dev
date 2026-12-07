@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-#: `manage-users` and `manage-clients` (ADR-112 Amendment 1): the Admin area's People and roles and
+#: `manage-users` and `manage-clients` (ADR-112 Amendment 1): the Admin area's People and
 #: Dashboards, through the Conduit's own account so every change passes its right check and audit.
 #: `view-events` (Amendment 3 (b)): the refused organisation arrivals People offers to join.
 REQUIRED_ROLES = ("impersonation", "view-users", "manage-users", "manage-clients", "view-events")
@@ -281,7 +281,7 @@ def ensure_user(*, issuer: str, realm: str, token: str, user: dict[str, Any]) ->
         # still off, or before a ruling widened its roles): put back what is missing. **Only what
         # is missing** (ADR-112): an attribute absent is restored, and a rendered role the account
         # lacks is added — but nothing the account holds is removed or replaced, so a role an
-        # administrator added in the Admin area's People and roles survives `make refresh`. The
+        # administrator added in the Admin area's People survives `make refresh`. The
         # cost, on the disposable demo accounts only: a rendered role taken away is put back.
         merged = {**stored}
         for key, value in wanted.items():
@@ -620,7 +620,7 @@ def ensure_arrival_events(*, issuer: str, realm: str, token: str) -> str:
     if status not in (200, 204):
         raise RealmConfigurationFailed(
             f"Keycloak refused the realm's events settings ({status}); refused organisation "
-            "sign-ins would not be offered for joining in Admin, People and roles"
+            "sign-ins would not be offered for joining in Admin, People"
         )
     return "refused organisation sign-ins: recorded for seven days, for Admin to join"
 

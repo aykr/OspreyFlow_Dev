@@ -211,7 +211,7 @@ def test_it_names_the_author_and_gives_no_advice_on_roles(
     lines = _seed(repo, "hmp", Runner())
     said = capsys.readouterr().out
     assert "admin, the first administrator, is its Author" in said and lines[-1] in said
-    assert "Analyst role" not in said and "People and roles" not in said
+    assert "Analyst role" not in said and "People" not in said
 
 
 def test_with_neither_the_demo_accounts_nor_the_first_administrator_it_refuses_in_words(

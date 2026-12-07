@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "f58d7a0c3251aa2393a843d1d4f785f91b89b6165cce0dc8b75037c72db22be4",
+    "body": "5e154582302fb9a69779f558d65d1b2241f587b1ca1e61d2e11e2beb685bf2a4",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,9 +12,9 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "7d74e636f1942fbdc61495a2327a9a4ebf9f5a176c812a04d63dc13854685130",
-    "source": "5d426bfba09feaf3f9be1023d8a3fca16b2906810f6aad73ee84b94e88a5b6c2",
-    "version": "2.59"
+    "pdf": "b514f44520c1be46a24121da6de725701e9596e230626c88b0554937fd6ed1fb",
+    "source": "e5488a7eb6242da6c41e4a74f3cce630f408ac8e127d756eace6f58f5812b2bc",
+    "version": "2.60"
   },
   "architecture-guide.md": {
     "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",
@@ -50,7 +50,7 @@
     "version": "1.50"
   },
   "user-guide.md": {
-    "body": "936576980d4404752ca18c3977b0ebdf149ac7a98dab94e3a2a024ec6ca8bcf7",
+    "body": "06076d453aa6b31d817fb9b3e9c5a9555c7b5baa78f9ce7e5726edb644d044d1",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "9a6aae4d68e5ca15ab41330fa46b2110801122e5ae69054edbd99091f4c5dab0",
-    "source": "d0e7dc77d1d73fa9f2353f4a394e765c8acf9a966b5545d0216d310d5cdab090",
-    "version": "1.90"
+    "pdf": "ca92ffea4f06e5e17847c98badf259c5c3af978e0c3012c7d201a5bd4aec3445",
+    "source": "b04f4bb33ddb24f03c52a4982332fc53675f01c879db865040809c4f8a0f132d",
+    "version": "1.91"
   }
 }

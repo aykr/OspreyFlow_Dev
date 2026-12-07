@@ -870,7 +870,7 @@ class EntraPeopleStore:
                 self.tenant_id, oid,
             )  # fmt: skip
             if target is None:
-                raise NoSuchPerson(f"{oid} is not in People and roles here")
+                raise NoSuchPerson(f"{oid} is not in People here")
             check_administrator_access(sets, setter, access, classification)
             codes = access.receivable_handling_codes
             if codes is not None and setter is not None:
@@ -982,7 +982,7 @@ class EntraPeopleAdmin(FindsPeople):
             return await self.store.add(oid, by)
         except PersonExistsError:
             raise PersonActionRefused(
-                "person_exists", f"{oid} is already in People and roles: give them roles there."
+                "person_exists", f"{oid} is already in People: give them roles there."
             ) from None
 
     async def invite(self, invite: InviteInput) -> SignInDelivery:

@@ -95,7 +95,7 @@ class _Store:
     async def set_administrator_access(self, oid: str, by: Principal, access: PersonAccessInput, classification: Any, audit: Any = None):  # type: ignore[no-untyped-def]
         target = self.rows.get((self.tenant_id, oid))
         if target is None:
-            raise NoSuchPerson(f"{oid} is not in People and roles here")
+            raise NoSuchPerson(f"{oid} is not in People here")
         setter = self.rows.get((self.tenant_id, by.id))
         check_administrator_access(self.by_administrator, setter, access, classification)
         codes = access.receivable_handling_codes
@@ -509,7 +509,7 @@ def test_a_value_not_set_here_is_said_as_such_never_as_signing_in() -> None:
     assert refused.value.unset == ("unit", "handling codes")
     said = owner_refusal_words(refused.value, SETTER)
     assert said == (f"the schedule's owner, {SETTER}, an administrator has not set unit and handling codes for this person in "
-                    "Admin › People and roles: it runs at its next slot once an administrator has set it")  # fmt: skip
+                    "Admin › People: it runs at its next slot once an administrator has set it")  # fmt: skip
     assert "sign in" not in said and "signed in" not in said
     assert out_of_date_next(refused.value, by_hand=True) == "run it again once an administrator has set it"
     # A token's values out of date are still said as before.
@@ -521,7 +521,7 @@ def test_a_run_asked_for_by_hand_is_told_what_to_do_in_the_refusal_s_own_words()
     from services.api.scheduler import _asked_for, _Refused
 
     told = _Refused("slot words", kind="owner_out_of_date", about_the_owner=False,
-                    asked_for="the schedule's owner, x, an administrator has not set unit for this person in Admin › People and roles: "
+                    asked_for="the schedule's owner, x, an administrator has not set unit for this person in Admin › People: "
                               "run it again once an administrator has set it")  # fmt: skip
     assert _asked_for(told, None) == told.asked_for  # type: ignore[arg-type]
 
