@@ -10,7 +10,8 @@ Part A's live test drove the raw adapter, so it stamped nothing and needed uncon
 and its known limit said a Studio load stamps no dataset. This file drives the scheduler's real
 `check_dataset` and `run`, over the stamping graph built as the Conduit builds it, with real
 ArcadeDB and the real case and dataset stores in Postgres. Every principal is confined, as
-`scope_to_dataset` makes it, each reaching its dataset through a case of theirs that loads into it. The route's own scoping is `test_studio_run_now_stamps_its_case_dataset_live.py`'s.
+`scope_to_dataset` makes it, each a Data Engineer of the dataset's unit (WP-DS: Load data's reach is the unit's, never a
+case's), with a case of theirs that loads into it. The route's own scoping is `test_studio_run_now_stamps_its_case_dataset_live.py`'s.
 
 - **Two cases on two datasets:** the loader's run, its words and what it reads are the same whether
   or not another case loaded the same pair first. The loader reads its own link (the comparison
@@ -101,7 +102,12 @@ async def stores() -> AsyncIterator[SimpleNamespace]:
 
 
 def _loader(name: str) -> Principal:
-    return Principal(id=f"{name}-{new_id()}", clearance="SECRET", org_unit="unit-1")
+    """A Data Engineer of the dataset's unit: since WP-DS (ADR-140 Amendment 25 decision 1; R86, R102) a
+    schedule's owner reaches the pipeline's dataset by Load data's reach, a dataset of their unit while
+    holding a right (`unit_datasets`), never through a case; a person with no role reaches none."""
+    return Principal(
+        id=f"{name}-{new_id()}", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]
+    )
 
 
 async def _case(stores: SimpleNamespace, who: Principal, dataset: str) -> str:
@@ -170,7 +176,10 @@ class World:
         )
         executor = self.executor()
         owner = await executor.check_dataset(who, dataset)
-        assert owner is not None, "the owner reaches the dataset through their case"
+        assert owner is not None, "the owner reaches the dataset as a Data Engineer of its unit"
+        # The same person holding no role reaches it no longer, whatever case of theirs loads into it.
+        nobody = who.model_copy(update={"roles": []})
+        assert await executor.check_dataset(nobody, dataset) is None
         report = await executor.run(owner, self.draft, dataset, None)
         said = report_view(report, owner, SCHEME).model_dump(
             exclude={"load_id", "recipe_id"}
