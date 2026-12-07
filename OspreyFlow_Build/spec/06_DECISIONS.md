@@ -43876,3 +43876,71 @@ taken out of the file stayed on the disk.
 - `apply`'s re-apply run, and `ollama rm` after a removal;
 - each refusal's own words, with nothing changed and nothing run: uncatalogued, retired, not for Ask or extraction,
   already installed, not in `models.local`, always installed, Ask's choice, a shape not edited.
+
+### ADR-135, Amendment 18 (7 December 2026) — Ask a shown role, its egress disclosed and offered as its own; *Admin › Models* a catalogue of what runs here and what is subscribed to, with a warning before a first change that would lose a key — ACCEPTED (the owner's landing M step 5; the number reserved by the conductor, 7 December, 09:13)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 5): "Admin › Models as a catalogue, to the prototype's
+`admin` screen › Models: two shelves (On this service, Subscriptions), a record page per model, 'Default for Ask'
+with a confirm step, keys write-only (the owner's key rules), installed and removed only by the server command. No
+'Offered to analysts' and no analyst model choice: those stay in 0.7.6." Review2 of step 4 (7 December): the
+status page must disclose Ask's own engine (S1), and the offer must list Ask as its own role (S2). The conductor's
+ruling, 7 December, 09:08: the page warns, in words, before the first change, that any engine whose key is only in
+`deployment.env` will need its key entered there; how a key's presence is recorded is unchanged while the owner is
+asked.*
+
+**Why.** Amendments 16 and 17 gave Ask its own model and its own default engine, so Ask's material may now go
+somewhere extraction's does not. Amendment 16 decision 3 kept Ask out of everything shown until this step, and it
+left three gaps:
+- the status page's "what may leave" named only the four roles, so it could not say Ask's material leaves;
+- the analyst's engine choice for Ask showed extraction's;
+- *Admin › Models* listed engines and four roles, with no catalogue, no installed models, and no Ask.
+
+**Decisions.**
+1. **Ask is a shown role.** The shown roles are extraction, Ask, vision, transcription and embedding
+   (`SHOWN_ROLES`; `ModelRoleName` gains `ask`). Ask's role is "Ask & Chat and Ask to search", and extraction's,
+   until now "Extraction and Ask", is "Extraction from documents". `ROLES` stays the four jobs routing has always
+   iterated, and `ROUTED_ROLES` the five (Amendment 17).
+2. **The status page discloses Ask's engine (S1).**
+   - It shows a row for Ask: its model, and where it runs.
+   - Each engine's models include Ask's where the engine serves Ask: its `ask` model, or the extraction model a
+     hosted engine serves Ask with (decision 2 of Amendment 16).
+   - "What may leave" names Ask wherever its material is sent, or may be sent when an analyst chooses an engine.
+     Egress is still decided by the handling code and the datasets, never by the role.
+3. **The analyst's engine choice lists Ask as its own role (S2).**
+   - The local engine offers Ask where Ask has a local model.
+   - A hosted engine with a key offers Ask where it serves it (`hosted_model`).
+   - Each engine's "default for" says Ask where Ask's default engine is that one.
+   - Analysts still choose an engine, never a model: "Analysts don't choose a model in this release".
+4. ***Admin › Models* is told what runs here.** `ModelsAdminView.on_this_service` lists each model this deployment
+   runs on its own server: the installed models for Ask and extraction (Amendment 17), and the vision, embedding,
+   transcription and conformance models.
+   - **Each entry is read from the catalogue and ADR-154's parties, never a sample:** its name, download size and
+     pin, its publisher and origin with their countries, its licence, its context, the GPU memory it asks for, and
+     the jobs this deployment uses it for.
+   - Ask's own entry says which model Ask runs on and which is `osprey.yaml`'s.
+   - `local_models` shows the five roles.
+5. **A warning before a first change that would lose a key.** While the models file has not been written,
+   `ModelsAdminView.keys_to_enter_again` names each engine whose key only `deployment.env` declares. The page says,
+   in words, before its first change, that each such engine will need its key entered again in *Admin › Models*
+   once a change is saved. This is review2's option 2, and it holds whatever the owner decides about recording such
+   a key. How a key's presence is recorded is not changed here.
+6. **The page, to the prototype** (landing M step 5c):
+   - **two shelves**, "On this service" and "Subscriptions";
+   - **a record page** per model, its facts from decision 4;
+   - **"Each job's model"**;
+   - **"Choose the default for Ask"**, with its confirm step, through Amendment 17's `PUT /v1/admin/models/ask`.
+     Only a model the catalogue gives `ask` is offered; a helper model is not;
+   - **keys write-only**, as today;
+   - **"How a model is installed or removed"**, naming `ospreyflow models add` and `ospreyflow models remove` (ADR-114
+     Amendment 51);
+   - **nothing installed or removed from the screen;**
+   - **no "Offered to analysts" and no analyst model choice.**
+
+**Tests.**
+- `tests/services/api/test_model_status_ask.py` (S1), and the offer's case for Ask (S2), through `ModelAdmin`'s
+  routes;
+- `tests/services/api/test_model_admin_catalogue.py`: decision 4's facts, read from the catalogue, and the warning's
+  engines;
+- for the page, scenario MO's new rows with their vitest cases, the keyboard walk (rule 13) and the scripts-off
+  spec;
+- each red first.
