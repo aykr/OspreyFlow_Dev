@@ -776,6 +776,36 @@ def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(
     assert again[link]["waits_for"] is None
 
 
+def test_the_queue_never_names_an_end_whose_submission_the_merger_may_not_view(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Rules 3 and 4 on `waits_for` (the FC11 clearance's M1): Olive, cleared to OFFICIAL alone, may read a link and both its
+    ends' elements, but one end's submission is held above her by the store's own line alone. The link's row must not
+    name that end ("Waits for <end>"), nor may any row: naming it would tell her a submission exists she may not see.
+    The ends' rows are read as the merger (`_queue_rows_said`, `submissions.of_case(case.id, scoped, ...)`)."""
+    monkeypatch.setitem(PEOPLE, "olive", OLIVE)
+    monkeypatch.setitem(world.cases.grants[K], "olive", AccessLevel.EDITOR)
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    assert _verify(one["item_id"], "bob")[0] == 200
+    assert _verify(link, "bob")[0] == 200
+    # "Unknown female"'s element stays OFFICIAL (Olive reads it on the board); only her submission's row is held above.
+    above = _drawn(marking="OFFICIAL-SENSITIVE")
+    subs.handlings[two["item_id"]] = list(subs.handlings[above])
+    # Erin, cleared, is told what the link waits for: the end is Added, and hers to see.
+    erin = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
+    assert erin[link]["waits_for"] == "Unknown female"
+    rows = _as("olive").get("/v1/submissions/queue").json()
+    olive = {r["item_id"]: r for r in rows}
+    assert link in olive and one["item_id"] in olive
+    assert olive[link]["waits_for"] is None
+    assert two["item_id"] not in olive
+    assert all("Unknown female" not in (r["label"], r["waits_for"]) for r in rows)
+
+
 def test_the_queue_marks_the_mergers_own_items(
     subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
