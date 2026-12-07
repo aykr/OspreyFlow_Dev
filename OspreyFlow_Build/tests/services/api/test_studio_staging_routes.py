@@ -40,6 +40,7 @@ from schemas.dataset_model import TargetModel
 from schemas.ingest import PipelineEdge, PipelineGraph, PipelineNode, PipelineNodeKind
 from tests.ingest.recipe_test_support import LocalStore
 from tests.ingest.test_staged_run import ESTABLISHMENTS, FIXTURES, RECIPE
+from tests.services.api.any_case import reaching
 from tests.services.api.test_studio_publish_routes import git_repo  # noqa: F401  (a fixture)
 from tests.services.api.test_studio_recipe_routes import (
     _UNCLEARED_HANDLING,
@@ -55,7 +56,10 @@ from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtu
 
 # ruff: noqa: F811  (the imported fixtures are every test's own same-named parameters)
 
-RECIPE_URL = "/v1/investigations/inv-1/ingest/recipes/recipe-1"
+RECIPE_URL = "/v1/datasets/pid/ingest/recipes/recipe-1"
+#: The same pipeline asked for through another dataset the reader reaches (ADR-140 Amendment 25): the real store's
+#: reach finds no pipeline of `pid` there; the fake here does, so the route's own guard is what answers.
+THROUGH_ANOTHER_DATASET = "/v1/datasets/ledger/ingest/recipes/recipe-1"
 STORAGE = ObjectStorageConfig(bucket="staging")
 
 
@@ -121,11 +125,9 @@ def staged(graph_client: TestClient, tmp_path: Path, store: Path) -> TestClient:
         row_template=RECIPE.row_template,
         pipeline=_pipeline(tmp_path),
     )
-    # The route's principal is scoped to its case's datasets (`dataset_scope.scope_to_case`): a
-    # case reading the recipe's dataset.
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR.model_copy(
-        update={"datasets": ["pid"]}
-    )
+    # The route's principal is scoped to the path's dataset (`dataset_scope.scope_to_dataset`):
+    # the recipe's own.
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR, "pid")
     app.dependency_overrides[get_target_models] = lambda: _Models([ESTABLISHMENTS.id])
     app.dependency_overrides[get_staging_storage] = lambda: STORAGE
     graph_client.store = store  # type: ignore[attr-defined]
@@ -145,12 +147,14 @@ def _files(client: TestClient) -> list[Path]:
     return sorted(p.relative_to(root) for p in root.rglob("*") if p.is_file())
 
 
-def _preview(client: TestClient, step: str, pipeline: PipelineGraph | None = None) -> Any:
+def _preview(
+    client: TestClient, step: str, pipeline: PipelineGraph | None = None, *, at: str = RECIPE_URL
+) -> Any:
     body = {
         "pipeline": (pipeline or _draft(client).pipeline).model_dump(mode="json"),
         "step": step,
     }
-    return client.post(f"{RECIPE_URL}/staging-preview", json=body)
+    return client.post(f"{at}/staging-preview", json=body)
 
 
 def _broken(client: TestClient) -> PipelineGraph:
@@ -212,7 +216,7 @@ def test_a_publish_refuses_steps_the_gate_refuses(staged: TestClient, git_repo: 
 
     app.dependency_overrides[get_recipes_repo_root] = lambda: git_repo
     _update(staged, pipeline=_broken(staged), verified_at=datetime(2026, 11, 8, tzinfo=UTC))
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER, "pid")
     response = staged.post(f"{RECIPE_URL}/publish", json={})
     assert response.status_code == 422, response.text
     assert response.json()["error"] == "pipeline_invalid"
@@ -220,7 +224,7 @@ def test_a_publish_refuses_steps_the_gate_refuses(staged: TestClient, git_repo: 
 
 
 def test_a_preview_needs_the_right_to_edit_pipelines(staged: TestClient) -> None:
-    app.dependency_overrides[get_principal] = lambda: NO_ROLE_ANALYST
+    app.dependency_overrides[get_principal] = lambda: reaching(NO_ROLE_ANALYST, "pid")
     assert _preview(staged, "with_owner").status_code == 403
 
 
@@ -347,16 +351,14 @@ def test_a_step_s_sample_runs_beside_refusals_of_steps_it_does_not_need(staged: 
     assert len(body["rows"]) == 6
 
 
-def test_a_lookup_s_list_rows_are_withheld_from_a_case_not_reading_the_dataset(
+def test_a_lookup_s_list_rows_are_withheld_through_another_dataset(
     staged: TestClient,
 ) -> None:
     """Rule 4 (the lane review's second round): a list's rows carry no marking; they are the
-    dataset's, read by a case that reads it. A case on another dataset is given nothing of a
-    sample a Lookup is in, and the sample of a step no Lookup feeds is unaffected."""
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR.model_copy(
-        update={"datasets": ["ledger"]}
-    )
-    response = _preview(staged, "with_establishment")
+    dataset's, read through it. Through another dataset nothing is given of a sample a Lookup is
+    in, and the sample of a step no Lookup feeds is unaffected."""
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR, "ledger")
+    response = _preview(staged, "with_establishment", at=THROUGH_ANOTHER_DATASET)
     body = response.json()
     assert body["values_masked"] is True and body["rows"] == [] and body["counts"] == []
     withheld = "The sample is withheld: it reads this dataset's"
@@ -465,21 +467,19 @@ def test_connect_refuses_another_dataset_s_file(staged: TestClient, tmp_path: Pa
     }
     for response in (
         staged.patch(RECIPE_URL, json=body),
-        staged.post("/v1/investigations/inv-1/ingest/recipes", json=body),
+        staged.post("/v1/datasets/pid/ingest/recipes", json=body),
     ):
         assert response.status_code == 422, response.text
         assert response.json()["detail"]["error"] == "source_not_offered"
     assert _draft(staged).source_location == draft.source_location
 
 
-def test_no_sample_of_any_step_reaches_a_case_not_reading_the_dataset(
+def test_no_sample_of_any_step_reaches_through_another_dataset(
     staged: TestClient,
 ) -> None:
-    """Rule 4: a recipe's files are its dataset's, as its lists are. A case on another dataset is
-    given nothing of any step's sample, nor of Test or the Map and Load Preview."""
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR.model_copy(
-        update={"datasets": ["ledger"]}
-    )
+    """Rule 4: a recipe's files are its dataset's, as its lists are. Through another dataset
+    nothing is given of any step's sample, nor of Test or the Map and Load Preview."""
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR, "ledger")
     graph = _draft(staged).pipeline.model_copy(deep=True)
     # A step no Lookup feeds: a Filter straight over the bookings.
     graph.nodes.append(
@@ -492,13 +492,13 @@ def test_no_sample_of_any_step_reaches_a_case_not_reading_the_dataset(
     _update(staged, pipeline=graph)
     withheld = "The sample is withheld: it reads this dataset's files and lists"
     for step in ("raw_filter", "with_owner"):
-        response = _preview(staged, step)
+        response = _preview(staged, step, at=THROUGH_ANOTHER_DATASET)
         body = response.json()
         assert body["values_masked"] is True and body["rows"] == [] and body["counts"] == []
         assert any(p.startswith(withheld) for p in body["problems"]), body["problems"]
         assert "WHITLOW" not in response.text and "VB-2605" not in response.text
     for route in ("verify", "preview-graph"):
-        response = staged.post(f"{RECIPE_URL}/{route}")
+        response = staged.post(f"{THROUGH_ANOTHER_DATASET}/{route}")
         assert response.status_code == 422, (route, response.text)
         assert any(p.startswith(withheld) for p in response.json()["problems"])
         assert "WHITLOW" not in response.text and "VB-2605" not in response.text

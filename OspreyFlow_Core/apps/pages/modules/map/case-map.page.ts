@@ -75,12 +75,13 @@ function pageData(): CaseMapData | undefined {
   }
 }
 
-/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`), read once a token. */
+/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`), read once a token, from the map
+ * region itself: the map the person chose (B2 FE8, `data-basemap`) sets its own map tokens there. */
 const tokens = new Map<string, string>();
 function tokenValue(token: string): string {
   let value = tokens.get(token);
   if (value === undefined) {
-    value = getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
+    value = getComputedStyle(document.getElementById("case-map") ?? document.documentElement).getPropertyValue(`--${token}`).trim();
     tokens.set(token, value);
   }
   return value;
@@ -326,6 +327,9 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
   map.on("moveend", () => record(container, map));
   container.setAttribute("data-3d", "off");
   map.once("load", () => {
+    // PV-MAP item 5 and its review's S2: the key and layers, in the side panel, are shown once there is a map for them to act on.
+    const side = document.getElementById("case-map-side");
+    if (side) side.hidden = false;
     fit(false);
     const context: CaseMapContext = { map, data, region, container, said, token: tokenValue, fit };
     for (const part of PARTS) part(context);
@@ -363,19 +367,26 @@ async function start(): Promise<void> {
   const status = document.getElementById("case-map-status");
   if (!data || !region || !container || !status) return;
   region.hidden = false;
-  if (!webgl2Available()) {
+  // PV-MAP review S2: where no map is drawn (no WebGL 2, no basemap, a basemap that cannot be read, a failure), the camera's buttons act
+  // on nothing, so they go with the map; the key and layers are shown only once the map has loaded (`draw`).
+  const noMap = (): void => {
     container.hidden = true;
+    const controls = region.querySelector<HTMLElement>(".case-map__controls");
+    if (controls) controls.hidden = true;
+  };
+  if (!webgl2Available()) {
+    noMap();
     say(status, data.words["noWebgl"] ?? "", true);
     return;
   }
   if (data.basemap === null) {
-    container.hidden = true;
+    noMap();
     say(status, data.words["noBasemap"] ?? "", true);
     return;
   }
   const checked = await preflight(data.basemap);
   if ("failed" in checked) {
-    container.hidden = true;
+    noMap();
     container.setAttribute(READY_ATTRIBUTE, checked.failed === "not-built" ? "not-built" : ERROR_VALUE);
     say(status, checked.failed === "not-built" ? (data.words["basemapNotBuilt"] ?? "") : (data.words["mapFailed"] ?? ""), true);
     return;
@@ -384,7 +395,7 @@ async function start(): Promise<void> {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));
   } catch {
-    container.hidden = true;
+    noMap();
     say(status, data.words["mapFailed"] ?? "", true);
   }
 }

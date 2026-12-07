@@ -31,18 +31,21 @@ class _NothingReadable:
         return []
 
 
-def _recipe(case: str) -> StudioRecipeDraft:
+def _recipe() -> StudioRecipeDraft:
     return StudioRecipeDraft(  # type: ignore[call-arg]
         recipe_id=new_id(), version=1, status=StudioRecipeStatus.PUBLISHED, label="Daily export",
         handling={}, owning_unit="unit-1", created_by="a", created_at=NOW, ready_for_profile=True,
-        schedule_cron="0 6 * * *", schedule_owner="approver-1", schedule_case=case,
+        schedule_cron="0 6 * * *", schedule_owner="approver-1", dataset_id="ds-1",
     )  # fmt: skip
 
 
 async def test_a_notice_reaches_the_owners_inbox_with_its_words_and_no_case_queue() -> None:
+    """A schedule keeps no case (ADR-140 Amendment 25, decision 3), so its notice names none: it is
+    in its owner's own list alone, and in no case's queue, whichever case is asked."""
     case, owner = new_id(), f"owner-{new_id()}"
-    recipe = _recipe(case)
+    recipe = _recipe()
     notice = schedule_notice(owner, recipe, "The scheduled run of Daily export was refused: x", NOW)
+    assert notice.investigation_id is None
     store = await AlertStore.connect(PostgresConfig.from_env().dsn)
     try:
         await store.save(notice)

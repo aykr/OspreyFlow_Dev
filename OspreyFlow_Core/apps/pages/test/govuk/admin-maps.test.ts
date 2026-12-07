@@ -89,17 +89,16 @@ function rowsOf(html: string, caption: string): string[][] {
 const PEOPLE = ["Keyholder Synthetic", "Mapper Synthetic"];
 
 describe("Admin › Maps (the govuk tree)", () => {
-  it("MG1: each provider's tier and key in the React section's words, never an identifier; the default marked", async () => {
+  // The 6 December prototype (WP part A, M1a): the section lists base maps by name, the default tagged; a map's key is said on its own
+  // page (MG35), in words, never a key state's code.
+  it("MG1: each base map by its name and source in words, never an identifier; the default tagged; its health in the section's words", async () => {
     const res = await getAs(await world(), SECTION);
     expect(res.status).toBe(200);
-    const rows = rowsOf(res.text, ADMIN_MAPS_WORDS.providersCaption);
-    expect(rows.map((r) => r[0])).toEqual([`Local streets (local-streets) ${ADMIN_MAPS_WORDS.isDefault}`, "Hosted tiles (synthetic) (hosted-synthetic)", "OGC service (synthetic) (ogc-synthetic)"]);
-    expect(rows.map((r) => r[1])).toEqual(["Tier 1: OpenStreetMap, built here", "Tier 3: hosted, through the Conduit", "Tier 4: an OGC service"]);
-    expect(rows.map((r) => r[3]?.split(" Set on ")[0])).toEqual(["No key needed", "Key set", "Key from the installer's settings"]);
-    expect(rows[1]?.[3]).toContain("Set on 21 Nov 2026");
-    expect(rows[0]?.[2]).toBe("© OpenStreetMap contributors ODbL-1.0: © OpenStreetMap contributors");
-    expect(rows.map((r) => r[4])).toEqual(["Ready", "Ready", "A key is named in osprey.yaml"]);
-    for (const row of rows) expect(row[3]).not.toMatch(/^(?:set|env|none)\b/);
+    const rows = rowsOf(res.text, ADMIN_MAPS_WORDS.baseMaps);
+    expect(rows.map((r) => r[0])).toEqual([`Local streets ${ADMIN_MAPS_WORDS.defaultTag}`, "Hosted tiles (synthetic)", "OGC service (synthetic)"]);
+    expect(rows.map((r) => r[1])).toEqual(["A tile file on this server", "A tile server", "An OGC map service"]);
+    expect(rows.map((r) => r[3])).toEqual(["Ready", "Ready", "A key is named in osprey.yaml"]);
+    for (const row of rows) expect(row.join(" ")).not.toMatch(/\((?:local-streets|hosted-synthetic|ogc-synthetic)\)|\b(?:set|env|none)\b/);
     expect(textOf(mainOf(res.text))).toContain(ADMIN_MAPS_WORDS.changedHere);
   });
 
@@ -165,10 +164,10 @@ describe("Admin › Maps (the govuk tree)", () => {
     expect(strip(res.text)).not.toMatch(/<script\b(?![^>]*application\/json)|\son[a-z]+=|\sstyle=/);
   });
 
-  it("MG8: the reads are the view, then the history, once each, then the rights; a failure is 502 with nothing drawn", async () => {
+  it("MG8: the reads are the view, then the history, then the site plans (M2), once each, then the rights; a failure is 502 with nothing drawn", async () => {
     const w = await world();
     await getAs(w, SECTION);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/admin/maps/history", "GET /v1/me/rights", ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/admin/maps/history", "GET /v1/admin/maps/site-plans", "GET /v1/me/rights", ...FRAME_READS]);
     for (const answers of [{ view: { status: 500, body: {} } }, { view: { status: 200, body: { providers: "x" } } }, { history: { status: 200, body: { entries: [{ at: 1 }] } } }]) {
       const failed = await getAs(await world({ answers }), SECTION);
       expect(failed.status, JSON.stringify(answers)).toBe(502);

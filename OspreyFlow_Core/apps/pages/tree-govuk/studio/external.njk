@@ -30,14 +30,14 @@
 {% elif xv.ownedProblem %}<p class="govuk-body" role="alert">{{ xv.ownedProblem }}</p>
 {% elif xv.owned %}<form method="post" action="{{ xv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ xv.pipelineId }}">
 <p class="govuk-body">{{ xw.owned(xv.owned) }}</p>
 <button type="submit" class="govuk-button govuk-button--secondary" name="action" value="clear">{{ xw.takeBack }}</button>
 </form>
 {% else %}<form method="post" action="{{ xv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ xv.pipelineId }}">
 <div class="govuk-form-group"><label class="govuk-label" for="external-client">{{ xw.clientLabel }}</label>
 <input class="govuk-input govuk-input--width-20" id="external-client" name="client" type="text" spellcheck="false" value="{{ xv.client }}"></div>

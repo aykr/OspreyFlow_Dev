@@ -35,6 +35,8 @@ export type RowsStaged = number | null;
 export type ParquetBytes = number | null;
 export type ObjectStoreBytes = number | null;
 export type GraphWrites = number;
+export type LinksMerged = number | null;
+export type RowsWithdrawn = number | null;
 
 /**
  * A scheduled recipe in the Admin area's *Schedules and runs* (ADR-110 decision 8).
@@ -79,6 +81,8 @@ export interface ScheduleRunView {
   failure?: Failure;
   file?: File;
   metering?: RunMetering | null;
+  links_merged?: LinksMerged;
+  rows_withdrawn?: RowsWithdrawn;
   [k: string]: unknown;
 }
 /**

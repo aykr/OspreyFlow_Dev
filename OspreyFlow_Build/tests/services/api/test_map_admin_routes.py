@@ -13,6 +13,8 @@ and the real logger:
 
 from __future__ import annotations
 
+import asyncio
+
 import json
 import logging
 from collections.abc import Iterator
@@ -20,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from services.api import app as app_module
@@ -67,6 +70,15 @@ BODIES: dict[str, Any] = {
     "/v1/admin/maps/schedule": {"schedule": {"every_hours": 6}},
     "/v1/admin/geospatial/build-basemap": {"region": "rutland"},
 }
+
+
+@pytest.fixture(autouse=True)
+def _every_address_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These cases add hosted providers to test something else; R105's approved list (ADR-147
+    Amendment 7) is `test_map_approved_servers.py`'s, so here every address is on it."""
+    from services.api.map_admin import MapAdmin
+
+    monkeypatch.setattr(MapAdmin, "listed", lambda self, provider: True)
 
 
 @pytest.fixture(autouse=True)
@@ -179,6 +191,9 @@ def test_a_planted_key_is_in_no_response_log_audit_or_maps_file(
     caplog.set_level(logging.DEBUG)
     client = TestClient(app, raise_server_exceptions=False)
     answers = [client.post("/v1/admin/maps/providers", content=json.dumps({"provider": HOSTED}))]
+    # R105 (ADR-147 Amendment 7): the owner's command on the server sets the key (`set_key`, which
+    # `ospreyflow map key` calls); the route refuses every caller before it reads a body.
+    asyncio.run(world.admin.set_key("cli:owner", "hosted-tiles", SecretStr(PLANTED)))
     answers.append(client.put("/v1/admin/maps/providers/hosted-tiles/key",
                               content=json.dumps({"key": PLANTED})))  # fmt: skip
     # The plants that a careless route would echo: a malformed body, an unknown provider, a refused
@@ -199,7 +214,7 @@ def test_a_planted_key_is_in_no_response_log_audit_or_maps_file(
         client.get("/v1/map/providers"),
     ]  # fmt: skip
     statuses = [a.status_code for a in answers]
-    assert statuses == [200, 200, 422, 422, 404, 409, 422, 422, 200, 200, 200], statuses
+    assert statuses == [200, 403, 403, 403, 403, 403, 422, 422, 200, 200, 200], statuses
     for answer in answers:
         assert PLANTED not in answer.text, answer.text
     assert all(PLANTED not in r.getMessage() for r in caplog.records)
@@ -233,7 +248,8 @@ def test_the_tile_proxy_carries_the_admin_key_upstream_and_nowhere_else(
     assert refused.status_code == 503 and "Admin › Maps" in refused.json()["detail"]
     assert "tiles.example.test" not in refused.text and asked == []
 
-    client.put("/v1/admin/maps/providers/hosted-tiles/key", content=json.dumps({"key": PLANTED}))
+    # R105: the key as the owner's command sets it (the route refuses every caller).
+    asyncio.run(world.admin.set_key("cli:owner", "hosted-tiles", SecretStr(PLANTED)))
     tile = client.get("/v1/map/tiles/hosted-tiles/1/2/3")
 
     assert tile.status_code == 200 and tile.content == PNG

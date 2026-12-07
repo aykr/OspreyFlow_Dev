@@ -59,7 +59,7 @@
 {% if mv.draft.mine %}
 <form method="post" action="/studio/model">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
 <input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
@@ -76,7 +76,7 @@
 </form>
 <form method="post" action="/studio/model">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="discard">
 <input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
 <input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
@@ -93,7 +93,7 @@
 {{ kept(mv.kept, modelWords) }}
 <form method="post" action="/studio/model">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="open">
 <button type="submit" class="govuk-button">{{ modelWords.open }}</button>
 </form>

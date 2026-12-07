@@ -17,7 +17,7 @@
  *  - a step joined to a box the person did not name                                                                   -> PC16
  *  - Delete acting without the form, or with no refusal said                                                          -> PC17
  *  - Sources in the palette for a person without the right to add files                                               -> PC18
- *  - the module loaded for a viewer, or on the read-only page                                                         -> PC19
+ *  - the module loaded for a deployed pipeline, or on the read-only page                                                        -> PC19
  *  - a forged drop added                                                                                              -> PC20
  *  - an item only in the palette, or one missing from it                                                              -> PC21
  *  - an inline script, style or handler, or a module from elsewhere                                                   -> PC24
@@ -46,7 +46,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, TEMPLATE, deliveryRow, editor, editorCase, editorConduit, seedPreview, supplierOrders } from "../support/pipelineEditorConduit.js";
 import { seed, source } from "./studioSourcesConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -61,7 +61,7 @@ async function make(me: Person = editor()): Promise<World> {
   return w;
 }
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const EDIT = `${PIPELINE}&view=edit`;
 type Graph = { nodes: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges: { source: string; target: string }[] };
 
@@ -245,7 +245,7 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     expect(own).toEqual([]);
     expect(last()["action"]).toBe("remove:orders");
     // The carried fields are the editor's own (the working copy and what it began from), and no field is invented.
-    const carried = ["_csrf", "case", "pipeline", "working", "base", "changes", "template", "baseTemplate", "unmapped"];
+    const carried = ["_csrf", "dataset", "pipeline", "working", "base", "changes", "template", "baseTemplate", "unmapped"];
     expect(Object.keys(last()).sort()).toEqual([...carried, "action"].sort());
     const after = await post(w, last());
     expect(after.status).toBe(422);
@@ -305,14 +305,15 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     expect(document.querySelector(".pipeline-palette button[data-add^='source:']")).toBeNull();
   });
 
-  it("PC19: a viewer, and the read-only page, load no module and draw no palette", async () => {
+  it("PC19: a deployed pipeline's page, and the read-only page, load no module and draw no palette", async () => {
     const w = await make();
     const script = `<script type="module" src="/assets/pages/${MODULE_FILE}"></script>`;
     expect((await w.get(EDIT)).text).toContain(script);
     const readOnly = (await w.get(PIPELINE)).text;
     expect(readOnly).not.toContain(MODULE_FILE);
     expect(readOnly).not.toContain("data-editing");
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    const viewer = await make(editor({ pipelines: [supplierOrders({ status: "published" })] }));
     const viewed = (await viewer.get(EDIT)).text;
     expect(viewed).not.toContain(MODULE_FILE);
     await load(viewed);
@@ -645,16 +646,16 @@ describe("editing on the pipeline canvas: items dropped and links drawn (Scenari
   it("PC42: the canvas's own route opens the pipeline's editor and reads nothing itself", async () => {
     const w = await make();
     const before = w.conduit.calls.length;
-    const res = await w.get(`/studio/pipelines/canvas?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+    const res = await w.get(`/studio/pipelines/canvas?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+    expect(res.headers["location"]).toBe(`/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
     expect(w.conduit.calls.length).toBe(before);
     // An address that names no pipeline, or one that is not a plain name, goes to the Pipelines page, never elsewhere.
-    expect((await w.get(`/studio/pipelines/canvas?case=${CASE_ID}`)).headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}`);
-    expect((await w.get("/studio/pipelines/canvas?case=..%2F..&pipeline=https%3A%2F%2Felsewhere.example")).headers["location"]).toBe("/studio/pipelines");
-    // A viewer is sent on too, and the editor says why it is not drawn for them (the editor's own check).
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
-    const sentOn = (await viewer.get(`/studio/pipelines/canvas?case=${CASE_ID}&pipeline=${PIPELINE_ID}`)).headers["location"] as string;
+    expect((await w.get(`/studio/pipelines/canvas?dataset=${DATASET}`)).headers["location"]).toBe(`/studio/pipelines?dataset=${DATASET}`);
+    expect((await w.get("/studio/pipelines/canvas?dataset=..%2F..&pipeline=https%3A%2F%2Felsewhere.example")).headers["location"]).toBe("/studio/pipelines");
+    // A deployed pipeline is sent on too, and the editor says why it is not drawn (the editor's own check).
+    const viewer = await make(editor({ pipelines: [supplierOrders({ status: "published" })] }));
+    const sentOn = (await viewer.get(`/studio/pipelines/canvas?dataset=${DATASET}&pipeline=${PIPELINE_ID}`)).headers["location"] as string;
     const page = await viewer.get(sentOn.replace(/#.*$/, ""));
     expect(page.text).not.toContain("data-editing");
     expect(page.text).not.toContain(MODULE_FILE);

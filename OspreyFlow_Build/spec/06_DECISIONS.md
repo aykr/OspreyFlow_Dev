@@ -35071,6 +35071,45 @@ the notice without the error, the log with it); `::test_a_fault_acting_as_the_ow
 outage the resolver classifies as a refusal counts toward the pause; a fault elsewhere in acting as the owner
 writes no ledger row; the refusal half of the offline test checks only the planted shape.
 
+### ADR-110, Amendment 21 (6 December 2026) — what a run counts: Links updated and Rows withdrawn, and not recorded for a run from before
+
+**Context.** FC15's provenance report (Load data, step 5) lists each run's Added, Matched and Links added. The owner asked, on 6 December
+2026, for "changed" and "removed" as well. A run in this engine never rewrites an item's fields and never removes an item. Each row's item
+is created or matched by reference (`on_match`: `create`, `reference`, `reference_only`); a full snapshot withdraws the rows dropped from
+its source, taking back their timeline events while their items and links stay until their load is reverted (Amendment 15); and a run may
+merge into a link that was already there (ADR-127 decision 6). Counted literally, "changed" and "removed" would be 0 for every run.
+
+**Decision** (the owner's ruling (a), relayed at 09:09):
+
+1. The run ledger keeps two more counts for each run from now on, beside Added (`nodes_created`), Matched (`nodes_referenced`) and Links
+   added (`edges_created`):
+   - **Links updated** (`links_merged`): the existing links the run merged into, `len(merged_edge_ids)` of each of its loads.
+   - **Rows withdrawn** (`rows_withdrawn`): the rows a full snapshot no longer found, `rows_withdrawn` of each of its loads.
+   A pipeline's run is its branches' loads together.
+2. A run recorded before the two columns, or one that did not finish, holds NULL: the report says **Not recorded** for a finished run,
+   never 0. The columns have no default.
+3. The report's words say that withdrawn is not deleted: "their timeline events are taken back, and their items stay until their load is
+   reverted".
+4. The two are withheld with the run's other counts where the reader may not view its source (rule 3).
+5. An item's history (FC4) says created, matched, links updated and withdrawn, and no "fields changed" for a load: a run writes no field
+   of an item it matched.
+6. Making a run able to update or retire items (an updating `on_match`, a snapshot that retires its dropped rows' items) is not 0.7.5.
+7. **The demo shows a real Rows withdrawn** (WP-DEMO; the conductor's ruling (b), 6 December 09:40). The prison-intelligence seed has a
+   withdrawal stage of its own after its stages at the seed moment: Number owners refreshed once, through `run_stages` like any stage
+   (the R17 guard and the standing-load check apply), as a source refresh read as a full snapshot that withdraws, from its file less its
+   last record. The seed writes that file under `incoming/`, where the Studio's listing does not look. The stage is named in
+   `pid_files.SEED_REFRESHES`, beside ADR-127 Amendment 23's order, which is unchanged. A reseed skips it because its load stands. The
+   rehearsal reset leaves it, as it leaves every load of the seed moment. Only the dropped row's events go (Amendment 15): no node
+   or link, so no chapter of the demo changes.
+
+**The tests that fail if it is violated** (rule 12): `tests/services/api/test_recipe_runs_counts_store.py`. A run's two counts are what its own
+load records hold, written through the real sink a run writes by, shown red on a sum that misses a branch
+(`test_the_counts_are_what_the_runs_records_hold`); a run from before reads `None` and the column has no default
+(`test_a_run_from_before_reads_not_recorded`). The route's withholding is `test_dataset_provenance_route.py`'s
+`test_pv_links_merged_and_rows_withdrawn`; the words are scenario PR7. Point 7 is `tests/test_seed_pid_withdrawal.py`, shown red
+with the stage's refresh read planted out (`proofs/2026-12-06_b4-withdrawal-stage-plant.txt`), and `test_seed_pid.py`'s end to end over
+fakes.
+
 ### ADR-140, Amendment 20 (11 November 2026) — L1.9 part 1 as built: the S3 and Athena connectors
 
 Status: built by studio-b at L1.9 part 1 on the test server, 11 November 2026, under Prompt L, and corrected after
@@ -37480,6 +37519,15 @@ Conduit's pools are not changed.**
   the formula (the reserve refused), with the ceiling below the measured maximum, and with a pool hidden from the
   record (the at-rest check), `gates/pg_two_conduits_red*.txt`.
 
+
+**Note of 6 December 2026 (land-f1 round 2, CI run 47668921822), as decision 1 directs.** F1 added two
+Conduit stores, FS1's submissions (a pool of 4) and FS5's case purpose (5), and the measuring test
+(`tests/harness/test_postgres_connections_live.py`) found one Conduit's pools at **221, with Entra ID's 4
+more**, past the ceiling of 220. The pools are left as they are (decision 3). `CONDUIT_POOL_CEILING` is
+raised to **240**, the same room (15) over the measured 225 as 220 had over 205, so the number is **700**
+(2 × (240 + 20) + 100 + 10 + 50 + 20) and Amendment 49's floor **440** (1 × (240 + 20) + 180). The
+cloud platform's own copy (`harness/cloud_platform/connections.py`) follows, and its managed database's
+parameter group (1000) still covers the least it must allow (978 for production).
 ### ADR-114, Amendment 46 (13 November 2026) — The cloud-platform profile's RDS: `db.t4g.large` in every shape, `max_connections` 1000 in its parameter group
 
 **The finding** (R1 on kind, finding 15; the orchestrator's review of 4b, 13 November 2026): the install runbook asked
@@ -42278,6 +42326,48 @@ runtime name, source tag or `jlink` line differing from the Dockerfile's; a libr
 or given another library's licence; a client named; each planted in the real files, rule 15), and
 `tests/test_conduit_image_java_licence.py` (no Java in the final stage).
 
+### ADR-147, Amendment 7 (6 December 2026) — tile servers only from the deployment's approved list, and map keys only from the owner on the server
+
+Status: accepted on the owner's ruling R105 of 6 December 2026, about 11:40 (Maps 1: "the approved tile-server list is kept by
+Admin, in config. 0.7.5 and the demo use a downloaded tile pack: no public tile server and no key in 0.7.5. Any key later is entered
+by the owner himself"), with the conductor's agreement of 12:17 to the plan below and to keys (a). Number reserved by the conductor,
+6 December 12:17. Amendment 5 (reserved 15 November, "a provider chosen from a list") was never written; its row stands as it is.
+
+**Context.** *Admin › Maps* let a holder of `manage_geospatial` add a provider at any address outside the deployment (decision 2a)
+and enter its key (decision 2). The owner's ruling closes both for a deployment's people: a tile server comes from a list the
+deployment's owner keeps, never from an address typed in, and a key is entered only by the owner, on the server.
+
+**Decision.**
+
+1. **The list is the installer's, in `osprey.yaml`, under its own key `map_approved_servers:`** (each entry a `MapProvider`, as
+   `map:`'s are), never under `map:`, which the maps file replaces whole once *Admin › Maps* changes anything (decision 1).
+   0.7.5 ships it empty; the demo's map is its tile pack. `mapconfig_loader.load_approved_servers` reads it; an absent file or
+   key is an empty list.
+2. **The Conduit enforces it, not the page.** A provider whose address is hosted (anything but `file://`) is admitted only when
+   its address (`address_of`) is exactly an approved entry's, or it is the installer's own provider in `map:` (`MapAdmin.listed`):
+   on add and on edit (`MapAdminRefused`, 422, in words), and in the maps file as read (`_vetted` leaves the provider out and
+   logs its id), so a maps file edited or restored by hand cannot bring a free address back.
+3. **A server is added from the list by its entry's id**: `POST /v1/admin/maps/approved/{id}` (behind `manage_geospatial`; no
+   body; an id the list does not hold is 404), which adds the entry exactly as the list gives it. `GET /v1/admin/maps` offers
+   the list as `approved` (each entry's id, name, credit and licence id; never its address or a key). The page offers the list
+   as a choice, or says that no tile server is approved and the map is the tile pack.
+4. **No key is entered through a route.** `PUT /v1/admin/maps/providers/{id}/key` refuses every caller, 403, in words ("A map
+   key is entered by the owner on the server: `ospreyflow map key <id>`"), before any body is read. The owner's command on the
+   server (`ospreyflow map key`, `map_admin`'s `key`, the key handed over in the environment: WP part A, M1c) is the one way in;
+   it writes the map key file as before, under decision 2's rules. Remove key stays, for anyone the right lets in: taking a key
+   away gives nothing to anyone. The page draws no key field and says the command.
+
+**What it leaves.** An installer's providers in `map:` stand as they are, with any `env:` reference (decision 2a). The edit form
+still shows a provider's address; the Conduit refuses an address that is not on the list. An OGC service from the list is
+`endpoint`-addressed and held the same way.
+
+**The tests that fail if it is violated** (rule 12): `tests/services/api/test_map_approved_servers.py`. The list is read from its own
+key; an unlisted address is refused on add and edit and left out of a hand-edited maps file, shown red with `listed` planted to
+approve every address (`proofs/2026-12-06_b4-R105-approved-list-plant.txt`); a server is added from the list by its id; the view
+offers names and credits only; the key route refuses every caller and writes nothing; Remove key stays. The command's own case is
+`test_map_admin_commands.py`'s `test_key_comes_from_the_environment_and_is_set_as_admin_sets_it`. The page: `admin-maps-providers.test.ts`
+(MG14, MG15), `admin-maps-base.test.ts` (MG35), and the keyboard and scripts-off walks' MG15 and MG20.
+
 ### ADR-152, Amendment 2 (20 November 2026) — the fonts are listed once in `packages/design/fonts.json`, and a test fails if either front end loads a font the list does not name — Accepted by the owner, 20 November 2026
 
 Status: **Accepted by the owner, 20 November 2026**, in his ruling on "the rest of the design folder" (item 3). Built in slice PL4b3. This
@@ -43084,6 +43174,24 @@ access lane's part 2 shown red.
    rule-writing aid and the Rules and Monitoring place's routes are not among them.
 4. Rule author and Administrator hold neither.
 
+### ADR-112, Amendment 11 (6 December 2026) — Add site plans, a Maps group, and Manage maps by name
+
+**Context.** The 6 December prototype (WP part A, owner-approved) gives Admin › Maps two rights: *Manage maps*, the administrator's,
+and *Add site plans*, in a new Maps group, the Analyst's and the Data engineer's. A site plan was added and pinned behind
+`edit_graph`, which the Data engineer does not hold, and which also writes the graph, which adding a picture of a site does not.
+
+**Decision.**
+1. A new right, `add_site_plans` (M1, in a Maps group of its own), held by the Analyst and the Data engineer: adding a site plan to
+   a case (`POST /v1/investigations/{id}/sites`) and pinning it by its points (`PATCH …/control-points`) ask it, with the case's
+   Editor level as before. A site plan's grid (`POST …/grid`), whose cells become location items in the graph, keeps `edit_graph`.
+2. `manage_geospatial` is named **Manage maps** on every screen (`help/roles.ts`'s `RIGHT_NAMES`); its id is unchanged.
+3. The role form shows the Maps group (`admin/roleGroups.ts`).
+
+**The tests that fail if it is violated** (rule 12): `tests/schemas/test_rights.py` (the table: `add_site_plans` the Analyst's and the
+Data engineer's alone; fifty-six rights), `tests/services/api/test_route_rights.py` (`create_site` and `set_site_control_points` ask
+`add_site_plans`, `set_site_grid` `edit_graph`), and `apps/pages/test/govuk/site-plans.test.ts` MP50 and MP62 (Edit graph alone adds
+and pins nothing; Add site plans without Edit graph pins, and is offered no grid).
+
 ### ADR-099, Amendment 17 (5 December 2026) — a new case names an existing dataset of the unit; datasets are made only through Load data — ACCEPTED (the owner's ruling R86 of 5 December 2026)
 
 Amends Amendment 12 item 6. New case asks only which existing dataset of the person's unit the case
@@ -43132,6 +43240,85 @@ is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic d
 **Tests.** `tests/schemas/test_units.py`, `test_org_units_route_store.py`,
 `test_admin_cases_and_reach_route_store.py`; the adapters' conformance cases; plants U1–U4 and
 N1–N10 shown red.
+
+### ADR-145, Amendment 24 (6 December 2026) — Manage the organisation: unit removal and every unit counted for its holders; the first administrator holds it; no change leaves nobody holding it; the counts asked in the store's query
+
+*Reserved by the conductor, 6 December 2026, 03:07 (Amendment 23 is FS1's). Written to the owner's
+ruling R101 of 5 December 2026: "S1 counts across units and unit removal only for Manage the
+organisation holders". **This amends Amendment 21 decision 3**, which stays as accepted; where the
+two differ, this one holds. Built by C3 on `away/v075-b2`, with the fixes of the C3 review of 6
+December 2026 (M1, M2(a)).*
+
+1. **A new administration right, Manage the organisation** (`manage_organisation`). It removes a
+   unit (`DELETE /v1/admin/units/{name}` needs it beside `manage_people`; a non-holder is refused
+   `right_required` whether or not the unit exists, before anything is read), and its holder sees
+   every unit's people, datasets and live cases counted on `GET /v1/admin/units`, where any other
+   administrator sees their own units' counted and every other unit's uncounted (`null`).
+2. **Adding a unit stays with any administrator holding `manage_people`, until the owner rules.**
+   Amendment 21 decision 3 let any administrator add units; R101 brought removal and counts forward
+   and said nothing of adding. R89 and the prototype say only holders add or remove. The owner's
+   question S1 (6 December 2026) asks which holds; if it is R89's, `POST /v1/admin/units` goes
+   behind `manage_organisation` too and a non-holder's page shows the list alone.
+3. **Who holds it.** No built-in role holds it. As an administration right it is given only by its
+   holder (`giver_may_give`), so the installer's first administrator holds it from the install as a
+   single grant (`harness/first_admin.py`, `right:manage_organisation`), so a Keycloak install
+   starts with one holder. An Entra ID deployment starts with none: its first administrators are
+   given the Admin role alone (`entra_people.py`), so there nobody can remove a unit, see every unit
+   counted or be given the right (the C3 recheck's E1). Demo accounts do not hold it either. Whether
+   Lite's demo administrator and Entra's first administrators should hold it is the owner's question
+   M2(b), with E1, open. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`): its Work
+   on Admin would otherwise hand it to any role.
+4. **No change leaves nobody holding it, where somebody held it before** (the review's M2(a)): a
+   person's roles, a custom role's version, Admin › Menu's grid, guest sign-in turned off, Transfer
+   and disable, and removing a person are each refused 409 `locks_out_organisation`, "this would
+   leave nobody able to manage the organisation", counted as the people managers' lock-out is
+   (enabled, signed in, never a system account). A deployment where nobody holds it yet is refused
+   nothing. Tests: `test_admin_roles_routes.py`, the M2(a) block.
+5. **The counts are asked in the store's own query** (rule 3; the review's M1):
+   `InvestigationStore.live_cases_by_unit` and `DatasetStore.datasets_by_unit` take the reader and
+   an every-unit flag, `WHERE ($every OR owning_unit = ANY($units))`. A case carries a unit and no
+   classification or handling codes (those are the graph elements'). A dataset carries a unit and
+   its highest marking, and a dataset's highest marking is a ceiling, not a gate on listing or
+   counting it (it is used for recipient checks: proposals, watches, a case's highest). So the unit
+   is the whole of the store-side filter. People come from the identity provider's directory, and
+   the `identity_admin` port has no query by unit; one is 0.7.6. Until then they are counted in the
+   Conduit, as Admin › People's own list is: a gap against rule 3, on record here. Removing a unit
+   asks emptiness of every unit: the count there is the guard, not the reader's view. Test:
+   `test_unit_counts_in_the_query_store.py`.
+6. **Still as Amendment 21 has it:** moving people and datasets between units is 0.7.6; the people
+   whose directory unit is not on the list are named to any administrator of people (the review's
+   S4 asks whether that should be holders only: open).
+
+### ADR-145, Amendment 25 (6 December 2026) — only Manage the organisation adds a unit; Lite's demo administrator holds it — ACCEPTED (the owner's ruling R126 of 6 December 2026, answering S1 and M2(b))
+
+*Reserved by the conductor, 6 December 2026, 16:13. **This amends Amendment 24 decisions 2 and 3**,
+which stay as accepted where this does not differ.*
+
+1. **Only a holder of Manage the organisation adds a unit** (S1, as R89 and the prototype have it).
+   `POST /v1/admin/units` needs `manage_organisation` beside `manage_people`, as
+   `DELETE /v1/admin/units/{name}` already does: a non-holder is refused `right_required` naming
+   it, before the body is read, and nothing is added or audited. Admin › Organisation and units
+   shows a non-holder the list alone, with no Add a unit, and says who can add one; an add sent all
+   the same is said in the same words. Tests: `test_org_units_route_store.py`
+   (`test_only_manage_the_organisation_adds_a_unit`), `test_admin_sections.py`'s `NARROWER`, and
+   the page's OU6 (`admin-access.test.ts`).
+2. **Lite's demo administrator holds it** (M2(b)): the realm gives `osprey-demo-admin` the single
+   grant `right:manage_organisation` beside its four roles (`harness/realm.py`), as the installer's
+   first administrator holds it (`harness/first_admin.py`). **Demo visitors never hold Admin:** the
+   demo analyst, engineer and reports viewer hold neither `osprey-admin` nor this right. Test:
+   `test_realm.py` (`test_the_demo_admin_holds_manage_the_organisation_and_no_demo_visitor_holds_admin`).
+3. **Entra ID (E1): its first administrators hold it.** R126 says the right is given on Entra
+   "through a mapped group like any right", but on Entra no right is given through a group: roles
+   are held by the deployment and given in Admin › People, never by an Entra administrator (ADR-148
+   Amendment 8 decision 9, which stands; no group-to-role mapping). The conductor's answer of 6
+   December 2026, 16:14, to the lane's question (option (a)): **Entra's first administrators
+   (`OSPREY_FIRST_ADMINISTRATORS`) are given the single grant `right:manage_organisation` with Admin
+   when they are first recorded**, as Keycloak's first administrator is (`harness/first_admin.py`),
+   so an Entra deployment starts with a holder. From then on a holder gives it in Admin › People,
+   like any administration right, and **the way back in** (each named first administrator given
+   Admin again when nobody can manage people) **gives it again when nobody holds it**. A group-to-role
+   mapping would be a new ADR-148 amendment, the owner's to ask for. Tests:
+   `test_entra_people_live.py` (the first administrator holds it; the way back in gives it again).
 
 ### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
 
@@ -43223,6 +43410,29 @@ routes that group 3 (`b8078b2ac`) refused them, because Amendment 9's case-read 
    - the pages' R54 sweep (`apps/pages/test/batch8/sweep.test.ts`) reads the Conduit's gates from
      its source, `CASE_GRAPH_READS` among them (B8S7), and holds the graph, the saved views list
      and the map to saying the right (B8S6).
+
+### ADR-112, Amendment 13 (6 December 2026) — held rows are data engineers' work: the Analyst no longer holds `read_held_rows` or `decide_held_rows` — ACCEPTED (the owner's ruling R128 of 6 December 2026)
+
+*Reserved by the conductor, 6 December 2026, 16:13 (Amendment 12 is FS1's draft). The owner's
+ruling R128: "`read_held_rows` and `decide_held_rows` belong to data engineers only (dataset work,
+as R109); Analysts lose both".*
+
+1. **The role defaults.** The Analyst's bundle (`schemas/rights.py`'s `ANALYST`) no longer holds
+   `read_held_rows` or `decide_held_rows`; the Data engineer's keeps both; no other built-in role
+   holds either. A custom role may still hold them, as any right. The Super user preset holds them
+   through its Data engineer role. Test: `test_rights.py`
+   (`test_held_rows_are_the_data_engineers_alone`).
+2. **Where they sit.** Held rows are a dataset's (WP-DS item 3: Load data › the dataset › Runs ›
+   the run), so Admin › Menu's grid has both in its **Load data** row, no longer in Rules and
+   alerts (`admin_menu.py`'s `MENU_ROWS`), and the roles form groups them under the Ingest Studio
+   (`roleGroups.ts`). Test: `test_admin_menu.py`.
+3. **Their levels.** The held-rows routes ask the dataset's own gate and no case level, as spec 03
+   has had them since WP-DS: `GET /v1/datasets/{dataset_id}/held-rows` `read_held_rows`; the reject
+   and the release `decide_held_rows`, the release with the loader's role too. The developer guide's
+   route table and `rights.py`'s comments, which still said Editor and Author, now say so.
+4. **What follows.** An Analyst's home no longer counts held rows, their Menu and roles help no
+   longer list them, and `placesByRole.json` is written again from the routes. The guides' role
+   sentences already give held rows to the Data Engineer alone.
 
 ### ADR-112, Amendment 15 (6 December 2026) — one item's provenance: its case-history steps and the other cases its reader may open — ACCEPTED (the conductor's rulings C-2135 and its reserved number, 6 December 2026; FC4)
 

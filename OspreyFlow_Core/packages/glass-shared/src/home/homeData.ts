@@ -290,14 +290,32 @@ export async function loadHome(args: {
   const may = (right: string) => args.rights.has(right);
   const cases = (await get<CaseListing[]>("/v1/investigations")) ?? "unreadable";
   const perCase: Record<string, CaseFigures> = {};
+  // A case's pipelines are the dataset's it loads into (its first), read through the dataset's own routes, never the case's
+  // (ADR-140 Amendment 25); once for each dataset, however many cases read it. A case reading no dataset has none to read.
+  const pipelinesOf = new Map<string, Promise<RecipeLite[] | Unreadable | undefined>>();
+  const recipesOf = (c: CaseListing): Promise<RecipeLite[] | Unreadable | undefined> | undefined => {
+    const dataset = c.dataset_ids?.[0];
+    if (!may("edit_pipelines") || dataset === undefined) return undefined;
+    if (!pipelinesOf.has(dataset)) pipelinesOf.set(dataset, get<RecipeLite[]>(`/v1/datasets/${encodeURIComponent(dataset)}/ingest/recipes`));
+    return pipelinesOf.get(dataset);
+  };
+  // Held rows are the dataset's (WP-DS item 3, Q1), read through the dataset's own route, never a case's: each dataset's once, given to
+  // the first case (in the list's order) that loads into it, so two cases reading one dataset never count its rows twice.
+  const heldBy = new Map<string, string>();
+  if (readable(cases)) for (const c of cases) if (c.dataset_ids?.[0] !== undefined && !heldBy.has(c.dataset_ids[0])) heldBy.set(c.dataset_ids[0], c.id);
+  const heldOf = (c: CaseListing): Promise<HeldRowLite[] | Unreadable | undefined> | undefined => {
+    const dataset = c.dataset_ids?.[0];
+    if (!may("read_held_rows") || dataset === undefined || heldBy.get(dataset) !== c.id) return undefined;
+    return get<HeldRowLite[]>(`/v1/datasets/${encodeURIComponent(dataset)}/held-rows`);
+  };
   if (readable(cases)) {
     await Promise.all(
       cases.map(async (c) => {
         const at = `/v1/investigations/${encodeURIComponent(c.id)}`;
         const [alerts, held, recipes, counts] = await Promise.all([
           may("read_alert_queue") ? get<QueuedAlertLite[]>(`${at}/alert-queue`) : undefined,
-          may("read_held_rows") ? get<HeldRowLite[]>(`${at}/held-rows`) : undefined,
-          may("edit_pipelines") ? get<RecipeLite[]>(`${at}/ingest/recipes`) : undefined,
+          heldOf(c),
+          recipesOf(c),
           may("investigate") ? get<{ nodes: Record<string, number> }>(`${at}/explore/counts`) : undefined,
         ]);
         // Refused the rows (the place not offered), the queue is read as counts alone.

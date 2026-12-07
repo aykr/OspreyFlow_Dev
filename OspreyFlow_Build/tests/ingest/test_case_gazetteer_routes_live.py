@@ -3,9 +3,10 @@
 own dataset, and then, through the routes a case reads its nodes by:
 
 - **the case stays one dataset and keeps its loads**: `GET .../datasets` names its own dataset alone
-  (no composite), and a load a composite case refuses (`POST .../ingest/source-files`, the Studio's
-  upload behind `NoLoadingInACompositeCase`, ADR-099 Amendment 15) is made; the same upload in the
-  case made to read a composite is refused, so the check is the one a gazetteer composite trips;
+  (no composite), and a load a composite refuses (`POST /v1/datasets/{dataset}/ingest/source-files`,
+  the Studio's upload behind `refuse_loading_a_composite`, ADR-099 Amendment 15; the dataset's since
+  ADR-140 Amendment 25) is made into it; the same upload into a composite of it and the gazetteer is
+  refused, so the check is the one a gazetteer composite trips;
 - **no answer carries a copy's identifier**: search by name, the working set's seed and expansion;
 - **the case's own searches never match a copy by an identifier**: `/search` by its `osm_id`, and
   `/suggest` on the identifier's prefix (twelve copies share it, more than a page) in both modes,
@@ -372,9 +373,9 @@ def test_a_case_that_adds_a_gazetteer_reads_copies_without_identifiers_and_still
             assert copy in {n["id"] for n in expanded.json()["delta"]["nodes"]}, expanded.text
             assert not _carries_an_identifier(expanded.text), expanded.text
 
-            # It still loads: the Studio's upload, refused in a case reading a composite.
+            # It still loads: the Studio's upload into the case's dataset, refused into a composite.
             uploaded = client.post(
-                f"/v1/investigations/{case_id}/ingest/source-files", headers=headers,
+                f"/v1/datasets/{own}/ingest/source-files", headers=headers,
                 params={"name": f"p5-{TAG}.csv"}, content=b"name,town\nA,Oakham\n",
             )  # fmt: skip
             assert uploaded.status_code == 201, uploaded.text
@@ -431,21 +432,16 @@ def test_a_case_that_adds_a_gazetteer_reads_copies_without_identifiers_and_still
             assert [n["id"] for n in again.json()["nodes"]] == [copy], again.text
             assert _places(client, case_id, headers) == [copy]
 
-            # The control: the same upload in a case reading a composite (what adding the gazetteer
-            # as a dataset made, Amendment 1's option (b)) is refused.
+            # The control: the same upload into a composite of the case's dataset and the gazetteer
+            # (what adding the gazetteer as a dataset made, Amendment 1's option (b)) is refused.
             composite = client.post(
                 "/v1/datasets/composites", headers=headers,
                 json={"name": f"P5 composite {TAG}", "member_ids": [own, GAZETTEER]},
             )  # fmt: skip
             assert composite.status_code in (200, 201), composite.text
             case_datasets.append(composite.json()["id"])
-            chose = client.put(
-                f"/v1/investigations/{case_id}/datasets", headers=headers,
-                json={"dataset_ids": [composite.json()["id"]]},
-            )  # fmt: skip
-            assert chose.status_code == 200, chose.text
             refused_load = client.post(
-                f"/v1/investigations/{case_id}/ingest/source-files", headers=headers,
+                f"/v1/datasets/{composite.json()['id']}/ingest/source-files", headers=headers,
                 params={"name": f"p5-{TAG}-b.csv"}, content=b"name\nB\n",
             )  # fmt: skip
             assert refused_load.status_code == 409, refused_load.text

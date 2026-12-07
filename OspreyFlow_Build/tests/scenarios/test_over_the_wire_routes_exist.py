@@ -25,8 +25,9 @@ _PARAM = re.compile(r"\{[^}]*\}")
 
 
 def _path(node: ast.expr) -> str | None:
-    """A call's path argument as a template: a string, an f-string (its fields as `{}`), or
-    `_in_case(<path>)` (the module's own case prefix); None for anything else."""
+    """A call's path argument as a template: a string, an f-string (its fields as `{}`),
+    `_in_case(<path>)` (the module's own case prefix) or `_in_dataset(<path>)` (its dataset prefix,
+    Load data's since ADR-140 Amendment 25); None for anything else."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
@@ -35,6 +36,9 @@ def _path(node: ast.expr) -> str | None:
     if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "_in_case" and node.args:
         inner = _path(node.args[0])
         return None if inner is None else "/v1/investigations/{}" + inner.removeprefix("/v1")
+    if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "_in_dataset" and node.args:
+        inner = _path(node.args[0])
+        return None if inner is None else "/v1/datasets/{}" + inner.removeprefix("/v1")
     return None
 
 
@@ -163,14 +167,16 @@ def test_the_reading_finds_the_calls_it_must() -> None:
     """A floor, so a reading that finds nothing cannot agree with every route."""
     found = calls(MODULE.read_text(encoding="utf-8"))
     for must in ("GET /v1/ontology", "POST /v1/investigations/{}/search", "GET /v1/alerts/{}",
-                 "POST /v1/investigations/{}/ingest/recipes"):
+                 "POST /v1/datasets/{}/ingest/recipes"):
         assert must in found, sorted(found)
 
 
 def test_the_reading_names_a_moved_route() -> None:
     """The shape the module wrote before the fix, read at its own call site."""
-    source = 'def f(client):\n    client.post("/v1/hotlists", json={})\n    client.get(_in_case(f"/v1/x/{i}"))\n'
-    assert calls(source) == {"POST /v1/hotlists", "GET /v1/investigations/{}/x/{}"}
+    source = ('def f(client):\n    client.post("/v1/hotlists", json={})\n    client.get(_in_case(f"/v1/x/{i}"))\n'
+              '    client.post(_in_dataset(f"/v1/ingest/recipes/{r}/run"))\n')
+    assert calls(source) == {"POST /v1/hotlists", "GET /v1/investigations/{}/x/{}",
+                             "POST /v1/datasets/{}/ingest/recipes/{}/run"}
 
 
 def test_matching_takes_a_parameter_for_a_literal_and_never_the_reverse() -> None:

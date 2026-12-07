@@ -158,6 +158,29 @@ SEED_ORDER: tuple[SeedStage, ...] = (
 )
 
 
+class SeedRefresh(NamedTuple):
+    """A seed stage that refreshes an earlier stage's recipe once as a full snapshot that withdraws
+    dropped rows (ADR-110 Amendment 21; WP-DEMO for FC15 part 2): `file`, written by the seed from
+    `of` less its last record beneath the listed folder, read by `of`'s own recipe."""
+
+    file: str
+    recipe: str
+    moment: Moment
+    of: str
+
+
+#: Number owners' file less its last record, which the seed refreshes Number owners from.
+OWNERS_REFRESH = "pid_number_owners_refresh.csv"
+
+#: The seed's withdrawal stage, after its own (the conductor's 09:40 ruling (b)): Number owners
+#: refreshed once, so Load data's provenance report has a real Rows withdrawn. Beside the order and
+#: not in it: the order, its positions and the files the generator writes are Amendment 23's. A
+#: snapshot withdraws only the dropped row's events, never a node or link (ADR-110 Amendment 15).
+SEED_REFRESHES: tuple[SeedRefresh, ...] = (
+    SeedRefresh(OWNERS_REFRESH, "pid_number_owners_recipe.yaml", "seed", OWNERS),
+)
+
+
 def seed_stages(*moments: Moment) -> tuple[SeedStage, ...]:
     """The stages of `SEED_ORDER` at the given moments, in order: `seed_stages("seed")` is the
     seed's own part, before the analyst begins."""

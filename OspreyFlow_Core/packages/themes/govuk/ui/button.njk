@@ -1,7 +1,7 @@
-{#- button: text; kind "primary" (default), "secondary" or "warning"; href (a link drawn as a button); name, value, type ("submit"
+{#- button: text, or html (the page's own markup, already escaped: words with a part said to a screen reader alone); kind "primary" (default), "secondary" or "warning"; href (a link drawn as a button); name, value, type ("submit"
     by default, "button" only for a script's own control); disabled. -#}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% macro button(p) -%}
 {% set classes = "govuk-button--secondary" if p.kind == "secondary" else ("govuk-button--warning" if p.kind == "warning" else none) %}
-{{ govukButton({ text: p.text, href: p.href, name: p.name, value: p.value, type: p.type, disabled: p.disabled, classes: classes, preventDoubleClick: true, attributes: p.attributes }) }}
+{{ govukButton({ text: p.text if not p.html else none, html: p.html, href: p.href, name: p.name, value: p.value, type: p.type, disabled: p.disabled, classes: classes, preventDoubleClick: true, attributes: p.attributes }) }}
 {%- endmacro %}

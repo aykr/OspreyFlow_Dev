@@ -1,6 +1,6 @@
 """HTTP route wiring for Publish (`spec/09_INGEST_STUDIO.md` §6) —
 `POST .../publish`, `PATCH .../schedule`, `POST .../versions`,
-`POST /v1/investigations/{id}/ingest/recipes/{id}/run`. Mirrors
+`POST /v1/datasets/{id}/ingest/recipes/{id}/run`. Mirrors
 `test_studio_verify_routes.py`'s own discipline: fakes for the store/
 investigations/graph, a real (throwaway, per-test) git repository for the
 commit `write_and_commit_recipe` actually performs — that repository
@@ -33,7 +33,7 @@ from services.api.app import (
 
 from ontology.loader import load_default_ontology
 from schemas.ingest import FieldBinding, RecipeEntity, RowTemplate, StudioRecipeStatus
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import AnyCase, reaching
 from tests.services.api.test_app import _FakeInvestigations
 from tests.services.api.test_studio_recipe_routes import (
     _UNCLEARED_HANDLING,
@@ -46,7 +46,7 @@ from tests.services.api.test_studio_recipe_routes import (
 )
 
 #: ADR-099 Amendment 3: the Studio's routes are the case's.
-CASE = "/v1/investigations/inv-1"
+DATASET = "/v1/datasets/ds-1"
 
 # ruff: noqa: F811  (the imported `client` fixture is shadowed by design — see module docstring)
 
@@ -92,10 +92,10 @@ def publish_client(client: TestClient, git_repo: Path) -> TestClient:
 
 def test_publish_as_source_approver_succeeds(publish_client: TestClient, tmp_path: Path) -> None:
     publish_client.studio_recipes.draft = _verified_draft(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 200
     body = response.json()
@@ -108,10 +108,10 @@ def test_publish_without_approver_role_is_forbidden(
     publish_client: TestClient, tmp_path: Path
 ) -> None:
     publish_client.studio_recipes.draft = _verified_draft(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 403
 
@@ -138,10 +138,10 @@ def test_publishing_a_recipe_naming_a_pack_the_ontology_lacks_is_refused_as_pack
     the file before it has refused."""
     # `publish_client` serves the core-only ontology, which composes no pack.
     publish_client.studio_recipes.draft = _a_draft_naming_niem(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 422, response.text
     assert response.json()["error"] == "pack_not_composed"
@@ -161,10 +161,10 @@ def test_publishing_another_unit_s_recipe_is_not_found_not_pack_not_composed(
         id="approver-9", clearance="OFFICIAL", org_unit="unit-2", roles=["source_approver"]
     )
     publish_client.studio_recipes.draft = _a_draft_naming_niem(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: other_unit_approver
+    app.dependency_overrides[get_principal] = lambda: reaching(other_unit_approver)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 404, response.text
     assert response.json()["error"] != "pack_not_composed"
@@ -177,10 +177,10 @@ def test_publish_an_unverified_draft_is_a_conflict(
     publish_client.studio_recipes.draft = _ready_draft(  # type: ignore[attr-defined]
         tmp_path, row_template=_row_template()
     )
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 409
     assert response.json()["error"] == "studio_recipe_not_verified"
@@ -190,11 +190,11 @@ def test_publish_writes_and_commits_the_recipe_yaml(
     publish_client: TestClient, tmp_path: Path, git_repo: Path
 ) -> None:
     publish_client.studio_recipes.draft = _verified_draft(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.post(
-        f"{CASE}/ingest/recipes/recipe-1/publish",
+        f"{DATASET}/ingest/recipes/recipe-1/publish",
         json={"schedule_cron": "0 6 * * *"},
     )
 
@@ -260,10 +260,10 @@ def test_the_publish_route_stamps_the_pins_of_named_and_written_packs(
         return await real_publish(recipe_id, principal, **kwargs)
 
     store.publish = recording_publish
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
 
     assert response.status_code == 200, response.text
     assert [call["pack_versions"] for call in received] == [{"fibo": 1}]
@@ -281,11 +281,11 @@ def test_schedule_as_source_approver_succeeds(publish_client: TestClient, tmp_pa
         }
     )
     publish_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.patch(
-        f"{CASE}/ingest/recipes/recipe-1/schedule",
+        f"{DATASET}/ingest/recipes/recipe-1/schedule",
         json={"schedule_cron": "0 7 * * *", "schedule_watch": None},
     )
 
@@ -325,11 +325,11 @@ def test_a_schedule_change_carries_the_row_s_pins_into_the_committed_file(
     publish_client.studio_recipes.draft = _published_row(  # type: ignore[attr-defined]
         tmp_path, pack_versions={"fibo": 1}
     )
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.patch(
-        f"{CASE}/ingest/recipes/recipe-1/schedule",
+        f"{DATASET}/ingest/recipes/recipe-1/schedule",
         json={"schedule_cron": "0 7 * * *", "schedule_watch": None},
     )
 
@@ -360,11 +360,11 @@ def test_a_schedule_change_on_an_unpinned_row_is_saved_and_re_committed_without_
     publish_client.studio_recipes.draft = _published_row(  # type: ignore[attr-defined]
         tmp_path, pack_versions=None
     )
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.patch(
-        f"{CASE}/ingest/recipes/recipe-1/schedule",
+        f"{DATASET}/ingest/recipes/recipe-1/schedule",
         json={"schedule_cron": "0 7 * * *", "schedule_watch": None},
     )
 
@@ -386,11 +386,11 @@ def test_a_schedule_change_on_a_mapped_row_with_no_ontology_version_is_saved_wit
     publish_client.studio_recipes.draft = _published_row(  # type: ignore[attr-defined]
         tmp_path, ontology_version=None, pack_versions={}
     )
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.patch(
-        f"{CASE}/ingest/recipes/recipe-1/schedule",
+        f"{DATASET}/ingest/recipes/recipe-1/schedule",
         json={"schedule_cron": "0 7 * * *", "schedule_watch": None},
     )
 
@@ -419,10 +419,10 @@ def test_a_schedule_it_could_not_keep_is_refused_in_words_and_not_saved(
         }
     )
     publish_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.patch(f"{CASE}/ingest/recipes/recipe-1/schedule", json=body)
+    response = publish_client.patch(f"{DATASET}/ingest/recipes/recipe-1/schedule", json=body)
 
     assert response.status_code == 422
     assert response.json()["error"] == "schedule_refused"
@@ -434,11 +434,11 @@ def test_publish_refuses_a_schedule_it_could_not_keep_before_committing(
     publish_client: TestClient, tmp_path: Path, git_repo: Path
 ) -> None:
     publish_client.studio_recipes.draft = _verified_draft(tmp_path)  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.post(
-        f"{CASE}/ingest/recipes/recipe-1/publish", json={"schedule_cron": "61 * * * *"}
+        f"{DATASET}/ingest/recipes/recipe-1/publish", json={"schedule_cron": "61 * * * *"}
     )
 
     assert response.status_code == 422
@@ -456,11 +456,11 @@ def test_schedule_without_approver_role_is_forbidden(
         }
     )
     publish_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = publish_client.patch(
-        f"{CASE}/ingest/recipes/recipe-1/schedule",
+        f"{DATASET}/ingest/recipes/recipe-1/schedule",
         json={"schedule_cron": "0 7 * * *", "schedule_watch": None},
     )
 
@@ -478,10 +478,10 @@ def test_create_new_version_as_source_author_succeeds(
         }
     )
     publish_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/versions")
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/versions")
 
     assert response.status_code == 201
     body = response.json()
@@ -493,10 +493,10 @@ def test_create_new_version_from_a_draft_is_a_conflict(
     publish_client: TestClient, tmp_path: Path
 ) -> None:
     publish_client.studio_recipes.draft = _draft()  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = publish_client.post(f"{CASE}/ingest/recipes/recipe-1/versions")
+    response = publish_client.post(f"{DATASET}/ingest/recipes/recipe-1/versions")
 
     assert response.status_code == 409
     assert response.json()["error"] == "studio_recipe_cannot_version"
@@ -562,10 +562,10 @@ def test_run_without_loader_role_is_forbidden(run_client: TestClient, tmp_path: 
         }
     )
     run_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = run_client.post(f"{CASE}/ingest/recipes/recipe-1/run")
+    response = run_client.post(f"{DATASET}/ingest/recipes/recipe-1/run")
 
     assert response.status_code == 403
 
@@ -585,10 +585,10 @@ def test_a_loader_not_cleared_for_the_source_cannot_run_it(
         }
     )
     run_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: LOADER
+    app.dependency_overrides[get_principal] = lambda: reaching(LOADER)
     app.dependency_overrides[get_investigations] = AnyCase
 
-    response = run_client.post(f"{CASE}/ingest/recipes/recipe-1/run")
+    response = run_client.post(f"{DATASET}/ingest/recipes/recipe-1/run")
 
     # The graph stand-in is a bare `object()`: had the run started, it would have failed on it.
     assert response.status_code == 403, response.text
@@ -636,7 +636,7 @@ def test_a_pipeline_recipe_runs_through_the_pipeline_runner(
         }
     )
     run_client.studio_recipes.draft = published  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: LOADER
+    app.dependency_overrides[get_principal] = lambda: reaching(LOADER)
     app.dependency_overrides[get_investigations] = AnyCase
     # The success path resolves the route's whole dependency list; none of these is reached
     # past the (monkeypatched) runner because the fake report creates nothing.
@@ -683,7 +683,7 @@ def test_a_pipeline_recipe_runs_through_the_pipeline_runner(
 
     monkeypatch.setattr("services.api.recipe_run.run_published_pipeline", fake_runner)
 
-    response = run_client.post(f"{CASE}/ingest/recipes/recipe-1/run", json={})
+    response = run_client.post(f"{DATASET}/ingest/recipes/recipe-1/run", json={})
 
     assert response.status_code == 200, response.text
     body = response.json()

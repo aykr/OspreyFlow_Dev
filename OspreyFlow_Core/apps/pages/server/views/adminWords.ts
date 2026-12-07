@@ -5,17 +5,20 @@
  * Nothing here is a call or a right. Plain words, British English.
  */
 
-/** The groups of the side navigation, in the React place's order (`sections.json`'s `groups`). A section names one of them. */
-export const ADMIN_GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"] as const;
+/** The Admin index's groups, in the 6 December prototype's order (`admin`; the adviser's NOTE_ADMIN_FRAME): a section names one of
+ * them, and its page says it as the small caption over its heading. */
+export const ADMIN_GROUPS = ["People and access", "Data", "What people see", "Running the service"] as const;
 export type AdminGroup = (typeof ADMIN_GROUPS)[number];
 
 export const ADMIN_WORDS = {
   title: "Admin",
-  lede: "The parts of Admin your roles open. Choose one.",
+  lede: "Manage the people who use the service, the data it holds, what people see, and how the service runs. The parts your roles open are listed.",
   navLabel: "Admin sections",
   coming: "Coming",
   navUnreadable: "The Admin sections could not be read just now. Try again in a few minutes.",
   back: "Back to Home",
+  /** A section page's way back to the index (the prototype's "‹ Admin"). */
+  backToIndex: "Admin",
 } as const;
 
 /**

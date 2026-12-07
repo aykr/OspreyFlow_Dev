@@ -27,7 +27,7 @@ const classesIn = (path: string): string[] => [...readFileSync(at(path), "utf8")
 describe("the site plans on the design-system pack (slice S4)", () => {
   it("SK1: the sites' templates are in views/ and write no govuk- class of their own", () => {
     expect(existsSync(at("tree-govuk/site-plans.njk"))).toBe(false);
-    for (const template of ["views/site-plans.njk", "views/site-add.njk"]) {
+    for (const template of ["views/site-plans.njk", "views/maps-sites.njk"]) {
       expect(existsSync(at(template)), template).toBe(true);
       expect(classesIn(template), template).toEqual([]);
     }
@@ -35,9 +35,11 @@ describe("the site plans on the design-system pack (slice S4)", () => {
 
   it("SK2 (REQ-002): the list, the add page and a plan with and without its points: GOV.UK buttons, one main action a form", async () => {
     const states: [string, string, string[]][] = [
-      ["/cases/sites?case=c-harbour", "sites-list", ["Add a site plan"]],
-      ["/cases/sites?case=c-harbour&add=1", "sites-add", ["Upload and continue"]],
-      ["/cases/sites?case=c-harbour&site=site-new", "sites-add", ["Next point"]],
+      // B2 FE8: Maps and sites' Sites tab, step 1 of Add a site, and a site not yet pinned (its one action, Pin it to the map).
+      ["/cases/sites?case=c-harbour", "sites-list", ["Add a site"]],
+      ["/cases/sites?case=c-harbour&add=1", "sites-add", ["Continue"]],
+      ["/cases/sites?case=c-harbour&site=site-new", "sites-add", ["Pin it to the map"]],
+      ["/cases/sites?case=c-harbour&site=site-new&pin=1", "sites-add", ["Check the fit"]],
       ["/cases/sites?case=c-harbour&site=site-north", "sites-plan-placed", ["Draw the grid"]],
     ];
     for (const [path, rec, main] of states) {

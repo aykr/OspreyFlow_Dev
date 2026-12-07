@@ -88,7 +88,8 @@ async function tabTo(page: Page, selector: string, limit = 120): Promise<void> {
 }
 
 const CARD = "#map .case-map-card";
-const DETAIL = "#case-map #case-map-detail";
+// PV-MAP item 5: the module moves the detail into the map's side panel, beside the map.
+const DETAIL = "#case-map-panel #case-map-detail";
 const DETAIL_HEADING = DETAIL + " h2";
 const MARKED = '#case-map-places a[aria-current="true"]';
 
@@ -98,9 +99,9 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     await withCaseMap(assets, async ({ base }) => {
       await drawn(page, base);
       const map = await box(page, "#map");
-      // The region spans the window (less a margin each side and a scroll bar), out of the page's column; the map takes most of it,
-      // beside its panel; and it is taller than batch 6's fixed 480 px.
-      const region = await box(page, "#case-map");
+      // The layout spans the window (less a margin each side and a scroll bar), out of the page's column; the map takes most of it,
+      // beside its panel (PV-MAP item 5); and it is taller than batch 6's fixed 480 px.
+      const region = await box(page, "#case-map-layout");
       expect(region.width).toBeGreaterThan(1400 - 2 * 24 - 20);
       expect(map.width).toBeGreaterThan(region.width * 0.6);
       expect(map.height).toBeGreaterThan(600);
@@ -187,6 +188,9 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     await withCaseMap(assets, async ({ base }) => {
       await drawn(page, base);
       await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+      // PV-MAP item 5: the table is folded below the map; its fold opens by Enter on its summary.
+      await tabTo(page, "details:has(#places-heading) > summary");
+      await page.keyboard.press("Enter");
       await tabTo(page, '#case-map-places a[data-place="4"]');
       await page.keyboard.press("Enter");
       await centredOn(page, depot(4));
@@ -327,6 +331,8 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     test("RS1b: the map region stays hidden", async ({ page }) => {
       await withCaseMap(assets, async ({ base }) => {
         await openMap(page, base, TWELVE_PATH);
+        // PV-MAP item 5: the table is folded below; it opens by its summary with no script.
+        await page.locator("details:has(#places-heading) > summary").click();
         await expect(page.getByRole("table", { name: /places/i }).first()).toBeVisible();
         await expect(page.locator("#case-map")).toBeHidden();
       });

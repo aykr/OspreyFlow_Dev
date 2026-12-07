@@ -39,6 +39,7 @@ SITES = {
     # ADR-128 decision 3: an edit to the case brief. Recorded through a helper of its own so the five
     # edit routes name one label; the step holds no canvas snapshot (`history_labels.NOT_RESTORABLE`).
     "_record_brief_edit": "Edited the brief",
+    "_record_purpose_edit": "Edited the purpose or questions",
 }
 
 
@@ -224,10 +225,14 @@ def test_every_fixed_label_is_in_the_relabels_keep_list() -> None:
     assert missing == []
 
 
-def test_only_the_brief_edit_is_not_restorable() -> None:
+def test_only_the_brief_and_purpose_edits_are_not_restorable() -> None:
     """A step that holds no canvas snapshot must not be restorable: restoring it would empty the
-    canvas. Every other label holds the membership at that moment and is."""
-    assert history_labels.NOT_RESTORABLE == {history_labels.BRIEF_EDITED}
+    canvas. Every other label holds the membership at that moment and is. R97 (FS5): a change to
+    the purpose or questions is the second such step."""
+    assert history_labels.NOT_RESTORABLE == {
+        history_labels.BRIEF_EDITED,
+        history_labels.PURPOSE_EDITED,
+    }
     assert history_labels.NOT_RESTORABLE < history_labels.FIXED_LABELS
 
 

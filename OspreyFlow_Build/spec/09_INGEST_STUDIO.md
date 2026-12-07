@@ -976,7 +976,7 @@ saying nothing.
 
 **Owner ruling R6, 27 September 2026.** "Where the data is" was, until this ruling, a path the
 analyst had to already know and type, and in a rendered deployment there was no path that worked:
-`POST /v1/ingest/recipes` (now `/v1/investigations/{id}/ingest/recipes`) takes a `source_location` the
+`POST /v1/ingest/recipes` (now `/v1/datasets/{id}/ingest/recipes`) takes a `source_location` the
 *Conduit's own container* must be able to read, and nothing was mounted there — making eight acceptance rows (B1–B3, B6–B8, B13–B18)
 unperformable through the analyst's own door, not because they were hard but because there was no
 door.
@@ -987,11 +987,11 @@ read-only into the Conduit for every profile**. Connect's "where the data is" is
 *selection*, not a typed path:
 
 ```
-GET /v1/investigations/{id}/ingest/source-files
+GET /v1/datasets/{id}/ingest/source-files
 ```
 
-- **Datasets (ADR-099 Amendment 3):** asked of a case. Besides the root and `uploaded/`, it lists the
-  flat folder of each of the case's datasets, under the root (`<root>/<dataset>/`, an operator's
+- **Datasets (ADR-099 Amendment 3):** asked of a dataset (ADR-140 Amendment 25: never a case).
+  Besides the root and `uploaded/`, it lists the flat folder of that dataset, under the root (`<root>/<dataset>/`, an operator's
   drop) and under `uploaded/` (where an upload made in the case lands), each file marked with its
   dataset. The root's and `uploaded/`'s own files are those placed before the amendment, in no
   dataset; they are offered to every case, marked so, until an operator moves one into a dataset's
@@ -1020,7 +1020,7 @@ milestone. The owner has since asked for it, so Connect now has a **Choose file�
 the system's own file picker and uploads the chosen file:
 
 ```
-POST /v1/investigations/{id}/ingest/source-files
+POST /v1/datasets/{id}/ingest/source-files
 ```
 
 - **Request:** the file's bytes as the raw request body (`application/octet-stream`), its name in the
@@ -1716,7 +1716,8 @@ first kept it revert in that order. Two limits stand (Amendment 15). A row dropp
 back is left in place, its events too, in words, until the owner rules. And a failure to set the events aside after the record is in fails the run in words; the keys are
 already aside, so the refresh's revert reconciles them. That path is not tested. A cross-case link
 merge was examined in Part A2 and is not real on main, by its tests. A Studio load is stamped with
-its case's dataset and its loader confined to it, through *Run now* and through the scheduler's slots
+its dataset and its loader confined to it (since ADR-140 Amendment 25, through no case: its run's scope is the dataset),
+through *Run now* and through the scheduler's slots
 and its run now, so two cases each reading one dataset never share a link. A source refresh's run takes the same
 path but is not driven by those tests. Two cases loading into one dataset share it by design
 (ADR-102 Amendment 3), and read it alike. Until Part C, the stamp is the case's first dataset, not
@@ -1750,12 +1751,13 @@ offers every hour, every day, every weekday or every week at a time, in a named 
 London by default), or an advanced cron expression; before anything is saved the Conduit explains it
 in words with its next five runs (`POST /v1/ingest/schedule-preview`), and a schedule it could not keep
 — not five fields, an unknown zone, more often than every 15 minutes — is refused in words. **The
-owner** is whoever last set the schedule (holding `schedule_pipelines`), and **the case** is the one it
-was set in: a scheduled run acts as that person, through the case's datasets and rules, exactly as
-their *Run now* there would (`run_recipe_as`, the one run path). **The executor** ticks each minute on
+owner** is whoever last set the schedule (holding `schedule_pipelines`), and **the dataset** is the
+pipeline's own (ADR-140 Amendment 25: a schedule keeps no case): a scheduled run acts as that person, in
+that dataset, with the deployment's checks, exactly as their *Run now* there would (`run_recipe_as`, the one run path). **The executor** ticks each minute on
 every replica; the replica that claims a slot runs it; after downtime only the latest due slot runs and
 the others are recorded *missed*; a flagged recipe's slot is *blocked*; an owner who can no longer
-sign in, no longer holds `schedule_pipelines`, is no longer an Editor of the case, or is cleared below
+sign in, no longer holds `schedule_pipelines`, no longer reaches the pipeline's dataset (ADR-140 Amendment 25: the
+schedule keeps no case), or is cleared below
 the source is *refused* in words, and three refusals in a row pause the schedule with the reason; a
 slot due while the last run is still going is *skipped*. **Daylight saving**: a schedule naming its
 hours runs a repeated October wall-clock time once; an hourly one runs both real hours; a missing March
@@ -1768,6 +1770,21 @@ file in its own dataset's folder whose name matches a pattern (`*.csv`): once th
 for a minute, once per file (by name, size and modification time), one at a time, as the owner, with
 the same checks; the run's trigger is `watch`. A refused or failed scheduled or watched run tells
 its owner in words, on their alerts (decision 10).
+
+### What a run counts (FC15; ADR-110 Amendment 21)
+
+Each run's record in the ledger counts, for Load data's provenance report (step 5):
+
+| Count | Column | What it is |
+| --- | --- | --- |
+| Added | `nodes_created` | Items the run created. |
+| Matched | `nodes_referenced` | Existing items a row was matched to by reference. A run never rewrites a matched item's fields. |
+| Links added | `edges_created` | Links the run wrote new. |
+| Links updated | `links_merged` | Links already there that the run merged into (`merged_edge_ids`). |
+| Rows withdrawn | `rows_withdrawn` | Rows a full snapshot no longer found. Their timeline events are taken back; their items and links stay until their load is reverted. Withdrawn is not deleted. |
+
+A pipeline's run counts its branches' loads together. A finished run recorded before Links updated and Rows withdrawn were kept says
+**Not recorded** for those two, never 0. Every count is withheld where the reader may not view the run's source (rule 3).
 
 ## 7. The review queue — where unstructured material actually lands
 

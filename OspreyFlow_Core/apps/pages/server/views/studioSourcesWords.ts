@@ -27,7 +27,7 @@ export const SOURCES_WORDS = {
   refreshWatched: (pattern: string) => `When a file matching ${pattern} arrives`,
   refreshPaused: (why: string | null) => (why ? `Paused: ${why}` : "Paused"),
   noSources: "No source is registered for this dataset yet.",
-  noDataset: "This case loads into no dataset, so it has no sources.",
+  noDataset: "No dataset is open, so there are no sources to show.",
   unreadable: "The sources could not be read. Try again in a few minutes.",
   refusedWhat: "Reading the sources",
   notMarked: "not marked",

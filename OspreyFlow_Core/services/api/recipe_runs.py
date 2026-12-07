@@ -237,6 +237,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS recipe_runs_external_once_idx
     ON recipe_runs (recipe_id, external_run_id)
     WHERE external_run_id IS NOT NULL AND outcome <> 'refused';
 CREATE INDEX IF NOT EXISTS recipe_runs_started_idx ON recipe_runs (started_at DESC);
+-- FC15 part 2 (the owner's ruling of 6 December 2026): the links a run merged into and the rows a
+-- full snapshot withdrew. No default: a run recorded before the columns is NULL, "not recorded",
+-- never 0.
+ALTER TABLE recipe_runs ADD COLUMN IF NOT EXISTS links_merged INTEGER;
+ALTER TABLE recipe_runs ADD COLUMN IF NOT EXISTS rows_withdrawn INTEGER;
 {_LOADED_ROW_KEYS}
 """
 
@@ -244,7 +249,7 @@ _COLUMNS = (
     "run_id, recipe_id, recipe_version, investigation_id, trigger, slot, run_as, source_handling, "
     "started_at, finished_at, outcome, rows_read, nodes_created, nodes_referenced, edges_created, "
     "rows_rejected, rows_held, load_id, failure, source_file, row_markings, metering, "
-    "dataset_id, owning_unit, external_run_id, triggered_by"
+    "dataset_id, owning_unit, external_run_id, triggered_by, links_merged, rows_withdrawn"
 )
 
 
@@ -285,6 +290,12 @@ class RecipeRun(BaseModel):
     #: service identity (an OIDC client's name) that triggered it; `run_as` is the owner.
     external_run_id: str | None = None
     triggered_by: str | None = None
+    #: FC15 part 2: the existing links the run merged into and the rows a full snapshot withdrew
+    #: (which stay in the graph until their load is reverted). `None` for a run recorded before
+    #: the columns, and for one that did not finish: not recorded, never 0. Withheld with the
+    #: other counts by every route.
+    links_merged: int | None = None
+    rows_withdrawn: int | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -308,6 +319,16 @@ def _row(record: asyncpg.Record) -> RecipeRun:
 
 def _ids(elements: RowElements | None, field: str) -> list[str] | None:
     return None if elements is None else list(getattr(elements, field))
+
+
+def _merged_and_withdrawn(report: LoadReport | PipelineRunReport) -> tuple[int, int]:
+    """FC15 part 2: the links the run merged into and the rows it withdrew, a pipeline's branches
+    together (each branch is its own load, so a link two branches merged into counts in each)."""
+    if isinstance(report, PipelineRunReport):
+        loads = [b.report for b in report.branches]
+    else:
+        loads = [report]
+    return sum(len(r.merged_edge_ids) for r in loads), sum(r.rows_withdrawn for r in loads)
 
 
 class RecipeRunStore:
@@ -377,7 +398,7 @@ class RecipeRunStore:
                 "UPDATE recipe_runs SET outcome = 'succeeded', finished_at = $2, rows_read = $3, "
                 "nodes_created = $4, nodes_referenced = $5, edges_created = $6, "
                 "rows_rejected = $7, rows_held = $8, load_id = $9, row_markings = $10::jsonb, "
-                "metering = $11::jsonb WHERE run_id = $1",
+                "metering = $11::jsonb, links_merged = $12, rows_withdrawn = $13 WHERE run_id = $1",
                 run_id,
                 now,
                 report.rows_read,
@@ -389,6 +410,7 @@ class RecipeRunStore:
                 report.load_id,
                 json.dumps([m.model_dump(mode="json") for m in report.markings]),
                 None if report.metering is None else report.metering.model_dump_json(),
+                *_merged_and_withdrawn(report),
             )
 
     async def add_record(
@@ -1147,6 +1169,23 @@ class RecipeRunStore:
                     since,
                     list(units),
                 )
+        return [_row(r) for r in rows]
+
+    async def of_dataset(self, dataset_id: str, *, since: datetime | None) -> list[RecipeRun]:
+        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or
+        ever (`None`). The dataset is in the query's own `WHERE` (rule 3): a run counted under it
+        (`dataset_id`), or one made before that column and moved to it by WP-DS's migration
+        (`investigation_id`). Bounded by the period, never by a row count (rule 2): a report of
+        part of the period would be a wrong report."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {_COLUMNS} FROM recipe_runs "
+                "WHERE (dataset_id = $1 OR investigation_id = $1) "
+                "AND ($2::timestamptz IS NULL OR started_at >= $2) "
+                "ORDER BY started_at DESC, run_id DESC",
+                dataset_id,
+                since,
+            )
         return [_row(r) for r in rows]
 
     async def for_recipe(self, recipe_id: str, *, limit: int = 50) -> list[RecipeRun]:

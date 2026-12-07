@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, editor, editorConduit, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -29,7 +29,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const ITEM = (n: number) => `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&item=${n}&view=preview`;
+const ITEM = (n: number) => `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&item=${n}&view=preview`;
 const base = {
   rows_read: 10,
   rows_deduplicated: 0,

@@ -205,7 +205,7 @@ async def test_the_geometry_refs_a_load_inserted_are_recorded_against_it() -> No
 
 def _held(load_id: str) -> HeldRow:
     return HeldRow(
-        id="h", investigation_id="case-1", recipe_id="r", recipe_version=2, load_id=load_id,
+        id="h", dataset_id="ds-1", recipe_id="r", recipe_version=2, load_id=load_id,
         source="private_cash.csv", row_index=4, row={"a": "b"}, rule_id="rule", reason="x",
         handling=SOURCE, held_at=NOW,
     )  # fmt: skip
@@ -224,15 +224,15 @@ def test_held_rows_carry_the_load_id_of_the_load_that_held_them() -> None:
         verdict,
         [{"a": str(i)} for i in range(5)],
         row_numbers=None,
-        investigation_id="case-1",
         recipe_id="r",
         recipe_version=2,
         load_id="load-9",
         source="private_cash.csv",
         handling=SOURCE,
-        dataset_id=None,
+        dataset_id="ds-1",
     )
     assert [h.row_index for h in held] == [1, 3]
+    assert {h.dataset_id for h in held} == {"ds-1"}, "each held row is the run's dataset's"
     assert {h.load_id for h in held} == {"load-9"}
 
 
@@ -499,7 +499,7 @@ async def test_the_run_route_answers_a_view_with_no_id_from_the_loads_lists(
         }  # fmt: skip
         assert names  # the dependency list is what `RecipeRunDeps` declares
         result = await app_module.run_studio_recipe(
-            investigation=SimpleNamespace(id="case-1"),  # type: ignore[arg-type]
+            dataset_id="ds-1",  # the Studio's routes are the dataset's (ADR-140 Amendment 25)
             recipe=SimpleNamespace(recipe_id="r", version=2),  # type: ignore[arg-type]
             principal=LOADER,
             body=SimpleNamespace(source_location=None),  # type: ignore[arg-type]
@@ -557,7 +557,7 @@ async def _release(
     monkeypatch.setattr(app_module, "load_published_recipe", lambda *a, **k: object())
     held = _Held([_held("load-0")])
     return await app_module.release_held_rows_route(
-        investigation=SimpleNamespace(id="case-1"),  # type: ignore[arg-type]
+        dataset_id="ds-1",  # held rows are the dataset's (WP-DS item 3)
         recipe=_published_recipe().model_copy(update={"git_path": "recipes/x.yaml"}),
         principal=LOADER,
         body=SimpleNamespace(ids=["h"], reason=None),  # type: ignore[arg-type]

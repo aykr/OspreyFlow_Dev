@@ -34,9 +34,9 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
-const TEMPLATE_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/row-template`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
+const TEMPLATE_PATH = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/row-template`;
 /** The dataset's own ontology (backlog B1; ADR-140 Amendment 24, draft, decision 4). */
 const OWN_ONTOLOGY = `/v1/datasets/${DATASET}/ontology`;
 const BERTH = { name: "Berth", pole_class: "location", channel: "ochre", shape: "pin", identifiers: ["berth_code"], properties: [{ name: "berth_code", type: "string", indexed: true }] };
@@ -47,7 +47,7 @@ const editorOf = (html: string): string => /<section class="pipeline-editor" id=
 const hidden = (html: string, name: string): string => decode(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(editorOf(html))?.[1] ?? "");
 const templateOf = (html: string): Template => JSON.parse(hidden(html, "template") || "null") as Template;
 const carried = (html: string): Record<string, string> => ({
-  case: CASE_ID,
+  dataset: DATASET,
   pipeline: PIPELINE_ID,
   working: hidden(html, "working"),
   base: hidden(html, "base"),
@@ -187,7 +187,7 @@ describe("target items and links on the GOV.UK editor (Scenario PE, IS4c3)", () 
     expect(textOf(editorOf(res.text))).not.toContain("The pipeline is saved.");
     expect(templateOf(res.text)).toEqual(bad);
     expect(storedTemplate(w)).toEqual(TEMPLATE);
-    expect(puts(w, `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/pipeline`)).toHaveLength(1);
+    expect(puts(w, `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/pipeline`)).toHaveLength(1);
   });
 
   it("PE41: the model's types are the person's own read, and the template comes only through the pipeline's own read", async () => {
@@ -223,10 +223,11 @@ describe("target items and links on the GOV.UK editor (Scenario PE, IS4c3)", () 
     expect(optionsOf((await other.get(EDIT)).text, "add")).not.toContain("item:Berth");
   });
 
-  it("PE42: a template saved by a viewer, in a composite case, or without Edit pipelines is refused by the Conduit and said", async () => {
+  it("PE42: a template saved in a composite dataset, or without Edit pipelines, is refused by the Conduit and said", async () => {
     const own = await make();
     const edited = await supplier(own);
-    for (const me of [editor({ cases: [editorCase({ level: "viewer" })] }), editor({ datasetKind: "composite" })]) {
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    for (const me of [editor({ datasetKind: "composite" })]) {
       const w = await make(me);
       const res = await w.post("/studio/pipelines", { ...carried(edited), action: "save" });
       expect(textOf(editorOf(res.text))).toMatch(/To change this pipeline you need the editor's level on this case\.|This case reads a composite dataset/);

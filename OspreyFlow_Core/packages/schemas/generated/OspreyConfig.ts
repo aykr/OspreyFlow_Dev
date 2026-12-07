@@ -125,7 +125,7 @@ export type HandlingScheme = string;
  */
 export type Ontology = string;
 /**
- * The alias of an organisation's own identity provider brokered by Keycloak. When set, the welcome page offers *Continue with organisation sign-in* (*Continue with <label>* when `organisation_provider` names one), which goes straight to it (ADR-115 decision 3, Amendment 5). Default: none — one *Sign in* to the OspreyFlow form.
+ * The alias of an organisation's own identity provider brokered by Keycloak. When set, the welcome page offers *Continue with organisation sign-in* (*Continue with <label>* when `organisation_provider` names one), which goes straight to it (ADR-115 decision 3, Amendment 5). Default: none — one *Sign in* to the service's own form.
  */
 export type OrganisationSignIn = string | null;
 /**
@@ -137,11 +137,11 @@ export type Label1 = string;
  */
 export type Issuer = string;
 /**
- * The application (client) id the organisation registered for OspreyFlow.
+ * The application (client) id the organisation registered for the service.
  */
 export type ClientId = string;
 /**
- * ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the OspreyFlow account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People and roles. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers).
+ * ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the organisation to the service's account holding the same email address, automatically, with its roles and clearance. Off by default: a person whose email an account holds is refused in words, and an administrator joins them in Admin, People and roles. Turn it on only with the organisation's security officer's written sign-off that every address its provider gives is verified and cannot be set by the person who holds it: anyone who can make the provider give an address takes over the account that holds it (the 2023 'nOAuth' account takeovers).
  */
 export type TrustEmail = boolean;
 /**
@@ -441,6 +441,10 @@ export type Style = string | null;
  */
 export type Attribution = string;
 /**
+ * Default: none (the map is the deployment's tile pack)
+ */
+export type MapApprovedServers = MapProvider[];
+/**
  * Default: false — run report-sync
  */
 export type Sync = boolean;
@@ -663,7 +667,7 @@ export type SearchHeapGib = number | null;
  */
 export type PostgresSharedBuffersGib = number | null;
 /**
- * Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (660), from the pools the product's services open. Not less than 420, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run.
+ * Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run.
  */
 export type PostgresMaxConnections = number | null;
 /**
@@ -694,6 +698,7 @@ export interface OspreyConfig {
    * Default: none declared
    */
   map?: MapConfig | null;
+  map_approved_servers?: MapApprovedServers;
   reporting?: ReportingConfig;
   monitoring?: MonitoringConfig;
   connectors?: ConnectorsConfig;

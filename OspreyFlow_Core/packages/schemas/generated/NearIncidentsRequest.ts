@@ -1,6 +1,7 @@
 // AUTO-GENERATED — do not edit by hand.
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type InvestigationScope = string;
+export type DatasetScopes = string[];
 export type ValidFrom = string;
 export type ValidTo = string | null;
 export type NodeId = string;
@@ -57,6 +58,7 @@ export interface NearIncidentsRequest {
  */
 export interface EventFilter {
   investigation_scope: InvestigationScope;
+  dataset_scopes?: DatasetScopes;
   window?: Interval | null;
   node_ids?: NodeIds;
   edge_types?: EdgeTypes;

@@ -65,7 +65,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const page = (id: string): string => `/studio/publish?case=${CASE_ID}&pipeline=${id}`;
+const page = (id: string): string => `/studio/publish?dataset=${DATASET}&pipeline=${id}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
@@ -75,7 +75,7 @@ const scheduleCalls = (w: World) =>
 const patches = (w: World) => w.conduit.calls.filter((c) => c.method === "PATCH");
 const previews = (w: World) => w.conduit.calls.filter((c) => c.path === "/v1/ingest/schedule-preview");
 const send = (w: World, pipeline: string, action: string, fields: Record<string, string> = {}, csrf?: string | false) =>
-  w.post("/studio/publish", { case: CASE_ID, pipeline, action, ...fields }, csrf);
+  w.post("/studio/publish", { dataset: DATASET, pipeline, action, ...fields }, csrf);
 const checked = (html: string): string | undefined => /<input class="govuk-radios__input" id="schedule-kind-([a-z]+)" name="kind" type="radio" value="\1" checked/.exec(html)?.[1];
 const valueOf = (html: string, name: string): string | undefined => new RegExp(`name="${name}"[^>]*value="([^"]*)"`).exec(html)?.[1];
 const REFUSED = "Scheduling this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
@@ -107,7 +107,7 @@ describe("A deployed pipeline's schedule on the GOV.UK tree (Scenario PB)", () =
     expect(done.status).toBe(303);
     expect(done.headers["location"]).toBe(page("r2"));
     expect(patches(w).map((c) => [c.path, JSON.parse(c.body)])).toEqual([
-      [`/v1/investigations/${CASE_ID}/ingest/recipes/r2/schedule`, { schedule_cron: shared.cronOf({ kind: "weekdays", time: "06:30" }), schedule_watch: null, schedule_timezone: "Europe/London" }],
+      [`/v1/datasets/${DATASET}/ingest/recipes/r2/schedule`, { schedule_cron: shared.cronOf({ kind: "weekdays", time: "06:30" }), schedule_watch: null, schedule_timezone: "Europe/London" }],
     ]);
     expect(JSON.parse(patches(w)[0]?.body ?? "{}").schedule_cron).toBe("30 6 * * 1-5");
     expect(patches(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
@@ -240,8 +240,8 @@ describe("A deployed pipeline's schedule on the GOV.UK tree (Scenario PB)", () =
     expect(resumed.status).toBe(303);
     expect(bannerOf((await w.get(page("r-sched"))).text)).toBe("Schedule resumed.");
     expect(scheduleCalls(w).map((c) => [c.method, c.path, c.body, c.headers["content-type"]])).toEqual([
-      ["POST", `/v1/investigations/${CASE_ID}/ingest/recipes/r-sched/schedule/pause`, "", undefined],
-      ["POST", `/v1/investigations/${CASE_ID}/ingest/recipes/r-sched/schedule/resume`, "", undefined],
+      ["POST", `/v1/datasets/${DATASET}/ingest/recipes/r-sched/schedule/pause`, "", undefined],
+      ["POST", `/v1/datasets/${DATASET}/ingest/recipes/r-sched/schedule/resume`, "", undefined],
     ]);
     expect(textOf(placeOf((await w.get(page("r-paused"))).text))).toContain("Paused — paused by dave-4.");
   });
@@ -292,11 +292,7 @@ describe("A deployed pipeline's schedule on the GOV.UK tree (Scenario PB)", () =
       expect(plain(elsewhere.text), action).toBe(plain(nowhere.text));
     }
     expect(previews(both)).toEqual([]);
-    // A viewer of the case: the page reads, and a schedule posted is refused by the Conduit.
-    const viewer = await make({ cases: [caseRow({ level: "viewer" })] });
-    const asViewer = await send(viewer, "r-sched", "schedule", { drawn: "none", kind: "none" });
-    expect(patches(viewer)).toHaveLength(1);
-    expect(asViewer.status).toBe(403);
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
     // A draft is not scheduled here: no form on its page, and a forged schedule is said in words of the schedule.
     const draftPage = placeOf((await both.get(page("r1"))).text);
     expect(draftPage).not.toContain('name="kind"');

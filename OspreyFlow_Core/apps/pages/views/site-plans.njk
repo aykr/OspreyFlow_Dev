@@ -59,27 +59,8 @@
 </figure>
 {% if view.points %}{% set rows = [] %}{% for p in view.points %}{% set rows = (rows.push([{ text: p.corner }, { text: p.px, numeric: true }, { text: p.py, numeric: true }, { text: p.where }]), rows) %}{% endfor %}
 <div id="site-plan-points">{{ table({ caption: words.pointsCaption, head: [{ text: words.pointsHeaders.corner }, { text: words.pointsHeaders.across, numeric: true }, { text: words.pointsHeaders.down, numeric: true }, { text: words.pointsHeaders.where }], rows: rows, firstCellIsHeader: true }) }}</div>{% else %}<p>{{ words.notCalibrated }}</p>{% endif %}
-{% if view.offerPoints %}<h2>{{ words.pointsHeading }}</h2>
-<form method="post" action="/cases/sites">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ view.caseId }}">
-<input type="hidden" name="site" value="{{ view.siteId }}">
-<input type="hidden" name="action" value="point">
-<input type="hidden" name="step" value="{{ view.step }}">
-{% for c in view.carried %}<input type="hidden" name="{{ c.name }}" value="{{ c.value }}">
-{% endfor %}<fieldset><legend>{{ view.stepTitle }}</legend>
-{% if view.stepProblem %}<div role="alert"><p>{{ view.stepProblem }}</p></div>{% endif %}
-<p>{{ words.pickHint }}</p>
-{#- 0.7.5 batch 7 (batch 6's review W2): the plan as the pack's image button, so a mouse with scripts off presses the corner and the
-    form sends its pixel (`pick.x`, `pick.y`, read by `pixelOf`); out of the tab order, since a keyboard types the pixel below. -#}
-{{ imageButton({ name: "pick", src: view.image, alt: view.stepTitle, width: view.width, height: view.height, focusable: false }) }}
-{{ textField({ id: "site-px", name: "px", label: words.pixelX, numeric: true, width: "short" }) }}
-{{ textField({ id: "site-py", name: "py", label: words.pixelY, numeric: true, width: "short" }) }}
-{{ textField({ id: "site-where", name: "where", label: words.where, hint: words.whereHint, width: "medium" }) }}
-</fieldset>
-{{ button({ text: words.next if view.step < 4 else words.save, attributes: { "data-site": "point" } }) }}
-</form>
-{% endif %}
+{#- B2 FE8: a site is pinned to the map by three matching points on its own page, step 3 of Add a site; pinned again the same way. -#}
+{% if view.pinHref %}{{ button({ text: view.pinText, href: view.pinHref, kind: "primary" if view.offerPoints else "secondary" }) }}{% endif %}
 {% if view.gridProblem and not view.offerGrid %}<div role="alert"><p>{{ view.gridProblem }}</p></div>{% endif %}
 {% if view.mayEdit and not view.points %}<p>{{ words.needsPoints }}</p>{% endif %}
 {% if view.offerGrid %}<h2>{{ words.gridHeading }}</h2>

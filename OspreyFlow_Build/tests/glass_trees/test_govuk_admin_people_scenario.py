@@ -70,7 +70,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
 #: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 66)]  # AP65: the security batch's S8 (AD3d)
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 69)]  # AP65: the security batch's S8 (AD3d)
 INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
 #: A person's page, their roles and access (slice AD3e1: AP25 to AP37), proved by its own page test.
 PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"

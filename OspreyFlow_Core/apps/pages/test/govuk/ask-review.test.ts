@@ -197,7 +197,7 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     expect(formsProblems(page.text, [{ candidate: PENDING, answer: AT, named: NAMED }])).toEqual([]);
     expect(mainText(page.text)).toContain(W.acceptSays);
     expect(mainText(page.text)).toContain(W.rejectSays);
-    expect(page.text).toContain(`<p id="answer-${AT}">`);
+    expect(page.text).toContain(`<p id="answer-${AT}" tabindex="-1">`);
     w.conduit.calls.splice(0);
     const res = await review(w, "accept");
     expect(res.status).toBe(303);

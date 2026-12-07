@@ -66,7 +66,8 @@ const run = (body: (page: Page, base: string) => Promise<void>) => async ({ page
   withLive(assets, async ({ base }) => body(page, base), { snapshots: [SNAPSHOT], answer: ANSWERS });
 
 async function itemsOnTheMap(page: Page): Promise<string[]> {
-  return (await page.locator("#case-map-items tbody tr th").allInnerTexts()).map((t) => t.trim()).sort();
+  // The text as served: the items' table is folded below the map (PV-MAP item 5), and a closed fold's text is not rendered.
+  return (await page.locator("#case-map-items tbody tr th").allTextContents()).map((t) => t.trim()).sort();
 }
 
 test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)", () => {
@@ -76,8 +77,8 @@ test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)
     await tabTo(page, switchLink(page, "Map"));
     await page.keyboard.press("Enter");
     await page.waitForURL(`**${MAP_PATH}`);
-    // FE1 (the owner's ruling (b)): the case's name is the view's h1; the map's own title its h2.
-    await expect(page.locator("main .app-case-header ~ h2").first()).toContainText("the graph now");
+    // FE1 (the owner's ruling (b)): the case's name is the view's h1. PV-MAP item 5: the map has no heading of its own; its title says it.
+    await expect(page).toHaveTitle(/the graph now/);
     await expect(currentView(page, "Map")).toHaveAttribute("aria-current", "page");
     expect(await itemsOnTheMap(page)).toEqual(NAMES);
     registerCovered(REGISTRY, "graph-to-map-by-keyboard");

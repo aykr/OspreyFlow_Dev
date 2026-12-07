@@ -261,7 +261,7 @@ async def test_a_failing_pre_commit_rule_holds_its_rows_out_of_the_graph(
         assert report.rows_held == 4
         assert report.edges_created == 0 and report.nodes_created == 0, "nothing judged, loaded"
         assert any("held for review" in n for n in report.rule_notes)
-        held = await stores["held"].list_authorized(case, ANALYST)
+        held = await stores["held"].list_authorized([case], ANALYST)
         assert sorted(h.row_index for h in held) == [0, 1, 2, 3]
         assert all(h.rule_id == rule.id and "failed" in h.reason for h in held)
         assert held[0].row["payer_iban"] == "GBCMULE"
@@ -275,7 +275,7 @@ async def test_a_released_row_loads_with_its_original_row_number(
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
         rows = [_row("GBDX", "GBDY", 500, T0), *_deposits("D", 2)]
         await _load(graph, _Outage(), _gate(stores, graph, _Outage(), [rule], case), rows)  # type: ignore[arg-type]
-        held = await stores["held"].list_authorized(case, ANALYST)
+        held = await stores["held"].list_authorized([case], ANALYST)
         later = [h for h in held if h.row_index == 2]
 
         report = await release_held_rows(
@@ -310,7 +310,7 @@ async def test_held_rows_are_refused_at_release_when_their_pack_pin_is_stale(
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
         gate = _gate(stores, graph, _Outage(), [rule], case)
         await _load(graph, _Outage(), gate, _deposits("G"))  # type: ignore[arg-type]
-        held = await stores["held"].list_authorized(case, ANALYST)
+        held = await stores["held"].list_authorized([case], ANALYST)
         assert held, "nothing was held, so the release below would prove nothing"
         bumped = RECIPE.model_copy(update={"pack_versions": {"fibo": ONTOLOGY.packs["fibo"] + 1}})
 
@@ -394,7 +394,7 @@ async def test_a_post_commit_rule_alerts_once_per_finding(
 
 def _held(case: str, classification: str, code: str = "P", unit: str = "verify") -> HeldRow:
     return HeldRow(
-        id=new_id(), investigation_id=case, recipe_id="r", recipe_version=1, load_id="l",
+        id=new_id(), dataset_id=case, recipe_id="r", recipe_version=1, load_id="l",
         source="s", row_index=0, row={"a": "1"}, rule_id="rule", reason="test",
         handling=Handling(classification=classification, handling_code=code, originator=unit,
                           owning_unit=unit),
@@ -405,7 +405,7 @@ def _held(case: str, classification: str, code: str = "P", unit: str = "verify")
 async def test_held_rows_are_read_only_at_or_below_the_readers_marking(
     stores: dict[str, Any],
 ) -> None:
-    case = f"case-{new_id()}"
+    case = f"ds-{new_id()}"  # held rows are the dataset's (WP-DS item 3)
     official, secret, restricted = (
         _held(case, "OFFICIAL"),
         _held(case, "SECRET"),
@@ -413,30 +413,30 @@ async def test_held_rows_are_read_only_at_or_below_the_readers_marking(
     )
     await stores["held"].hold([official, secret, restricted])
 
-    assert [h.id for h in await stores["held"].list_authorized(case, ANALYST)] == [official.id]
-    assert {h.id for h in await stores["held"].list_authorized(case, SECRET_LOADER)} == {
+    assert [h.id for h in await stores["held"].list_authorized([case], ANALYST)] == [official.id]
+    assert {h.id for h in await stores["held"].list_authorized([case], SECRET_LOADER)} == {
         official.id,
         secret.id,
     }
     with pytest.raises(HeldRowNotFoundError):
         await stores["held"].get_authorized(secret.id, case, ANALYST)
     with pytest.raises(HeldRowNotFoundError):
-        await stores["held"].get_authorized(official.id, "another-case", ANALYST)
+        await stores["held"].get_authorized(official.id, "another-dataset", ANALYST)
     receiver = ANALYST.model_copy(update={"org_unit": "other-unit", "receivable_handling_codes": ["R"]})
-    assert restricted.id in {h.id for h in await stores["held"].list_authorized(case, receiver)}
+    assert restricted.id in {h.id for h in await stores["held"].list_authorized([case], receiver)}
 
 
 async def test_a_decision_naming_a_row_the_reviewer_cannot_see_decides_nothing(
     stores: dict[str, Any],
 ) -> None:
-    case = f"case-{new_id()}"
+    case = f"ds-{new_id()}"
     official, secret = _held(case, "OFFICIAL"), _held(case, "SECRET")
     await stores["held"].hold([official, secret])
     with pytest.raises(HeldRowNotFoundError):
         await stores["held"].decide_for_reader(
             [official.id, secret.id], case, ANALYST, status="rejected", reason="no"
         )
-    (still,) = await stores["held"].list_authorized(case, ANALYST)
+    (still,) = await stores["held"].list_authorized([case], ANALYST)
     assert still.id == official.id and still.status == "held"
 
 

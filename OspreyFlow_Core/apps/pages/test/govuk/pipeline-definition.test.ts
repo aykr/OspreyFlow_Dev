@@ -2,7 +2,7 @@
  * A pipeline's definition on the GOV.UK tree (slice IS4d; ADR-140 decision 3 and Amendments 22 and 23; the owner's O6 (a);
  * `spec/09_INGEST_STUDIO.md` §1.5, item 10; Scenario PD, rows PD27 to PD37):
  *
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&view=definition   the definition, as text; a form for whoever may save it
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&view=definition   the definition, as text; a form for whoever may save it
  *   POST /studio/pipelines                                                    `_csrf`, `case`, `pipeline`, `text`: the save
  *
  * Who may edit it is whoever the Conduit lets save the pipeline (O6 (a)): Edit pipelines, the editor's level on the case, a draft;
@@ -27,7 +27,7 @@ import { MAX_FORM_BYTES, formLimitsOf } from "../../server/pages.js";
 import type { PageModule } from "../../server/pages.js";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, definitionOf, editor, editorCase, editorConduit, node, supplierOrders } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -41,10 +41,10 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const DEFINITION = `${PIPELINE}&view=definition`;
-const YAML_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/pipeline/yaml`;
-const SAVE = { case: CASE_ID, pipeline: PIPELINE_ID, base: definitionOf(ORDERS_GRAPH) };
+const YAML_PATH = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/pipeline/yaml`;
+const SAVE = { dataset: DATASET, pipeline: PIPELINE_ID, base: definitionOf(ORDERS_GRAPH) };
 
 const VIEWER = "To change this definition you need the editor's level on this case.";
 const DEPLOYED = "This pipeline is deployed, so its definition is not changed here: open a new version of it to change it.";
@@ -107,7 +107,8 @@ const WITH_SQL = definitionOf({ nodes: [...ORDERS_GRAPH.nodes, node("sql_more", 
 
 describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () => {
   it("PD27: the definition is shown as text in a block of its own, captioned with the pipeline's name and version", async () => {
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
+    // A deployed pipeline's, which is read and not changed here (through the dataset's own route no case level is asked: R102).
+    const viewer = await make(editor({ pipelines: [supplierOrders({ status: "published" })] }));
     const res = await viewer.get(DEFINITION);
     expect(res.status).toBe(200);
     expect(preOf(res.text)).toBe(definitionOf(ORDERS_GRAPH));
@@ -153,11 +154,7 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
     expect((await holder.post("/studio/pipelines", { ...SAVE, text: WITH_SQL })).status).toBe(303);
   });
 
-  it("PD31: a viewer, and a deployed pipeline, read with no form and the words for why; a composite case's save is its refusal's words", async () => {
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
-    const v = await viewer.get(DEFINITION);
-    expect(formProblems(v.text)).toEqual([]);
-    expect(textOf(sectionOf(v.text))).toContain(VIEWER);
+  it("PD31: a deployed pipeline is read with no form and the words for why (no case level is asked: R102, FC14); a composite's save is its refusal's words", async () => {
     const deployed = await make(editor({ pipelines: [supplierOrders({ status: "published" })] }));
     const d = await deployed.get(DEFINITION);
     expect(formProblems(d.text)).toEqual([]);
@@ -175,16 +172,14 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
     expect(puts(without)).toHaveLength(0);
     const elsewhere = await make(editor({ pipelines: [supplierOrders({ dataset_id: "another-dataset" })] }));
     const a = await elsewhere.get(DEFINITION);
-    const b = await elsewhere.get(`/studio/pipelines?case=${CASE_ID}&pipeline=r-none&view=definition`);
+    const b = await elsewhere.get(`/studio/pipelines?dataset=${DATASET}&pipeline=r-none&view=definition`);
     expect([a.status, b.status]).toEqual([404, 404]);
     expect(a.text.replace(/nonce="[^"]*"/g, "")).toBe(b.text.replace(/nonce="[^"]*"/g, ""));
     expect(a.text).not.toContain("join_suppliers");
-    // A viewer's forged save: sent, refused by the Conduit, said in the viewer's words, nothing saved.
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
-    const forged = await viewer.post("/studio/pipelines", { ...SAVE, text: EDITED });
-    expect(puts(viewer)).toHaveLength(1);
-    expect(refusedProblems(forged.text, VIEWER, EDITED)).toEqual([]);
-    expect(stored(viewer)).toEqual(ORDERS_GRAPH);
+    // A forged save of another dataset's pipeline: refused before anything is sent, nothing saved.
+    const forged = await elsewhere.post("/studio/pipelines", { ...SAVE, text: EDITED });
+    expect(forged.status).toBe(404);
+    expect(puts(elsewhere)).toHaveLength(0);
   });
 
   it("PD33: a save without the anti-forgery token is refused, and nothing is sent", async () => {
@@ -241,7 +236,7 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
     // The pipeline page takes it (the gate reads the text; a trailing space changes nothing it declares).
     expect((await w.post("/studio/pipelines", { ...SAVE, text: big })).status).toBe(303);
     // Every other page keeps the 16 kB it had.
-    expect((await w.post("/studio/model", { case: CASE_ID, note: " ".repeat(20_000) })).status).toBe(413);
+    expect((await w.post("/studio/model", { dataset: DATASET, note: " ".repeat(20_000) })).status).toBe(413);
     // Past the cap, or without POST, a page list does not start.
     const pipelinePage = PAGES.find((p) => p.id === "studio-pipelines-place" && p.trees?.includes("govuk")) as PageModule;
     expect(() => formLimitsOf([{ ...pipelinePage, formBytes: MAX_FORM_BYTES + 1 }])).toThrow(/at most 1048576/);

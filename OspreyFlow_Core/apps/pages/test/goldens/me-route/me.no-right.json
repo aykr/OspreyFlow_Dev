@@ -8,7 +8,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "osprey-admin"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",
@@ -17,6 +18,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "administer_system",
           "load_screening_lists",

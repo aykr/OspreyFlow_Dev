@@ -22,7 +22,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { fileNameOf, readOf } from "../../server/views/sourceRegisterWords.js";
-import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { NOT_THE_UNITS, ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { FILES_CONNECTION, NO_SUCH_CONNECTION, NOT_OFFERED_WORDS, READ_REFUSED_FOR_AUTHORS, keyWords, seedRegister } from "./sourceRegisterConduit.js";
 import type { RegisterWorld } from "./sourceRegisterConduit.js";
@@ -80,7 +80,7 @@ const FILE_ANSWERS = { connection: "files", location: "ingest/calls_2026.csv", n
 const SQL_ANSWERS = { connection: "conn-exchange", table: "exchange.calls", columns: "caller, called_at ,  duration", name: "Exchange calls", ...GOVERNANCE };
 
 const step = (name: string, answers: Record<string, string> = {}): string =>
-  `/studio/sources?${new URLSearchParams({ case: CASE_ID, register: "1", step: name, ...answers }).toString()}`;
+  `/studio/sources?${new URLSearchParams({ dataset: DATASET, register: "1", step: name, ...answers }).toString()}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
@@ -89,7 +89,7 @@ const radiosOf = (html: string, name: string): string[] => [...html.matchAll(new
 const hiddenOf = (html: string): Record<string, string> =>
   Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((m) => [m[1] as string, (m[2] as string).replace(/&#39;/g, "'").replace(/&amp;/g, "&")]));
 const posts = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path === `/v1/datasets/${DATASET}/sources`);
-const register = (w: World, answers: Record<string, string>, csrf?: string | false) => w.post("/studio/sources", { case: CASE_ID, action: "register", ...answers }, csrf);
+const register = (w: World, answers: Record<string, string>, csrf?: string | false) => w.post("/studio/sources", { dataset: DATASET, action: "register", ...answers }, csrf);
 const FILE_BODY = {
   connection_id: "files",
   name: "Call records 2026",
@@ -104,8 +104,8 @@ const FILE_BODY = {
 describe("Registering a source by form, step by step (Scenario SN)", () => {
   it("SN33: a file source through every step is one POST of exactly the answers, then a 303 to the new source's page with a banner", async () => {
     const w = await make();
-    const list = placeOf((await w.get(`/studio/sources?case=${CASE_ID}`)).text);
-    expect(list).toContain(`href="/studio/sources?case=${CASE_ID}&amp;register=1&amp;step=connection"`);
+    const list = placeOf((await w.get(`/studio/sources?dataset=${DATASET}`)).text);
+    expect(list).toContain(`href="/studio/sources?dataset=${DATASET}&amp;register=1&amp;step=connection"`);
     const first = await w.get(step("connection"));
     expect(first.status).toBe(200);
     expect(currentStep(first.text)).toBe("Connection");
@@ -138,9 +138,9 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
     expect(posts(w)).toHaveLength(0);
     const done = await register(w, FILE_ANSWERS);
     expect(done.status).toBe(303);
-    expect(done.headers["location"]).toBe(`/studio/sources?case=${CASE_ID}&source=src-2`);
+    expect(done.headers["location"]).toBe(`/studio/sources?dataset=${DATASET}&source=src-2`);
     expect(posts(w).map((c) => JSON.parse(c.body))).toEqual([FILE_BODY]);
-    expect(bannerOf((await w.get(`/studio/sources?case=${CASE_ID}&source=src-2`)).text)).toBe("Registered Call records 2026. Its profile is below.");
+    expect(bannerOf((await w.get(`/studio/sources?dataset=${DATASET}&source=src-2`)).text)).toBe("Registered Call records 2026. Its profile is below.");
   });
 
   it("SN34: every file already registered is React's sentence on the File step, with no Next", async () => {
@@ -252,7 +252,8 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
     // A dataset not theirs and one that does not exist answer alike: the gate's 404 for both.
     const gone = await make({ cases: [caseRow({ dataset_ids: ["ds-gone"], datasets: ["Gone"] })] }, {});
     gone.me.datasetsDenied = ["ds-gone"];
-    const goneRes = await gone.get(step("file", { connection: "files" }));
+    // (It asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's, R102.)
+    const goneRes = await gone.get(step("file", { connection: "files" }).replace(DATASET, "ds-gone"));
     const deniedRes = await denied.get(step("file", { connection: "files" }));
     expect([goneRes.status, placeOf(goneRes.text)]).toEqual([deniedRes.status, placeOf(deniedRes.text)]);
     // The forged registration: sent, refused by the Conduit, and said in the one sentence; nothing written.
@@ -276,24 +277,29 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
     expect(place).not.toContain(">Next</button>");
   });
 
-  it("SN41: another dataset's connection, put in a hidden field, is the Conduit's refusal said on the Connection step; a hidden dataset id is never read", async () => {
+  it("SN41: another dataset's connection is the Conduit's refusal said on the Connection step; a form for a dataset not of the unit's is refused and nothing of it is read", async () => {
     const w = await make();
-    const res = await register(w, { ...SQL_ANSWERS, connection: "conn-other-api", path: "/v1/records", dataset: OTHER_DATASET });
+    const res = await register(w, { ...SQL_ANSWERS, connection: "conn-other-api", path: "/v1/records" });
     expect(res.status).toBe(404);
     expect(currentStep(res.text)).toBe("Connection");
     expect(summaryOf(res.text)).toBe(NO_SUCH_CONNECTION);
-    // The registration went to the case's own dataset, and nothing else was asked of another's.
+    // The registration went to the form's own dataset, and nothing was asked of another's.
     expect(w.conduit.calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([`/v1/datasets/${DATASET}/sources`]);
-    expect(w.conduit.calls.some((c) => c.path.includes(OTHER_DATASET))).toBe(false);
     expect(JSON.parse(posts(w)[0]?.body ?? "{}")).not.toHaveProperty("dataset");
+    // The form's dataset is Load data's key (R102, FC14): another unit's is the frame's one refusal, and nothing is sent or read of it.
+    const elsewhere = await register(w, { ...SQL_ANSWERS, dataset: "ds-another-unit" });
+    expect(elsewhere.status).toBe(404);
+    expect(textOf(elsewhere.text)).toContain(NOT_THE_UNITS);
+    expect(w.conduit.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(w.conduit.calls.some((c) => c.path.includes(OTHER_DATASET) || c.path.includes("ds-another-unit"))).toBe(false);
   });
 
-  it("SN42: Add files links to GG3e's form for the case, under React's heading", async () => {
+  it("SN42: Add files is not linked from Load data: GG3e's form adds to a case, and Load data reads no case (R102, FC14)", async () => {
     const w = await make();
-    const list = placeOf((await w.get(`/studio/sources?case=${CASE_ID}`)).text);
-    expect(list).toContain('<h2 class="govuk-heading-m">Files added to the dataset</h2>');
-    expect(list).toContain("Images, video and text added straight to the dataset, each a Document with its own marking.");
-    expect(list).toContain(`<a class="govuk-link" href="/cases/document?case=${CASE_ID}&amp;add=1">Add files</a>`);
+    const list = placeOf((await w.get(`/studio/sources?dataset=${DATASET}`)).text);
+    expect(list).not.toContain("Files added to the dataset");
+    expect(list).not.toContain("/cases/document");
+    expect(list).not.toContain("case=");
   });
 
   it("SN43: a registration without its anti-forgery token is refused and nothing is sent", async () => {
@@ -310,6 +316,6 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
     const routes = readFileSync(new URL("../../tree-govuk/routes.yaml", import.meta.url), "utf8");
     expect(routes.split("\n").filter((line) => line.trim() === "- /studio/sources")).toHaveLength(1);
     const w = await make();
-    expect((await w.get(`/studio/sources?case=${CASE_ID}`)).status).toBe(200);
+    expect((await w.get(`/studio/sources?dataset=${DATASET}`)).status).toBe(200);
   });
 });

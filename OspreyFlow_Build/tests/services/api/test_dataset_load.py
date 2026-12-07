@@ -1,14 +1,14 @@
-"""The whole-dataset load, started by a person from a case (slice IS6b1; the owner's word of 29 November 2026 and his answers
+"""The whole-dataset load, started by a person on the dataset (slice IS6b1; the owner's word of 29 November 2026 and his answers
 L1 to L8 of that day, each (a); ADR-141 Amendment 2 points 1 and 2 and Amendment 4, approved by the owner and not yet
 applied; `spec/09_INGEST_STUDIO.md` section 1.2, "The whole-dataset load"; Scenario DL's rows DL1 to DL20).
 
-The route: `POST /v1/investigations/{investigation_id}/datasets/{dataset_id}/loads` with `{expected_order_version}`. It
-answers 202 `{load_id, status: "running"}` and runs the dataset's pipelines the starter can see, one at a time, in the
+The route: `POST /v1/datasets/{dataset_id}/loads` with `{expected_order_version}` (ADR-140 Amendment 25, approved by
+the owner on 5 December 2026: moved from under a case, which it no longer names or asks a level of). It answers 202 `{load_id, status: "running"}` and runs the dataset's pipelines the starter can see, one at a time, in the
 stored order, as the starter, in the background (`app.state.dataset_load_tasks`, awaited here).
 
 **What is real and what stands in** (rule 15: each fake refuses what the real one refuses):
-- the app, `get_principal`, `scope_to_case`, the case's level check, the composite refusal, the dataset gate, the route
-  and the whole of `services/api/dataset_loads.py`;
+- the app, `get_principal`, `scope_to_dataset` (a dataset of the person's unit, or their case's first), the dataset's
+  gate, the composite refusal, the route and the whole of `services/api/dataset_loads.py`;
 - `run_recipe_as`, `begin_run` (so the quota is judged by the real `run_quotas.judge`, against `InMemoryQuotaStore`) and
   `continue_run` (so a failure is the ledger's `fail`); only `_execute_recipe_run`, the load itself, is a script (`_Script`);
 - Run now's file check, `run_source.refuse_files_changed_since_test`, real, with `run_source.identify` (the file's hash)
@@ -48,7 +48,7 @@ from services.api.dataset_loads import (
 )
 from services.api.dataset_run_order import InMemoryRunOrderStore
 from services.api.dataset_scope import set_case_datasets
-from services.api.datasets import COMPOSITE, Dataset, InMemoryDatasetStore
+from services.api.datasets import ANALYST_LAYER, COMPOSITE, Dataset, InMemoryDatasetStore
 from services.api.investigations import (
     AccessLevel,
     InsufficientAccessError,
@@ -73,6 +73,7 @@ MIXED = "ds-mixed"
 CASE = "case-depot-review"
 MIXED_CASE = "case-mixed"
 OTHER_CASE = "case-stock"
+LAYER = "ds-layer-depot-review"
 AT = datetime(2026, 11, 29, 9, 0, tzinfo=UTC)
 P, D = StudioRecipeStatus.PUBLISHED, StudioRecipeStatus.DRAFT
 
@@ -87,13 +88,18 @@ def _person(pid: str, unit: str, roles: list[str], clearance: str = "OFFICIAL-SE
 PEOPLE = {
     "ash": _person("ash", "north", ["loader"]),
     "dee": _person("dee", "north", ["loader"]),
+    # South's Loader, reaching North's dataset only as the first dataset of a case of theirs.
     "sol": _person("sol", "south", ["loader"]),
-    # Reaches the case at editor level, but holds no run_pipelines (the Loader role is that right).
+    # Of North, but holds no run_pipelines (the Loader role is that right).
     "ana": _person("ana", "north", ["analyst"]),
-    # A Loader at viewer level only.
+    # A Loader of North at viewer level of the case: the dataset's gate asks no case level.
     "vic": _person("vic", "north", ["loader"]),
+    # A Loader of North holding no case at all.
+    "nan": _person("nan", "north", ["loader"]),
+    # A Loader of South holding no case: North's dataset is another unit's.
+    "sue": _person("sue", "south", ["loader"]),
 }
-#: (person, case) -> level. Missing: no level (404, as for a case that does not exist).
+#: (person, case) -> level. The dataset's gate asks none: a case reaches a dataset only as its first (`scope_to_dataset`).
 LEVELS = {
     ("ash", CASE): AccessLevel.EDITOR, ("dee", CASE): AccessLevel.EDITOR, ("sol", CASE): AccessLevel.EDITOR,
     ("ana", CASE): AccessLevel.EDITOR, ("vic", CASE): AccessLevel.VIEWER,
@@ -284,7 +290,8 @@ async def world(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[SimpleNamespac
     datasets.add(_dataset(DATASET))
     datasets.add(_dataset(OTHER_DATASET))
     datasets.add(_dataset(MIXED, kind=COMPOSITE, members=[DATASET, OTHER_DATASET]))
-    datasets.cases.update({CASE: [DATASET], MIXED_CASE: [MIXED], OTHER_CASE: [OTHER_DATASET]})
+    datasets.add(_dataset(LAYER, kind=ANALYST_LAYER, layer_of=CASE))
+    datasets.cases.update({CASE: [DATASET, LAYER], MIXED_CASE: [MIXED], OTHER_CASE: [OTHER_DATASET]})
     recipes, ledger, script, audit = _Recipes(_north()), _Ledger(), _Script(), _Audit()
     orders, loads, quotas = InMemoryRunOrderStore(), InMemoryDatasetLoadStore(), InMemoryQuotaStore()
     scheme = load_uk_le_scheme()
@@ -325,14 +332,14 @@ async def _store_order(world: SimpleNamespace, links: dict[str, list[str]], by: 
 
 
 async def _start(
-    world: SimpleNamespace, person: str = "ash", *, version: int | None = None, case: str = CASE,
-    dataset: str = DATASET, wait: bool = True,
+    world: SimpleNamespace, person: str = "ash", *, version: int | None = None, dataset: str = DATASET,
+    wait: bool = True,
 ) -> httpx.Response:  # fmt: skip
     if version is None:
         current = await world.orders.current(DATASET)
         version = 0 if current is None else current.version
     answer = await world.client.post(
-        f"/v1/investigations/{case}/datasets/{dataset}/loads",
+        f"/v1/datasets/{dataset}/loads",
         headers={"Authorization": f"Bearer {person}"},
         json={"expected_order_version": version},
     )
@@ -375,7 +382,8 @@ async def test_dl1_every_pipeline_runs_in_the_stored_order_as_the_starter(world:
     assert load.order_version == version and load.order_stored and load.started_by == "ash"
     rows = list(world.ledger.rows.values())
     assert {r["trigger"] for r in rows} == {"dataset_load"}
-    assert {r["run_as"] for r in rows} == {"ash"} and {r["investigation_id"] for r in rows} == {CASE}
+    # A run records no case (ADR-140 Amendment 25).
+    assert {r["run_as"] for r in rows} == {"ash"} and {r["investigation_id"] for r in rows} == {"ds-supplier-deliveries"}
     assert [s.run_id for s in load.steps] == list(world.ledger.rows)
 
 
@@ -492,7 +500,7 @@ async def test_dl7_run_nows_route_calls_the_same_check(world: SimpleNamespace, m
 
     world.recipes.get_authorized = authorized  # type: ignore[attr-defined]
     answer = await world.client.post(
-        f"/v1/investigations/{CASE}/ingest/recipes/p-orders/run", headers={"Authorization": "Bearer ash"}, json={},
+        f"/v1/datasets/{DATASET}/ingest/recipes/p-orders/run", headers={"Authorization": "Bearer ash"}, json={},
     )  # fmt: skip
     assert answer.status_code == 409 and answer.json()["error"] == "source_changed_since_verify"
     assert seen == ["p-orders"] and world.script.ran == []
@@ -624,7 +632,7 @@ async def test_dl14_a_number_given_where_none_is_stored_is_refused(world: Simple
 async def test_dl14_a_start_without_a_usable_number_is_refused(world: SimpleNamespace, body: dict[str, Any]) -> None:
     """DL14: the number is required, a whole number of 0 or more, and nothing else is accepted."""
     answer = await world.client.post(
-        f"/v1/investigations/{CASE}/datasets/{DATASET}/loads", headers={"Authorization": "Bearer ash"}, json=body,
+        f"/v1/datasets/{DATASET}/loads", headers={"Authorization": "Bearer ash"}, json=body,
     )  # fmt: skip
     assert answer.status_code == 422 and world.script.ran == []
 
@@ -656,9 +664,11 @@ async def test_dl16_one_load_at_a_time_of_one_units_pipelines(world: SimpleNames
         f"This dataset is already being loaded: ash started a load of your unit's pipelines on {when}. "
         "Wait for it to finish, then load it again."
     )
+    # WP-DS (ADR-140 Amendment 25 decision 1): Sol (South) reaches North's dataset through no case, and is answered as
+    # for a dataset that does not exist, told nothing of North's load.
     south = await _start(world, "sol", wait=False)
-    assert south.status_code == 202, south.text
-    assert "ash" not in south.text and "running" == south.json()["status"]
+    assert south.status_code == 404, south.text
+    assert "ash" not in south.text and south.json() == {"detail": "not_found"}
     world.script.hold["p-suppliers"].set()
     await _settle()
     assert [s.outcome for s in (await world.loads.get(first.json()["load_id"])).steps] == ["ran"] * 4
@@ -686,61 +696,74 @@ async def test_dl16_a_load_whose_heartbeat_is_past_its_bound_does_not_hold_the_n
 
 
 @pytest.mark.parametrize(
-    ("person", "case", "dataset", "status"),
+    ("person", "dataset", "status"),
     [
-        ("ana", CASE, DATASET, 403),  # without run_pipelines (the Loader role is that right)
-        ("vic", CASE, DATASET, 403),  # at viewer level
-        ("ash", MIXED_CASE, MIXED, 409),  # in a case reading a composite
-        ("ash", OTHER_CASE, DATASET, 404),  # a dataset the case does not read
-        ("ash", CASE, "ds-no-such", 404),  # a dataset that does not exist
-        ("sol", "case-not-theirs", DATASET, 404),  # a case they hold no level on
+        ("ana", DATASET, 403),  # without run_pipelines (the Loader role is that right)
+        ("ash", MIXED, 409),  # a composite dataset
+        ("sue", DATASET, 404),  # another unit's dataset, reached by no case of theirs
+        ("ash", LAYER, 404),  # a case's analyst layer, never a unit's dataset to load
+        ("ash", "ds-no-such", 404),  # a dataset that does not exist
     ],
-    ids=["no-run-pipelines", "viewer", "composite-case", "not-the-cases-dataset", "no-such-dataset", "no-level"],
+    ids=["no-run-pipelines", "composite-dataset", "another-units-dataset", "a-cases-layer", "no-such-dataset"],
 )
 async def test_dl17_each_start_without_its_rights_is_refused_and_runs_nothing(
-    world: SimpleNamespace, person: str, case: str, dataset: str, status: int
+    world: SimpleNamespace, person: str, dataset: str, status: int
 ) -> None:
-    """DL17. Red with any gate dropped: the right, the case level, the composite refusal, the dataset check."""
+    """DL17. Red with any gate dropped: the right, the dataset's gate, the composite refusal."""
     await _store_order(world, LINKS)
-    answer = await _start(world, person, case=case, dataset=dataset)
+    answer = await _start(world, person, dataset=dataset)
     assert answer.status_code == status, answer.text
     assert world.script.ran == [] and world.ledger.rows == {}
     assert "Suppliers" not in answer.text and "p-" not in answer.text
 
 
-async def test_dl17_a_dataset_not_the_cases_answers_as_one_that_does_not_exist(world: SimpleNamespace) -> None:
-    """DL17, X3's test_a_dataset_load_not_the_callers_to_start_answers_as_one_that_does_not_exist. Red with a 403, or any
-    difference between the two bodies."""
-    theirs = await _start(world, case=OTHER_CASE, dataset=DATASET)
-    nowhere = await _start(world, case=OTHER_CASE, dataset="ds-no-such")
+@pytest.mark.parametrize("person", ["vic", "nan"], ids=["viewer-of-the-case", "no-case"])
+async def test_dl17_a_loader_of_the_datasets_unit_starts_it_whatever_case_level_they_hold(
+    world: SimpleNamespace, person: str
+) -> None:
+    """DL17, turned round by ADR-140 Amendment 25: the load is the dataset's, so a Loader of its unit starts it holding
+    a case at viewer level, or no case at all. Red with a case level asked again (vic 403, nan 404)."""
+    await _store_order(world, LINKS)
+    load = await _load(world, await _start(world, person))
+    assert load.started_by == person and world.script.ran == ["p-depot", "p-suppliers", "p-orders", "p-deliveries"]
+
+
+async def test_dl17_another_units_dataset_answers_as_one_that_does_not_exist(world: SimpleNamespace) -> None:
+    """DL17, X3's test_a_dataset_load_not_the_callers_to_start_answers_as_one_that_does_not_exist, now at the dataset's
+    gate: another unit's dataset and a missing one are the same 404, byte for byte, and no pipeline is read for either.
+    Red with a 403, or any difference between the two bodies."""
+    theirs = await _start(world, "sue", dataset=DATASET)
+    nowhere = await _start(world, "sue", dataset="ds-no-such")
     assert theirs.status_code == nowhere.status_code == 404
-    assert theirs.content == nowhere.content
+    assert theirs.content == nowhere.content == b'{"detail":"not_found"}'
     assert world.recipes.calls == []
-    reasons = [e["resolved_query"] for e in world.audit.of("refuse_dataset_load")]
-    assert reasons == [
-        {"dataset_id": DATASET, "reason": "not_found"}, {"dataset_id": "ds-no-such", "reason": "not_found"},
-    ]
 
 
-async def test_dl17_the_route_names_its_right_its_level_and_its_refusals() -> None:
-    """DL17, the route's declaration: Run pipelines, the case at editor level, no load in a composite case and the Loader
-    role, as Run now declares them."""
+async def test_dl17_the_route_names_its_right_the_datasets_gate_and_its_refusals() -> None:
+    """DL17, the route's declaration: Run pipelines, the dataset's own gate and no case level, no load into a composite
+    or drawn dataset and the Loader role, as Run now declares them."""
     from fastapi.routing import APIRoute
 
     (route,) = [
-        r for r in app.routes
-        if isinstance(r, APIRoute) and r.path == "/v1/investigations/{investigation_id}/datasets/{dataset_id}/loads"
+        r for r in app.routes if isinstance(r, APIRoute) and r.path == "/v1/datasets/{dataset_id}/loads"
+        and "POST" in r.methods
     ]  # fmt: skip
     assert route.methods == {"POST"} and route.status_code == 202
     names = {getattr(d.dependency, "required_right", None) for d in route.dependencies}
     assert Right.RUN_PIPELINES in names
-    assert app_module.refuse_loading_in_a_composite_case in {d.dependency for d in route.dependencies}
+    assert app_module.refuse_loading_a_composite in {d.dependency for d in route.dependencies}
+
+    def calls(dependant: Any) -> list[Any]:
+        return [c for d in dependant.dependencies for c in (d.call, *calls(d))]
+
+    assert app_module.require_studio_dataset in calls(route.dependant)
+    assert not [c for c in calls(route.dependant) if getattr(c, "required_level", None) is not None]
 
 
 # ------------------------------------------------------------------------------------------------- as whom
 
 
-async def test_dl18_every_run_is_given_the_starters_own_principal_scoped_to_the_case(world: SimpleNamespace) -> None:
+async def test_dl18_every_run_is_given_the_starters_own_principal_scoped_to_the_dataset(world: SimpleNamespace) -> None:
     """DL18, X3's test_a_load_acts_only_with_the_rights_the_deployment_gives_it. Red with a step run as the pipeline's
     creator, or with a principal unscoped (datasets None) or wider (another dataset)."""
     await _store_order(world, LINKS)
@@ -750,7 +773,7 @@ async def test_dl18_every_run_is_given_the_starters_own_principal_scoped_to_the_
         who: Principal = call["principal"]
         assert (who.id, who.org_unit, who.roles, who.clearance) == ("ash", "north", ["loader"], "OFFICIAL-SENSITIVE")
         assert who.datasets == [DATASET]
-        assert call["investigation_id"] == CASE and call["trigger"] == "dataset_load"
+        assert call["investigation_id"] == "ds-supplier-deliveries" and call["trigger"] == "dataset_load"
 
 
 # ------------------------------------------------------------------------------------------------- the audit
@@ -765,7 +788,7 @@ async def test_dl19_the_start_the_refusal_and_the_finish_are_audited_under_datas
     assert started["resolved_query"] == {
         "dataset_id": DATASET, "load_id": load.load_id, "order_version": 1, "pipelines": 4,
     }  # fmt: skip
-    assert started["investigation_id"] == CASE
+    assert "investigation_id" not in started  # the load is the dataset's, never a case's
     (finished,) = world.audit.of("finish_dataset_load")
     assert finished["resolved_query"] == {
         "dataset_id": DATASET, "load_id": load.load_id, "outcome": "finished", "ran": 2, "failed": 1, "not_run": 1,

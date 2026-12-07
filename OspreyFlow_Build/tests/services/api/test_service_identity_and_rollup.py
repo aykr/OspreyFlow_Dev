@@ -359,7 +359,7 @@ def test_a_service_identitys_token_is_401_on_a_persons_route(
     held = getattr(app.state, "principal_resolver", None)
     app.state.principal_resolver = PrincipalResolver(config)
     try:
-        for path in ("/v1/admin/operations/runs", "/v1/investigations/inv-1/ingest/recipes"):
+        for path in ("/v1/admin/operations/runs", "/v1/datasets/ds-1/ingest/recipes"):
             answer = TestClient(app).get(path, headers={"Authorization": f"Bearer {token}"})
             assert answer.status_code == 401, (path, answer.text)
     finally:

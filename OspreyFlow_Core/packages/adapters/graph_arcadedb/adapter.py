@@ -138,6 +138,7 @@ from .builders import (
     render_field_record_id_lookup_sql,
     render_get_edges_gremlin,
     render_get_nodes_gremlin,
+    render_items_by_load_gremlin,
     render_link_structure_gremlin,
     render_live_node_ids_sql,
     render_recent_loads_gremlin,
@@ -1459,6 +1460,23 @@ class GraphArcadeDBAdapter:
 
         found = await asyncio.gather(*(one(d) for d in asked))
         return dict(zip(asked, found, strict=True))
+
+    async def dataset_items_by_load(
+        self, dataset_id: str, principal: Principal
+    ) -> dict[str | None, int]:
+        """`GraphPort.dataset_items_by_load` (FC15): one query, `render_items_by_load_gremlin`; the
+        empty key is what no load wrote. A load with nothing readable is in no group, so it is not
+        answered."""
+        rows = await self._client.gremlin(
+            render_items_by_load_gremlin(self._access, principal, dataset_id)
+        )
+        found: dict[str | None, int] = {}
+        for row in rows:
+            for key, count in (row or {}).items():
+                found[key if key != "" else None] = found.get(key if key != "" else None, 0) + int(
+                    count
+                )
+        return found
 
     async def type_counts(self, principal: Principal) -> TypeCounts:
         nodes_query, edges_query = render_type_counts_gremlin(self._access, principal)

@@ -150,6 +150,10 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "merge_layer",
         "cancel_layer_merge",
         "delete_layer",
+        # R94 (FS1): a submitted item verified on its case, or rejected there or from Load data's
+        # queue, back to Added.
+        "submission_verified",
+        "submission_rejected",
     ),
     "types": (
         "link_type_propose",
@@ -244,10 +248,15 @@ READS_AND_OTHER: tuple[str, ...] = (
     # The places the frame shows, changed by an administrator for the whole deployment
     # (`places_shown.py`): the platform's own setting, as Themes is; the ids before and after.
     "places_shown_change",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu's order of the places, the platform's own setting as
+    # the retired Places and views was; the order before and after (`places_shown.py`).
+    "menu_order_change",
     # Security batch S7 (A11): a case's site plans listed as the reader may see them, audited as
     # `get_site` is. The owner's R68: the case's working set read for the map, as the stream's
     # snapshot reads it; it writes nothing.
     "list_sites", "working_set_members",
+    # Admin › Maps' site plans (WP part A, M2): every plan of the reader's units read, one removed.
+    "read_site_plans", "site_plan_removed",
     # L1.6's refusal and reads: a connector's read refused, a connection tested.
     "connector_read_refused", "test_ingest_connection",
     "dataset_list_subscriptions", "list_deployment_list_imports", "list_deployment_lists",
@@ -284,6 +293,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
+    # R97 (FS5): the case's purpose and questions, with the brief's.
+    "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
+    "case_question_answered", "case_question_reopened",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
     "embedded_dashboard_guest_token", "expand", "expand_preview",
@@ -315,11 +327,11 @@ READS_AND_OTHER: tuple[str, ...] = (
     "read_alert_queue_counts", "read_audit_section", "read_case_report", "read_disable_plan",
     "read_document", "read_document_file", "read_entity_picture", "read_entity_pictures",
     "read_load_checks", "read_operations_ageing", "read_pack", "read_people_rows",
-    "read_studio_recipe_pipeline_yaml", "check_studio_recipe_sql",
+    "read_studio_recipe_pipeline_yaml", "check_studio_recipe_sql", "read_dataset_provenance",
     "read_person_ownership",
     "read_published_pack", "read_report_feed", "read_rule_audit", "read_rule_runs",
     "read_rule_versions", "read_trend", "refresh_pack_item", "register_dashboard",
-    "read_dashboard_cases", "choose_dashboard_cases",
+    "read_dashboard", "read_dashboard_cases", "choose_dashboard_cases",
     "remove_dashboard", "remove_investigation", "remove_pack_item", "rename_investigation",
     "reorder_pack", "restore_history_step", "rule_previewed", "run_extraction", "save_case_view",
     "save_trend", "search", "seed", "set_case_domains", "set_resolution_threshold",
@@ -337,8 +349,12 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: Written no longer, but still in the stream from before, so still classified: a kind's filter
 #: finds the old rows, and their words are shown as before. A dashboard's grant by a case's
 #: Author went with C4 (ADR-052 Amendment 14: Admin › Dashboards chooses each dashboard's
-#: cases). The same check leaves these alone, and holds that nothing writes them.
-RETIRED_ACTIONS: frozenset[str] = frozenset({"grant_access", "revoke_access"})
+#: cases). The same check leaves these alone, and holds that nothing writes them. The places the
+#: frame shows (`places_shown_change`) went with Admin › Places and views, retired for Admin ›
+#: Menu (B2's FC13, R101), whose changes are `menu_order_change`.
+RETIRED_ACTIONS: frozenset[str] = frozenset(
+    {"grant_access", "revoke_access", "places_shown_change"}
+)
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {

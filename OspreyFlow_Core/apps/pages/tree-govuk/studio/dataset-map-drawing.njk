@@ -9,7 +9,6 @@
 {% if dm.modelUnread %}<p class="govuk-body" role="alert">{{ drawWords.modelUnread }}</p>
 {% elif dm.drawing and dm.drawing != "tooLarge" and dm.drawing.count %}<p class="govuk-body dataset-map-drawing__count">{{ drawWords.count(dm.drawing.count.mapped, dm.drawing.count.of) }}</p>
 {% endif %}{% if dm.drawing and dm.drawing != "tooLarge" %}<form method="get" action="/studio/dataset-map" class="dataset-map-filter" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
 <input type="hidden" name="dataset" value="{{ f.datasetId }}">
 {% from "ui/textField.njk" import textField as mapTextField %}{% from "ui/button.njk" import button as mapButton %}
 {{ mapTextField({ name: "pipelines", id: "map-filter", label: drawWords.filterLabel, value: dm.filter.text if dm.filter else "", width: "medium" }) }}
@@ -53,7 +52,7 @@
 {% endif %}<p class="govuk-body">{{ panelWords.saved }}</p>
 {% if pn.actions.blocked %}<p class="govuk-body">{{ pn.actions.blocked }}</p>
 {% else %}{% for w in pn.actions.words %}<p class="govuk-body">{{ w }}</p>
-{% endfor %}{% if pn.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in pn.actions.offered %}<form method="post" action="/studio/dataset-map" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ f.caseId }}"><input type="hidden" name="dataset" value="{{ f.datasetId }}"><input type="hidden" name="chosen" value="{{ pn.key }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
+{% endfor %}{% if pn.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in pn.actions.offered %}<form method="post" action="/studio/dataset-map" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="dataset" value="{{ f.datasetId }}"><input type="hidden" name="chosen" value="{{ pn.key }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
 {% endif %}{% endif %}{% if pn.tabs %}{% from "ui/tabs.njk" import tabs as panelTabs %}
 {%- set rowHtml -%}<h3 class="govuk-heading-s">{{ panelWords.rowTemplate }}</h3>{% if pn.tabs.items.length or pn.tabs.links.length %}<ul class="govuk-list govuk-list--bullet">{% for line in pn.tabs.items %}<li>{{ line }}</li>{% endfor %}{% for line in pn.tabs.links %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}<p class="govuk-body">{{ panelWords.writesNothingYet }}</p>{% endif %}{%- endset -%}
 {%- set checksHtml -%}<h3 class="govuk-heading-s">{{ panelWords.checks }}</h3><p class="govuk-body">{{ panelWords.checksSay }}</p><p class="govuk-body"><a class="govuk-link" href="{{ pn.tabs.loadRulesHref }}">{{ panelWords.checksLink }}</a></p>{%- endset -%}

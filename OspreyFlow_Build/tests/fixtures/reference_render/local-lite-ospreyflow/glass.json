@@ -1,7 +1,7 @@
 {
   "identity_provider": "https://id.reference.ospreyflow.localhost:8443",
   "realm": "osprey",
-  "marking": "PUBLIC",
+  "marking": "OFFICIAL",
   "organisation_sign_in": null,
   "organisation_label": null,
   "welcome": {

@@ -2,7 +2,7 @@
  * Editing a pipeline by form on the GOV.UK tree (slice IS4c1; ADR-140 Amendments 12, 22 and 23; the owner's O7 (a);
  * `spec/09_INGEST_STUDIO.md` §1.5; Scenario PE):
  *
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&view=edit   the editor, its working copy the stored pipeline
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&view=edit   the editor, its working copy the stored pipeline
  *   POST /studio/pipelines   `_csrf`, `case`, `pipeline`, `working`, `base`, `changes`, `action`, and the action's own fields
  *
  * The working copy is a `PipelineGraph` carried in the page (`working`), re-judged by the Conduit and never trusted; each form posts
@@ -33,7 +33,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type * as Stub from "../../server/types/glassShared.js";
 
 import { CASE_ID, EMPTY_GRAPH, ORDERS_GRAPH, PIPELINE_ID, editor, editorCase, editorConduit, supplierOrders } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -47,9 +47,9 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const EDIT = `${PIPELINE}&view=edit`;
-const PUT_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/pipeline`;
+const PUT_PATH = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/pipeline`;
 type Graph = { nodes: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges: { source: string; target: string }[] };
 
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -65,7 +65,7 @@ const stored = (w: World): unknown => (w.me.pipelines ?? [])[0]?.["pipeline"];
 
 /** The fields the editor's form sends with its working copy, from a page: what a browser posts back. */
 function carried(html: string): Record<string, string> {
-  return { case: CASE_ID, pipeline: PIPELINE_ID, working: hidden(html, "working") ?? "", base: hidden(html, "base") ?? "", changes: hidden(html, "changes") ?? "" };
+  return { dataset: DATASET, pipeline: PIPELINE_ID, working: hidden(html, "working") ?? "", base: hidden(html, "base") ?? "", changes: hidden(html, "changes") ?? "" };
 }
 async function act(w: World, html: string, fields: Record<string, string>): Promise<{ status: number; text: string; location?: string }> {
   const res = await w.post("/studio/pipelines", { ...carried(html), ...fields });
@@ -233,19 +233,19 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
   });
 
   it("PE11: no editor where the Conduit would refuse; a forged save is sent, refused by the Conduit and said, and nothing is saved", async () => {
-    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
-    expect(editorOf((await viewer.get(EDIT)).text)).toBe("");
-    expect(textOf((await viewer.get(EDIT)).text)).toContain("To change this pipeline you need the editor's level on this case.");
-    expect((await viewer.get(PIPELINE)).text).not.toContain(">Edit the pipeline<");
+    // Through the dataset's own route no case level is asked (R102, FC14): a draft is offered for editing, a deployed pipeline is not.
     const deployed = await make(editor({ pipelines: [supplierOrders({ status: "published" })] }));
     expect(editorOf((await deployed.get(EDIT)).text)).toBe("");
     const without = await make(editor({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }));
     expect((await without.get(EDIT)).status).toBe(404);
     // Forged saves, each sent and refused in the Conduit's words.
-    const forged = (await (await make()).get(EDIT)).text;
-    const viewerSave = await viewer.post("/studio/pipelines", { ...carried(forged), action: "save" });
-    expect(puts(viewer)).toHaveLength(1);
-    expect(textOf(viewerSave.text)).toContain("To change this pipeline you need the editor's level on this case.");
+    // A save the Conduit refuses for a right (a role taken away since the page was drawn): sent, refused and said.
+    const refusing = await make();
+    const forged = (await refusing.get(EDIT)).text;
+    refusing.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/pipeline`, { status: 403, body: { detail: { error: "right_required", right: "edit_pipelines" } } });
+    const refusedSave = await refusing.post("/studio/pipelines", { ...carried(forged), action: "save" });
+    expect(textOf(refusedSave.text)).toContain("You may not change this pipeline: it needs rights you do not hold.");
+    expect(stored(refusing)).toEqual(ORDERS_GRAPH);
     const composite = await make(editor({ datasetKind: "composite" }));
     const c = await composite.post("/studio/pipelines", { ...carried((await composite.get(EDIT)).text), action: "save" });
     expect(textOf(c.text)).toContain("This case reads a composite dataset, which is read-only: nothing is loaded into it.");
@@ -270,7 +270,7 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
 
   it("PE13: a gate that could not be asked is said in an alert, never as nothing to fix", async () => {
     const w = await make();
-    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/staging-preview`, { status: 500, body: {} });
+    w.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/staging-preview`, { status: 500, body: {} });
     const page = (await w.get(EDIT)).text;
     expect(editorOf(page)).toContain('<p class="govuk-body" role="alert">The save gate could not be asked just now, so what it would refuse is not known. Try again in a few minutes.</p>');
     expect(textOf(editorOf(page))).not.toContain("The save gate refuses nothing");
@@ -330,6 +330,6 @@ describe("back to the dataset map from the editor (batch 1, slice 8; gaps row 29
     const link = /<a[^>]*href="([^"]*)"[^>]*>Back to the dataset map<\/a>/.exec(editorPart);
     expect(link).not.toBeNull();
     const href = (link?.[1] ?? "").replace(/&amp;/g, "&");
-    expect(href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=harbour-extract&chosen=pipeline%3A${PIPELINE_ID}#detail`);
+    expect(href).toBe(`/studio/dataset-map?dataset=${DATASET}&chosen=pipeline%3A${PIPELINE_ID}#detail`);
   });
 });

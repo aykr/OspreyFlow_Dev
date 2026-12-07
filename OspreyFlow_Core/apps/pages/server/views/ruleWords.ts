@@ -44,7 +44,6 @@ export const RULE_WORDS = {
   backToAlert: "← Back to the alert",
   showAlerts: "Show its alerts",
   changesLink: "Changes to this case's rules",
-  heldLink: "Held rows",
   backToRules: "Back to all alert rules",
   none: "—",
   someone: "someone",

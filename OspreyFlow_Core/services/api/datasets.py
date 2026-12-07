@@ -266,6 +266,11 @@ class DatasetStore(Protocol):
     ) -> Dataset: ...
     # ADR-136 decision 2: every dataset, for the Admin area; the egress of some; setting it.
     async def list_all(self) -> list[Dataset]: ...
+    #: Admin › Organisation and units (R89, C3): how many datasets each unit holds, of the reader's
+    #: units, or of every unit for a holder of Manage the organisation (`every_unit`).
+    async def datasets_by_unit(
+        self, principal: Principal, *, every_unit: bool
+    ) -> dict[str, int]: ...
     #: The security batch's S8 (AD3h): the datasets one unit holds, the unit asked in the read.
     async def list_of_unit(self, unit: str) -> list[Dataset]: ...
     async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Dataset]: ...
@@ -724,6 +729,14 @@ class InMemoryDatasetStore:
 
     async def list_all(self) -> list[Dataset]:
         return sorted(self._offered(), key=lambda d: (d.owning_unit, d.name))
+
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        units = set(principal.units)
+        counted: dict[str, int] = {}
+        for d in self._offered():
+            if every_unit or d.owning_unit in units:
+                counted[d.owning_unit] = counted.get(d.owning_unit, 0) + 1
+        return counted
 
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         return sorted((d for d in self._offered() if d.owning_unit == unit), key=lambda d: d.name)
@@ -1339,6 +1352,20 @@ class PostgresDatasetStore:
                 f"SELECT {_COLUMNS} FROM datasets d WHERE {_OFFERED} ORDER BY d.owning_unit, d.name"
             )
         return [_row(r) for r in rows]
+
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        """How many datasets (never an analyst layer) each unit holds, of the reader's units, or of
+        every unit for a holder of Manage the organisation: the units asked in the query's own
+        `WHERE` (rule 3; the C3 review's M1). A dataset carries a unit, and its highest marking is a
+        summary of its elements, not a gate on counting it."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT d.owning_unit, count(*) AS n FROM datasets d WHERE {_OFFERED} "
+                "AND ($2::boolean OR d.owning_unit = ANY($1::text[])) GROUP BY d.owning_unit",
+                principal.units,
+                every_unit,
+            )
+        return {r["owning_unit"]: int(r["n"]) for r in rows}
 
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         """`list_all`, of one unit: the unit asked in the query's own `WHERE` (rule 3), so another

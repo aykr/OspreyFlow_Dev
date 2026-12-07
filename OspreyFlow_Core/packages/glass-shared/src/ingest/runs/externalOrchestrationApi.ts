@@ -5,8 +5,9 @@
 // server-rendered page call the same four. The Conduit decides who may; these only ask.
 import type { ExternallyOwnedInput, RunQuotaUse } from "../../../../schemas/generated";
 
-export function recipeUrl(apiBaseUrl: string, investigationId: string, recipeId: string): string {
-  return `${apiBaseUrl}/v1/investigations/${encodeURIComponent(investigationId)}/ingest/recipes/${encodeURIComponent(recipeId)}`;
+/** A pipeline's routes are its dataset's, never a case's (ADR-140 Amendment 25). */
+export function recipeUrl(apiBaseUrl: string, datasetId: string, recipeId: string): string {
+  return `${apiBaseUrl}/v1/datasets/${encodeURIComponent(datasetId)}/ingest/recipes/${encodeURIComponent(recipeId)}`;
 }
 
 async function words(response: Response, what: string): Promise<string> {
@@ -18,10 +19,10 @@ async function words(response: Response, what: string): Promise<string> {
 export function readQuota(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<RunQuotaUse | null> {
-  const url = recipeUrl(apiBaseUrl, investigationId, recipeId);
+  const url = recipeUrl(apiBaseUrl, datasetId, recipeId);
   return fetch(`${url}/quota`, { headers: { Authorization: `Bearer ${bearerToken}` } }).then((r) =>
     r.ok ? (r.json() as Promise<RunQuotaUse>) : null,
   );
@@ -31,10 +32,10 @@ export function readQuota(
 export function readOwnedExternally(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<ExternallyOwnedInput | null> {
-  const url = recipeUrl(apiBaseUrl, investigationId, recipeId);
+  const url = recipeUrl(apiBaseUrl, datasetId, recipeId);
   return fetch(`${url}/owned-externally`, { headers: { Authorization: `Bearer ${bearerToken}` } }).then((r) =>
     r.ok ? (r.json() as Promise<ExternallyOwnedInput | null>) : null,
   );
@@ -44,11 +45,11 @@ export function readOwnedExternally(
 export async function markOwnedExternally(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   clientId: string,
 ): Promise<ExternallyOwnedInput> {
-  const url = recipeUrl(apiBaseUrl, investigationId, recipeId);
+  const url = recipeUrl(apiBaseUrl, datasetId, recipeId);
   const r = await fetch(`${url}/owned-externally`, {
     method: "PUT",
     headers: { Authorization: `Bearer ${bearerToken}`, "Content-Type": "application/json" },
@@ -62,10 +63,10 @@ export async function markOwnedExternally(
 export async function clearOwnedExternally(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<void> {
-  const url = recipeUrl(apiBaseUrl, investigationId, recipeId);
+  const url = recipeUrl(apiBaseUrl, datasetId, recipeId);
   const r = await fetch(`${url}/owned-externally`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${bearerToken}` },

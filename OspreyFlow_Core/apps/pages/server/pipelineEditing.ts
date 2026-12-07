@@ -132,7 +132,7 @@ export const EDIT_WORDS = {
   sideNeeded: (to: string) => `${to} reads two boxes: choose its left or its right side for the line.`,
   already: (from: string, to: string) => `${to} already reads ${from}.`,
   replaced: (to: string, was: string, now: string) => `${to} read ${was}; it now reads ${now}.`,
-  viewer: "To change this pipeline you need the editor's level on this case.",
+  viewer: "You may not change this pipeline: it needs rights you do not hold.",
   deployed: "This pipeline is deployed, so it is not changed here: open a new version of it to change it.",
   refused: "This pipeline is no longer one of this dataset's, so it was not saved.",
   notSent: "The pipeline could not be saved just now. Nothing has changed. Try again in a few minutes.",
@@ -449,8 +449,8 @@ export function editAsSql(graph: PipelineGraph, id: string): Edited {
 }
 
 /** Check SQL: the sandbox's gate on one SQL step of the copy (`POST …/sql-check`), in its words. Nothing is saved or run. */
-export async function sqlCheckOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph, step: string): Promise<{ problems: string[] } | { refused: string }> {
-  const answer = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "sql-check"), json: { pipeline: graph, step } });
+export async function sqlCheckOf(conduit: Conduit, at: { datasetId: string; pipelineId: string }, graph: PipelineGraph, step: string): Promise<{ problems: string[] } | { refused: string }> {
+  const answer = await ask(conduit, { method: "POST", path: v1("datasets", at.datasetId, "ingest", "recipes", at.pipelineId, "sql-check"), json: { pipeline: graph, step } });
   const p = answer.json;
   if (answer.status === 200 && isObject(p) && Array.isArray(p["problems"]) && p["problems"].every((x) => typeof x === "string")) return { problems: p["problems"] as string[] };
   const detail = isObject(p) && isObject(p["detail"]) ? p["detail"] : {};
@@ -535,10 +535,10 @@ export function linesInto(graph: PipelineGraph, toId: string): { from: string; n
 /** A box's columns, as the person may read them: a step's from its staging preview, the pipeline's own source's from its sample. */
 export type Columns = { kind: "known"; columns: string[] } | { kind: "withheld" } | { kind: "unknown" };
 
-export async function columnsOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph, box: string): Promise<Columns> {
+export async function columnsOf(conduit: Conduit, at: { datasetId: string; pipelineId: string }, graph: PipelineGraph, box: string): Promise<Columns> {
   const node = nodeOf(graph, box);
   if (node === undefined) return { kind: "unknown" };
-  const base = ["investigations", at.caseId, "ingest", "recipes", at.pipelineId];
+  const base = ["datasets", at.datasetId, "ingest", "recipes", at.pipelineId];
   if (isStaging(node)) {
     const answer = await ask(conduit, { method: "POST", path: v1(...base, "staging-preview"), json: { pipeline: graph, step: box } });
     const p = answer.json;
@@ -571,12 +571,12 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<{ st
 export type Gate = { kind: "list"; problems: string[] } | { kind: "notAsked" } | { kind: "failed" };
 
 /** What the save gate would refuse in the working copy, asked of the staging preview for its last step; never asked with none. */
-export async function gateOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph): Promise<Gate> {
+export async function gateOf(conduit: Conduit, at: { datasetId: string; pipelineId: string }, graph: PipelineGraph): Promise<Gate> {
   const steps = nodes(graph).filter(isStaging);
   const read = new Set(steps.flatMap(stepInputs));
   const last = steps.find((s) => !read.has(s.id)) ?? steps.at(-1);
   if (last === undefined) return { kind: "notAsked" };
-  const answer = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "staging-preview"), json: { pipeline: graph, step: last.id } });
+  const answer = await ask(conduit, { method: "POST", path: v1("datasets", at.datasetId, "ingest", "recipes", at.pipelineId, "staging-preview"), json: { pipeline: graph, step: last.id } });
   const p = answer.json;
   // A copy with an expert step the saved pipeline does not hold, for a person without the right: the Conduit's refusal, in its words.
   if (answer.status === 403 && isObject(p) && Array.isArray(p["problems"]) && p["problems"].every((x) => typeof x === "string")) return { kind: "list", problems: p["problems"] as string[] };
@@ -638,12 +638,12 @@ export type Saved = { kind: "saved" } | { kind: "refused"; problems: string[] } 
  */
 export async function savePipeline(
   conduit: Conduit,
-  at: { caseId: string; pipelineId: string },
+  at: { datasetId: string; pipelineId: string },
   graph: PipelineGraph,
   base: string,
   template?: { now: unknown; base: string; unmapped?: unknown[] },
 ): Promise<Saved> {
-  const recipe = v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId);
+  const recipe = v1("datasets", at.datasetId, "ingest", "recipes", at.pipelineId);
   const now = await ask(conduit, { path: recipe });
   if (now.status !== 200 || !isObject(now.json)) return { kind: "refused", problems: now.status === 401 ? [EDIT_WORDS.ended] : now.status === 403 || now.status === 404 ? [EDIT_WORDS.refused] : [EDIT_WORDS.notSent] };
   let started: unknown;

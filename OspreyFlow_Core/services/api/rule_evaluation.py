@@ -1403,13 +1403,12 @@ def held_rows_for(
     rows: Sequence[dict[str, str]],
     *,
     row_numbers: Sequence[int] | None,
-    investigation_id: str,
     recipe_id: str,
     recipe_version: int,
     load_id: str,
     source: str,
     handling: Handling,
-    dataset_id: str | None,
+    dataset_id: str,
     row_handling: Callable[[dict[str, str]], Handling] | None = None,
 ) -> list[HeldRow]:
     numbers = list(row_numbers) if row_numbers is not None else list(range(len(rows)))
@@ -1418,7 +1417,6 @@ def held_rows_for(
     return [
         HeldRow(
             id=new_id(),
-            investigation_id=investigation_id,
             recipe_id=recipe_id,
             recipe_version=recipe_version,
             load_id=load_id,

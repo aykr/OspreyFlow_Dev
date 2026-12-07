@@ -27,6 +27,10 @@ ALERT_CANVAS = "Opened an alert"
 #: what it said. An attach or a detach is not a step (`case_brief.py`: a step is shown to every
 #: reader, and one for an attachment the reader may not read would be a trace of it).
 BRIEF_EDITED = "Edited the brief"
+#: R97 (FS5): a change to the case's purpose or its questions (one added, edited, removed, answered
+#: or opened again). One text for all, as the brief's: it says that they changed, never what they
+#: say, and names no dossier.
+PURPOSE_EDITED = "Edited the purpose or questions"
 
 CHANGED = "Changed"
 
@@ -43,9 +47,10 @@ FIXED_LABELS = frozenset(
         OWNERSHIP,
         ALERT_CANVAS,
         BRIEF_EDITED,
+        PURPOSE_EDITED,
     }
 )
 
 #: Steps that hold no canvas snapshot, so restoring one would replace the canvas with nothing. The
 #: listing marks them `restorable: false` and the restore route refuses them.
-NOT_RESTORABLE = frozenset({BRIEF_EDITED})
+NOT_RESTORABLE = frozenset({BRIEF_EDITED, PURPOSE_EDITED})

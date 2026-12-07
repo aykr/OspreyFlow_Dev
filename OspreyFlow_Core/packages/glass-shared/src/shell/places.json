@@ -10,6 +10,7 @@
         "Drawing board"
       ],
       "rights": [
+        "add_site_plans",
         "ask_model",
         "confirm_inferred",
         "create_case",

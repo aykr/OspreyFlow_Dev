@@ -362,9 +362,9 @@ export const briefOf = (c: Case, reader: Reader): Record<string, unknown> => ({
 /** The labels the route sends as stored (`history_labels.py`'s `FIXED_LABELS` and `CHANGED`; `test_govuk_cases_scenario.py` holds this
  * list to that file): any other stored label is sent as `Changed`. Written out here, not imported from the page, so the page and the
  * fixture cannot agree by construction. */
-export const SHOWN_LABELS = ["Seeded", "Expanded", "Showed links among the view", "Removed", "Ran a starter question", "Showed two who share contacts", "Opened from an alert", "Showed an ownership structure", "Opened an alert", "Edited the brief", "Changed"];
+export const SHOWN_LABELS = ["Seeded", "Expanded", "Showed links among the view", "Removed", "Ran a starter question", "Showed two who share contacts", "Opened from an alert", "Showed an ownership structure", "Opened an alert", "Edited the brief", "Edited the purpose or questions", "Changed"];
 /** `NOT_RESTORABLE`: a step that holds no canvas snapshot. */
-export const NOT_RESTORABLE = ["Edited the brief"];
+export const NOT_RESTORABLE = ["Edited the brief", "Edited the purpose or questions"];
 
 /** What the Conduit sends for a case's history (`list[HistoryStepSummary]`): metadata only, a label it does not show as `Changed`. */
 export const historyOf = (c: Case): Record<string, unknown>[] =>

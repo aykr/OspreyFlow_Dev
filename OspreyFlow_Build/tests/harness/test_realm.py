@@ -266,11 +266,27 @@ def test_the_demo_admin_holds_the_admin_role_and_every_role_the_demo_analyst_hol
     (admin,) = [u for u in realm["users"] if u["username"] == DEMO_ADMIN_SUBJECT]
     (analyst,) = [u for u in realm["users"] if u["username"] == DEMO_ANALYST_SUBJECT]
 
-    assert admin["attributes"]["roles"] == [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"]  # ADR-112; batch 4
+    # ADR-112; batch 4; ADR-145 Amendment 25 (R126): and Manage the organisation, as a single grant.
+    assert admin["attributes"]["roles"] == [ADMIN_ROLE, "analyst", "data_engineer", "rule_author", "right:manage_organisation"]
     assert set(analyst["attributes"]["roles"]) <= set(admin["attributes"]["roles"])
     assert ADMIN_ROLE not in analyst["attributes"]["roles"]
     assert admin["enabled"] is True
     assert "credentials" not in admin, "the password travels beside the realm, never inside it"
+
+
+def test_the_demo_admin_holds_manage_the_organisation_and_no_demo_visitor_holds_admin() -> None:
+    """ADR-145 Amendment 25 decision 2 (the owner's ruling R126, M2(b)): Lite's demo administrator
+    holds Manage the organisation, so the demo can add and remove a unit; the demo visitors (the
+    analyst, the engineer and the reports viewer) hold neither the Admin role nor that right."""
+    from harness.realm import DEMO_ENGINEER_SUBJECT, DEMO_REPORT_VIEWER_SUBJECT
+    from schemas.rights import Right, rights_for
+
+    users = {u["username"]: u for u in render_realm(_config(), demo_analyst=True)["users"]}
+    assert Right.MANAGE_ORGANISATION in rights_for(users[DEMO_ADMIN_SUBJECT]["attributes"]["roles"])
+    for visitor in (DEMO_ANALYST_SUBJECT, DEMO_ENGINEER_SUBJECT, DEMO_REPORT_VIEWER_SUBJECT):
+        roles = users[visitor]["attributes"]["roles"]
+        assert ADMIN_ROLE not in roles, visitor
+        assert Right.MANAGE_ORGANISATION not in rights_for(roles), visitor
 
 
 def test_the_demo_admin_has_a_complete_profile_so_keycloak_does_not_demand_one() -> None:
@@ -327,7 +343,7 @@ def test_the_four_demo_personas_are_distinct_and_see_the_same_cases() -> None:
              (DEMO_ANALYST_SUBJECT, DEMO_ENGINEER_SUBJECT, DEMO_REPORT_VIEWER_SUBJECT, DEMO_ADMIN_SUBJECT)}  # fmt: skip
     assert roles == {DEMO_ANALYST_SUBJECT: ["analyst"], DEMO_ENGINEER_SUBJECT: ["data_engineer"],
                      DEMO_REPORT_VIEWER_SUBJECT: ["reports_viewer"],
-                     DEMO_ADMIN_SUBJECT: ["osprey-admin", "analyst", "data_engineer", "rule_author"]}  # fmt: skip
+                     DEMO_ADMIN_SUBJECT: ["osprey-admin", "analyst", "data_engineer", "rule_author", "right:manage_organisation"]}  # fmt: skip
     for name in roles:
         attrs = users[name]["attributes"]
         assert (attrs["clearance"], attrs["org_unit"], attrs["receivable_handling_codes"]) == (["OFFICIAL"], ["verify"], ["P"])

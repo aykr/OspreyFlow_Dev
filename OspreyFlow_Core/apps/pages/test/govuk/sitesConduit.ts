@@ -183,6 +183,15 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           if (!found || found.owning_unit !== reader.unit) return "none";
           return reader.levels[caseId] ?? "none";
         };
+        // One case (`GET /v1/investigations/{id}`), read by Choose a map before it draws (B2 FE8): the case to a reader holding a level on
+        // it; for any other case, of another unit, held at no level or missing, the one 404 the real route gives (rule 3).
+        const opened = /^\/v1\/investigations\/([^/]+)$/.exec(path);
+        if (opened && method === "GET") {
+          const caseId = opened[1] as string;
+          const level = caseGate(caseId);
+          if (level === "none") return send(res, 404, { error: "investigation_not_found" });
+          return send(res, 200, { id: caseId, name: caseId, level, created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] });
+        }
         const list = /^\/v1\/investigations\/([^/]+)\/sites$/.exec(path);
         if (list) {
           const caseId = list[1] as string;
@@ -202,7 +211,8 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
             );
           }
           if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
-          if (!reader.rights.includes("edit_graph")) return send(res, 403, { detail: { error: "right_required", right: "edit_graph" } });
+          // ADR-112 Amendment 11: a site plan is added with Add site plans.
+          if (!reader.rights.includes("add_site_plans")) return send(res, 403, { detail: { error: "right_required", right: "add_site_plans" } });
           const level = caseGate(caseId);
           if (level === "none") return send(res, 404, { error: "investigation_not_found" });
           if (level !== "editor") return send(res, 403, { detail: "editor_required" });
@@ -252,7 +262,8 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           const reading = method === "GET" && (part === undefined || part === "/image");
           const writing = (method === "PATCH" && part === "/control-points") || (method === "POST" && part === "/grid");
           if (!reading && !writing) return send(res, 405, { detail: "Method Not Allowed" });
-          const right = reading ? "investigate" : "edit_graph";
+          // ADR-112 Amendment 11: pinned with Add site plans; the grid writes the graph, so it keeps edit_graph.
+          const right = reading ? "investigate" : part === "/grid" ? "edit_graph" : "add_site_plans";
           if (!reader.rights.includes(right)) return send(res, 403, { detail: { error: "right_required", right } });
           // A site marked above the reader's clearance is not found, as one of another unit's is (`SiteNotFoundError`, ADR-010 Amendment 2).
           const cleared = (s: SiteRecord): boolean => s.marking === undefined || CLASSIFICATIONS.indexOf(s.marking) <= CLASSIFICATIONS.indexOf(reader.clearance ?? "SECRET");

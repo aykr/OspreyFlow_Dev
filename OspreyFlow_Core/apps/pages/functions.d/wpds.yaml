@@ -1,0 +1,14 @@
+# WP-DS's function ids (0.7.5; ADR-140 Amendment 25, approved by the owner on 5 December 2026; slice L2's per-batch file). Read after
+# ../FUNCTIONS.yaml.
+#
+# Held rows (WP-DS item 3 and Q1): the rows a check held on a run are the dataset's, released or rejected in Load data > the dataset >
+# Runs > the run, a page of its own at /studio/runs/held?dataset=…, reached from a run that held rows. Its rows are scenario RU's from
+# RU27 (the `alert-rules` row's, where the view was), held in step by `test_govuk_rules_scenario.py`; its route stays empty until I8.
+functions:
+  - id: studio-runs-held
+    name: "Load data: Runs, the rows a run held"
+    where: "apps/workspace/src/alerts/HeldRowsPanel.tsx; GOV.UK page apps/pages/server/heldRows.ts, apps/pages/server/views/heldRowsWords.ts, apps/pages/tree-govuk/studio/held-rows.njk"
+    slice: "RM6"
+    scenario: "RU27, RU28, RU29, RU30, RU31, RU32, RU33, RU34, RU35, RU36, RU37, RU38"
+    route: ""
+    status: "planned"

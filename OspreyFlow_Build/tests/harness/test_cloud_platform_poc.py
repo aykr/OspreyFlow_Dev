@@ -650,7 +650,7 @@ def test_the_install_says_how_many_connections_the_managed_postgres_must_allow(
     entrypoint = (Path(rb.__file__).parents[2] / "deploy/superset/osprey_entrypoint.py").read_text()
     assert f'"--workers", "{rb.SUPERSET_WORKERS}"' in entrypoint
     def least(superset: int, report_sync: int) -> int:
-        conduits = 3 * (220 + 20)  # an update's old and new Conduit, and the worker's stores
+        conduits = 3 * (240 + 20)  # an update's old and new Conduit, and the worker's stores
         superset_copy = 2 * (5 + 10) + 8  # two gunicorn workers at SQLAlchemy's 5 + 10; 8 mart queries
         upgrade = 2  # every Deployment's old and new copies side by side during an upgrade
         return conduits + 10 + 20 + upgrade * (superset * superset_copy + report_sync * 4)
@@ -660,7 +660,7 @@ def test_the_install_says_how_many_connections_the_managed_postgres_must_allow(
 
     # The render's own copies (the owner, 13 Nov: one of each on poc; production's two).
     assert (DEVELOPMENT_REPLICAS["superset"], DEVELOPMENT_REPLICAS["report-sync"]) == (1, 1)
-    assert least(1, 1) == 834 and least(2, 2) == 918
+    assert least(1, 1) == 894 and least(2, 2) == 978
     assert rb.least_for(False) == least(1, 1)
     assert rb.least_for(True) == least(REPLICAS["superset"], REPLICAS["report-sync"])
     assert rb.POSTGRES_MAX_CONNECTIONS == 1000  # the owner's figure (13 November 2026)
@@ -668,8 +668,8 @@ def test_the_install_says_how_many_connections_the_managed_postgres_must_allow(
     needs = runbooks["INSTALL.md"]
     needs = needs[needs.index("**What it needs.**") : needs.index("## 1.")]
     assert "`max_connections` of 1000" in needs
-    assert "least it must allow in this\nshape is 834" in needs and "166 to spare" in needs
-    assert "(918)" in needs and "more room" in needs
+    assert "least it must allow in this\nshape is 894" in needs and "106 to spare" in needs
+    assert "(978)" in needs and "more room" in needs
     assert "Amendment 43" in needs and "db.t4g.large" in needs
     # The client's environments repository: the UK public sector client's cloud-platform-terraform-rds-instance module.
     assert (

@@ -38,7 +38,7 @@ from ontology.handling import load_uk_le_scheme
 from ontology.loader import load_default_ontology
 from schemas.domain import Principal
 from schemas.ingest import CONNECTOR_CATALOGUE, StudioRecipeDraft, StudioRecipeStatus
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import AnyCase, reaching
 from tests.services.api.test_app import _FakeAudit
 
 SOURCE_AUTHOR = Principal(
@@ -217,7 +217,7 @@ class _FakeStudioRecipes:
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     studio_recipes = _FakeStudioRecipes()
 
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
 
     app.dependency_overrides[get_investigations] = AnyCase
     app.dependency_overrides[get_studio_recipes] = lambda: studio_recipes
@@ -258,7 +258,7 @@ def test_list_connectors_returns_the_whole_catalogue(client: TestClient) -> None
 
 def test_create_draft_as_source_author_succeeds(client: TestClient) -> None:
     response = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Carrier A — CDR", "connector_profile": "generic-csv"},
     )
 
@@ -268,11 +268,11 @@ def test_create_draft_as_source_author_succeeds(client: TestClient) -> None:
 
 
 def test_create_draft_without_the_source_author_role_is_forbidden(client: TestClient) -> None:
-    app.dependency_overrides[get_principal] = lambda: NO_ROLE_ANALYST
+    app.dependency_overrides[get_principal] = lambda: reaching(NO_ROLE_ANALYST)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Carrier A — CDR", "connector_profile": "generic-csv"},
     )
 
@@ -282,7 +282,7 @@ def test_create_draft_without_the_source_author_role_is_forbidden(client: TestCl
 def test_get_draft_returns_404_for_a_recipe_in_a_different_unit(client: TestClient) -> None:
     client.studio_recipes.draft = _draft(owning_unit="unit-2")  # type: ignore[attr-defined]
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1")
 
     assert response.status_code == 404
     assert response.json()["error"] == "studio_recipe_not_found"
@@ -294,7 +294,7 @@ def test_patch_draft_updates_and_reports_ready_for_profile_once_complete(
     client.studio_recipes.draft = _draft()  # type: ignore[attr-defined]
 
     response = client.patch(
-        "/v1/investigations/inv-1/ingest/recipes/recipe-1",
+        "/v1/datasets/ds-1/ingest/recipes/recipe-1",
         json={
             "label": "Carrier A — CDR",
             "connector_profile": "generic-csv",
@@ -316,11 +316,11 @@ def test_patch_draft_updates_and_reports_ready_for_profile_once_complete(
 
 def test_patch_draft_without_the_source_author_role_is_forbidden(client: TestClient) -> None:
     client.studio_recipes.draft = _draft()  # type: ignore[attr-defined]
-    app.dependency_overrides[get_principal] = lambda: NO_ROLE_ANALYST
+    app.dependency_overrides[get_principal] = lambda: reaching(NO_ROLE_ANALYST)
     app.dependency_overrides[get_investigations] = AnyCase
 
     response = client.patch(
-        "/v1/investigations/inv-1/ingest/recipes/recipe-1",
+        "/v1/datasets/ds-1/ingest/recipes/recipe-1",
         json={"label": "Carrier A — CDR", "connector_profile": "generic-csv"},
     )
 
@@ -332,7 +332,7 @@ def test_patch_draft_that_is_no_longer_a_draft_is_a_conflict(client: TestClient)
     client.studio_recipes.raise_not_a_draft = True  # type: ignore[attr-defined]
 
     response = client.patch(
-        "/v1/investigations/inv-1/ingest/recipes/recipe-1",
+        "/v1/datasets/ds-1/ingest/recipes/recipe-1",
         json={"label": "Carrier A — CDR", "connector_profile": "generic-csv"},
     )
 
@@ -343,7 +343,7 @@ def test_patch_draft_that_is_no_longer_a_draft_is_a_conflict(client: TestClient)
 def test_list_drafts_returns_only_the_principals_own_drafts(client: TestClient) -> None:
     client.studio_recipes.draft = _draft()  # type: ignore[attr-defined]
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes")
 
     assert response.status_code == 200
     assert len(response.json()) == 1
@@ -387,7 +387,7 @@ def _ready_draft(tmp_path: Path, **overrides: object) -> StudioRecipeDraft:
 def test_get_profile_on_a_draft_missing_a_gate_answer_is_a_conflict(client: TestClient) -> None:
     client.studio_recipes.draft = _draft()  # type: ignore[attr-defined]
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 409
     assert response.json()["error"] == "recipe_not_ready_for_profile"
@@ -398,7 +398,7 @@ def test_get_profile_returns_unmasked_samples_for_a_cleared_principal(
 ) -> None:
     client.studio_recipes.draft = _ready_draft(tmp_path)  # type: ignore[attr-defined]
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 200
     body = response.json()
@@ -415,7 +415,7 @@ def test_get_profile_shape_masks_samples_for_a_principal_who_cannot_clear_the_so
         tmp_path, handling=_UNCLEARED_HANDLING
     )
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 200
     body = response.json()
@@ -457,7 +457,7 @@ def test_get_profile_defends_against_a_bypassed_ready_for_profile_flag(
     draft.ready_for_profile = True
     client.studio_recipes.draft = draft  # type: ignore[attr-defined]
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 409
     assert response.json()["error"] == "source_handling_incomplete"
@@ -470,7 +470,7 @@ def test_get_profile_with_an_unavailable_connector_is_unprocessable(
         tmp_path, connector_profile="mobile-xry"
     )
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 422
     assert response.json()["error"] == "connector_not_available"
@@ -483,7 +483,7 @@ def test_get_profile_for_a_missing_source_file_is_unprocessable(
         tmp_path, source_location=str(tmp_path / "does-not-exist.csv")
     )
 
-    response = client.get("/v1/investigations/inv-1/ingest/recipes/recipe-1/profile")
+    response = client.get("/v1/datasets/ds-1/ingest/recipes/recipe-1/profile")
 
     assert response.status_code == 422
     assert response.json()["error"] == "source_unreadable"
@@ -493,10 +493,10 @@ def test_get_draft_carries_its_pipeline_chain(client: TestClient) -> None:
     """ADR-108 phase A: a v1 recipe reads as its canonical chain — derived at read time, never
     stored, so the canvas can draw every recipe ever made without touching what is stored."""
     made = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Carrier A — CDR", "connector_profile": "generic-csv"},
     ).json()
-    read = client.get(f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}")
+    read = client.get(f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}")
     assert read.status_code == 200
     pipeline = read.json()["pipeline"]
     assert pipeline is not None
@@ -541,11 +541,11 @@ _CHAIN_EDGES = [
 
 def test_put_pipeline_saves_a_valid_graph(client: TestClient) -> None:
     made = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Pipelined", "connector_profile": "generic-csv"},
     ).json()
     response = client.put(
-        f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}/pipeline",
+        f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}/pipeline",
         json={"nodes": _CHAIN_NODES, "edges": _CHAIN_EDGES},
     )
     assert response.status_code == 200, response.text
@@ -556,11 +556,11 @@ def test_put_pipeline_refuses_a_cycle_in_words(client: TestClient) -> None:
     """ADR-108 phase B: the graph half of the save gate — a violation is 422 with every problem
     named, never a saved graph the engine would walk forever."""
     made = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Pipelined", "connector_profile": "generic-csv"},
     ).json()
     response = client.put(
-        f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}/pipeline",
+        f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}/pipeline",
         json={
             "nodes": _CHAIN_NODES,
             "edges": [*_CHAIN_EDGES, {"source": "load", "target": "source"}],
@@ -576,11 +576,11 @@ def test_publish_refuses_what_the_runner_cannot_run_yet(client: TestClient) -> N
     """ADR-108 phase C: the runner runs extract stages now, so the gate refuses only what it
     still cannot — here, a library outside the runner's set — in words, never part-run (rule 2)."""
     made = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Pipelined", "connector_profile": "generic-csv"},
     ).json()
     saved = client.put(
-        f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}/pipeline",
+        f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}/pipeline",
         json={
             "nodes": [
                 *_CHAIN_NODES,
@@ -603,7 +603,7 @@ def test_publish_refuses_what_the_runner_cannot_run_yet(client: TestClient) -> N
     approver = SOURCE_AUTHOR.model_copy(
         update={"roles": [*SOURCE_AUTHOR.roles, "source_approver"]}
     )
-    app.dependency_overrides[get_principal] = lambda: approver
+    app.dependency_overrides[get_principal] = lambda: reaching(approver)
     # The refusal fires before anything touches the recipes repository, so a throwaway path
     # satisfies the dependency without ever being written to.
     from pathlib import Path
@@ -612,7 +612,7 @@ def test_publish_refuses_what_the_runner_cannot_run_yet(client: TestClient) -> N
 
     app.dependency_overrides[get_recipes_repo_root] = lambda: Path("/tmp/never-written")
     response = client.post(
-        f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}/publish",
+        f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}/publish",
         json={},
     )
     assert response.status_code == 422, response.text
@@ -627,20 +627,20 @@ def test_publish_refuses_a_draft_map_has_not_been_done_on_in_words(client: TestC
     Publish on it answered 500 from an `assert` on its row template. A recipe with nothing mapped is
     refused in words, as the runner gate above refuses, and nothing is written."""
     made = client.post(
-        "/v1/investigations/inv-1/ingest/recipes",
+        "/v1/datasets/ds-1/ingest/recipes",
         json={"label": "Not yet mapped", "connector_profile": "generic-csv"},
     ).json()
     approver = SOURCE_AUTHOR.model_copy(
         update={"roles": [*SOURCE_AUTHOR.roles, "source_approver"]}
     )
-    app.dependency_overrides[get_principal] = lambda: approver
+    app.dependency_overrides[get_principal] = lambda: reaching(approver)
     from pathlib import Path
 
     from services.api.app import get_recipes_repo_root
 
     app.dependency_overrides[get_recipes_repo_root] = lambda: Path("/tmp/never-written")
     response = client.post(
-        f"/v1/investigations/inv-1/ingest/recipes/{made['recipe_id']}/publish",
+        f"/v1/datasets/ds-1/ingest/recipes/{made['recipe_id']}/publish",
         json={},
     )
     assert response.status_code == 422, response.text
@@ -672,7 +672,7 @@ _PATCH_BODY = {
     },
     "legal_basis": "RIPA s22 acquisition — authorisation 2026/0114",
 }
-_URL = "/v1/investigations/inv-1/ingest/recipes/recipe-1"
+_URL = "/v1/datasets/ds-1/ingest/recipes/recipe-1"
 
 
 def test_patch_saves_a_deduplicate_whose_fields_are_source_columns(
@@ -776,9 +776,9 @@ def _publish_unmapped(client: TestClient, **draft: object) -> Any:
     fields: dict[str, object] = {"dataset_id": "ds-a", "source_location": "ds-a/calls.csv"}
     client.studio_recipes.draft = _draft(**(fields | draft))  # type: ignore[attr-defined]
     approver = SOURCE_AUTHOR.model_copy(update={"roles": [*SOURCE_AUTHOR.roles, "source_approver"]})
-    app.dependency_overrides[get_principal] = lambda: approver
+    app.dependency_overrides[get_principal] = lambda: reaching(approver)
     app.dependency_overrides[get_recipes_repo_root] = lambda: _Path("/tmp/never-written")
-    return client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/publish", json={})
+    return client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/publish", json={})
 
 
 def test_deploy_refuses_a_keyless_pipeline_over_a_watched_source_in_words(

@@ -86,7 +86,7 @@ class _Datasets:
         self.held = {
             "ds-a": _dataset("ds-a", "Prison records", "SECRET"),
             "ds-top": _dataset("ds-top", "Border watch", "TOP SECRET"),
-            "ds-c": _dataset("ds-c", "Someone else's data", "OFFICIAL"),
+            "ds-c": _dataset("ds-c", "Someone else's data", "OFFICIAL", unit="unit-2"),
             "ds-x": _dataset("ds-x", "Intake extract", "OFFICIAL"),
         }
         self.cases = {"case-a": ["ds-a"], "case-top": ["ds-top"], "case-c": ["ds-c"],
@@ -230,7 +230,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         _account("adm-1", ["osprey-admin"]),
         _account("eng-1", ["data_engineer"]),
         _account("ana-1", ["analyst"]),
-        _account("other-eng", ["data_engineer"]),
+        _account("other-eng", ["data_engineer"], unit="unit-2"),
         _account("reader-eng", ["data_engineer"]),
     ]
     for person in people:
@@ -310,9 +310,9 @@ def test_the_count_leaves_out_proposals_the_reader_cannot_read(world: SimpleName
     assert all(d != "ds-top" for d, _ in world.link_types.asked)
 
 
-def test_only_the_datasets_the_readers_cases_load_into_are_asked(world: SimpleNamespace) -> None:
-    """ds-c is reached only by other-eng's case: eng-1's read neither asks for its proposals nor
-    names it, and other-eng's names ds-c alone. Red with the reach widened to every dataset held."""
+def test_only_the_datasets_of_the_readers_unit_are_asked(world: SimpleNamespace) -> None:
+    """ds-c is another unit's (other-eng's): eng-1's read neither asks for its proposals nor names
+    it, and other-eng's names ds-c alone. Red with the reach widened to every dataset held."""
     body = _read(world, "eng-1")
     assert "ds-c" not in str(body) and "Someone else" not in str(body)
     assert all(d != "ds-c" for d, _ in world.link_types.asked)
@@ -430,13 +430,18 @@ def test_the_people_are_read_once_a_read(world: SimpleNamespace) -> None:
     assert world.identity_admin.reads == 1
 
 
-def test_a_dataset_a_case_only_reads_is_not_reached(world: SimpleNamespace) -> None:
-    """reader-eng's case loads into ds-x and only reads ds-a: as the Studio's own reach
-    (`scope_to_dataset`, its first dataset alone), ds-a's proposals are neither asked nor counted.
-    Red with every dataset of the case taken."""
+def test_every_dataset_of_the_readers_unit_is_asked_with_no_case_loading_into_it(
+    world: SimpleNamespace,
+) -> None:
+    """reader-eng's case loads into ds-x and only reads ds-a: Load data opens on every dataset of the
+    unit, never through a case (R90, R102; ADR-140 Amendment 25 draft, decision 1), so ds-a's
+    proposals are asked and counted for them, as Load data's own reach (`scope_to_dataset`). Red
+    with the reach kept to the first dataset of their cases."""
     body = _read(world, "reader-eng")
-    assert "ds-a" not in str(body)
-    assert {d for d, _ in world.link_types.asked} <= {"ds-x"}
+    by = {p["dataset_id"]: p for p in body["proposals"]}
+    assert by["ds-a"]["to_decide"] == 3
+    assert "ds-a" in {d for d, _ in world.link_types.asked}
+    assert "ds-c" not in str(body)
 
 
 def test_a_schedule_notice_is_served_to_its_owner_alone(world: SimpleNamespace) -> None:

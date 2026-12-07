@@ -30,9 +30,9 @@ from services.api.app import (
 )
 from services.api.recipe_runs import RecipeRun
 
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import AnyCase, reaching
 
-CASE = "/v1/investigations/inv-1/ingest/recipes"
+RECIPES = "/v1/datasets/ds-1/ingest/recipes"
 APPROVER = Principal(id="approver-1", clearance="OFFICIAL", org_unit="unit-1",
                      roles=["source_approver", "reports_viewer", "loader"])  # fmt: skip
 AUTHOR = Principal(id="author-1", clearance="OFFICIAL", org_unit="unit-1", roles=["source_author"])
@@ -87,7 +87,7 @@ class _Audit:
 @pytest.fixture
 def client() -> Any:
     recipes, audit = _Recipes(), _Audit()
-    app.dependency_overrides[get_principal] = lambda: APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(APPROVER)
     app.dependency_overrides[get_studio_recipes] = lambda: recipes
     app.dependency_overrides[get_recipe_runs] = _Runs
     app.dependency_overrides[get_audit] = lambda: audit
@@ -120,10 +120,10 @@ def test_a_preview_of_a_schedule_it_could_not_keep_is_refused_in_words(client: A
 
 
 def test_the_source_approver_pauses_and_resumes_it_audited(client: Any) -> None:
-    paused = client.post(f"{CASE}/recipe-1/schedule/pause")
+    paused = client.post(f"{RECIPES}/recipe-1/schedule/pause")
     assert paused.status_code == 200 and paused.json()["schedule_paused"] is True
     assert paused.json()["schedule_paused_reason"] == "paused by approver-1"
-    resumed = client.post(f"{CASE}/recipe-1/schedule/resume")
+    resumed = client.post(f"{RECIPES}/recipe-1/schedule/resume")
     assert resumed.status_code == 200 and resumed.json()["schedule_paused"] is False
     assert client.audit.actions == [
         ("pause_recipe_schedule", "approver-1"), ("resume_recipe_schedule", "approver-1"),
@@ -131,13 +131,13 @@ def test_the_source_approver_pauses_and_resumes_it_audited(client: Any) -> None:
 
 
 def test_an_author_cannot_pause_a_schedule(client: Any) -> None:
-    app.dependency_overrides[get_principal] = lambda: AUTHOR
-    assert client.post(f"{CASE}/recipe-1/schedule/pause").status_code == 403
+    app.dependency_overrides[get_principal] = lambda: reaching(AUTHOR)
+    assert client.post(f"{RECIPES}/recipe-1/schedule/pause").status_code == 403
     assert client.recipes.draft.schedule_paused is False
 
 
 def test_the_recipes_runs_are_listed_with_counts_withheld_above_the_reader(client: Any) -> None:
-    (run,) = client.get(f"{CASE}/recipe-1/runs").json()
+    (run,) = client.get(f"{RECIPES}/recipe-1/runs").json()
     assert run["outcome"] == "succeeded" and run["withheld"] is True and run["rows_read"] is None
 
 
@@ -160,7 +160,7 @@ def test_a_watch_it_could_not_keep_is_refused_in_words_and_nothing_saved(
     app.dependency_overrides[get_ontology] = object
     app.dependency_overrides[get_recipes_repo_root] = lambda: tmp_path
     client.recipes.draft = client.recipes.draft.model_copy(update={"dataset_id": dataset})
-    response = client.patch(f"{CASE}/recipe-1/schedule", json={"schedule_watch": watch})
+    response = client.patch(f"{RECIPES}/recipe-1/schedule", json={"schedule_watch": watch})
     assert response.status_code == 422
     assert words in response.json()["detail"]
     assert client.recipes.draft.schedule_watch is None

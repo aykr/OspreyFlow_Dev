@@ -4,9 +4,12 @@ The real app and the real `get_principal` run, so the dataset scoping is what is
 the token resolver and the stores standing in. What a mistake would do, and the case that catches
 it:
 
-- a person reaching a dataset none of their cases loads into: one that a case only reads
-  (`test_a_dataset_a_case_only_reads_is_not_reached`), another unit's, or none at all — each told
-  404 in the same words (`test_another_units_dataset_and_a_missing_one_answer_alike`);
+- the reach kept to a case, when it is the unit's (ADR-140 Amendment 25 draft, decision 1; R90, R102):
+  a data engineer with no case, or whose case only reads the dataset, is refused their own unit's
+  dataset (`test_a_person_reaches_every_dataset_of_their_unit_with_no_case`);
+- a person reaching a dataset not of their unit, a case's analyst layer or a drawn dataset, or none
+  at all — each told 404 in the same words (`test_another_units_dataset_and_a_missing_one_answer_alike`,
+  `test_a_layer_and_a_drawn_dataset_answer_as_a_missing_one`);
 - a source of one dataset read through another's route
   (`test_a_source_is_not_found_through_another_datasets_route`);
 - a source registered on a file outside the dataset's files, which would read past the ingest root
@@ -56,6 +59,7 @@ PEOPLE = {
         ("stranger", "str-1", "unit-2", "data_engineer"),
         ("admin", "adm-1", "unit-1", "osprey-admin"),
         ("author", "aut-1", "unit-1", "source_author"),
+        ("caseless", "nc-1", "unit-1", "data_engineer"),
     )
 } | {
     # Below the SECRET a source may be marked: the profile is masked for this reader alone.
@@ -71,6 +75,7 @@ CASES = {
     "adm-1": {},
     "jun-1": {"case-j": ["ds-a"]},
     "aut-1": {"case-n": ["ds-a"]},
+    "nc-1": {},
 }
 
 
@@ -125,7 +130,12 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
     (root / "uploaded" / "ds-c" / "other.csv").write_text("a\n1\n")
     monkeypatch.setenv("OSPREY_INGEST_ROOT", str(root))
     datasets = InMemoryDatasetStore()
-    for d, unit in (("ds-a", "unit-1"), ("ds-c", "unit-1"), ("ds-x", "unit-1"), ("ds-s", "unit-2")):
+    for d, unit, kind in (
+        ("ds-a", "unit-1", "source"), ("ds-c", "unit-1", "source"), ("ds-x", "unit-1", "source"),
+        ("ds-s", "unit-2", "source"),
+        # Of the unit, but never Load data's: a case's own layer, and a drawn dataset.
+        ("ds-layer", "unit-1", "analyst_layer"), ("ds-drawn", "unit-1", "drawn"),
+    ):  # fmt: skip
         datasets.add(
             Dataset(
                 id=d,
@@ -133,6 +143,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
                 owning_unit=unit,
                 created_at=datetime(2026, 1, 1, tzinfo=UTC),
                 created_by="s",
+                kind=kind,
             )
         )
     for person in CASES.values():
@@ -172,17 +183,32 @@ def test_a_person_reaches_a_dataset_one_of_their_cases_loads_into(world: SimpleN
     assert response.json() == []
 
 
-def test_a_dataset_a_case_only_reads_is_not_reached(world: SimpleNamespace) -> None:
-    """The reader's one case reads ds-a second: through it a load would go into ds-x."""
-    response = world.client.get("/v1/datasets/ds-a/sources", headers=_as("reader"))
-    assert response.status_code == 404
+def test_a_person_reaches_every_dataset_of_their_unit_with_no_case(world: SimpleNamespace) -> None:
+    """Load data opens on a dataset of the unit, never through a case (R102; ADR-140 Amendment 25
+    draft, decision 1): the caseless engineer holds no case at all, and the reader's one case only
+    reads ds-a second. Both reach every dataset of unit-1 that Load data offers."""
+    for person in ("caseless", "reader"):
+        for dataset in ("ds-a", "ds-c", "ds-x"):
+            response = world.client.get(f"/v1/datasets/{dataset}/sources", headers=_as(person))
+            assert response.status_code == 200, (person, dataset, response.text)
 
 
 def test_another_units_dataset_and_a_missing_one_answer_alike(world: SimpleNamespace) -> None:
-    other = world.client.get("/v1/datasets/ds-s/sources", headers=_as("engineer"))
-    missing = world.client.get("/v1/datasets/no-such/sources", headers=_as("engineer"))
-    assert other.status_code == missing.status_code == 404
-    assert other.json() == missing.json()
+    for person in ("engineer", "caseless"):
+        other = world.client.get("/v1/datasets/ds-s/sources", headers=_as(person))
+        missing = world.client.get("/v1/datasets/no-such/sources", headers=_as(person))
+        assert other.status_code == missing.status_code == 404
+        assert other.json() == missing.json()
+
+
+def test_a_layer_and_a_drawn_dataset_answer_as_a_missing_one(world: SimpleNamespace) -> None:
+    """A case's analyst layer and a drawn dataset are of the unit but loaded by no pipeline: Load
+    data never opens them, in the same words as a dataset that does not exist (rule 3)."""
+    missing = world.client.get("/v1/datasets/no-such/sources", headers=_as("caseless"))
+    for dataset in ("ds-layer", "ds-drawn"):
+        response = world.client.get(f"/v1/datasets/{dataset}/sources", headers=_as("caseless"))
+        assert response.status_code == 404, dataset
+        assert response.json() == missing.json()
 
 
 def test_a_file_outside_the_datasets_files_is_refused_whether_or_not_it_exists(
@@ -310,8 +336,8 @@ def test_the_dataset_files_are_listed_only_for_a_reached_dataset_and_only_its_ow
     assert names == ["cells.csv"]
     other = world.client.get("/v1/datasets/ds-s/source-files", headers=_as("engineer"))
     missing = world.client.get("/v1/datasets/no-such/source-files", headers=_as("engineer"))
-    only_read = world.client.get("/v1/datasets/ds-a/source-files", headers=_as("reader"))
-    assert other.status_code == missing.status_code == only_read.status_code == 404
+    layer = world.client.get("/v1/datasets/ds-layer/source-files", headers=_as("engineer"))
+    assert other.status_code == missing.status_code == layer.status_code == 404
     assert other.json() == missing.json()
 
 
@@ -551,8 +577,8 @@ def test_the_default_is_read_with_the_source_and_only_where_the_source_is_read(
     world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Rule 4 on the read: the list and the source page carry it for a person reaching the
-    dataset; another dataset's route, another unit, a case that only reads the dataset and a
-    person without Add ingest files are each refused, so the setting is never read there."""
+    dataset; another dataset's route, another unit, a case's layer and a person without Add ingest
+    files are each refused, so the setting is never read there."""
     made = _register(world).json()
     assert _default(world, made["id"], "OFFICIAL").status_code == 200
     listed = world.client.get("/v1/datasets/ds-a/sources", headers=_as("engineer")).json()
@@ -563,14 +589,14 @@ def test_the_default_is_read_with_the_source_and_only_where_the_source_is_read(
     monkeypatch.setitem(PEOPLE, "viewer", viewer)
     monkeypatch.setitem(CASES, "vw-1", {"case-v": ["ds-a"]})
     for who, dataset, code in (
-        ("engineer", "ds-c", 404), ("stranger", "ds-a", 404), ("reader", "ds-a", 404),
+        ("engineer", "ds-c", 404), ("stranger", "ds-a", 404), ("engineer", "ds-layer", 404),
         ("viewer", "ds-a", 403),
     ):  # fmt: skip
         one = world.client.get(f"/v1/datasets/{dataset}/sources/{made['id']}", headers=_as(who))
         every = world.client.get(f"/v1/datasets/{dataset}/sources", headers=_as(who))
         assert (one.status_code, who) == (code, who)
         assert "OFFICIAL" not in one.text
-        if dataset == "ds-a":
+        if dataset != "ds-c":
             assert (every.status_code, who) == (code, who)
             assert "default_marking" not in every.text
 
@@ -602,11 +628,10 @@ def test_the_default_is_set_only_by_a_source_approver_reaching_the_dataset(
     world: SimpleNamespace,
 ) -> None:
     """Rule 4 on the write: a source author (no Deploy pipelines) is 403; another dataset's
-    route, another unit and a case that only reads the dataset are 404 alike; nothing is set,
-    audited or flagged."""
+    route, another unit and a case's layer are 404 alike; nothing is set, audited or flagged."""
     made = _register(world).json()
     assert _default(world, made["id"], "OFFICIAL", who="author").status_code == 403
-    for who, dataset in (("engineer", "ds-c"), ("stranger", "ds-a"), ("reader", "ds-a")):
+    for who, dataset in (("engineer", "ds-c"), ("stranger", "ds-a"), ("engineer", "ds-layer")):
         assert _default(world, made["id"], "OFFICIAL", who=who, dataset=dataset).status_code == 404
     assert world.sources._sources[made["id"]].default_marking is None
     assert world.sources._sources[made["id"]].version == 1

@@ -12,6 +12,7 @@ export const THEMES_HREF = "/admin?section=themes";
 
 export const ADMIN_UNITS_WORDS = {
   title: "Organisation and units",
+  unitCaption: "Units",
   organisationHeading: "Organisation",
   noOrganisation: "Not set",
   change: "Change",
@@ -46,9 +47,12 @@ export const ADMIN_UNITS_WORDS = {
   remove: "Remove the unit",
   // Another unit's counts are not sent (only the administrator's own unit is counted): said in words, never as none.
   notCounted: "Not counted",
-  uncounted: "Only your own unit's people, datasets and cases are counted here. It can be removed only when nothing belongs to it, which is checked when you remove it.",
   removed: (name: string): string => `${name} is removed from the list.`,
   notEmpty: "Something belongs to this unit now, so it cannot be removed.",
+  // C3 (the owner's ruling R101): unit removal is a holder of Manage the organisation's.
+  onlyOrganisation: "Only someone with the right Manage the organisation can remove a unit. Ask an administrator who holds it.",
+  // ADR-145 Amendment 25 (the owner's ruling R126): and add one.
+  onlyOrganisationAdds: "Only someone with the right Manage the organisation can add a unit. Ask an administrator who holds it.",
   problem: "There is a problem",
   errorPrefix: "Error:",
   toUnits: "Back to Organisation and units",

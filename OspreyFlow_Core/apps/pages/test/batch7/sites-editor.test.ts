@@ -45,7 +45,8 @@ describe("adding a site plan needs the Editor level, said before the form (batch
   it("SE2: an Editor holding the right is offered the form", async () => {
     const page = await openPage(ADD, { recording: withLevel("editor") });
     expect(page.status).toBe(200);
-    expect(doc(page.html).querySelector("main form[enctype='multipart/form-data']")).not.toBeNull();
+    // B2 FE8: the add page is step 1 of Add a site, the name and the marking; the upload is step 2's.
+    expect(doc(page.html).querySelector("main form input[name='action'][value='named']")).not.toBeNull();
   }, 30_000);
 
   it("SE3: a case that is not in the reader's list is not offered the form either", async () => {

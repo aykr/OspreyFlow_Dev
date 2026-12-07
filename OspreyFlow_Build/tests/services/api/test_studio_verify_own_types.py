@@ -28,6 +28,7 @@ from schemas.ingest import FieldBinding, RecipeEntity, RowTemplate
 
 from services.api.app import app, get_principal, get_target_models
 from services.api.target_models import CORE_TYPES_FOR_TESTS, InMemoryTargetModelStore
+from tests.services.api.any_case import reaching
 from tests.services.api.test_studio_recipe_routes import SOURCE_AUTHOR, _ready_draft
 from tests.services.api.test_studio_verify_routes import client, graph_client  # noqa: F401
 
@@ -35,17 +36,16 @@ ENGINEER = Principal(id="d.engineer", clearance="OFFICIAL", org_unit="unit-1")
 BERTH = ModelExtension(
     name="Berth", kind="entity_type", added_in=1, pole_class="location", identifiers=["berth_code"]
 )
-VERIFY = "/v1/investigations/inv-1/ingest/recipes/recipe-1/verify"
+VERIFY = "/v1/datasets/ds-a/ingest/recipes/recipe-1/verify"
 
 
 @pytest.fixture
 def models() -> Iterator[InMemoryTargetModelStore]:
-    """The model store, and the author as a principal whose case reads ds-a (a recipe's files are
-    read only by a case that reads its dataset: rule 4)."""
+    """The model store, and the author as a principal reaching ds-a (a recipe's files are read
+    only through its dataset: rule 4)."""
     store = InMemoryTargetModelStore(core_types=CORE_TYPES_FOR_TESTS)
-    reader = SOURCE_AUTHOR.model_copy(update={"datasets": ["ds-a"]})
     app.dependency_overrides[get_target_models] = lambda: store
-    app.dependency_overrides[get_principal] = lambda: reader
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR, "ds-a")
     yield store
     app.dependency_overrides.pop(get_target_models, None)
 

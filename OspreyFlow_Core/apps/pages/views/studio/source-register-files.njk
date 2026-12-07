@@ -31,7 +31,7 @@
 <form method="post" action="/studio/sources" novalidate>
 <p>{{ fw.refreshNote }}</p>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="register-files">
 {% for e in fv.entries %}
 <section class="studio-register-file" aria-labelledby="register-file-{{ e.n }}">

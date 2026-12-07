@@ -29,10 +29,10 @@ test.describe("the dataset map on the GOV.UK tree with scripts switched off", ()
         await page.getByLabel("Show the pipelines whose name holds").focus();
         await page.keyboard.type("Visits");
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/studio\/dataset-map\?case=case-harbour.*pipelines=Visits/);
+        await expect(page).toHaveURL(/\/studio\/dataset-map\?dataset=harbour-extract.*pipelines=Visits/);
         await page.getByRole("link", { name: "Show every pipeline" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/studio\/dataset-map\?case=case-harbour/);
+        await expect(page).toHaveURL(/\/studio\/dataset-map\?dataset=harbour-extract/);
         await proveTheMap(page);
       },
       MAP_PERSON,

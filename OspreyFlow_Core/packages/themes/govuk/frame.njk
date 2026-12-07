@@ -72,6 +72,8 @@
 </header>
 {% if frame.bannerWords %}<div class="app-phase" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords, classes: "app-frame-bar" }) }}</div>
 {% endif %}{% include "context-bar.njk" %}
+{#- A page's band, the window's width under the context bar and before the main landmark (FE9: Load data's five-step strip). -#}
+{% block band %}{% endblock %}
 {%- set widthClass = "govuk-width-container app-width-container--full" if frameWidth == "full" else "govuk-width-container" %}
 <div class="{{ widthClass }}">
 <main class="govuk-main-wrapper" id="main" tabindex="-1">

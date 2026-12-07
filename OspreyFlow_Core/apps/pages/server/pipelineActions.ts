@@ -64,12 +64,12 @@ export function actionsView(rights: readonly string[], version: number, held: { 
 export type ActionOutcome = { kind: "report"; report: Report } | { kind: "lines"; lines: string[]; problem: string | null; status: number };
 
 /** The action, as the Test or Deploy page does it, and what it came to, in their words. */
-export async function runAction(conduit: Conduit, caseId: string, pipelineId: string, action: Action): Promise<ActionOutcome> {
+export async function runAction(conduit: Conduit, datasetId: string, pipelineId: string, action: Action): Promise<ActionOutcome> {
   if (action === "test") {
-    const tested = await testPipeline(conduit, caseId, pipelineId);
+    const tested = await testPipeline(conduit, datasetId, pipelineId);
     return tested.kind === "report" ? { kind: "report", report: tested.report } : { kind: "lines", lines: [], problem: tested.words, status: tested.status };
   }
-  const outcome = await deployPipeline(conduit, caseId, pipelineId, action === "deploy-run");
+  const outcome = await deployPipeline(conduit, datasetId, pipelineId, action === "deploy-run");
   if (outcome.kind === "done") return { kind: "lines", lines: outcome.lines, problem: null, status: 200 };
   // A read refused (a pipeline not the person's, another dataset's, none) is a refusal, said as one; only a failing read says to try
   // again (slice DM2 found the first said as the second).

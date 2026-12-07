@@ -73,7 +73,9 @@ describe("drawing a boundary on the case map (slice M4)", () => {
     await checkPage(drawn);
     const said = BOUNDARY_WORDS.inside(3, 12);
     expect(announced(drawn.html)).toContain(said);
-    expect(before(drawn.html, "#case-map-inside", "#case-map")).toBe(true);
+    // PV-MAP item 5: in the map's side panel, beside the map, above the boundary's form.
+    expect(doc(drawn.html).querySelector("#case-map-panel #case-map-inside")).not.toBeNull();
+    expect(before(drawn.html, "#case-map-inside", "form#case-map-boundary-form")).toBe(true);
     // The count is the block's heading, and the places inside are named.
     expect(doc(drawn.html).querySelector("#case-map-inside h2")?.textContent ?? "").toContain(said);
     for (const name of ["Depot A", "Depot B", "Depot L"]) expect(doc(drawn.html).querySelector("#case-map-inside")?.textContent ?? "").toContain(name);

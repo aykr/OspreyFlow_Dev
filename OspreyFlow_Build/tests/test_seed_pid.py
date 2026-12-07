@@ -215,10 +215,12 @@ def test_the_seed_loads_in_the_one_constant_the_replay_uses() -> None:
 
     assert seed_pid.SEED_ORDER is pid_files.SEED_ORDER
     assert pid_golden_support.pid_files.SEED_ORDER is seed_pid.SEED_ORDER
+    # The seed's own part of the order, then its withdrawal stage (`test_seed_pid_withdrawal.py`).
     assert [s.file for s in seed_pid.stages_to_run()] == [
-        s.file for s in pid_files.seed_stages("seed")
+        *(s.file for s in pid_files.seed_stages("seed")),
+        *(s.file for s in pid_files.SEED_REFRESHES),
     ]
-    assert [s.moment for s in seed_pid.stages_to_run()] == ["seed"] * 15
+    assert [s.moment for s in seed_pid.stages_to_run()] == ["seed"] * 16
     assert [s.recipe for s in seed_pid.stages_to_run()][:2] == [
         "pid_establishment_plan_recipe.yaml",
         "pid_nomis_prisoners_recipe.yaml",
@@ -282,7 +284,9 @@ def test_the_listed_folder_holds_the_seeds_files_and_nothing_else(tmp_path: Path
     assert not (listed / pid_files.MANIFEST).exists()
     assert not (listed / "pictures").exists()
     assert (listed / "incoming" / pid_files.BATCH_2).is_file(), "batch 2 waits under incoming/"
-    assert sorted(written) == sorted([*expected, f"incoming/{pid_files.BATCH_2}"])
+    assert sorted(written) == sorted(
+        [*expected, f"incoming/{pid_files.BATCH_2}", pid_files.OWNERS_REFRESH]
+    ), "and the withdrawal stage's file, under incoming/ (test_seed_pid_withdrawal.py)"
     assert not list(root.rglob("*.part")) and not list(root.rglob(".*"))
 
 
@@ -661,19 +665,19 @@ async def test_every_file_of_the_seed_is_run_in_order_when_nothing_is_loaded(
 ) -> None:
     runner = _Runner()
     results = await seed_pid.run_stages(_resolved(_root(tmp_path)), [], run=runner)
-    assert runner.ran == [s.file for s in pid_files.seed_stages("seed")]
-    assert [r.skipped for r in results] == [False] * 15
+    assert runner.ran == [s.file for s in seed_pid.stages_to_run()]
+    assert [r.skipped for r in results] == [False] * 16
     assert all(r.report is not None and r.seconds >= 0 for r in results)
 
 
 async def test_a_file_with_an_unreverted_load_is_not_run_again(tmp_path: Path) -> None:
     root = _root(tmp_path)
     resolved = _resolved(root)
-    loaded = [_record("L1", r.recipe_id, r.source, r.version) for r in resolved[:15]]
+    loaded = [_record("L1", r.recipe_id, r.source, r.version) for r in resolved]
     runner = _Runner()
     results = await seed_pid.run_stages(resolved, loaded, run=runner)
     assert runner.ran == [], "a second seed re-reads nothing"
-    assert [r.skipped for r in results] == [True] * 15 and all(r.report is None for r in results)
+    assert [r.skipped for r in results] == [True] * 16 and all(r.report is None for r in results)
 
 
 async def test_a_reverted_load_is_run_again(tmp_path: Path) -> None:
@@ -1866,7 +1870,7 @@ def _reset_args(
         (seed_pid.listed_folder(root) / pid_files.REPORTS).write_text("fresh", encoding="utf-8")
 
     return {
-        "case_id": CASE, "root": root, "ledger": world, "graph": world, "worker": _persona(),
+        "root": root, "ledger": world, "graph": world, "worker": _persona(),
         "revert": world.revert, "deps": object(), "now": NOW, "restore_draft": restore_draft,
         "draft_is_starting": draft_is_starting, "rewrite_reports": rewrite_reports,
         "say": said.append,
@@ -1898,7 +1902,8 @@ async def test_a_reset_reverts_newest_first_then_restores_the_draft_and_the_file
     code = await seed_pid.reset_live(**_reset_args(tmp_path, world, said))
     assert code == 0
     assert world.log == [
-        f"query:{CASE}", "revert:01G", "revert:01F:source", "revert:01E", "revert:01D",
+        # WP-DS (ADR-140 Amendment 25): a load carries no case, so the reset asks for the dataset's.
+        f"query:{PID.id}", "revert:01G", "revert:01F:source", "revert:01E", "revert:01D",
         "revert:01C", "restore-draft", "rewrite-reports",
     ]  # fmt: skip
     assert "links-asked" not in world.log, "Amendment 32 withdrew the precheck of every refusal"
@@ -2599,8 +2604,10 @@ class _Registry:
 class _RunLedger:
     def __init__(self, standing: list[LoadRecord] | None = None) -> None:
         self.standing = standing or []
+        self.asked: list[str] = []
 
     async def unreverted_loads(self, case: str, recipe_ids: Sequence[str]) -> list[LoadRecord]:
+        self.asked.append(case)
         return [r for r in self.standing if r.recipe_id in recipe_ids]
 
     async def for_recipe(self, recipe_id: str, *, limit: int = 50) -> list[Any]:
@@ -2618,18 +2625,30 @@ def _wire_the_seed(
     every run reads ten; the graph is the plan as stored. Returns the arguments `_seed_into` takes
     and the log of what was written."""
     log: list[tuple[str, Any]] = []
-    files = {stage.file: 10 for stage in pid_files.SEED_ORDER}
+    files = {stage.file: 10 for stage in (*pid_files.SEED_ORDER, *pid_files.SEED_REFRESHES)}
 
     async def scope_for(args: Any, **kw: Any) -> str:
         return CASE
 
     async def scope_to_case(principal: Principal, case: str, store: Any) -> Principal:
-        return principal.model_copy(update={"datasets": [PID.id]})
+        log.append(("case-scoped", case))
+        return principal.model_copy(update={"datasets": [PID.id, f"layer-{case}"]})
+
+    async def scope_to_dataset(
+        principal: Principal, dataset_id: str, cases: Any, store: Any
+    ) -> Principal:
+        log.append(("scoped", dataset_id))
+        return principal.model_copy(update={"datasets": [dataset_id]})
 
     async def run_recipe_as(
         deps: Any, *, recipe: Any, source_location: str, **kw: Any
     ) -> LoadReport:
         log.append(("run", Path(source_location).name))
+        log.append(("run-scope", (kw["investigation_id"], tuple(kw["principal"].datasets or ()))))
+        if kw.get("refresh") is not None:
+            log.append(
+                ("refresh", (Path(source_location).name, kw["trigger"], kw["refresh"].withdraws))
+            )
         return LoadReport(
             load_id=f"load-{len(log)}", recipe_id=recipe.recipe_id, recipe_version=recipe.version,
             rows_read=10, nodes_created=1,
@@ -2664,6 +2683,7 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "_seed_brief_into", seed_brief_into)
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope_to_case)
+    monkeypatch.setattr(seed_pid, "scope_to_dataset", scope_to_dataset, raising=False)
     monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
     monkeypatch.setattr(seed_pid, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(seed_pid, "commit_recipe_file", commit)
@@ -2701,7 +2721,13 @@ async def test_the_seed_runs_end_to_end_over_fakes_and_prints_its_checks(
     )
     out = capsys.readouterr().out
     assert code == 0, out
-    assert [e for n, e in log if n == "run"] == [s.file for s in pid_files.seed_stages("seed")]
+    assert [e for n, e in log if n == "run"] == [
+        *(s.file for s in pid_files.seed_stages("seed")),
+        pid_files.OWNERS_REFRESH,
+    ], "the seed's own stages, then its withdrawal stage (test_seed_pid_withdrawal.py)"
+    assert [e for n, e in log if n == "refresh"] == [
+        (pid_files.OWNERS_REFRESH, "source_refresh", True)
+    ], "the withdrawal stage alone, a source refresh that withdraws"
     # Every recipe but the reports', the two monitoring recipes (ADR-127 Amendment 41) and chapter
     # 12's three (R38) included.
     assert [n for n, _ in log if n == "commit"] == ["commit"] * 21, "every recipe but the reports'"
@@ -2809,9 +2835,48 @@ async def test_a_reseed_reports_each_standing_load_and_runs_nothing_again(
     assert code == 0, out
     assert not [n for n, _ in log if n == "run"], "a second seed reads nothing"
     assert (
-        out.count("already loaded, not read again; its run: 10 rows read, 0 rejected, 0 held") == 15
-    )
+        out.count("already loaded, not read again; its run: 10 rows read, 0 rejected, 0 held") == 16
+    ), "each of the seed's own stages, and its withdrawal stage"
     assert "check ok: " in out and "check FAILED" not in out
+
+
+async def test_the_seed_loads_into_its_dataset_and_never_through_the_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """WP-DS (ADR-140 Amendment 25, approved): a load carries no case. The seed's loader is scoped
+    to the dataset alone, as Load data scopes a data engineer, so no load is written under the case
+    or into the case's layer. Each run's scope is the dataset, and every question the seed asks the
+    run ledger (what is loaded so far, the moment the numbers are checked at) names the dataset.
+    Wired through the case, the runs would be keyed by the case, a reseed would find nothing loaded,
+    and every load would be read twice."""
+    ledger = _RunLedger()
+    resources, registry, log = _wire_the_seed(
+        monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), ledger
+    )
+    code = await seed_pid._seed_into(
+        _seed_args(), _root(tmp_path), resources, registry, tmp_path / "repo", seed_pid.engineer()
+    )
+    assert code == 0, capsys.readouterr().out
+    assert [e for n, e in log if n == "scoped"] == [PID.id]
+    # WP-DEMO's starting graph (C1) is the case's working set, written once after every load as a reader scoped to the case;
+    # no load is: every run's scope is the dataset alone (below), and the one case scoping comes after the last run.
+    last_run = max(i for i, (n, _) in enumerate(log) if n == "run")
+    case_scoped = [(i, e) for i, (n, e) in enumerate(log) if n == "case-scoped"]
+    assert [e for _, e in case_scoped] == [CASE], "the loader is never scoped to the case"
+    assert all(i > last_run for i, _ in case_scoped), "the loader is never scoped to the case"
+    scopes = {e for n, e in log if n == "run-scope"}
+    assert scopes == {(PID.id, (PID.id,))}, scopes
+    assert ledger.asked and set(ledger.asked) == {PID.id}, ledger.asked
+
+
+async def test_the_check_reads_its_moment_from_the_datasets_loads() -> None:
+    """WP-DS: `--check` finds the moment from the dataset's stored loads; a case holds none."""
+    ledger = _RunLedger()
+    await seed_pid.check_case(
+        graph=PlanGraph(PLAN, "seed"), ledger=ledger, principal=_persona(), plan=PLAN,
+        say=lambda _: None,
+    )  # fmt: skip
+    assert ledger.asked == [PID.id]
 
 
 # --- the inferred links the loads leave out (the plan's "graph port" shapes) --------------------
@@ -3008,7 +3073,7 @@ async def test_the_seed_and_check_warn_while_resolution_is_on_and_say_nothing_wh
         assert ("components.post_ingest_resolution: false" in capsys.readouterr().out) is warned
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, "seed"), ledger=_RunLedger(), principal=_persona(), plan=PLAN,
-        case_id=CASE, say=print, resolution_on=True,
+        say=print, resolution_on=True,
     )  # fmt: skip
     assert code == 0 and "components.post_ingest_resolution: false" in capsys.readouterr().out
 
@@ -3311,7 +3376,7 @@ async def test_check_runs_every_number_for_the_moment_the_stored_loads_reach(
         loads.append(_record("E", seed_pid.comms_recipe_id(), _source(root, pid_files.BATCH_2)))
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, moment), ledger=_RunLedger(loads), principal=_persona(),
-        plan=PLAN, case_id=CASE, say=print,
+        plan=PLAN, say=print,
     )  # fmt: skip
     out = capsys.readouterr().out
     assert code == 0, out
@@ -3326,7 +3391,7 @@ async def test_check_exits_non_zero_when_a_number_fails(capsys: pytest.CaptureFi
     graph = PlanGraph(PLAN, "seed")
     graph.drop_edges("VISITED", "outside_1", "principal")
     code = await seed_pid.check_case(
-        graph=graph, ledger=_RunLedger(), principal=_persona(), plan=PLAN, case_id=CASE, say=print
+        graph=graph, ledger=_RunLedger(), principal=_persona(), plan=PLAN, say=print
     )
     assert code == 1 and "check FAILED: J1" in capsys.readouterr().out
 
@@ -3343,7 +3408,7 @@ async def test_check_over_a_case_the_reports_loaded_into_fails_when_the_reports_
     ]
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, "seed"), ledger=_RunLedger(loads), principal=_persona(),
-        plan=PLAN, case_id=CASE, say=print,
+        plan=PLAN, say=print,
     )  # fmt: skip
     out = capsys.readouterr().out
     assert code == 1 and "check FAILED: Ch5" in out
@@ -3403,7 +3468,7 @@ def test_the_summary_lines_hold_a_count_for_every_recipe_and_the_checks() -> Non
     for r in resolved:
         assert r.recipe_id in text
     assert "already loaded" in text and "7 rows read" in text
-    assert len(lines) == 15, "a line for each stage of the seed"
+    assert len(lines) == 16, "a line for each stage of the seed, its withdrawal stage too"
 
 
 # --- the counts the checks wait for ---------------------------------------------------------------
@@ -3519,14 +3584,14 @@ async def test_chapter_9s_three_pipelines_each_watch_only_their_own_file_and_sta
     and the first contacts before the Author's rule), or if a pattern could take another
     pipeline's file."""
     store, engineer = _ScheduleStore(), seed_pid.engineer("verify")
-    said = await seed_pid.set_chapter_9_watches(store, engineer, case_id=CASE, now=NOW)
+    said = await seed_pid.set_chapter_9_watches(store, engineer, now=NOW)
     schedules = [c for c in store.calls if c[0] == "schedule"]
     assert [(c[1], c[3]["schedule_watch"]) for c in schedules] == seed_pid.chapter_9_watches()
     assert [w for _, w in seed_pid.chapter_9_watches()] == list(seed_pid.CHAPTER_9_FILES)
     for _, _, owner, kwargs in schedules:
         assert owner == engineer.id
         assert kwargs["schedule_cron"] is None
-        assert kwargs["schedule_case"] == CASE and kwargs["now"] == NOW
+        assert "schedule_case" not in kwargs and kwargs["now"] == NOW  # in the dataset: WP-DS
     paused = [c for c in store.calls if c[0] == "paused"]
     assert [(c[1], c[2]) for c in paused] == [(r, True) for r, _ in seed_pid.chapter_9_watches()]
     assert all("Runs tab" in c[3] for c in paused)
@@ -3644,7 +3709,7 @@ async def test_chapter_12s_three_pipelines_each_watch_only_their_own_file_and_st
     """Red if a watch is left running (the reads would load before chapter 12 begins, moving
     chapter 10's and 11's figures: R38), or a pattern could take another pipeline's file."""
     store, engineer = _ScheduleStore(), seed_pid.engineer("verify")
-    said = await seed_pid.set_chapter_12_watches(store, engineer, case_id=CASE, now=NOW)
+    said = await seed_pid.set_chapter_12_watches(store, engineer, now=NOW)
     watches = seed_pid.chapter_12_watches()
     assert [w for _, w in watches] == list(pid_chapter12.CHAPTER_12_FILES)
     assert [r for r, _ in watches] == seed_pid.chapter_12_recipe_ids()
@@ -3652,7 +3717,7 @@ async def test_chapter_12s_three_pipelines_each_watch_only_their_own_file_and_st
     assert [(c[1], c[3]["schedule_watch"]) for c in schedules] == watches
     for _, _, owner, kwargs in schedules:
         assert owner == engineer.id and kwargs["schedule_cron"] is None
-        assert kwargs["schedule_case"] == CASE
+        assert "schedule_case" not in kwargs  # a schedule keeps no case (WP-DS item 3)
     paused = [c for c in store.calls if c[0] == "paused"]
     assert [(c[1], c[2]) for c in paused] == [(r, True) for r, _ in watches]
     assert all("chapter 12" in c[3] and "Runs tab" in c[3] for c in paused)

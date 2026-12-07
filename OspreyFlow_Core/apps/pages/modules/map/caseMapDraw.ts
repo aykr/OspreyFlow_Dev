@@ -81,8 +81,9 @@ export function wireDraw(context: CaseMapContext): void {
   }
   const part = data["draw"] as { words?: Record<string, string> } | undefined;
   const words = part?.words;
-  const group = region.querySelector<HTMLElement>("#case-map-draw");
-  const controls = region.querySelector<HTMLElement>("#case-map-draw-controls");
+  // In the map's side panel since PV-MAP item 5, beside the map rather than inside its region.
+  const group = document.getElementById("case-map-draw");
+  const controls = document.getElementById("case-map-draw-controls");
   const form = document.getElementById("case-map-boundary-form");
   const field = document.getElementById("case-map-boundary");
   if (!words || !group || !controls || !(form instanceof HTMLFormElement) || !(field instanceof HTMLTextAreaElement)) return;

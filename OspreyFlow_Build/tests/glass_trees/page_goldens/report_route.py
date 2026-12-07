@@ -408,14 +408,20 @@ def held_seen_by(rows: Sequence[tuple[str, str]], reader: Principal) -> list[tup
 
 
 class HeldRows:
-    """`HeldRowStore`'s two reads the report asks, each as the reader (the real store asks marking and reach in SQL)."""
+    """`HeldRowStore`'s two reads the report asks, each as the reader (the real store asks marking and reach in SQL). Held rows
+    are the dataset's (WP-DS item 3): the report asks for the rows of the datasets its case reads, and in each world those
+    datasets hold the world's case's rows (`HELD`), whichever of them is asked; the store's own dataset filter is live in
+    `tests/ingest/test_use_it_only.py`."""
 
-    async def list_authorized(self, investigation_id: str, principal: Principal, *, status: str = "held") -> list[Any]:
-        return [r for r in held_seen_by(HELD.get(investigation_id, []), principal) if r[0] == status]
+    def __init__(self, world: str) -> None:
+        self._rows = HELD.get(CASES.get(world, ""), [])
 
-    async def left_out_for(self, investigation_id: str, principal: Principal, *, status: str = "held") -> bool:
-        every = [r for r in HELD.get(investigation_id, []) if r[0] == status]
-        return len(every) != len(await self.list_authorized(investigation_id, principal, status=status))
+    async def list_authorized(self, dataset_ids: Sequence[str], principal: Principal, *, status: str = "held") -> list[Any]:
+        return [r for r in held_seen_by(self._rows, principal) if r[0] == status]
+
+    async def left_out_for(self, dataset_ids: Sequence[str], principal: Principal, *, status: str = "held") -> bool:
+        every = [r for r in self._rows if r[0] == status]
+        return len(every) != len(await self.list_authorized(dataset_ids, principal, status=status))
 
 
 class Cases:
@@ -483,7 +489,6 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str
     explore = app.dependency_overrides[_explore_dep]
     (after_harness or _journey_client_hook)(monkeypatch)
     app.dependency_overrides[get_investigations] = Cases
-    app.dependency_overrides[get_held_rows] = HeldRows
     app.dependency_overrides[get_alerts_store] = UnlimitedReachAlerts
     out: dict[str, Any] = {}
     for golden in chosen:
@@ -491,6 +496,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str
         app.dependency_overrides[get_principal] = lambda who=reader.principal: who
         # Each world is a deployment of its own: its graph, and (the `cards` world's) its kept per-type counts.
         app.dependency_overrides[get_graph] = lambda world=golden.world: WorldGraph(world)
+        app.dependency_overrides[get_held_rows] = lambda world=golden.world: HeldRows(world)
         if golden.world == "cards":
             app.dependency_overrides[get_explore] = lambda: ExploreService(PoleCounts(), None)  # type: ignore[arg-type]
         else:

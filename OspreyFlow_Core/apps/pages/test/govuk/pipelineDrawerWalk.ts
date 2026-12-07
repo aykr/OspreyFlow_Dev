@@ -4,12 +4,12 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 
 /** The walk both files make: the step's drawer opened, Close and Preview reached, and back to the step by Close. */
 export async function drawerWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supplier orders");
   const join = page.getByRole("link", { name: /^Step \d+ Join Orders with suppliers$/ });
   await join.focus();
@@ -58,7 +58,7 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
 /** PD36 and PD37: Tab to Definition, Enter; Tab into the field, type, Tab to Save the definition, Enter; the banner read. */
 export async function definitionWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   await page.getByRole("link", { name: "Definition", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&view=definition#definition$/);
@@ -79,7 +79,7 @@ export async function definitionWalk(page: Page, base: string): Promise<void> {
 /** PD25 and PD26: from a step's drawer, Enter on Preview, the rows read as a table, and Tab to Settings, which goes back. */
 export async function previewWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&step=orders#drawer`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&step=orders#drawer`);
   await expect(page.locator(":target")).toBeFocused();
   const drawer = page.getByRole("complementary", { name: "The drawer of Orders" });
   await page.keyboard.press("Tab");

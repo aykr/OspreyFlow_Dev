@@ -106,7 +106,8 @@ UPDATE investigation_history SET label = 'Opened an alert' WHERE label LIKE 'Ope
 UPDATE investigation_history SET label = 'Changed' WHERE label NOT IN (
     'Branched', 'Seeded', 'Expanded', 'Showed links among the view', 'Removed',
     'Ran a starter question', 'Showed two who share contacts', 'Opened from an alert',
-    'Showed an ownership structure', 'Opened an alert', 'Edited the brief', 'Changed'
+    'Showed an ownership structure', 'Opened an alert', 'Edited the brief',
+    'Edited the purpose or questions', 'Changed'
 );
 """
 

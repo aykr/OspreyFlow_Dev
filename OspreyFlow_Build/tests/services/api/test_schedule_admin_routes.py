@@ -51,7 +51,6 @@ def _recipe(recipe_id: str, classification: str) -> StudioRecipeDraft:
         handling=_handling(classification), owning_unit="unit-1", created_by="author-1",
         created_at=NOW, ready_for_profile=True, schedule_cron="0 6 * * 1-5",
         schedule_timezone="Europe/London", schedule_owner="approver-1", schedule_set_at=NOW,
-        schedule_case="case-1",
     )  # fmt: skip
 
 
@@ -138,12 +137,15 @@ def client(tmp_path: Any) -> Any:
     app.dependency_overrides.clear()
 
 
-def test_every_schedule_is_listed_in_words_with_its_owner_case_and_next_run(client: Any) -> None:
+def test_every_schedule_is_listed_in_words_with_its_owner_and_next_run_and_no_case(
+    client: Any,
+) -> None:
+    """A schedule keeps no case (ADR-140 Amendment 25, decision 3): none is named for it."""
     listed = {s["recipe_id"]: s for s in client.get("/v1/admin/schedules").json()}
     assert set(listed) == {"open", "secret"}
     open_ = listed["open"]
     assert open_["schedule"] == "every weekday at 06:00 (Europe/London)"
-    assert (open_["owner"], open_["case_id"]) == ("approver-1", "case-1")
+    assert (open_["owner"], open_["case_id"]) == ("approver-1", None)
     assert open_["label"] == "Feed open"
     assert open_["next_run"] is not None and open_["paused"] is False
     assert open_["last_run"]["outcome"] == "failed"

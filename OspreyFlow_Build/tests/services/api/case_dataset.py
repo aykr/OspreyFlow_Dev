@@ -25,13 +25,22 @@ from schemas.domain import Principal
 TEST_UNITS = ("unit-1", "unit-2")
 
 
-def declare_test_units(units: tuple[str, ...] = TEST_UNITS) -> None:
+def declare_test_units(units: tuple[str, ...] = TEST_UNITS, app: Any = None) -> None:
     """Declares the test units on the organisation's list, as an administrator's Add would, idempotently, through the
-    store's own write. Run in a thread of its own, so a test inside an event loop may call it too."""
+    store's own write. Run in a thread of its own, so a test inside an event loop may call it too.
+
+    Given the test's `app`, it writes to Postgres only when that app holds the real list
+    (`OrgUnitStore`, a store test's lifespan). An app built on fakes holds the conftest's
+    stand-in, which declares every unit, or a test's own `InMemoryOrgUnitStore`, whose list is
+    that test's to set: neither is touched, so no unmarked unit test reaches a store (G4's run
+    47652832107, test (0): four tests through `post_new_case`, `OSPREY_STORE_MARK=fail`)."""
     import asyncio
     import concurrent.futures
 
     from services.api.org_units import OrgUnitStore
+
+    if app is not None and not isinstance(getattr(app.state, "org_units", None), OrgUnitStore):
+        return
 
     async def declare() -> None:
         store = await OrgUnitStore.connect(PostgresConfig.from_env().dsn)
@@ -92,8 +101,8 @@ def _made_as_load_data_would(client: Any, headers: dict[str, str], name: str) ->
 
     from schemas.rights import Right
 
-    declare_test_units()
     app = client.app
+    declare_test_units(app=app)
     route = next(r for r in app.routes
                  if isinstance(r, APIRoute) and r.path == "/v1/datasets" and "POST" in (r.methods or ()))  # fmt: skip
     checks = [d.call for d in route.dependant.dependencies

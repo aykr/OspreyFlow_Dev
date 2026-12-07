@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, deliveryRow, editor, editorCase, editorConduit, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -34,8 +34,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
-const PUT_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/pipeline`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
+const PUT_PATH = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/pipeline`;
 type Graph = { nodes: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges: { source: string; target: string }[] };
 
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -43,7 +43,7 @@ const editorOf = (html: string): string => /<section class="pipeline-editor" id=
 const hidden = (html: string, name: string): string => decode(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(editorOf(html))?.[1] ?? "");
 const workingOf = (html: string): Graph => JSON.parse(hidden(html, "working") || "null") as Graph;
 const nodeOf = (html: string, id: string) => workingOf(html).nodes.find((n) => n.id === id);
-const carried = (html: string): Record<string, string> => ({ case: CASE_ID, pipeline: PIPELINE_ID, working: hidden(html, "working"), base: hidden(html, "base"), changes: hidden(html, "changes") });
+const carried = (html: string): Record<string, string> => ({ dataset: DATASET, pipeline: PIPELINE_ID, working: hidden(html, "working"), base: hidden(html, "base"), changes: hidden(html, "changes") });
 async function act(w: World, html: string, fields: Record<string, string>): Promise<{ status: number; text: string }> {
   const res = await w.post("/studio/pipelines", { ...carried(html), ...fields });
   return { status: res.status, text: res.text };
@@ -158,7 +158,7 @@ describe("Join, Union and the line form on the GOV.UK tree (Scenario PE, IS4c2)"
 
   it("PE27: a box the person may not read lists no column; a forged line naming a box of another pipeline is refused, nothing sent", async () => {
     const w = await make();
-    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/map/sample-rows/0`, { status: 403, body: { detail: { error: "right_required" } } });
+    w.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/map/sample-rows/0`, { status: 403, body: { detail: { error: "right_required" } } });
     const page = (await act(w, (await w.get(EDIT)).text, { action: "open:join_suppliers" })).text;
     expect(textOf(editorOf(page))).toContain("The columns of this box could not be read for you, so none is named here.");
     expect(optionsOf(page, "s_left_key")).toEqual([]);
@@ -170,11 +170,12 @@ describe("Join, Union and the line form on the GOV.UK tree (Scenario PE, IS4c2)"
     expect(puts(w)).toHaveLength(0);
   });
 
-  it("PE28: a Join saved by a viewer, or in a composite case, is sent, refused by the Conduit and said; nothing is saved", async () => {
+  it("PE28: a Join saved in a composite dataset is sent, refused by the Conduit and said; nothing is saved", async () => {
     const editorWorld = await make();
     const page = (await act(editorWorld, (await editorWorld.get(EDIT)).text, { action: "open:join_suppliers" })).text;
     const set = (await act(editorWorld, page, { action: "apply:join_suppliers", ...JOIN_SET })).text;
-    for (const me of [editor({ cases: [editorCase({ level: "viewer" })] }), editor({ datasetKind: "composite" })]) {
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    for (const me of [editor({ datasetKind: "composite" })]) {
       const w = await make(undefined, me);
       const res = await w.post("/studio/pipelines", { ...carried(set), action: "save" });
       expect(puts(w)).toHaveLength(1);

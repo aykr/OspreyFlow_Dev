@@ -31,6 +31,11 @@ describe("the kit's every-page check", () => {
     const options = (n: number): string => Array.from({ length: n }, (_, i) => `<option value="${i}">Choice ${i}</option>`).join("");
     expect(rules(page(`<h1>Form</h1><label for="s">Pick</label><select id="s" name="s">${options(3)}</select>`))).toContain("REQ-006");
     expect(rules(page(`<h1>Form</h1><label for="s">Pick</label><select id="s" name="s">${options(8)}</select>`))).not.toContain("REQ-006");
+    // B2 FC13 (Admin › Menu's grid of levels): a short choice in a table's cell is allowed, its row and column saying it; one outside
+    // a cell, even beside a table, is not.
+    const grid = (where: string): string => `<h1>Menu</h1><table><tbody><tr><th>Board</th>${where === "in" ? `<td><label for="g">Board for Lead</label><select id="g" name="g">${options(2)}</select></td>` : "<td>Work</td>"}</tr></tbody></table>${where === "out" ? `<label for="g">Board</label><select id="g" name="g">${options(2)}</select>` : ""}`;
+    expect(rules(page(grid("in")))).not.toContain("REQ-006");
+    expect(rules(page(grid("out")))).toContain("REQ-006");
   });
 
   it("S5c: REQ-009, no monospace text unless it is a raw value marked as one", () => {

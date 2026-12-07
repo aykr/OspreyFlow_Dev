@@ -953,6 +953,8 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_submission_store.py
+          ../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           ../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
@@ -1430,6 +1432,8 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_submission_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py

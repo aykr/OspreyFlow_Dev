@@ -282,7 +282,8 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(choiceGroupsIn(list).filter((g) => g.name === "person")[0]?.label).toBe("Join to");
     const ask = mainOf((await getAs(w, RESET)).text);
     const stops = [...ask.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
-    expect(stops).toEqual([ADMIN_SIGN_IN_WORDS.reset, ADMIN_SIGN_IN_WORDS.keep]);
+    // The Admin frame's way back first, to People one level down (the 6 December prototype), then the question's two answers.
+    expect(stops).toEqual(["People", ADMIN_SIGN_IN_WORDS.reset, ADMIN_SIGN_IN_WORDS.keep]);
     const entra = mainOf((await getAs(await world({ sign_in_kind: "entra" }), PEOPLE_PAGE)).text);
     expect(fieldOf(entra, "object_id")?.label).toBe("Entra object id");
     expect(choicesOf(entra, "admitted").map((c) => c.label)).toEqual(["Admit guest accounts"]);

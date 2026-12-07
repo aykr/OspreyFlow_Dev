@@ -37,13 +37,13 @@ describe("a site plan above the reader's clearance, at the page (slice S3)", () 
     expect(plain(above.html.replace("</main>", "<p>Annex store</p></main>"))).not.toBe(plain(none.html));
   }, 30_000);
 
-  it("SC2: a point or the grid sent for it is answered as for none, and nothing is sent on", async () => {
+  it("SC2: points or the grid sent for it are answered as for none, and nothing is sent on", async () => {
     const page = await openPage("/cases/sites?case=c-harbour&site=site-none", { recording: "sites-above-clearance" });
     const token = /name="csrf-token" content="([^"]+)"/.exec(page.html)?.[1] ?? "";
     const { request } = await import("../support/http.js");
     const answers: Record<string, string> = {};
     for (const site of ["site-annex", "site-none"]) {
-      for (const body of [`action=grid&rows=4&cols=4`, `action=point&step=1&px=10&py=10&where=51.4%2C-1.1`]) {
+      for (const body of [`action=grid&rows=4&cols=4`, `action=pin&p1x=10&p1y=10&p1where=51.4%2C-1.1&p2x=20&p2y=10&p2where=51.4%2C-1.09&p3x=20&p3y=20&p3where=51.39%2C-1.09`, `action=save&p1x=10&p1y=10&p1where=51.4%2C-1.1&p2x=20&p2y=10&p2where=51.4%2C-1.09&p3x=20&p3y=20&p3where=51.39%2C-1.09`]) {
         page.conduit.calls.splice(0);
         const res = await request(page.app).post("/cases/sites").set("Cookie", page.cookie).type("form").send(`_csrf=${encodeURIComponent(token)}&case=c-harbour&site=${site}&${body}`);
         expect(res.status, `${site} ${body}`).toBe(404);
@@ -53,7 +53,7 @@ describe("a site plan above the reader's clearance, at the page (slice S3)", () 
       }
     }
     expect(answers["site-annex action=grid&rows=4&cols=4"]).toBe(answers["site-none action=grid&rows=4&cols=4"]);
-    expect(answers["site-annex action=point&step=1&px=10&py=10&where=51.4%2C-1.1"]).toBe(answers["site-none action=point&step=1&px=10&py=10&where=51.4%2C-1.1"]);
+    for (const body of ["action=pin&p1x=10&p1y=10&p1where=51.4%2C-1.1&p2x=20&p2y=10&p2where=51.4%2C-1.09&p3x=20&p3y=20&p3where=51.39%2C-1.09", "action=save&p1x=10&p1y=10&p1where=51.4%2C-1.1&p2x=20&p2y=10&p2where=51.4%2C-1.09&p3x=20&p3y=20&p3where=51.39%2C-1.09"]) expect(answers[`site-annex ${body}`]).toBe(answers[`site-none ${body}`]);
   }, 30_000);
 
   it("SC3: each reader is shown exactly the plans their own answer holds: the SECRET plan for the SECRET reader alone", async () => {

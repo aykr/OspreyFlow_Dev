@@ -3,13 +3,13 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 import { tabOrder } from "./helpServer.js";
 
 /** The drawing shows, adds no tab stop, the steps' stops come in the drawing's order, and Enter on one opens its drawer. */
 export async function canvasWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   const drawing = page.getByRole("group", { name: /^The pipeline, drawn left to right/ });
   await expect(drawing).toBeVisible();
   const stops = await tabOrder(page);
@@ -25,17 +25,35 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
   await expect(page.locator("figure.pipeline-canvas a.pipeline-canvas__box--chosen")).toHaveAttribute("data-key", "step:join_suppliers");
-  // A box of the drawing opens its drawer too (its link, given focus and Enter).
-  // The box focused before Enter (under load the press could land before the focus did, and follow the page's own address).
+  // A box of the drawing opens its drawer too (its link, given focus and Enter). The landing-A brief (21:59): the page Enter
+  // opened is settled first (loaded, its drawing drawn), so the focus lands on this page's box and not on the last page's.
+  await page.waitForLoadState("load");
   const item = page.locator("figure.pipeline-canvas a[data-key='item:1']");
+  await expect(item).toBeVisible();
   await item.focus();
   await expect(item).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&item=1#drawer$/);
   await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();
+  // The boxes are not tab stops (`tabindex="-1"`), so a keyboard user with scripts off reaches every one of them another way: a
+  // step by the list of steps (above), an item or a link by the list of what the pipeline makes, each a link to its drawer. Proved
+  // from a fresh page by Tab and Enter alone.
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
+  await page.waitForLoadState("load");
+  const madeItem = page.locator("ol.pipeline-made a").filter({ hasText: "Organisation" }).first();
+  let reached = false;
+  await page.locator("body").focus();
+  for (let i = 0; i < 160 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await madeItem.evaluate((el) => el === document.activeElement).catch(() => false);
+  }
+  expect(reached, "the list of what the pipeline makes is reached by Tab").toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/&item=1#drawer$/);
+  await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();
 }
 
-const EDIT_PATH = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
+const EDIT_PATH = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
 const focusedKey = (page: Page): Promise<string | null> => page.evaluate(() => document.activeElement?.getAttribute("data-key") ?? null);
 
 /** Tab from the top until the drawing's one stop has the focus; its key. */

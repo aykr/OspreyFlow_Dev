@@ -51,7 +51,10 @@ HANDLING = {"classification": "OFFICIAL", "handling_code": "P", "originator": "u
             "owning_unit": "unit-1"}  # fmt: skip
 PEOPLE = {
     "author_a": Principal(id="a-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
-    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
+    # Of another unit, with a dataset of its own (ds-b): every dataset of a unit is reached by
+    # every data engineer of it (R90, R102), so the one not reaching ds-a is another unit's. B
+    # still reaches ds-b, so a refusal through ds-b is the binding's, not the dataset's.
+    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"]),
     "admin": Principal(id="adm-1", clearance="SECRET", org_unit="unit-1", roles=["osprey-admin"]),
 }
 CASES = {"a-1": {"case-a": ["ds-a"]}, "b-1": {"case-b": ["ds-b"]}, "adm-1": {}}
@@ -99,8 +102,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
     monkeypatch.setenv("OSPREY_CONNECTOR_SECRETS", "TELCO_A")  # declared (Amendment 15)
     monkeypatch.setattr(connector_reads, "resolve_host", lambda host: ["93.184.215.14"])
     datasets = InMemoryDatasetStore()
-    for d in ("ds-a", "ds-b"):
-        datasets.add(Dataset(id=d, name=d, owning_unit="unit-1", created_by="s",
+    for d, unit in (("ds-a", "unit-1"), ("ds-b", "unit-2")):
+        datasets.add(Dataset(id=d, name=d, owning_unit=unit, created_by="s",
                              created_at=datetime(2026, 1, 1, tzinfo=UTC)))  # fmt: skip
     for person in CASES.values():
         for case, reads in person.items():
@@ -223,8 +226,9 @@ def test_a_source_author_is_shown_only_connections_bound_to_a_dataset_they_autho
 ) -> None:
     """The register wizard's list (`GET /v1/ingest/connections`) is decision 1's ruling too: a
     source author sees a SQL, API or JSON connection's name and kind only when it is bound to a
-    dataset one of their cases loads into, by that dataset's own gate, and never which datasets a
-    connection is bound to (another dataset's id would tell them it exists, rule 3)."""
+    dataset of their unit (the reach of every dataset route, ADR-140 Amendment 25 draft), and
+    never which datasets a connection is bound to (another dataset's id would tell them it exists,
+    rule 3). Author B is of another unit, so a connection bound to ds-a alone is not shown them."""
     _connection(world)  # bound to ds-a only
 
     def listed(person: str) -> list[dict[str, Any]]:

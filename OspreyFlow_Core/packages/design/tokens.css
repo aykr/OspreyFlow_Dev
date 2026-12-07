@@ -229,6 +229,27 @@
    with the switch off holds no GDS Transport file at all. `--govuk-typeface` is the same face for GOV.UK Frontend's own
    stylesheet, whose font stacks a build with the switch on writes as `var(--govuk-typeface,)arial,sans-serif`
    (`apps/workspace/scripts/sync_govuk_assets.mjs`): defined only here, so off gov.uk those stacks fall back to arial too. */
+/* The maps a person may choose under a case's places (0.7.5 group 4, B2 FE8; the final prototype's Choose a map). Each is set on the
+   map region itself (`data-basemap`, `views/case-map.njk`) and on its card's picture, and the module reads its tokens from there, so
+   these win over every theme's own map block inside the map and nowhere else. Streets is the theme's own palette, unchanged; A site plan
+   draws over Streets. Plain: outlines only, easiest to read over. High contrast: a dark ground and strong lines. */
+[data-basemap="plain"] {
+  --map-land:#ffffff; --map-park:#e3ebdd; --map-wood:#dbe5d3; --map-water:#d9e6f2; --map-water-line:#a9c3dc;
+  --map-building:#ebebeb; --map-building-edge:#b1b4b6; --map-building-side:#dcdcdc;
+  --map-road-major:#ffffff; --map-road-major-casing:#b1b4b6; --map-road:#ffffff; --map-road-casing:#c8c8c8; --map-road-minor:#ffffff;
+  --map-rail:#b1b4b6; --map-boundary:#b1b4b6;
+  --map-label:#0b0c0c; --map-label-halo:#ffffff; --map-label-water:#1d4e7a;
+  --map-place-edge:#ffffff; --map-shape:#f3f2f1; --map-shape-edge:#505a5f;
+}
+[data-basemap="contrast"] {
+  --map-land:#0b0c0c; --map-park:#1e3a22; --map-wood:#183020; --map-water:#0b3a5c; --map-water-line:#5694ca;
+  --map-building:#2e3133; --map-building-edge:#ffffff; --map-building-side:#1d1f20;
+  --map-road-major:#ffdd00; --map-road-major-casing:#6f777b; --map-road:#ffdd00; --map-road-casing:#505a5f; --map-road-minor:#ffdd00;
+  --map-rail:#ffffff; --map-boundary:#ffffff;
+  --map-label:#ffffff; --map-label-halo:#0b0c0c; --map-label-water:#9fd6ff;
+  --map-place-edge:#0b0c0c; --map-shape:#2e3133; --map-shape-edge:#ffdd00;
+}
+
 [data-brand="govuk"][data-govuk-typeface="on"] { --ui:"GDS Transport",arial,sans-serif; --govuk-typeface:"GDS Transport",; }
 
 /* GOV.UK type on the GOV.UK brand's pages (ADR-132, the owner's ruling 3; DESIGN.md §11): the

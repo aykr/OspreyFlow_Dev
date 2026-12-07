@@ -61,7 +61,7 @@ import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
 import { windowOf } from "./views/timelineWords.js";
 import { datesPart, dimmedLinks } from "./caseMapDates.js";
@@ -72,6 +72,8 @@ import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { saveOffer } from "./viewsList.js";
+import { basemapFor } from "./basemapChoice.js";
+import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 import { markingsDrawn } from "./markingStrip.js";
 
 interface Settings {
@@ -149,7 +151,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, foldWords: CASE_MAP_FOLD_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
 }
 
 /** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */
@@ -450,6 +452,9 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
+      // B2 FE8: the map the person chose (Maps and sites), drawn from the map region's own tokens, and the link there.
+      basemapChoice: basemapFor(req),
+      maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
       dates: dates === undefined ? undefined : { ...dates, rows: drawnBoundary.places.map((_, i) => dates.lit.includes(i)) },
       datesRefused,
       graphWords: GRAPH_MAP_WORDS,

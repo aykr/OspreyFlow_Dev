@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, editor, editorConduit, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -37,7 +37,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const ITEM_PREVIEW = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&item=1&view=preview`;
+const ITEM_PREVIEW = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&item=1&view=preview`;
 const node = (id: string, type: string) => ({ id, type, properties: {}, provenance: {}, handling: {}, audit: {} });
 const link = (id: string, type: string, source: string, target: string) => ({ id, type, source, target, properties: {} });
 /** Two Organisations and a Delivery with its SUPPLIED_BY link, as the tables count them; and what the tables do not count. */

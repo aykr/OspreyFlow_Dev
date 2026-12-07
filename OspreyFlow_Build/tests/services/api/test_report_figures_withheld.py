@@ -87,11 +87,13 @@ class _Held:
         self.asked: list[str] = []
 
     async def list_authorized(
-        self, case: str, reader: Principal, *, status: str = "held"
+        self, datasets: list[str], reader: Principal, *, status: str = "held"
     ) -> list[str]:
         return [c for c in self.rows if c == "OFFICIAL"] if status == "held" else []
 
-    async def left_out_for(self, case: str, reader: Principal, *, status: str = "held") -> bool:
+    async def left_out_for(
+        self, datasets: list[str], reader: Principal, *, status: str = "held"
+    ) -> bool:
         self.asked.append(status)
         return status == "held" and any(c != "OFFICIAL" for c in self.rows)
 
@@ -407,14 +409,15 @@ async def test_left_out_for_is_asked_with_the_clauses_and_parameters_of_the_list
     reader = Principal(id="r", clearance="OFFICIAL", org_unit="unit-1", datasets=datasets)
     conn = _Conn()
     store = _store(conn)
-    await store.list_authorized(CASE, reader, status="held")
-    assert await store.left_out_for(CASE, reader, status="held") is True
+    await store.list_authorized([CASE], reader, status="held")
+    assert await store.left_out_for([CASE], reader, status="held") is True
     (listing_sql, listing_args), (flag_sql, flag_args) = conn.calls
     assert flag_args == listing_args
     clauses = listing_sql.split("status = $2", 1)[1].split(" ORDER BY")[0]
     assert clauses.strip().startswith("AND"), listing_sql
     assert f"FILTER (WHERE true{clauses})" in flag_sql
-    assert "WHERE investigation_id = $1 AND status = $2" in flag_sql
+    # Held rows are the dataset's (WP-DS item 3): both ask the same datasets.
+    assert "WHERE dataset_id = ANY($1::text[]) AND status = $2" in flag_sql
 
 
 async def test_left_out_for_is_false_when_the_reader_may_read_every_row() -> None:
@@ -422,7 +425,7 @@ async def test_left_out_for_is_false_when_the_reader_may_read_every_row() -> Non
     conn.answer = {"every": 3, "readable": 3}
     store = _store(conn)
     reader = Principal(id="r", clearance="OFFICIAL", org_unit="unit-1")
-    assert await store.left_out_for(CASE, reader) is False
+    assert await store.left_out_for([CASE], reader) is False
 
 
 # --- the alert store's own question: the borrowed layer ------------------------------------------

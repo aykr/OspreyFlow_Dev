@@ -52,7 +52,8 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TH\d+): """)
 PAGE_TEST_NAME = "admin-themes.test.ts"
 KEYBOARD_ONLY = {"TH39"}
 #: AD4b's TH27 to TH40, then AD4e's form (TH60).
-EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60"]
+#: TH64: a renamed service's sign-in page and emails (FC17 part 3; TH61 to TH63 are AD4e's frame rows).
+EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60", "TH64"]
 #: What the admin row holds before TH's GOV.UK ids: every section's scenario so far, ending with DP's (slice AD3w).
 #: The ids TH's follow: DI's, the part that closed the row (slice AD3g), which merged beside this one (INS1 catch-up, 30 November 2026).
 LAST_BEFORE = [f"DI{n}" for n in range(1, 12)]
@@ -177,7 +178,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Admin section list (sections.ts) does not hold Themes")
     if not re.search(r'^import \{ themes \} from "\./themes\.js";$', data["sections"], flags=re.MULTILINE):
         found.append("the Admin section list does not import Themes")
-    for label, needle in (("its id", 'id: "themes"'), ("its label", 'label: "Themes"'), ("its group", 'group: "Running"'), ("its order", "order: 5"), ("its right", 'right: "administer_system"')):
+    for label, needle in (("its id", 'id: "themes"'), ("its label", 'label: "Themes"'), ("its group", 'group: "What people see"'), ("its order", "order: 2"), ("its right", 'right: "administer_system"')):
         if needle not in data["module"]:
             found.append(f"the Themes section does not name {label}: {needle!r}")
     return found
@@ -298,7 +299,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row unrouted", _admin(route=""), function_problems, "not /admin"),
     ("Themes left out of the list", _replace("sections", "  themes,\n", ""), section_problems, "does not hold Themes"),
     ("Themes offered on another right", _replace("module", 'right: "administer_system"', 'right: "manage_people"'), section_problems, "its right"),
-    ("Themes put before Maps", _replace("module", "order: 5", "order: 3"), section_problems, "its order"),
+    ("Themes put before the Menu", _replace("module", "order: 2", "order: 0"), section_problems, "its order"),
 ]
 
 

@@ -536,9 +536,11 @@ def test_ro11_a_stored_order_that_names_a_pipeline_the_reader_may_not_see_reads_
     )
     # The other unit's person, who reaches the dataset through their own case, sees none of unit-1's pipelines and so no
     # link at all: the order's number says only that one was saved.
+    # WP-DS (ADR-140 Amendment 25 decision 1): her case gives no reach into the dataset's loading, so she is answered
+    # as for a dataset that does not exist.
     carol = _get(world, "carol")
-    assert carol.status_code == 200, carol.text
-    assert carol.json()["entries"] == []
+    assert carol.status_code == 404, carol.text
+    assert carol.json() == {"detail": "not_found"}
     assert (
         "p-ingest" not in carol.text and "Ingest" not in carol.text and "p-enrich" not in carol.text
     )

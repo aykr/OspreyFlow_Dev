@@ -37,7 +37,7 @@ describe("Home's Load data tile counts the types mapped (ruling R18)", () => {
     const page = await openPage("/", { recording: changed("GET /v1/me/rights", { body: { rights: ["investigate", "add_ingest_files"] } }) });
     expect(loadData(page.html)).not.toMatch(/types in the domain model are mapped/);
     expect(page.calls).not.toContain("GET /v1/datasets/d-harbour/ontology");
-    expect(page.calls).not.toContain("GET /v1/investigations/case-harbour/ingest/recipe-registry");
+    expect(page.calls).not.toContain("GET /v1/datasets/harbour-extract/ingest/recipe-registry");
   });
 
   it("HL3: a model that could not be read is said, never counted as none mapped", async () => {

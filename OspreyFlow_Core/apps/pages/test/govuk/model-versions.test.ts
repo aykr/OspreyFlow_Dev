@@ -26,8 +26,8 @@ afterEach(async () => {
 });
 
 const ME = "alice-1";
-const MODEL = `/studio/model?case=${CASE_ID}`;
-const VIEW = `/studio/model?case=${CASE_ID}&view=versions`;
+const MODEL = `/studio/model?dataset=${DATASET}`;
+const VIEW = `/studio/model?dataset=${DATASET}&view=versions`;
 const REFUSED = "The domain model is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const UNREADABLE = "The version history could not be read just now. Try again in a few minutes.";
 
@@ -72,7 +72,7 @@ const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summ
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const reads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && c.path.endsWith("/model/versions"));
 const reverts = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/revert"));
-const revert = (w: World, fields: Record<string, string> = {}, csrf?: string | false) => w.post("/studio/model", { case: CASE_ID, action: "revert", version: "2", ...fields }, csrf);
+const revert = (w: World, fields: Record<string, string> = {}, csrf?: string | false) => w.post("/studio/model", { dataset: DATASET, action: "revert", version: "2", ...fields }, csrf);
 const formsOf = (html: string): string[] => [...html.matchAll(/<form method="post" action="\/studio\/model" class="revert"[\s\S]*?<\/form>/g)].map((m) => m[0]);
 
 interface Table {
@@ -176,7 +176,8 @@ describe("the domain model's version history on the GOV.UK Model page (Scenario 
     const denied = await make({}, { datasetsDenied: [DATASET] });
     const theirs = await denied.get(VIEW);
     const ghost = await make({}, { cases: [caseRow({ dataset_ids: ["no-such-ds"], datasets: [DATASET_NAME] })], datasetsDenied: ["no-such-ds"] });
-    const nowhere = await ghost.get(VIEW);
+    // (It asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's own refusal, R102.)
+    const nowhere = await ghost.get(VIEW.replace(DATASET, "no-such-ds"));
     for (const page of [theirs, nowhere]) {
       expect(textOf(placeOf(page.text))).toContain(REFUSED);
       expect(placeOf(page.text)).not.toMatch(/Version \d|<table/);

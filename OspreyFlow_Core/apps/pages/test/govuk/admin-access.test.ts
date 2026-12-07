@@ -31,7 +31,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { choicesOf } from "../batch5/support/read.js";
-import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
+import { account, adminConduit, MANAGE_ORGANISATION, MANAGE_PEOPLE } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
 import { MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
 import type { DashboardsConduit } from "./adminDashboardsConduit.js";
@@ -39,6 +39,19 @@ import type { DashboardsConduit } from "./adminDashboardsConduit.js";
 const UNITS = "/admin?section=units";
 const CASES = "/admin?section=cases";
 const DASHBOARDS = "/admin?section=dashboards";
+
+/** The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the back link, the caption, the one heading. */
+function adminFrameOf(html: string): { back: { text: string; href: string } | undefined; caption: string | undefined; h1: string | undefined; sectionList: boolean } {
+  const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  // GOV.UK's back link: its address and its class in either order.
+  const back = /<a\b(?=[^>]*class="govuk-back-link")[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(main);
+  return {
+    back: back ? { href: (back[1] as string).replace(/&amp;/g, "&"), text: textOf(back[2] as string).replace(/\s+/g, " ").trim() } : undefined,
+    caption: /<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(main)?.[1]?.trim(),
+    h1: /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1]?.replace(/<[^>]+>/g, "").trim(),
+    sectionList: /aria-label="Admin sections"/.test(html),
+  };
+}
 const NOWHERE = "/nothing-is-served-here";
 const NORTH = "Intelligence unit, North";
 const SOUTH = "Intelligence unit, South";
@@ -138,7 +151,8 @@ describe("Admin › Organisation and units (R89)", () => {
   });
 
   it("OU2: Add a unit is one POST of exactly the name, a 303 and a banner said once; a duplicate or a blank name is said at the field, the words kept", async () => {
-    const w = await world();
+    // ADR-145 Amendment 25 (R126): a holder of Manage the organisation adds a unit.
+    const w = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
     const done = await postTo(w, UNITS, { action: "add", name: "  Intelligence unit, East " });
     expect([done.status, done.headers["location"]]).toEqual([303, UNITS]);
     expect(writes(w.conduit)).toEqual(['POST /v1/admin/units {"name":"  Intelligence unit, East "}']);
@@ -158,17 +172,29 @@ describe("Admin › Organisation and units (R89)", () => {
 
   it("OU3: a unit's page offers Remove only when nothing belongs to it; a removal is one DELETE, a 303 and a banner; a refused one is said", async () => {
     const w = await world();
-    const north = await getAs(w, `${UNITS}&unit=${encodeURIComponent(NORTH)}`);
+    // A holder of Manage the organisation (C3) is told North cannot be removed while something belongs to it, with no form.
+    const holder = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
+    const north = await getAs(holder, `${UNITS}&unit=${encodeURIComponent(NORTH)}`);
     expect(north.status).toBe(200);
     expect(said(north.text)).toContain(UW.notRemovable);
     expect(mainOf(north.text)).not.toMatch(/<form\b/);
-    // Another unit is not counted for this administrator (review S1): its page says so, and Remove is offered as R89 has it today,
-    // the route checking emptiness (holding removal to Manage the organisation is task C3's, on this lane's FS8).
+    // Another unit is not counted for this administrator (review S1): its page says so.
     const south = await getAs(w, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
     expect(said(south.text)).toContain(UW.notCounted);
-    expect(said(south.text)).toContain(UW.uncounted);
-    // South's own administrator sees it counted, and empty: Remove is offered and done.
-    const s = await world(undefined, {}, SOUTH);
+    // C3 (R101): Remove is offered to a holder of Manage the organisation alone. South's own administrator without it sees South
+    // counted and empty, and is told who can remove it, with no form; a removal sent all the same is refused and said.
+    const plain = await world(undefined, {}, SOUTH);
+    const theirs = await getAs(plain, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
+    expect(said(theirs.text)).toContain(UW.onlyOrganisation);
+    expect(mainOf(theirs.text)).not.toMatch(/<form\b/);
+    // The C3 review's S2: no "Remove this unit" heading over a part that can never apply to them.
+    expect(said(theirs.text)).not.toContain(UW.removeHeading);
+    expect(said(north.text)).toContain(UW.removeHeading);
+    const notTheirs = await postTo(plain, UNITS, { action: "remove", unit: SOUTH });
+    expect(notTheirs.status).toBe(403);
+    expect(said(notTheirs.text)).toContain(UW.onlyOrganisation);
+    // A holder sees it counted and empty: Remove is offered and done.
+    const s = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION], {}, SOUTH);
     const own = await getAs(s, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
     expect(said(own.text)).toContain(UW.removable);
     s.conduit.calls.splice(0);
@@ -176,10 +202,33 @@ describe("Admin › Organisation and units (R89)", () => {
     expect([gone.status, gone.headers["location"]]).toEqual([303, UNITS]);
     expect(writes(s.conduit)).toEqual([`DELETE /v1/admin/units/${encodeURIComponent(SOUTH)}`]);
     expect(said((await getAs(s, UNITS)).text)).toContain(UW.removed(SOUTH));
-    const refused = await postTo(w, UNITS, { action: "remove", unit: NORTH });
+    const refused = await postTo(await world([MANAGE_PEOPLE, MANAGE_ORGANISATION]), UNITS, { action: "remove", unit: NORTH });
     expect(refused.status).toBe(409);
     expect(said(refused.text)).toContain(UW.notEmpty);
     expect(await isNotFound(w, await getAs(w, `${UNITS}&unit=No%20such%20unit`))).toBe(true);
+  });
+
+  it("OU6: an administrator without Manage the organisation sees the list alone, told who can add a unit; an add sent all the same is refused and said, nothing added (R126)", async () => {
+    const w = await world();
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 3`, `${SOUTH} | ${UW.notCounted} | ${UW.notCounted} | ${UW.notCounted}`]);
+    expect(mainOf(res.text)).not.toMatch(/<form\b/);
+    expect(mainOf(res.text)).not.toContain('id="unit-name"');
+    expect(said(res.text)).not.toContain(UW.addHeading);
+    expect(said(res.text)).toContain(UW.onlyOrganisationAdds);
+    w.conduit.calls.splice(0);
+    const sent = await postTo(w, UNITS, { action: "add", name: "Intelligence unit, East" });
+    expect(sent.status).toBe(403);
+    expect(said(sent.text)).toContain(UW.onlyOrganisationAdds);
+    expect(said((await getAs(w, UNITS)).text)).not.toContain("Intelligence unit, East");
+  });
+
+  it("OU5: a holder of Manage the organisation sees every unit's people, datasets and cases counted (C3, R101)", async () => {
+    const w = await world([MANAGE_PEOPLE, MANAGE_ORGANISATION]);
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 3`, `${SOUTH} | 0 | 0 | 0`]);
   });
 
   it("OU4: without manage_people the section and its writes are the page that is not there, and nothing is sent", async () => {
@@ -321,6 +370,141 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     expect(said(refused.text)).toContain(DW.caseRefused);
     const unknown = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-gone`);
     expect(unknown.status).toBe(404);
+  });
+
+  async function twoUnits(): Promise<{ app: Express; conduit: DashboardsConduit; cookie: string; csrf: string }> {
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", unit: NORTH }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm", "c-wf"] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-2", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }, { id: "c-wf", name: "Wing F phones" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const home = await request(app).get("/").set("Cookie", cookie);
+    return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
+  }
+
+  it("DC5: a reader of two units has each unit's dashboards as their own, and a third unit's as another's (the fake's unit_among)", async () => {
+    const EAST = "Intelligence unit, East";
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", units: [NORTH, EAST] }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm"] },
+        { client_id: "osprey-dashboard-east", account_id: "svc-2", name: "east", clearance: "OFFICIAL", org_unit: EAST, chosen: [] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-3", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const w = { app, conduit, cookie, csrf: "" };
+    const list = mainOf((await getAs(w, DASHBOARDS)).text);
+    expect(list).toContain("cases=osprey-dashboard-orders");
+    expect(list).toContain("cases=osprey-dashboard-east");
+    expect(list).not.toContain("cases=osprey-dashboard-south");
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-east`)).status).toBe(200);
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-south`)).status).toBe(404);
+  });
+
+  it("DC4: another unit's dashboard is offered no action the Conduit refuses; Figures follows the chosen cases; the last column is Actions (the conductor's FE10 review)", async () => {
+    const w = await twoUnits();
+    const list = mainOf((await getAs(w, DASHBOARDS)).text);
+    const heads = [...list.matchAll(/<th\b[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((h) => textOf(h[1] ?? "").trim());
+    expect(heads.at(-1)).toBe("Actions");
+    expect(list).not.toContain("cases=osprey-dashboard-south");
+    expect(list).not.toContain("remove=osprey-dashboard-south");
+    expect(list).toContain("cases=osprey-dashboard-orders");
+    const rows = [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(list)?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => r[1] ?? "");
+    expect(rows[0]).toContain("Never pulled yet");
+    expect(rows[0]).not.toContain("no case is chosen");
+    // The page asked for another unit's dashboard's removal draws the not-found page, and nothing is removed.
+    expect((await getAs(w, `${DASHBOARDS}&remove=osprey-dashboard-south`)).status).toBe(404);
+    expect(w.conduit.dashboards.map((d) => d.client_id)).toEqual(["osprey-dashboard-orders", "osprey-dashboard-south"]);
+  });
+
+  it("DC3: the list says the cases each of the reader's unit's dashboards reads and nothing of another unit's; a dashboard's page says its unit and clearance; Register is the green button (FE10 gaps)", async () => {
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", unit: NORTH }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm", "c-wf"] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-2", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }, { id: "c-wf", name: "Wing F phones" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const w = { app, conduit, cookie, csrf: "" };
+    const list = (await getAs(w, DASHBOARDS)).text;
+    const rows = [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(mainOf(list))?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => r[1] ?? "");
+    expect(mainOf(list)).toMatch(/<th\b[^>]*>\s*Cases it reads\s*<\/th>/);
+    expect(rows[0]).toMatch(/Fenwick Moor throw-overs<br>Wing F phones/);
+    expect(rows[1]).toContain("Another unit&#39;s");
+    expect(rows[1]).not.toMatch(/Fenwick Moor|Wing F/);
+    expect(mainOf(list)).toMatch(/<a href="\/admin\?section=dashboards&amp;new=1"[^>]*class="govuk-button"[^>]*>\s*Register a dashboard\s*<\/a>/);
+    const page = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`);
+    expect(said(page.text)).toContain(`Cases of ${NORTH}. It reads their figures at OFFICIAL or below. Each change is audited.`);
+    expect(conduit.calls.map((c) => `${c.method} ${c.url}`)).toContain("GET /v1/admin/dashboards/osprey-dashboard-orders");
+    // Another unit's dashboard is the routes' 404: not there, and nothing of it is said.
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-south`)).status).toBe(404);
+  });
+
+  it("OF1: FE10's and C3's pages are the Admin frame: ‹ Admin, the group's caption and the heading; one level down ‹ the parent and the parent as the caption (the 6 December prototype)", async () => {
+    const d = await dashWorld();
+    expect(adminFrameOf((await getAs(d, DASHBOARDS)).text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "What people see", h1: "Dashboards", sectionList: false });
+    expect(adminFrameOf((await getAs(d, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text)).toEqual({
+      back: { text: "Dashboards", href: DASHBOARDS }, caption: "Dashboards", h1: "Which cases does osprey-dashboard-orders read?", sectionList: false,
+    });
+    const u = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
+    expect(adminFrameOf((await getAs(u, UNITS)).text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "Organisation and units", sectionList: false });
+    expect(adminFrameOf((await getAs(u, `${UNITS}&unit=${encodeURIComponent(NORTH)}`)).text)).toEqual({
+      back: { text: "Organisation and units", href: UNITS }, caption: "Units", h1: NORTH, sectionList: false,
+    });
+  });
+
+  it("DC2: the list and a dashboard's page say what the prototype says, and nothing of the case Author's grant C4 removed (FE10)", async () => {
+    const w = await dashWorld();
+    const listPage = (await getAs(w, DASHBOARDS)).text;
+    const list = mainOf(listPage);
+    expect(said(listPage)).toContain(
+      "A dashboard shows a unit's figures to people who don't open cases. You choose which cases each dashboard reads; nobody gives it access one case at a time. It never reads above the clearance you give it.",
+    );
+    expect(list).not.toMatch(/Author/);
+    expect(list).toContain(">Account<");
+    const page = (await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text;
+    expect(textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(page)?.[1] ?? "").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim()).toBe("Which cases does osprey-dashboard-orders read?");
+    expect(mainOf(page)).toMatch(/<button[^>]*>\s*Save\s*<\/button>/);
+    await postTo(w, DASHBOARDS, { action: "cases", client: "osprey-dashboard-orders", case_ids: ["c-fm"] });
+    expect(said((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text)).toContain("The cases osprey-dashboard-orders reads are saved.");
   });
 });
 

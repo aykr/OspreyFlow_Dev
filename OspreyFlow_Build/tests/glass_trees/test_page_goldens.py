@@ -1210,20 +1210,21 @@ def test_a_rule_refusal_hand_written_is_found() -> None:
     assert any("author access is needed" in p for p in rule_refusal_problems(planted))
 
 
-# ------------------------------------------------------------------------------------------------ held rows (slice RM6)
+# ------------------------------------------------------------------------------------------------ held rows (slice RM6; WP-DS item 3)
 #
 # * a held rows golden that is not what its routes answer now                                  -> `test_the_held_goldens_are_what_the_routes_answer_now`
-# * the OFFICIAL Author sent the row only the SECRET Author may read, or told the counts of a
-#   load that wrote above them (rule 4)                                                           -> `test_each_held_reader_is_sent_only_what_they_may_see`
+# * the OFFICIAL engineer sent the row only the SECRET engineer may read, or another dataset's
+#   row, or told the counts of a load that wrote above them (rules 3 and 4)                       -> `test_each_held_reader_is_sent_only_what_they_may_see`
 #   (each red at its real call site: the held row store ignoring the marking, `held_routes._may_read`; the
 #   release's report read as if every marking were the releaser's, `services.api.app.report_view`'s `may_see_counts`)
-# * a refusal golden that is not the route's own (the level, the loader role, the clearance)  -> `test_the_held_refusals_are_the_routes_own`
+# * a refusal golden that is not the route's own (the dataset's gate, the right, the loader role,
+#   the clearance, another dataset's row)                                                         -> `test_the_held_refusals_are_the_routes_own`
 
 from tests.glass_trees.page_goldens import held_routes  # noqa: E402
 
 HELD = held_routes.ROUTE_ID
-_HELD_LEAK_GOLDENS = {"held.held-author.json", "held.held-author-secret.json", "withheld.held-author-2.json"}
-_HELD_PATH = f"/v1/investigations/{held_routes.CASE}/held-rows"
+_HELD_LEAK_GOLDENS = {"held.held-engineer.json", "held.held-engineer-secret.json", "withheld.held-engineer-2.json"}
+_HELD_PATH = f"/v1/datasets/{held_routes.DATASET}/held-rows"
 
 
 def test_the_held_goldens_are_what_the_routes_answer_now() -> None:
@@ -1234,16 +1235,18 @@ def test_the_held_goldens_are_what_the_routes_answer_now() -> None:
 
 def held_leaks(answers: dict[str, str]) -> list[str]:
     found: list[str] = []
-    official = json.loads(answers["held.held-author.json"])["answers"]
-    secret = json.loads(answers["held.held-author-secret.json"])["answers"]
+    official = json.loads(answers["held.held-engineer.json"])["answers"]
+    secret = json.loads(answers["held.held-engineer-secret.json"])["answers"]
     if held_routes.SECRET_ROW in json.dumps([a["body"] for a in official]):
-        found.append("the official Author is sent the held row only the secret Author may read")
+        found.append("the official engineer is sent the held row only the secret engineer may read")
     if held_routes.SECRET_ROW not in json.dumps([a["body"] for a in secret]):
-        found.append("the secret Author is not sent the row they may read")
-    withheld = json.loads(answers["withheld.held-author-2.json"])["answers"]
+        found.append("the secret engineer is not sent the row they may read")
+    if any(held_routes.ELSEWHERE_ROW in json.dumps([a["body"] for a in json.loads(answers[n])["answers"]]) for n in answers):
+        found.append("a reader of the dataset is sent another dataset's held row")
+    withheld = json.loads(answers["withheld.held-engineer-2.json"])["answers"]
     report = next(a["body"] for a in withheld if a["method"] == "POST" and a["status"] == 200)
     if report.get("withheld") is not True or report.get("edges_created") != 0:
-        found.append("the official Author is told the counts of a load that wrote above them")
+        found.append("the official engineer is told the counts of a load that wrote above them")
     return found
 
 
@@ -1252,12 +1255,17 @@ def test_each_held_reader_is_sent_only_what_they_may_see() -> None:
     assert held_leaks(page_goldens.compute(HELD, only=_HELD_LEAK_GOLDENS)) == []
 
 
-@pytest.mark.parametrize("plant", ["held rows read without the marking", "counts shown whatever the markings"])
+@pytest.mark.parametrize(
+    "plant", ["held rows read without the marking", "held rows read without the dataset", "counts shown whatever the markings"]
+)
 def test_the_held_leak_check_fails_for_each_step_that_forgets_the_reader(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Rule 15: each access step removed, at the call site the route reaches."""
     if plant == "held rows read without the marking":
         monkeypatch.setattr(held_routes, "_may_read", lambda row, principal: True)
-        expected = "only the secret Author may read"
+        expected = "only the secret engineer may read"
+    elif plant == "held rows read without the dataset":
+        monkeypatch.setattr(held_routes.HeldRows, "_there", lambda self, row, datasets, principal: row is not None)
+        expected = "another dataset's held row"
     else:
         from services.api import load_records
 
@@ -1268,17 +1276,21 @@ def test_the_held_leak_check_fails_for_each_step_that_forgets_the_reader(plant: 
 
 
 def held_refusal_problems(answers: dict[str, str]) -> list[str]:
-    release_a = f"/v1/investigations/{held_routes.CASE}/ingest/recipes/{held_routes.RECIPE_A}/held-rows/release"
-    release_d = f"/v1/investigations/{held_routes.CASE}/ingest/recipes/{held_routes.RECIPE_D}/held-rows/release"
-    reject = f"/v1/investigations/{held_routes.CASE}/held-rows/reject"
+    at = f"/v1/datasets/{held_routes.DATASET}"
+    release_a = f"{at}/ingest/recipes/{held_routes.RECIPE_A}/held-rows/release"
+    release_d = f"{at}/ingest/recipes/{held_routes.RECIPE_D}/held-rows/release"
+    reject = f"{at}/held-rows/reject"
     expected = {
-        ("refused.held-viewer.json", _HELD_PATH): (403, "editor access is needed"),
+        ("refused.held-other-unit.json", _HELD_PATH): (404, "not_found"),
+        ("refused.held-other-unit.json", release_a): (404, "not_found"),
+        ("refused.held-other-unit.json", reject): (404, "not_found"),
         ("refused.held-no-right.json", _HELD_PATH): (403, "read_held_rows"),
-        ("held.held-editor.json", release_a): (403, "author access is needed"),
-        ("held.held-editor.json", reject): (403, "author access is needed"),
-        ("held.held-author-no-loader.json", release_a): (403, "You may not run pipelines here"),
-        ("withheld.held-author-2.json", release_d): (403, "source_above_clearance"),
-        ("noreason.held-author.json", reject): (422, "a rejection needs its reason"),
+        ("refused.held-no-right.json", release_a): (403, "decide_held_rows"),
+        ("refused.held-no-right.json", reject): (403, "decide_held_rows"),
+        ("held.held-no-loader.json", release_a): (403, "You may not run pipelines here"),
+        ("withheld.held-engineer-2.json", release_d): (403, "source_above_clearance"),
+        ("noreason.held-engineer.json", reject): (422, "a rejection needs its reason"),
+        ("elsewhere.held-engineer.json", reject): (404, "held_row_not_found"),
     }
     found: list[str] = []
     for (name, path), (status, words) in expected.items():
@@ -1293,13 +1305,13 @@ def test_the_held_refusals_are_the_routes_own() -> None:
 
 
 def test_a_held_refusal_hand_written_is_found() -> None:
-    """Rule 15: the loader role's refusal hand-written as the level's (the shape a fixture that knew one 403 would leave)."""
+    """Rule 15: the loader role's refusal hand-written as the right's (the shape a fixture that knew one 403 would leave)."""
     disk = page_goldens.on_disk(HELD)
-    name = "held.held-author-no-loader.json"
+    name = "held.held-no-loader.json"
     edited = json.loads(disk[name])
     for answer in edited["answers"]:
-        if answer["method"] == "POST":
-            answer["body"] = {"detail": "author access is needed on this case; this account has author"}
+        if answer["method"] == "POST" and "release" in answer["path"]:
+            answer["body"] = {"detail": {"error": "right_required", "right": "decide_held_rows"}}
     planted = {**disk, name: page_goldens.render(edited)}
     assert any("run pipelines" in p for p in held_refusal_problems(planted))
 

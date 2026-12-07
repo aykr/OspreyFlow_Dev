@@ -1,5 +1,5 @@
 """Phase 6's graph *Preview* at the route (ADR-140 decision 14; ADR-140 Amendment 8 point 2):
-`POST /v1/investigations/{id}/ingest/recipes/{recipe}/preview-graph` is the dry run `verify` runs,
+`POST /v1/datasets/{id}/ingest/recipes/{recipe}/preview-graph` is the dry run `verify` runs,
 and it writes nothing that counts as Test.
 
 The review of L1.2 (7 November 2026) found the first build's Map and Load Preview calling `verify`.
@@ -13,18 +13,17 @@ that catches it:
 - a Preview auditing as a Test (`test_a_preview_is_audited_as_a_preview_never_as_a_test`);
 - the Preview not being the same dry run, so the two disagree
   (`test_a_preview_shows_the_graph_test_would_show`);
-- the Preview widening who may read the graph: Test's right and level, a recipe of another unit
-  hidden (`test_a_preview_needs_tests_right`,
+- the Preview widening who may read the graph: Test's right and the dataset's gate, a recipe of
+  another unit hidden (`test_a_preview_needs_tests_right`,
   `test_a_preview_of_another_units_recipe_is_not_found`);
 - an uncleared reader seeing values (`test_a_preview_masks_values_for_a_reader_not_cleared`);
-- main's current reach, the same through every door (the third review of L1.2): a case whose read
-  set holds the recipe's dataset reaches it through open (Preview, Test) and through both lists,
-  even a case that only reads the dataset; another unit, and a viewer, are refused
-  (`test_a_case_reading_the_dataset_reaches_the_recipe_through_open_and_both_lists`,
+- the reach, the same through every door (the third review of L1.2, turned round by ADR-140
+  Amendment 25: the routes are the dataset's, never a case's): the recipe's own dataset reaches it
+  through open (Preview, Test) and through both lists; another unit's recipe is refused, and a
+  person the dataset's gate does not reach is answered as for a dataset that does not exist
+  (`test_the_recipes_own_dataset_reaches_it_through_open_and_both_lists`,
   `test_another_units_recipe_is_refused_through_open_and_both_lists`,
-  `test_a_viewer_of_the_case_is_refused_preview_and_test`). The owner's ruling of 7 November, that
-  only a case loading into a dataset lists or opens its pipelines, is a store query the next step
-  (L1.2a) builds after L3.1; these cases change with it."""
+  `test_a_person_the_datasets_gate_does_not_reach_is_answered_as_for_no_dataset`)."""
 
 from __future__ import annotations
 
@@ -35,14 +34,11 @@ from fastapi.testclient import TestClient
 from services.api.app import (
     app,
     get_audit,
-    get_investigations,
     get_principal,
     get_recipes_repo_root,
 )
-from services.api.investigations import AccessLevel, InsufficientAccessError, Investigation
 
-from schemas.domain import Principal
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import reaching, unreached
 from tests.services.api.test_app import _FakeAudit
 from tests.services.api.test_studio_publish_routes import git_repo  # noqa: F401  (a fixture)
 from tests.services.api.test_studio_recipe_routes import (
@@ -60,7 +56,7 @@ from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtu
 
 # ruff: noqa: F811  (the imported fixtures are every test's own same-named parameters)
 
-RECIPE = "/v1/investigations/inv-1/ingest/recipes/recipe-1"
+RECIPE = "/v1/datasets/ds-1/ingest/recipes/recipe-1"
 
 
 def _ready(graph_client: TestClient, tmp_path: Path, **overrides: object) -> None:
@@ -118,7 +114,7 @@ def test_deploy_is_refused_after_a_preview_until_test_runs(
     _ready(graph_client, tmp_path)
     app.dependency_overrides[get_recipes_repo_root] = lambda: git_repo
     assert graph_client.post(f"{RECIPE}/preview-graph").status_code == 200
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     refused = graph_client.post(f"{RECIPE}/publish", json={})
     assert refused.status_code == 409
     assert refused.json()["error"] == "studio_recipe_not_verified"
@@ -126,7 +122,7 @@ def test_deploy_is_refused_after_a_preview_until_test_runs(
 
 def test_a_preview_needs_tests_right(graph_client: TestClient, tmp_path: Path) -> None:
     _ready(graph_client, tmp_path)
-    app.dependency_overrides[get_principal] = lambda: NO_ROLE_ANALYST
+    app.dependency_overrides[get_principal] = lambda: reaching(NO_ROLE_ANALYST)
     response = graph_client.post(f"{RECIPE}/preview-graph")
     assert response.status_code == 403
 
@@ -154,24 +150,18 @@ def test_a_preview_gives_nothing_to_a_reader_not_cleared(
 # --- Main's current reach, the same through open and both lists --------------------------------
 
 
-def _in_case(datasets: list[str]) -> Principal:
-    """The principal `get_principal` gives a case route: scoped to the path case's datasets, the
-    one it loads into first (`dataset_scope.scope_to_case`)."""
-    return SOURCE_AUTHOR.model_copy(update={"datasets": datasets})
-
-
 LISTS = (
-    "/v1/investigations/inv-1/ingest/recipes",
-    "/v1/investigations/inv-1/ingest/recipe-registry",
+    "/v1/datasets/ds-1/ingest/recipes",
+    "/v1/datasets/ds-1/ingest/recipe-registry",
 )
 
 
-@pytest.mark.parametrize("datasets", [["ds-a"], ["ds-b", "ds-a"]], ids=["loads-into", "only-reads"])
-def test_a_case_reading_the_dataset_reaches_the_recipe_through_open_and_both_lists(
-    graph_client: TestClient, tmp_path: Path, datasets: list[str]
+def test_the_recipes_own_dataset_reaches_it_through_open_and_both_lists(
+    graph_client: TestClient, tmp_path: Path
 ) -> None:
-    _ready(graph_client, tmp_path, dataset_id="ds-a")
-    app.dependency_overrides[get_principal] = lambda: _in_case(datasets)
+    """Through the recipe's own dataset, as `get_principal` scopes a person it reaches
+    (`dataset_scope.scope_to_dataset`): reading that dataset alone."""
+    _ready(graph_client, tmp_path, dataset_id="ds-1")
     assert graph_client.post(f"{RECIPE}/preview-graph").status_code == 200
     assert graph_client.post(f"{RECIPE}/verify").status_code == 200
     for listed in LISTS:
@@ -190,20 +180,16 @@ def test_another_units_recipe_is_refused_through_open_and_both_lists(
         assert graph_client.get(listed).json() == []
 
 
-class _ViewerOnly(AnyCase):
-    async def get_authorized(
-        self, investigation_id: str, principal: Principal, *, need: AccessLevel
-    ) -> Investigation:
-        if need != AccessLevel.VIEWER:
-            raise InsufficientAccessError(f"{need.value} needed")
-        return await super().get_authorized(investigation_id, principal, need=need)
-
-
 @pytest.mark.parametrize("route", ["preview-graph", "verify"])
-def test_a_viewer_of_the_case_is_refused_preview_and_test(
+def test_a_person_the_datasets_gate_does_not_reach_is_answered_as_for_no_dataset(
     graph_client: TestClient, tmp_path: Path, route: str
 ) -> None:
+    """Turned round by ADR-140 Amendment 25 (it was a case's viewer, refused 403): the route asks
+    no case level, and a person the dataset's gate does not reach (another unit's dataset, a
+    case's layer, a missing one: `get_principal` scopes them to none) is told 404, as for a
+    dataset that does not exist, and nothing is verified."""
     _ready(graph_client, tmp_path)
-    app.dependency_overrides[get_investigations] = _ViewerOnly
-    assert graph_client.post(f"{RECIPE}/{route}").status_code == 403
+    app.dependency_overrides[get_principal] = lambda: unreached(SOURCE_AUTHOR)
+    response = graph_client.post(f"{RECIPE}/{route}")
+    assert (response.status_code, response.json()) == (404, {"detail": "not_found"})
     assert graph_client.studio_recipes.draft.verified_at is None  # type: ignore[attr-defined]

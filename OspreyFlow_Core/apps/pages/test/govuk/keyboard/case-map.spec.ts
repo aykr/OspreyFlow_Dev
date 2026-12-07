@@ -45,6 +45,9 @@ test.describe("the case map's place search and gazetteers by keyboard", () => {
       assets,
       async ({ base }) => {
         await openMap(page, base, TWELVE_PATH);
+        // PV-MAP item 5: the search is folded below the map; its fold opens by Enter on its summary.
+        await tabTo(page, "details:has(#find-heading) > summary");
+        await page.keyboard.press("Enter");
         await tabTo(page, 'input[name="find"]');
         await page.keyboard.type("Ash");
         await page.keyboard.press("Enter");
@@ -63,9 +66,14 @@ test.describe("the case map's place search and gazetteers by keyboard", () => {
       assets,
       async ({ base }) => {
         await openMap(page, base, TWELVE_PATH);
+        await tabTo(page, "details:has(#gazetteers-heading) > summary");
+        await page.keyboard.press("Enter");
         await tabTo(page, 'button[data-gazetteer="add"]');
         await page.keyboard.press("Enter");
         await expect(page.locator("#case-map-gazetteers tbody tr").nth(1)).toContainText("Added");
+        // PV-MAP review S3: the page comes back with the gazetteers' fold open over the change.
+        await expect(page.locator("details:has(#gazetteers-heading)")).toHaveAttribute("open", "");
+        await expect(page.locator("#case-map-gazetteers")).toBeVisible();
         registerCovered("MAP_VIEW_ACTIONS", "add-a-gazetteer-by-keyboard");
       },
       GAZETTEERS,
@@ -77,10 +85,14 @@ test.describe("the case map's place search and gazetteers by keyboard", () => {
       assets,
       async ({ base }) => {
         await openMap(page, base, TWELVE_PATH);
+        await tabTo(page, "details:has(#gazetteers-heading) > summary");
+        await page.keyboard.press("Enter");
         await tabTo(page, 'button[data-gazetteer="remove"]');
         await page.keyboard.press("Enter");
         await expect(page.locator("main")).toContainText("The gazetteer is removed");
         await expect(page.locator("#case-map-gazetteers tbody tr").first()).toContainText("Not added");
+        await expect(page.locator("details:has(#gazetteers-heading)")).toHaveAttribute("open", "");
+        await expect(page.locator("#case-map-gazetteers")).toBeVisible();
         registerCovered("MAP_VIEW_ACTIONS", "remove-a-gazetteer-by-keyboard");
       },
       GAZETTEERS,
