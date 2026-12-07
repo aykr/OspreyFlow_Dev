@@ -34,6 +34,9 @@ test("MO1: with no script, a place's row opens its panel; Provenance there, by E
     async ({ base }) => {
       await openMap(page, base, TWELVE_PATH);
       expect(await page.content()).not.toMatch(/k-depot-\d/);
+      // PV-MAP item 5 (landing A): the places table is in a fold, drawn folded; Enter on its summary opens it, with no script.
+      await tabTo(page, "summary:has(#case-map-places-summary)");
+      await page.keyboard.press("Enter");
       await tabTo(page, '#case-map-places a[data-place="4"]');
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/[?&]place=4(&|$)/);
