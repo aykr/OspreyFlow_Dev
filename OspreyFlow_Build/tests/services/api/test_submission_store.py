@@ -197,6 +197,41 @@ async def test_merge_is_a_third_persons_on_a_verified_item(store: SubmissionStor
     await _refused("wrong_state", store.reject("i-1", by="acct-other", reason="Too late"))
 
 
+async def test_a_merge_s_claim_is_given_back_when_its_load_fails(store: SubmissionStore) -> None:
+    """FC11 (R94; ADR-143 Am. 10 decision 7): a merge claims each item (*Merged*, by the merger,
+    two-person rule and all) before its load commits, so two merges at once cannot both load one
+    item; a load that then fails gives each claim back: *Verified* again, its verification kept,
+    the giving back said in its history, and the item in the queue again. Only the merger's own
+    claim is given back: not another merger's, not a promotion's, and not an item never merged."""
+    await _added(store, "i-1")
+    await _added(store, "i-2")
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    await store.verify("i-2", by=VERIFIER, comment="Checked too")
+    await store.merge("i-1", by=MERGER)
+    # Not merged yet: nothing to give back.
+    assert not await store.merge_given_back("i-2", by=MERGER, words="The load failed")
+    # Another merger's claim is theirs.
+    assert not await store.merge_given_back("i-1", by="acct-other", words="The load failed")
+    assert await store.merge_given_back("i-1", by=MERGER, words="The load failed, and nothing was written.")
+    held = await store.state_of("i-1")
+    assert held is not None
+    assert (held.state, held.verified_by, held.verified_comment, held.merged_by, held.merged_at) == (
+        "verified", VERIFIER, "Checked", None, None,
+    )  # fmt: skip
+    assert [(e.action, e.by, e.words) for e in await store.history("i-1")][-2:] == [
+        ("merged", MERGER, None),
+        ("merge_given_back", MERGER, "The load failed, and nothing was written."),
+    ]
+    assert sorted(s.item_id for s in await store.of_case(CASE, READER, SCHEME, state="verified")) == ["i-1", "i-2"]
+    # Given back once: not again; and a promotion's *Merged* is never given back by a merger.
+    assert not await store.merge_given_back("i-1", by=MERGER, words="Again")
+    assert await store.promoted(["i-2"], by=MERGER, promotion_id="pr-1") == 1
+    assert not await store.merge_given_back("i-2", by=MERGER, words="The load failed")
+    assert (await store.state_of("i-2")).state == "merged"  # type: ignore[union-attr]
+    # The claim can be made again after it was given back.
+    assert (await store.merge("i-1", by=MERGER)).state == "merged"
+
+
 async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
     await _added(store)
     await store.verify("i-1", by=VERIFIER, comment="Checked")
