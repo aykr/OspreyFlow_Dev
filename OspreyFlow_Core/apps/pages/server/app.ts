@@ -294,6 +294,8 @@ export function createApp(deps: AppDeps): Express {
   // FC4 on the map (the review of C-2237b, M1): the key of a place's item check, derived from the session secret under a label of its
   // own, so it signs nothing the session or the login cookie would accept (`caseMapProvenance.ts`).
   app.locals["placeCheckKey"] = createHmac("sha256", deps.sessionSecret).update("pages-place-check").digest();
+  // FC1 part 3 (the review's M1): the key of a shown route's check (`analyse.ts`'s `routeCheck`), under a label of its own.
+  app.locals["routeCheckKey"] = createHmac("sha256", deps.sessionSecret).update("pages-route-check").digest();
   app.locals["studio"] = {
     forward: deps.forward,
     store: stagedStore,

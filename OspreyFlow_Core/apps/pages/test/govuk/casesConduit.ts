@@ -248,6 +248,8 @@ export interface CasesConduitOptions {
   add_calls?: unknown[];
   /** FC1: an answer for the add, once its gates have passed (the cap's 409, a failure). */
   add_answer?: Canned;
+  /** FC1 (the review's S2): ids the add reads as not readable for the reader now (an item or link re-marked since it was shown). */
+  add_unreadable?: string[];
   /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
   members_answer?: Canned;
   paths_answer?: Canned;
@@ -690,12 +692,29 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const body = { node_ids: (g["node_ids"] as string[] | undefined) ?? [], link_ids: (g["link_ids"] as string[] | undefined) ?? [] };
       options.add_calls?.push(body);
       if (options.add_answer) return send(options.add_answer.status, options.add_answer.body);
+      // As `WorkingSetService.add_by_ids` counts (the review of FC1 part 3, S2): `not_shown` is every distinct id asked, nodes and links,
+      // less the nodes it seeded (each it can read) and the links it kept (each it can read, with both ends read and on the graph after).
       const held = options.members?.[caseId] ?? { nodes: [], edges: [] };
       const onGraph = new Set((held.nodes as { id: string }[]).map((n) => n.id));
+      const unreadable = new Set(options.add_unreadable ?? []);
       const world = new Map<string, unknown>();
-      for (const route of Object.values(options.paths ?? {})) for (const p of route as { nodes: { id: string }[] }[]) for (const n of p.nodes) world.set(n.id, n);
-      const added = body.node_ids.filter((id) => world.has(id) && !onGraph.has(id));
-      const notShown = body.node_ids.filter((id) => !world.has(id)).length;
+      const links = new Map<string, { source: string; target: string }>();
+      for (const route of Object.values(options.paths ?? {})) {
+        for (const p of route as { nodes: { id: string }[]; edges: { id: string; source: string; target: string }[] }[]) {
+          for (const n of p.nodes) if (!unreadable.has(n.id)) world.set(n.id, n);
+          for (const e of p.edges) if (!unreadable.has(e.id)) links.set(e.id, e);
+        }
+      }
+      const nodeIds = [...new Set(body.node_ids)];
+      const seeded = nodeIds.filter((id) => world.has(id));
+      const after = new Set([...onGraph, ...seeded]);
+      const linkIds = [...new Set(body.link_ids)];
+      const kept = linkIds.filter((id) => {
+        const l = links.get(id);
+        return l !== undefined && after.has(l.source) && after.has(l.target);
+      });
+      const added = seeded.filter((id) => !onGraph.has(id));
+      const notShown = nodeIds.length + linkIds.length - seeded.length - kept.length;
       return send(200, { outcome: { delta: { seq: 2, op: "add", nodes: added.map((id) => world.get(id)), edges: [] }, links_among: "not_asked" }, not_shown: notShown });
     }
     const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);

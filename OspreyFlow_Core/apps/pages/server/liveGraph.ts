@@ -42,7 +42,8 @@ import type { PageModule } from "./pages.js";
 import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
-import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
+import { analysePanel, analyseTabOf, membersRead, routeCheck } from "./analyse.js";
+import { timingSafeEqual } from "node:crypto";
 import { ANALYSE_WORDS } from "./views/analyseWords.js";
 import { capSentence } from "@ospreyflow/glass-shared";
 import { askTries, graphNames } from "./askTry.js";
@@ -456,6 +457,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
       if (listed?.status === 401) return "ended";
       return listed?.status === 200 && editsIn(listed.json, caseId) === true;
     },
+    // The review of FC1 part 3, M1: the shown route's check, for this reader (the session's subject) and case.
+    routeKey: (nodeIds, linkIds) => routeCheck(req.app.locals["routeCheckKey"] as Buffer, readerOf(req), caseId, nodeIds, linkIds),
   });
   if (analysed === "ended") return ended(res);
   // FC1: what Add them to the case did, said once, on the Analyse address it was asked from.
@@ -674,9 +677,10 @@ async function addPathPost(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const body = req.body as Record<string, unknown>;
   const keys = Object.keys(body).sort();
-  const { source, target, steps } = body;
+  const { source, target, steps, route: shown } = body;
   const stepsOk = typeof steps === "string" && (ANALYSE_WORDS.stepChoices as readonly number[]).map(String).includes(steps);
-  if (!plain(caseId) || Object.keys(req.query).length !== 1 || keys.join(",") !== "_csrf,add_path,source,steps,target" || body["add_path"] !== "1" || !plain(source) || !plain(target) || source === target || !stepsOk) return notFound(res);
+  const checkOk = typeof shown === "string" && /^[A-Za-z0-9_-]{43}$/.test(shown);
+  if (!plain(caseId) || Object.keys(req.query).length !== 1 || keys.join(",") !== "_csrf,add_path,route,source,steps,target" || body["add_path"] !== "1" || !plain(source) || !plain(target) || source === target || !stepsOk || !checkOk) return notFound(res);
   const address = `${graphHref(caseId)}&analyse=connected&source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}&steps=${steps}`;
   const conduit = await conduitAs(req);
   if (conduit === undefined) return unreadable(res, caseId, 503);
@@ -685,6 +689,12 @@ async function addPathPost(req: Request, res: Response): Promise<void> {
     req.session.analyseAdded = { caseId, address, says };
     res.redirect(303, `${address}#analyse`);
   };
+  // The review's S3: both ends on the case's graph as this reader reads it, as the panel offers them; any other is not its form.
+  const members = await ask(conduit, { path: v1("investigations", caseId, "working-set", "members") });
+  if (members?.status === 401) return ended(res);
+  if (members?.status !== 200) return say(words.addFailed);
+  const onGraph = new Set((Array.isArray((members.json as { nodes?: unknown } | null)?.nodes) ? ((members.json as { nodes: unknown[] }).nodes) : []).map((n) => (n as { id?: unknown } | null)?.id));
+  if (!onGraph.has(source) || !onGraph.has(target)) return notFound(res);
   const found = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "paths"), json: { source, target, max_hops: Number(steps), k: 1 } });
   if (found?.status === 401) return ended(res);
   if (found?.status === 404) return notFound(res);
@@ -693,6 +703,9 @@ async function addPathPost(req: Request, res: Response): Promise<void> {
   if (found?.status !== 200 || !Array.isArray(found.json)) return say(words.addFailed);
   if (route === undefined) return say(words.addNoRoute);
   const ids = (key: string): string[] => (Array.isArray(route[key]) ? (route[key] as unknown[]) : []).map((x) => (x as { id?: unknown } | null)?.id).filter((id): id is string => typeof id === "string");
+  // The review's M1: the route found now must be the one shown (its check, for this reader and case), or nothing is added.
+  const now = routeCheck(req.app.locals["routeCheckKey"] as Buffer, readerOf(req), caseId, ids("nodes"), ids("edges"));
+  if (!timingSafeEqual(Buffer.from(now), Buffer.from(shown as string))) return say(words.addChanged);
   const added = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "working-set", "add-by-ids"), json: { node_ids: ids("nodes"), link_ids: ids("edges") } });
   if (added?.status === 401) return ended(res);
   if (added?.status === 404) return notFound(res);
@@ -709,6 +722,12 @@ async function addPathPost(req: Request, res: Response): Promise<void> {
   if (added?.status !== 200 || !count(json["not_shown"]) || !Array.isArray(delta?.nodes)) return say(words.addFailed);
   const notShown = json["not_shown"] as number;
   return say(`${words.added((delta.nodes as unknown[]).length)}${notShown > 0 ? words.notShown(notShown) : ""}`);
+}
+
+/** The reader a check is bound to: the session's own subject (the identity provider's), never a field of the request. */
+function readerOf(req: Request): string {
+  const subject = (req.session as { auth?: { subject?: unknown } }).auth?.subject;
+  return typeof subject === "string" ? subject : "";
 }
 
 async function liveGraphPost(req: Request, res: Response): Promise<void> {

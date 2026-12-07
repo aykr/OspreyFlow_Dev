@@ -19,11 +19,20 @@
  * words, and items that could not be read are said so: neither is an empty graph (M3; rules 2 and 3). A refusal of the paths route is
  * said for what it is (S2).
  */
+import { createHmac } from "node:crypto";
+
 import { v1 } from "./conduit.js";
 import type { Call, Reply } from "./conduit.js";
 import { ANALYSE_WORDS } from "./views/analyseWords.js";
 import { CONNECT_MOST } from "./searchConnect.js";
 import { capOf } from "./views/batchWords.js";
+
+/** FC1 part 3 (the review's M1): the check of the route the panel showed, so Add them to the case adds that route or nothing: HMAC-SHA256,
+ * under the page's derived key (`app.locals["routeCheckKey"]`), of the reader (the session's subject), the case and the route's node and
+ * link ids, each sorted, base64url. It names no id (rule 7). */
+export function routeCheck(key: Buffer, reader: string, caseId: string, nodeIds: readonly string[], linkIds: readonly string[]): string {
+  return createHmac("sha256", key).update(`route:${reader}\n${caseId}\n${[...nodeIds].sort().join(",")}\n${[...linkIds].sort().join(",")}`).digest("base64url");
+}
 
 /** The `ANALYSE_ACTIONS` ids the panel offers, each proved by a case in `keyboard/analyse.spec.ts`. */
 export const OFFERED_ANALYSE_ACTIONS = [
@@ -73,8 +82,9 @@ export interface AnalyseView {
   unjoined?: string;
   steps?: Step[];
   offGraph?: string;
-  /** FC1 (R96, C-0154): under a found route with items off the graph, to an Editor or Author: the search to add, never an id. */
-  addPath?: { source: string; target: string; steps: number };
+  /** FC1 (R96, C-0154): under a found route with items off the graph, to an Editor or Author: the search to add and the shown route's
+   * check (the review's M1), never an id. */
+  addPath?: { source: string; target: string; steps: number; route: string };
   /** FC1: what Add them to the case did, said once on the way back. */
   added?: string;
   problem?: string;
@@ -148,6 +158,8 @@ export async function analysePanel(input: {
   /** FC1 (R96): whether the reader may add to the case (an Editor or Author: `add-by-ids`' own level), asked only under a found route
    * with items off the graph. The route decides all the same (rule 4). */
   mayAdd?: () => Promise<boolean | "ended">;
+  /** FC1 part 3 (the review's M1): the shown route's check for this reader and case (`routeCheck`), carried in the add's form. */
+  routeKey?: (nodeIds: readonly string[], linkIds: readonly string[]) => string;
 }): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
   const { caseId, query } = input;
   const tab = input.tab ?? "connected";
@@ -210,7 +222,9 @@ export async function analysePanel(input: {
   const off = routeNodes.filter((n) => !labels.has(n["id"] as string)).length;
   const may = off > 0 && input.mayAdd ? await input.mayAdd() : false;
   if (may === "ended") return "ended";
-  const addPath = may ? { addPath: { source, target, steps } } : {};
+  const nodeIds = routeNodes.map((n) => n["id"]).filter((id): id is string => typeof id === "string");
+  const linkIds = routeEdges.map((e) => e["id"]).filter((id): id is string => typeof id === "string");
+  const addPath = may && input.routeKey ? { addPath: { source, target, steps, route: input.routeKey(nodeIds, linkIds) } } : {};
   return {
     view: { ...asked, ...via, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}), ...addPath },
     lit: { nodes: routeNodes.map((n) => n["id"] as string), edges: routeEdges.map((e) => e["id"] as string) },

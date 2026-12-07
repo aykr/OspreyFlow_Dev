@@ -29,6 +29,8 @@ export const ANALYSE_WORDS = {
   addNeedsRight: "You need the right to investigate cases to add to this case. Nothing was added.",
   addFailed: "The items could not be added just now. Nothing was added. Try again.",
   addNoRoute: "That connection is no longer found, so nothing was added.",
+  // The review of FC1 part 3, M1: the route found again is not the one shown.
+  addChanged: "That connection has changed. Look at it again. Nothing was added.",
   nothingAdded: "Nothing was added.",
   sameItem: "Choose two different items.",
   chooseSome: "Choose 2 to 25 items on the case's graph.",

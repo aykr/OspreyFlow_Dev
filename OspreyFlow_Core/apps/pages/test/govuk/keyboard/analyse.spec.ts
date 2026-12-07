@@ -10,6 +10,17 @@ import { ANALYSE_SNAPSHOT, ANALYSE_WORLD } from "../analyseWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
+import type { Locator, Page } from "@playwright/test";
+
+/** Presses Tab from the top of the page until `target` has focus; fails if it never does (rule 13: by Tab, never `.focus()`). */
+async function tabTo(page: Page, target: Locator, limit = 300): Promise<void> {
+  await page.locator("body").focus();
+  for (let i = 0; i < limit; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the button");
+}
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -131,7 +142,8 @@ test.describe("the Analyse panel by keyboard", () => {
       async (server) => {
         await openLive(page, server.base, `${LIVE_PATH}&analyse=connected&source=n-callum&target=n-phone&steps=6`);
         await expect(page.locator("#analyse")).toContainText("1 of these isn't on the case's graph yet.");
-        await page.locator("#analyse").getByRole("button", { name: "Add them to the case" }).focus();
+        // The review of part 3, S1: reached by Tab from the top of the page, never by `.focus()` (rule 13).
+        await tabTo(page, page.locator("#analyse").getByRole("button", { name: "Add them to the case" }));
         await page.keyboard.press("Enter");
         await expect(page.locator("#analyse [data-analyse-added]")).toHaveText("1 item added to the case. Case history records it.");
         registerCovered("ANALYSE_ACTIONS", "add-a-found-routes-items-to-the-case-by-keyboard");

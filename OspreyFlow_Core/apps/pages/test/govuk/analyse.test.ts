@@ -32,7 +32,10 @@
  *  - FC1 (R96, C-0154): Add them to the case not offered under a route with items off the graph, offered to a Viewer or
  *    on a route wholly on the graph, or an id in its form                                                            -> AN16
  *  - the add not asked as the person, of exactly the route's items, or not said once on the way back                  -> AN17
- *  - a refusal of the add (the level, the cap, a failure) said as a success, or a form not the panel's asked           -> AN18
+ *  - a refusal of the add (the level, the cap, a failure) said as a success, or a form not the panel's asked, or an
+ *    end not on the case's graph asked (the review's S3)                                                            -> AN18
+ *  - a route other than the one shown added (the review's M1: the shown route's check, bound to the reader)          -> AN19
+ *  - a link the add could not keep left out of what is said (S2)                                                     -> AN20
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,6 +55,7 @@ import { bearer, providerFor } from "../support/studioWorld.js";
 import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { capOf } from "../../server/views/batchWords.js";
+import { routeCheck } from "../../server/analyse.js";
 
 /** The Reports viewer role's own rights, as `packages/schemas/rights.py`'s `REPORTS_VIEWER` gives them (R121's RV tests' list). */
 const REPORTS_VIEWER_RIGHTS = ["read_cases", "read_alert_queue", "read_reports", "read_report_feed", "read_data_feeds"];
@@ -444,9 +448,16 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
   // search the address already holds, never an item's id; the page asks the route again as the person and adds that route's items.
   const OFF_ROUTE = `${GRAPH}&analyse=connected&source=n-callum&target=n-phone&steps=6`;
   const addForm = (d: Document): HTMLFormElement | null => panelOf(d)?.querySelector<HTMLFormElement>("form[data-analyse-add]") ?? null;
+  // The review's M1: the form carries the shown route's check, HMAC-SHA256 under the page's derived key of the reader (the session's
+  // subject, `providerFor`'s), the case and the route's sorted node and link ids. A hand-made post (a Viewer's, AN18) carries the check of
+  // the route they were shown, worked out here as the page works it out.
+  const SUBJECT = "sub-studio-test";
+  const shownCheck = (w: World, route: { nodes: { id: string }[]; edges: { id: string }[] } = PATH_CALLUM_PHONE): string =>
+    routeCheck(w.app.locals["routeCheckKey"] as Buffer, SUBJECT, CASE, route.nodes.map((n) => n.id), route.edges.map((e) => e.id));
   const post = async (w: World, fields: Record<string, string>) => {
-    const page = await request(w.app).get(OFF_ROUTE).set("Cookie", w.cookie);
-    return request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: csrfFromPage(page.text), ...fields }).toString());
+    // The token from the graph's plain address, which asks no route, so each paths call counted is the post's own.
+    const page = await request(w.app).get(GRAPH).set("Cookie", w.cookie);
+    return request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: csrfFromPage(page.text), route: shownCheck(w), ...fields }).toString());
   };
   const ADD_ASKED = { add_path: "1", source: "n-callum", target: "n-phone", steps: "6" };
 
@@ -458,7 +469,8 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(form?.getAttribute("action")).toBe(GRAPH);
     expect(words(form?.querySelector("button"))).toBe("Add them to the case");
     const fields = Array.from(form?.querySelectorAll<HTMLInputElement>("input") ?? []).map((i) => `${i.name}=${i.name === "_csrf" ? "…" : i.value}`);
-    expect(fields).toEqual(["_csrf=…", "add_path=1", "source=n-callum", "target=n-phone", "steps=6"]);
+    expect(fields).toEqual(["_csrf=…", "add_path=1", "source=n-callum", "target=n-phone", "steps=6", `route=${shownCheck(editor)}`]);
+    expect(form?.querySelector<HTMLInputElement>("input[name='route']")?.value).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(form?.outerHTML).not.toContain("n-kestrel");
     // Wholly on the graph: nothing to add, so nothing offered.
     expect(addForm((await open(editor, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`)).d)).toBeNull();
@@ -475,7 +487,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     const res = await post(w, ADD_ASKED);
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(`${OFF_ROUTE}#analyse`);
-    expect(w.paths.map((b) => JSON.parse(b) as unknown)).toEqual([{ source: "n-callum", target: "n-phone", max_hops: 6, k: 1 }, { source: "n-callum", target: "n-phone", max_hops: 6, k: 1 }]);
+    expect(w.paths.map((b) => JSON.parse(b) as unknown)).toEqual([{ source: "n-callum", target: "n-phone", max_hops: 6, k: 1 }]);
     expect(w.adds).toEqual([{ node_ids: ["n-callum", "n-kestrel", "n-phone"], link_ids: ["e-9", "e-10"] }]);
     const back = await open(w, OFF_ROUTE);
     expect(words(panelOf(back.d)?.querySelector("[data-analyse-added]"))).toBe("1 item added to the case. Case history records it.");
@@ -497,10 +509,39 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     await post(failing, ADD_ASKED);
     expect(words(panelOf((await open(failing, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"))).toBe("The items could not be added just now. Nothing was added. Try again.");
     const w = await world(["investigate"], "editor");
-    for (const fields of [{ ...ADD_ASKED, node_ids: "n-kestrel" }, { ...ADD_ASKED, steps: "10" }, { ...ADD_ASKED, source: "n-callum", target: "n-callum" }, { add_path: "1", source: "n-callum", target: "n-phone" }]) {
+    // The review's S3: an end not on the case's graph (the panel never offers one) and a check of the wrong shape are not the panel's form.
+    for (const fields of [{ ...ADD_ASKED, node_ids: "n-kestrel" }, { ...ADD_ASKED, steps: "10" }, { ...ADD_ASKED, source: "n-callum", target: "n-callum" }, { add_path: "1", source: "n-callum", target: "n-phone" }, { ...ADD_ASKED, source: "n-kestrel" }, { ...ADD_ASKED, route: "not-a-check" }]) {
+      w.paths.splice(0);
       const res = await post(w, fields);
       expect(res.status, JSON.stringify(fields)).toBe(404);
+      expect(w.paths, JSON.stringify(fields)).toEqual([]);
     }
     expect(w.adds).toEqual([]);
+  });
+
+  // The review's M1: the route found again is not the one shown (another path of the same length, the dataset changed between): nothing
+  // is added, and the page says so.
+  it("AN19: a route found again that is not the one shown adds nothing and says the connection has changed", async () => {
+    const MORNING_STAR = node("n-star", "Morning Star", "Vessel");
+    const other = { nodes: [CALLUM, MORNING_STAR, PHONE], edges: [edge("e-21", "OWNS", "n-callum", "n-star"), edge("e-22", "CALLED", "n-star", "n-phone")], length: 2 };
+    const routes: Record<string, unknown[]> = { "n-ryan>n-phone": [PATH_RYAN_PHONE], "n-callum>n-phone": [PATH_CALLUM_PHONE] };
+    const w = await world(["investigate"], "editor", { paths: routes });
+    const shown = addForm((await open(w, OFF_ROUTE)).d)?.querySelector<HTMLInputElement>("input[name='route']")?.value ?? "";
+    expect(shown).toBe(shownCheck(w));
+    routes["n-callum>n-phone"] = [other];
+    const res = await post(w, { ...ADD_ASKED, route: shown });
+    expect(res.status).toBe(303);
+    expect(w.adds).toEqual([]);
+    expect(words(panelOf((await open(w, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"))).toBe("That connection has changed. Look at it again. Nothing was added.");
+  });
+
+  // The review's S2: the real `add_by_ids` counts in `not_shown` every id asked that it could not keep, links among them; a link it could
+  // not keep (re-marked since the route was shown) is said as a count, never named.
+  it("AN20: a link the add could not keep is counted in what is said, never named", async () => {
+    const w = await world(["investigate"], "editor", { add_unreadable: ["e-9"] });
+    await post(w, ADD_ASKED);
+    const said = words(panelOf((await open(w, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"));
+    expect(said).toBe("1 item added to the case. Case history records it. 1 of them could not be added.");
+    expect(said).not.toContain("e-9");
   });
 });
