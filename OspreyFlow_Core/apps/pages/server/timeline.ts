@@ -60,6 +60,7 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { rightsOf } from "./views/reportsNav.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import {
@@ -123,6 +124,18 @@ async function readOne(conduit: Conduit, call: Call): Promise<Outcome> {
   if (right !== undefined) return { right };
   if (reply.status === 403 || reply.status === 404) return "refused";
   return reply.status === 200 ? { body: reply.json } : "unreadable";
+}
+
+/** FC6 S1: the person's own rights (`GET /v1/me/rights`, as the person); `undefined` when they cannot be read (no answer, any status
+ * but 200, or a body that is not the route's). */
+async function rightsRead(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {
+  try {
+    const reply = await conduit({ path: v1("me", "rights") });
+    return reply.status === 200 ? rightsOf(reply.json) : undefined;
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return undefined;
+    throw error;
+  }
 }
 
 /** The filter of a read: the case, the window when one is asked (GG3h; never `window: null`), and the kinds and the item when chosen. */
@@ -382,7 +395,13 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     if (panel !== undefined) extra["kinds"] = panel;
     // FC6 part 5 (R135 (a)): Save as a trend, from what is already read: the kinds, and the window's length (or the count's span).
     const span = body.kind === "density" ? { from: body.firstDay, to: body.lastDay } : undefined;
-    if (counted.length > 0 || narrow.kinds.length > 0) extra["trend"] = trendSave(caseId, window, span, narrow, counted, itemName);
+    // FC6 S1: the trends page's save asks run_analysis (and an Editor's level, which the route says). The person's rights are read
+    // once, here and only where the save would be drawn, as the trends page reads them for its own forms: presentation, not a gate.
+    // A holder is offered the form; rights read without it, the right said instead; rights that cannot be read, no save at all.
+    if (counted.length > 0 || narrow.kinds.length > 0) {
+      const rights = await rightsRead(conduit);
+      if (rights !== undefined) extra["trend"] = trendSave(caseId, window, span, narrow, counted, itemName, rights.has("run_analysis"));
+    }
   }
   const play = extra["play"] as { end: string } | undefined;
   const pageData = play ? { pageData: JSON.stringify({ page: "timeline", play: { ...play, words: TIMELINE_WORDS.play } }).replace(/</g, "\\u003c") } : {};

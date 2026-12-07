@@ -170,6 +170,8 @@ export const TIMELINE_WORDS = {
   trendItem: (name: string): string => `It counts every event of these kinds, not only those with ${name}: a trend does not keep an item.`,
   trendNeedsTime: "To save these kinds as a trend, show them over time or in a window of dates: a trend counts back over a length of time.",
   trendTooMany: "Choose at most twelve kinds to save as a trend: a trend counts at most twelve.",
+  // FC6 S1 (REQ-044): the trends page's save asks run_analysis; anyone else is told so in place of the form, before any work.
+  trendNeedsRight: "Saving a trend needs the right to run analysis, which you do not hold.",
   // FC6 part 3 (the final prototype's Play and Speed): shown only by the timeline module; with scripts off, Show one week at a time and
   // each week's Previous week and Next week do what Play does.
   playerHeading: "Play week by week",
@@ -457,7 +459,9 @@ const daysOf = (from: string, to: string): number => Math.round((Date.parse(`${t
 
 /** R135 (a): the kinds shown (those chosen, or every kind counted), by week, over the length of the window (or, with none, of the events
  * shown, from the count's first day to its last), counted back from the day the trend is opened. */
-export function trendSave(caseId: string, window: DateWindow | null, span: DateWindow | undefined, narrow: Narrow, counted: readonly { label: string }[], itemName: string | undefined): TrendSave {
+export function trendSave(caseId: string, window: DateWindow | null, span: DateWindow | undefined, narrow: Narrow, counted: readonly { label: string }[], itemName: string | undefined, mayRun = true): TrendSave {
+  // FC6 S1: a reader without run_analysis is told the right alone: no form, and nothing of what a save they cannot make would hold.
+  if (!mayRun) return { said: [TIMELINE_WORDS.trendNeedsRight] };
   const kinds = narrow.kinds.length > 0 ? [...narrow.kinds] : counted.map((k) => k.label);
   const length = window ?? span;
   if (kinds.length > TREND_MOST_KINDS) return { said: [TIMELINE_WORDS.trendTooMany] };

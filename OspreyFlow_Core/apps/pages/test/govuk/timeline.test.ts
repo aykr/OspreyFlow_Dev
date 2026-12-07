@@ -168,6 +168,9 @@ async function world(options: WorldOptions = {}): Promise<World> {
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+/** FC6 S1: the page's own read of the person's rights, once a render and only where Save as a trend would be drawn (the kinds counted
+ * or chosen), before the frame's reads. The frame's own read of the same path is `FRAME_READ`, within `FRAME_READS`. */
+const RIGHTS_READ = "GET /v1/me/rights";
 const calls = (c: TimelineConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}${call.body === "" ? "" : ` ${call.body}`}`);
 const ask = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number): string =>
   `POST ${HISTOGRAM} ${JSON.stringify(bucketing === "weekday_hour" ? { filter: { investigation_scope: caseId }, bucketing } : { filter: { investigation_scope: caseId }, bucketing, interval_seconds: interval })}`;
@@ -549,7 +552,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const body = JSON.parse(w.conduit.calls[0]?.body ?? "{}") as { filter: Record<string, unknown> };
     expect(Object.keys(body.filter)).toEqual(["investigation_scope"]);
     // FC6 part 4: nothing chosen, nothing narrowed: no `edge_types` or `node_ids` in either read.
@@ -569,7 +572,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL2: every event on one day is asked again by the hour, and drawn by the hour", async () => {
     const w = await world({ events: ONE_DAY });
     const res = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const buckets = bucketsOf(ONE_DAY, 3600);
     expect(buckets.length).toBeLessThanOrEqual(24);
     expect(densityProblems(res.text, buckets)).toEqual([]);
@@ -586,7 +589,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL3: a span over 400 days is asked again by 7 days, then by 30 and by 365, nothing cut and the total the same", async () => {
     const six = await world({ events: SIX_YEARS });
     const res = await getAs(six, pageOf(CASE));
-    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const weeks = bucketsOf(SIX_YEARS, 7 * DAY);
     expect(bucketsOf(SIX_YEARS, DAY).length).toBeGreaterThan(400);
     expect(weeks.length).toBeLessThanOrEqual(400);
@@ -598,7 +601,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
 
     const decades = await world({ events: DECADES });
     const long = await getAs(decades, pageOf(CASE));
-    expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(bucketsOf(DECADES, 30 * DAY).length).toBeGreaterThan(400);
     expect(densityProblems(long.text, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
     expect(mainText(long.text)).toMatch(/Counted in 365-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ \d{4}\./);
@@ -617,14 +620,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE, "week"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(gridProblems(res.text, FORTY)).toEqual([]);
     expect(mainText(res.text)).toContain("Times are in UTC.");
     expect(tablesOf(res.text)[0]?.caption).toBe("Events by weekday and hour, in UTC");
     // `view=time` is the count over time, as no view is.
     w.conduit.calls.splice(0);
     await getAs(w, pageOf(CASE, "time"));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
   });
 
   it("TL6: whole in structure, no inline style, no script but the data block, its stops in order on both views", async () => {
@@ -638,8 +641,9 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       // count over time, Show one week at a time follows the forms. FC6 part 4: the kinds' form follows the window's: a box (FORTY's one
       // kind, Called) and Show these kinds.
       const weekByWeek = view === "week" ? [] : [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`];
-      // FC6 part 5: on the count over time, Save as a trend's title and button follow the body (the grid has no length to save).
-      const trend = view === "week" ? [] : ["", "Save as a trend"];
+      // FC6 part 5 and S1: Save as a trend's form is drawn only for a holder of run_analysis, and this file's reader's rights are not
+      // read here (the fixture serves them only where a test asks: TL36 to TL38), so no form and no stop; the walks hold the right.
+      const trend: string[] = [];
       expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, ...trend, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
@@ -1145,7 +1149,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     const w = await world();
     const first = await getAs(w, pageOf(CASE, "list"));
     expect(first.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([listAsk({}), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([listAsk({}), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     const sent = page(FORTY);
     expect(sent.total).toBe(100);
     const rows = rowsOf(first.text, "Events, newest first");
@@ -1164,7 +1168,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     expect(structureProblems(first.text)).toEqual([]);
     w.conduit.calls.splice(0);
     const second = await getAs(w, `${pageOf(CASE, "list")}&page=2`);
-    expect(calls(w.conduit)).toEqual([listAsk({}, 50), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 50), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(rowsOf(second.text, "Events, newest first").slice(1)).toEqual(page(FORTY, 50).events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
     expect(mainText(second.text)).toContain("Showing 51 to 100 of 100 events.");
     expect(linkTo(second.text, "Previous page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=1`);
@@ -1172,7 +1176,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     // With a window, the read's filter carries it and every link keeps it.
     w.conduit.calls.splice(0);
     const windowed = await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-03&to=2026-03-09`);
-    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), kindsAsk(CASE, { window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), kindsAsk(CASE, { window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), RIGHTS_READ, ...FRAME_READS]);
     expect(mainText(windowed.text)).toContain("Showing 1 to 5 of 5 events.");
     expect(linkTo(windowed.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-03&to=2026-03-09`);
     expect(linkTo((await getAs(w, pageOf(CASE))).text, "List")).toBe(`/cases/timeline?case=${CASE}&view=list`);
@@ -1390,7 +1394,7 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
     // Nothing more is asked for it: the count's own read.
     low.conduit.calls.splice(0);
     await getAs(low, pageOf(CASE));
-    expect(calls(low.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(low.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
   });
 
   it("TL30: the part a step swaps holds the views, the window, the week, the chosen event and the body, on every page, and never the player", async () => {
@@ -1485,7 +1489,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     const w = await kinded();
     const all = await getAs(w, pageOf(CASE));
     expect(all.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     // In the route's order (`GROUP BY label ORDER BY label`), every box ticked when none is chosen; nothing of what is above the reader.
     expect(boxesOf(all.text)).toEqual([["CALLED", "Called (2)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
     expect(all.text).not.toMatch(/SEIZED|Seized|A secret item/);
@@ -1495,7 +1499,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     // Two kinds chosen: every read of the body is narrowed to them, the counts' read is not, and the boxes say which.
     w.conduit.calls.splice(0);
     const two = await getAs(w, `${pageOf(CASE)}&kind=MET&kind=VISITED`);
-    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["MET", "VISITED"] }), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["MET", "VISITED"] }), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(boxesOf(two.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
     expect(mainText(two.text)).toContain("2 events in all.");
     expect(linkTo(two.text, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time`);
@@ -1516,7 +1520,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     expect(calls(w.conduit)[0]).toBe(histogramAsk({ edge_types: ["MET"] }));
     w.conduit.calls.splice(0);
     const none = await getAs(w, `${pageOf(CASE)}&kind=ARRESTED`);
-    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["ARRESTED"] }), kindsAsk(CASE), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([histogramAsk({ edge_types: ["ARRESTED"] }), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(mainText(none.text)).toContain("No events match the kinds and item chosen.");
     expect(boxesOf(none.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", false], ["VISITED", "Visited (1)", false], ["ARRESTED", "Arrested (0)", true]]);
     // A kind empty or a dot segment, or more than twenty: the page of a path nothing serves, and nothing is asked.
@@ -1539,7 +1543,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     const some = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=MET`);
     expect(some.status).toBe(200);
     // (The one meeting is on one day, so it is asked again by the hour: TL2.)
-    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), histogramAsk({ edge_types: ["MET"] }, "fixed_interval", 3600), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), histogramAsk({ edge_types: ["MET"] }, "fixed_interval", 3600), RIGHTS_READ, ...FRAME_READS]);
     expect(boxesOf(some.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", false]]);
     // Twenty-two kinds: the default form, every box ticked (22 of them), draws the page whole, never the 404.
     const many: TimelineCase["events"] = Array.from({ length: 22 }, (_, i) => ({ at: `2026-03-${String(2 + (i % 20)).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
@@ -1576,7 +1580,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     const w = await kinded();
     const res = await getAs(w, `${pageOf(CASE)}&item=n-pryce`);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([eventsAsk({ node_ids: ["n-pryce"] }, 0, 1), histogramAsk({ node_ids: ["n-pryce"] }), kindsAsk(CASE, { node_ids: ["n-pryce"] }), ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([eventsAsk({ node_ids: ["n-pryce"] }, 0, 1), histogramAsk({ node_ids: ["n-pryce"] }), kindsAsk(CASE, { node_ids: ["n-pryce"] }), RIGHTS_READ, ...FRAME_READS]);
     expect(mainText(res.text)).toContain("Only events with Pryce, Jamie");
     expect(mainText(res.text)).toContain("3 events in all.");
     expect(boxesOf(res.text)).toEqual([["CALLED", "Called (1)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
@@ -1668,7 +1672,6 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
   ];
   /** FC6 S1: the trends page's save asks `run_analysis`, so the form is offered to a holder of it alone, as `GET /v1/me/rights` says. */
   const HOLDER = { status: 200, body: { rights: ["investigate", "run_analysis"] } };
-  const RIGHTS_READ = "GET /v1/me/rights";
 
   it("TL36: Save as a trend posts the kinds shown, by week and split by kind, over the window's length counted back from now, said plainly; nothing more is asked", async () => {
     const w = await world({ rights_answer: HOLDER });

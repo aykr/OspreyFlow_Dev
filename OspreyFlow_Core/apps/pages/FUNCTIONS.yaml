@@ -274,7 +274,7 @@ functions:
     name: "Timeline and playback"
     where: "apps/workspace/src/timeline/, apps/workspace/src/playback/"
     slice: "R5"
-    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21, TL22, TL23, TL24, TL25, TL26, TL27, TL28, TL29, TL30, TL31, TL32, TL33, TL34, TL35, TL36, TL37"
+    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16, TL17, TL18, TL19, TL20, TL21, TL22, TL23, TL24, TL25, TL26, TL27, TL28, TL29, TL30, TL31, TL32, TL33, TL34, TL35, TL36, TL37, TL38"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
