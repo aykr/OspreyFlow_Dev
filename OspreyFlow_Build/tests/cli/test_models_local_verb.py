@@ -152,7 +152,7 @@ def test_remove_takes_the_line_away_when_the_list_empties(rig: Rig) -> None:
         ),
         (
             "granite4:small-h",
-            STATUS + f"ask-model {SMALL_H}\n",
+            STATUS + f"ask:model {SMALL_H}\n",
             "Ask runs on granite4:small-h, chosen in Admin › Models: choose another model there first",
         ),
     ],
@@ -225,3 +225,62 @@ def test_the_always_installed_models_are_the_schemas(raw: dict[str, object]) -> 
         "extraction": config.extraction_model,
         "ask": config.ask_model,
     }
+
+
+def test_remove_refuses_when_asks_choice_cannot_be_read(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review2's M1 of step 5a: with the Conduit down or unhealthy, Ask's choice cannot be read. `remove`
+    refuses, changing nothing and running nothing, rather than delete the model Ask may run on. No flag
+    overrides it."""
+    listed = OPERATORS.replace("models:\n", f"models:\n  local: [{SMALL_H}]\n", 1)
+    _installed(rig, listed)
+    rig.responses["status"] = [(1, "no such service: api")]
+    assert rig("models", "remove", SMALL_H) == 1
+    said = capsys.readouterr()
+    words = said.out + said.err
+    assert "which model ask runs on could not be read" in words.lower(), words
+    assert "ospreyflow start" in words and "Admin › Models" in words, words
+    assert "nothing was changed" in words.lower()
+    assert _text(rig) == listed
+    assert rig.runner.calls == []
+
+
+def test_an_engine_named_like_the_line_is_not_asks_choice(rig: Rig) -> None:
+    """Review2's S3: the line is `ask:model <name>`, prefixed as `default:<role>` is, so an engine named
+    `ask-model` (its state printed `ask-model set`) is never read as Ask's choice."""
+    listed = OPERATORS.replace("models:\n", f"models:\n  local: [{SMALL_H}]\n", 1)
+    _installed(rig, listed, STATUS + "ask-model set\n")
+    assert rig("models", "remove", SMALL_H) == 0
+
+
+def test_an_inline_models_mapping_is_a_shape_not_edited(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review2's S1: `models: {}` once passed the read-back with a second `models:` block appended."""
+    inline = OPERATORS.replace("models:\n  local_only: true\n", "models: {}\n")
+    _installed(rig, inline)
+    assert rig("models", "add", SMALL_H) == 1
+    said = capsys.readouterr()
+    assert "by hand" in said.out + said.err, said
+    assert _text(rig) == inline
+    assert rig.runner.calls == []
+
+
+@pytest.mark.parametrize("action", ["add", "remove"])
+def test_a_failed_apply_says_what_is_left_and_what_to_run(
+    rig: Rig, capsys: pytest.CaptureFixture[str], action: str
+) -> None:
+    """Review2's S2: `osprey.yaml` is edited before the apply; if the apply fails, it says so."""
+    listed = OPERATORS.replace("models:\n", f"models:\n  local: [{SMALL_H}]\n", 1)
+    _installed(rig, OPERATORS if action == "add" else listed)
+    rig.runner.fail["--reapply"] = 3
+    assert rig("models", action, SMALL_H) != 0
+    said = capsys.readouterr()
+    words = said.out + said.err
+    state = "now lists" if action == "add" else "no longer lists"
+    assert (
+        f"osprey.yaml {state} {SMALL_H}" in words
+        and "run ospreyflow apply again" in words
+    ), words
+    assert not any(c.argv[-2:] == ["rm", SMALL_H] for c in rig.runner.calls)
