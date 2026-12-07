@@ -8,6 +8,9 @@
 
 import { SUBMITTED_WORDS } from "./submittedWords.js";
 
+/** The most items the merge route takes in one call (`MergeSubmittedBody.items`, `max_length=500`). */
+export const MERGE_MAX = 500;
+
 export const REVIEW_WORDS = {
   title: "Review submitted data",
   heading: "Review submitted data",
@@ -59,6 +62,10 @@ export const REVIEW_WORDS = {
   // Refusals and failures.
   problemTitle: "There is a problem",
   nothingChosen: "Choose at least one item to merge",
+  // The merge route takes at most MERGE_MAX items a call (rule 2: never cut, always said with the figure).
+  tooMany: (n: number): string => `You can merge up to ${MERGE_MAX} items at once. You chose ${n}: untick some, and merge the rest in a second turn.`,
+  tooManyTitle: "Too many items chosen",
+  tooManyToRead: `You can merge up to ${MERGE_MAX} items at once. You chose more than that: go back, untick some, and merge the rest in a second turn.`,
   notUnderstood: "That could not be understood. Choose again.",
   needsRight: "Reviewing submitted data needs the right to merge submitted data, which you do not hold.",
   gone: "That item is not waiting to be reviewed. Someone may have acted on it already.",

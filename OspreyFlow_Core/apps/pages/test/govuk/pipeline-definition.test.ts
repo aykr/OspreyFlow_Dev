@@ -246,7 +246,8 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
     const pipelinePage = PAGES.find((p) => p.id === "studio-pipelines-place" && p.trees?.includes("govuk")) as PageModule;
     expect(() => formLimitsOf([{ ...pipelinePage, formBytes: MAX_FORM_BYTES + 1 }])).toThrow(/at most 1048576/);
     expect(() => formLimitsOf([{ ...pipelinePage, methods: ["GET"] }])).toThrow(/only with POST/);
-    expect(formLimitsOf(PAGES)).toEqual(new Map([["/studio/pipelines", MAX_FORM_BYTES]]));
+    // FC11's Review submitted data asks for a larger form too: a merge posts up to 500 items with their tokens (RV14, RV16).
+    expect(formLimitsOf(PAGES)).toEqual(new Map([["/studio/pipelines", MAX_FORM_BYTES], ["/studio/review-submitted", 256 * 1024]]));
   });
 
   it("planted: each definition check is red against the real page with one thing changed (rule 15)", async () => {

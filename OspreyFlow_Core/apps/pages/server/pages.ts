@@ -56,7 +56,17 @@ export interface PageModule {
    * (slice IS4d: a pipeline's definition and its working copy are sent as form fields). At most `MAX_FORM_BYTES`; needs POST.
    */
   formBytes?: number;
+  /**
+   * The most fields such a form may hold, when the page needs more than the parser's usual 1,000 (FC11: Review submitted data posts
+   * two a chosen item, up to the route's 500). At most `MAX_FORM_FIELDS`; needs `formBytes`.
+   */
+  formFields?: number;
+  /** The page's own words for a form past its limits (a 413), said in place of the bare "not understood": what it can take. */
+  formTooLarge?: { title: string; message: string };
 }
+
+/** The most fields a page may ask for its forms (`formFields`). */
+export const MAX_FORM_FIELDS = 5000;
 
 /** The most a page may ask for its forms (`formBytes`): a pipeline's definition, twice, url-encoded, fits well inside it. */
 export const MAX_FORM_BYTES = 1024 * 1024;
@@ -223,7 +233,23 @@ export function formLimitsOf(pages: readonly PageModule[]): ReadonlyMap<string, 
     }
     limits.set(page.path, page.formBytes);
   }
+  for (const page of pages) {
+    if (page.formFields === undefined) continue;
+    if (!Number.isInteger(page.formFields) || page.formFields <= 0 || page.formFields > MAX_FORM_FIELDS || page.formBytes === undefined) {
+      throw new PageRegistrationError(`${page.id} at ${page.path} asks for forms of ${String(page.formFields)} fields: at most ${MAX_FORM_FIELDS}, and only with formBytes.`);
+    }
+  }
   return limits;
+}
+
+/** The pages' own field limits (`formFields`), by path. */
+export function formFieldsOf(pages: readonly PageModule[]): ReadonlyMap<string, number> {
+  return new Map(pages.flatMap((page) => (page.formFields === undefined ? [] : [[page.path, page.formFields] as const])));
+}
+
+/** The pages' own words for a form past their limits (`formTooLarge`), by path. */
+export function formTooLargeOf(pages: readonly PageModule[]): ReadonlyMap<string, { title: string; message: string }> {
+  return new Map(pages.flatMap((page) => (page.formTooLarge === undefined ? [] : [[page.path, page.formTooLarge] as const])));
 }
 
 /** Sends a request with no session to sign-in, as the home page does, before the page's handler is reached. */

@@ -33,7 +33,7 @@ import { ask } from "./cases.js";
 import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
-import { REVIEW_WORDS as W, mergeAnswerOf, queueOf } from "./views/reviewSubmittedWords.js";
+import { MERGE_MAX, REVIEW_WORDS as W, mergeAnswerOf, queueOf } from "./views/reviewSubmittedWords.js";
 import type { MergeAnswer, QueueRow } from "./views/reviewSubmittedWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -285,6 +285,8 @@ async function mergePost(req: Request, res: Response, frame: Frame, dry: boolean
   }
   const ticked = new Set(chosen.map((c) => c.id));
   if (from === null || chosen.length === 0) return showList(req, res, frame, { problem: W.nothingChosen, status: 400, ticked });
+  // More than the route takes in one call: said with the figure, the ticks kept, nothing sent (rule 2: never a silent cut).
+  if (chosen.length > MERGE_MAX) return showList(req, res, frame, { problem: W.tooMany(chosen.length), status: 422, ticked });
   const reply = await ask(conduit, {
     method: "POST",
     path: v1("submissions", "merge"),
@@ -349,6 +351,10 @@ export const studioReviewSubmitted: PageModule = {
   trees: ["govuk"],
   // A merge form carries each chosen item's id and content token: up to the route's 500 items, well over the usual 32 KiB.
   formBytes: 256 * 1024,
+  // Two fields a chosen item (its id and its token) and a few of the form's own: one more than the route takes is still read, and said.
+  formFields: 2 * (MERGE_MAX + 1) + 16,
+  // Past either limit the post is not read at all: what the page can take is said, never the bare "not understood" (RV16).
+  formTooLarge: { title: W.tooManyTitle, message: W.tooManyToRead },
   handler: async (req, res) => {
     if (req.method === "POST") await reviewPost(req, res);
     else await reviewGet(req, res);

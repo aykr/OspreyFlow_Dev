@@ -36,6 +36,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { batchFiles } from "../../server/gathered.js";
+import { MAX_FORM_FIELDS, formFieldsOf, formLimitsOf } from "../../server/pages.js";
+import { studioReviewSubmitted } from "../../server/reviewSubmitted.js";
 import { checkPage } from "../kit/pageRules.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
@@ -479,6 +481,14 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
       expect(textOf(res.text), String(n)).not.toContain("not understood");
     }
     expect(merges(w)).toHaveLength(1);
+  });
+
+  it("RV16: a page's field limit is held at start: a whole number, at most MAX_FORM_FIELDS, and only with formBytes", () => {
+    expect(formFieldsOf([studioReviewSubmitted]).get(studioReviewSubmitted.path)).toBe(1018);
+    expect(() => formLimitsOf([studioReviewSubmitted])).not.toThrow();
+    expect(() => formLimitsOf([{ ...studioReviewSubmitted, formFields: MAX_FORM_FIELDS + 1 }])).toThrow(/at most 5000/);
+    expect(() => formLimitsOf([{ ...studioReviewSubmitted, formFields: 1.5 }])).toThrow(/fields/);
+    expect(() => formLimitsOf([{ ...studioReviewSubmitted, formBytes: undefined }])).toThrow(/only with formBytes/);
   });
 
   it("RV15: the row closes: studio-review-submitted's route is the page's path, which the GOV.UK route list holds once, at its end", () => {
