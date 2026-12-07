@@ -1579,6 +1579,7 @@ def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
         )
     return [said, f"check {'ok' if summary.ok else 'FAILED'}: the case's dossiers are there"]
 
+
 # --- the site plans (SITE-STEP2 step 8, ADR-010 Amendment 3) -------------------------------------
 #
 # The case's two plans, `pid_site_plan_files.SEED_PLANS`: Fenwick Moor's PDF, pinned from the plan's
@@ -2197,7 +2198,9 @@ def exit_code(
 ) -> int:
     """0 only when every file was read whole, every picture found, every demo number held, and the
     case's brief, its site plans and its dossiers are there."""
-    return 0 if files_ok and pictures_ok and demo_ok and brief_ok and sites_ok and dossiers_ok else 1
+    return (
+        0 if files_ok and pictures_ok and demo_ok and brief_ok and sites_ok and dossiers_ok else 1
+    )
 
 
 # --- the seed ------------------------------------------------------------------------------------
@@ -2854,6 +2857,7 @@ async def _seed_dossiers_into(
             result_cardinality=summary.written,
         )
     return summary
+
 
 async def _seed_sites_into(
     case_id: str, author: Principal, audit: AuditWriter, scheme: HandlingScheme
