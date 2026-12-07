@@ -18,12 +18,17 @@ import tifffile
 from geo.image_dimensions import image_content_type, image_dimensions
 from geo.site_plan_file import MAX_PLAN_BYTES
 
-from tests.geo.test_site_plan_file import pdf
+from services.api.site_images import held_plan_key_for
+
+from schemas.domain import Principal
+from tests.geo.test_site_plan_file import pdf, titled_pdf
 from tests.services.api.test_site_marking import (  # noqa: F401
     _BASE,
+    _CONTROL_POINTS,
     SECRET,
     _png_bytes,
     _World,
+    PUBLIC,
     world,
 )
 
@@ -134,3 +139,102 @@ def test_a_geotiff_s_site_is_created_placed_from_the_file(world: _World) -> None
     # Read back as stored: the store holds the points, not only the answer.
     again = world.client.get(f"{_BASE}/{body['id']}").json()
     assert again["control_points"] == points
+
+
+
+# --- C-0137b: a PDF of more than one page waits for its page, chosen from a list of its titles -------
+
+TWO_SHEETS = titled_pdf([("Site layout", None), (None, "Wing F, ground floor")])
+
+
+@pytest.fixture
+def deletions(world: _World, monkeypatch: pytest.MonkeyPatch) -> list[str]:  # noqa: F811
+    """The media store's deletions, on the world's images."""
+    deleted: list[str] = []
+
+    def delete(*, storage: object, object_key: str) -> bool:
+        deleted.append(object_key)
+        return world.images.pop(object_key, None) is not None
+
+    monkeypatch.setattr("services.api.app.delete_site_image", delete)
+    return deleted
+
+
+def _choose(world: _World, site_id: str, page: object, reader: Principal = SECRET) -> Any:  # noqa: F811
+    return world.call("PATCH", f"/{site_id}/page", {"page": page}, reader)
+
+
+def test_a_pdf_of_more_than_one_page_sent_with_no_page_waits_for_its_page(
+    world: _World,  # noqa: F811
+) -> None:
+    """The site is made with its plan's pages and their titles, the PDF held under the site's own
+    key, and nothing drawn: no image, no control points, no grid until a page is chosen."""
+    response = _send(world, TWO_SHEETS)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["plan_pages"] == [
+        {"page": 1, "title": "Site layout"},
+        {"page": 2, "title": "Wing F, ground floor"},
+    ]
+    assert world.images == {held_plan_key_for(body["id"]): TWO_SHEETS}
+    assert body["placed_from_file"] is False and body["not_placed_why"] is None
+    for method, suffix, payload in (("GET", "/image", None), ("PATCH", "/control-points", {"control_points": _CONTROL_POINTS}),
+                                    ("POST", "/grid", {"rows": 2, "cols": 2})):  # fmt: skip
+        refused = world.call(method, f"/{body['id']}{suffix}", payload, SECRET)
+        assert refused.status_code == 409, (suffix, refused.text)
+        assert refused.json()["detail"]["error"] == "plan_page_not_chosen"
+
+
+def test_choosing_the_page_draws_it_and_deletes_the_held_pdf(
+    world: _World, deletions: list[str]  # noqa: F811
+) -> None:
+    site_id = _send(world, TWO_SHEETS).json()["id"]
+    chosen = _choose(world, site_id, 2)
+    assert chosen.status_code == 200, chosen.text
+    body = chosen.json()
+    assert body["plan_pages"] is None
+    assert deletions == [held_plan_key_for(site_id)]
+    (stored,) = world.images.values()
+    assert image_content_type(stored) == "image/png"
+    assert image_dimensions(stored) == (body["image_width_px"], body["image_height_px"])
+    assert "no map coordinates" in body["not_placed_why"]
+    assert "choose_site_plan_page" in [e["action"] for e in world.audit.entries]
+    # Chosen once: a second choice is refused, and changes nothing.
+    again = _choose(world, site_id, 1)
+    assert again.status_code == 409 and again.json()["detail"]["error"] == "plan_page_chosen"
+
+
+def test_a_page_the_pdf_does_not_have_is_refused_in_words_and_nothing_changes(
+    world: _World, deletions: list[str]  # noqa: F811
+) -> None:
+    site_id = _send(world, TWO_SHEETS).json()["id"]
+    refused = _choose(world, site_id, 3)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"] == "no_such_page"
+    assert deletions == [] and world.images == {held_plan_key_for(site_id): TWO_SHEETS}
+    assert world.call("GET", f"/{site_id}", None, SECRET).json()["plan_pages"] is not None
+
+
+def test_the_page_is_chosen_only_by_whoever_may_add_plans_to_the_case(
+    world: _World, deletions: list[str]  # noqa: F811
+) -> None:
+    """Rule 4: the right first (403), then the site as the store reads it for the reader, its unit
+    and marking asked in its own WHERE: another unit's reader and one below the plan's marking meet
+    a site that is not there (404), as for a site never made. Nothing is drawn or deleted."""
+    site_id = _send(world, TWO_SHEETS).json()["id"]
+    no_right = Principal(id="rules-1", clearance="SECRET", org_unit="unit-1", roles=["rule_author"])
+    assert _choose(world, site_id, 1, no_right).status_code == 403
+    other_unit = Principal(id="other-1", clearance="SECRET", org_unit="unit-2", roles=["analyst"])
+    for reader in (other_unit, PUBLIC):
+        seen = _choose(world, site_id, 1, reader)
+        missing = _choose(world, "01SITETHATWASNEVERMADE00000", 1, reader)
+        assert (seen.status_code, seen.content) == (missing.status_code, missing.content) == (404, missing.content)
+    assert deletions == [] and list(world.images) == [held_plan_key_for(site_id)]
+
+
+def test_a_pdf_of_one_page_is_drawn_at_once_as_before(world: _World) -> None:  # noqa: F811
+    response = _send(world, titled_pdf([("Site layout", None)]))
+    assert response.status_code == 201, response.text
+    assert response.json()["plan_pages"] is None
+    (stored,) = world.images.values()
+    assert image_content_type(stored) == "image/png"
