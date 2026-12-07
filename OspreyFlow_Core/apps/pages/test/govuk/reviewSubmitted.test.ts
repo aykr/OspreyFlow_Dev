@@ -317,6 +317,10 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
     }
     const tokenless = await w.postPairs(PATH, [["case", CASE_ID], ["from", CASE_ID], ["action", "dry-run"], ["item", "i-sim8812"]]);
     expect([tokenless.status, summaryOf(tokenless.text)]).toEqual([400, "Choose at least one item to merge"]);
+    // One ticked item with its token and one without (a hand-made post): the whole post is refused in words, never merged
+    // without the one that came short (the FC11 clearance's S4; rule 2).
+    const short = await w.postPairs(PATH, [["case", CASE_ID], ["from", CASE_ID], ["action", "merge"], ["item", "i-sim8812"], ["content:i-sim8812", "token-i-sim8812"], ["item", "i-vmine"]]);
+    expect([short.status, summaryOf(short.text)]).toEqual([400, "That could not be understood. Choose again."]);
     const odd = await step(w, "weigh", ["i-sim8812"]);
     expect(odd.status).toBe(400);
     expect(writes(w)).toEqual([]);
