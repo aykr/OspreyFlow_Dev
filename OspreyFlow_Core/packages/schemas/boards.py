@@ -72,13 +72,33 @@ class DrawnItemInput(_Asserted):
     y: float = 0.0
 
 
+class NewLinkType(BaseModel):
+    """A new kind of link named on a board (FC8 part 2; R94: a new type is a board submission): the
+    case's proposal, made through `LinkTypeService` and kept as submitted data, which the link is
+    drawn under at once. The service refuses its name and its reason in words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=48)
+    reason: str = Field(max_length=2000)
+    directed: bool = True
+
+
 class DrawnLinkInput(_Asserted):
     """A link drawn by the handle, by Alt-drag, by *Draw a link from here* or by the link form:
-    between two items on the board, drawn or loaded. The label is what the link says."""
+    between two items on the board, drawn or loaded. The label is what the link says. With
+    `new_type`, its type is that new kind of link (FC8 part 2)."""
 
     type: str = Field(min_length=1)
     source: NodeId
     target: NodeId
+    new_type: NewLinkType | None = None
+
+    @model_validator(mode="after")
+    def _type_is_the_new_type(self) -> DrawnLinkInput:
+        if self.new_type is not None and self.type != self.new_type.name:
+            raise ValueError("a link naming a new type takes that type")
+        return self
 
 
 class DrawnItemEdit(BaseModel):
@@ -295,6 +315,7 @@ class DrawnWatch(BaseModel):
 
 ALL_MODELS: tuple[type[BaseModel], ...] = (
     DrawnItemInput,
+    NewLinkType,
     DrawnLinkInput,
     DrawnItemEdit,
     BoardInput,

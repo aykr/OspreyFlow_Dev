@@ -1171,6 +1171,27 @@ class Boards:
         )  # fmt: skip
         return ids[0]
 
+    async def ends_on_board(
+        self, board: StoredCaseView, node_ids: Sequence[NodeId], principal: Principal
+    ) -> list[Node]:
+        """The items `node_ids` names, each on this board (drawn on it and live, or placed on it)
+        and read as the principal, in order; one that is not is a missing one (rule 3)."""
+        for node_id in node_ids:
+            item = await self.items.by_element(board.case_id, node_id)
+            drawn_here = (
+                item is not None
+                and item.withdrawn_at is None
+                and item.kind == "node"
+                and item.board_id == board.id
+            )
+            if not drawn_here and node_id not in (board.node_ids or []):
+                raise ItemNotFound(node_id)
+        found = {n.id: n for n in await self.graph.get_nodes(list(node_ids), principal)}
+        missing = [i for i in node_ids if i not in found]
+        if missing:
+            raise ItemNotFound(missing[0])
+        return [found[i] for i in node_ids]
+
     async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
         """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this
         board, each drawn on it and live or placed on it as a reference, read as the principal (rule

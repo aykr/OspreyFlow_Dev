@@ -152,6 +152,13 @@ class _Cases:
     async def hidden_tab_ids(self, principal: Principal) -> set[str]:
         return set()
 
+    async def get(self, case_id: str) -> Investigation:
+        """As the store's unscoped read (what `LinkTypeService.propose` asks, after the route's own gate): a case it does
+        not hold is refused as the store refuses it."""
+        if case_id not in self.made:
+            raise InvestigationNotFoundError(case_id)
+        return self.made[case_id]
+
 
 class _Audit:
     def __init__(self) -> None:
@@ -1829,12 +1836,15 @@ def test_a_new_link_type_the_service_refuses_writes_nothing(world: SimpleNamespa
     board = _board()
     one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
     before = len(world.graph.edge_writes)
-    for over in (
-        {"type": "met at night", "new_type": {"name": "met at night", "reason": "Why."}},
-        {"type": "MET_AT_NIGHT", "new_type": {"name": "MET_AT_NIGHT", "reason": ""}},
-        {"type": "ASSOCIATE_OF", "new_type": {"name": "MET_AT_NIGHT", "reason": "Why."}},
+    # Each refused for its own reason, never one shared fallthrough: the service's words for a name and a reason, the model's
+    # for a type that is not the new one.
+    for over, why in (
+        ({"type": "met at night", "new_type": {"name": "met at night", "reason": "Why."}}, "capital letters"),
+        ({"type": "MET_AT_NIGHT", "new_type": {"name": "MET_AT_NIGHT", "reason": ""}}, "Say why no type fits"),
+        ({"type": "ASSOCIATE_OF", "new_type": {"name": "MET_AT_NIGHT", "reason": "Why."}}, "a link naming a new type takes that type"),
     ):
         refused = _link(board, one, two, **over)
         assert refused.status_code == 422, (over, refused.text)
+        assert why in refused.text, (over, refused.text)
     assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
     assert len(world.graph.edge_writes) == before

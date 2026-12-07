@@ -527,6 +527,7 @@ export type { CaseView } from "./CaseView";
 export type { ViewAnnotation } from "./ViewAnnotation";
 export type { CaseViewOpened } from "./CaseViewOpened";
 export type { DrawnItemInput } from "./DrawnItemInput";
+export type { NewLinkType } from "./NewLinkType";
 export type { DrawnLinkInput } from "./DrawnLinkInput";
 export type { DrawnItemEdit } from "./DrawnItemEdit";
 export type { BoardInput } from "./BoardInput";

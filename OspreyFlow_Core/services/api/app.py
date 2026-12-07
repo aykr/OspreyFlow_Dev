@@ -5929,10 +5929,50 @@ async def draw_link(
     boards: BoardsDep,
     audit: AuditDep,
     grading: GradingSettingsDep,
+    link_types: LinkTypesDep,
+    submissions: SubmissionsDep,
 ) -> DrawnItemMade:
-    """A link between two items on the board (by the handle, Alt-drag, the menu or the form)."""
+    """A link between two items on the board (by the handle, Alt-drag, the menu or the form). With
+    `new_type` (FC8 part 2; R94), the case's proposal of that kind of link is made first, through
+    `LinkTypeService` as the drawer, once both ends are on the board and theirs to see, and kept as
+    submitted data (`kind="type_proposal"`, resting on nothing); the link is drawn under it."""
     board = await boards.own_board(investigation.id, board_id, principal.id)
     _graded_in_the_deployments_scheme(body.grading, grading)
+    if body.new_type is not None:
+        ends = await boards.ends_on_board(board, [body.source, body.target], principal)
+        if link_types is None:
+            raise HTTPException(status_code=503, detail="Link types cannot be proposed here now.")
+        proposal = await link_types.propose(
+            investigation.id,
+            principal,
+            name=body.new_type.name,
+            from_types=[ends[0].type],
+            to_types=[ends[1].type],
+            directed=body.new_type.directed,
+            colour=None,
+            thickness=None,
+            label=None,
+            reason=body.new_type.reason,
+        )
+        await submissions.add(
+            proposal.id,
+            case_id=investigation.id,
+            dataset_id=proposal.dataset_id or "",
+            by=principal.id,
+            handlings=[],
+            kind="type_proposal",
+        )
+        await audit.record(
+            principal=principal,
+            action="link_type_propose",
+            investigation_id=investigation.id,
+            resolved_query={
+                "proposal_id": proposal.id, "name": proposal.name, "board_id": board_id
+            },
+            result_cardinality=1,
+            justification=proposal.reason,
+        )
+        body = body.model_copy(update={"new_type": None})
     made = await boards.link(board, body, principal)
     await _audit_board(audit, principal, "draw_link", investigation.id, board_id=board_id,
                        item_id=made.item_id, edge_id=made.element_id, type=body.type,
