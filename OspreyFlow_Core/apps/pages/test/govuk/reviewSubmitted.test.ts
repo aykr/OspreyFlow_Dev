@@ -457,6 +457,30 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
     expect(merges(w)[0]?.items).toHaveLength(400);
   });
 
+  it("RV16: 500 items are read and sent whole; more than 500 are refused in words naming 500, and the route is not asked (rule 2)", async () => {
+    const w = await make();
+    const many = (n: number): string[] => Array.from({ length: n }, (_, i) => `i-bulk-${i}`);
+    const tokens = (ids: string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `token-${id}-${"x".repeat(40)}`]));
+    const five = many(500);
+    expect((await step(w, "dry-run", five, { tokens: tokens(five) })).status).toBe(404);
+    expect(merges(w)[0]?.items).toHaveLength(500);
+    // One past the route's limit is read (the page's own field limit leaves room) and said with its figure; nothing is cut.
+    const over = many(501);
+    const one = await step(w, "dry-run", over, { tokens: tokens(over) });
+    expect(one.status).toBe(422);
+    expect(textOf(one.text)).toContain("You can merge up to 500 items at once. You chose 501");
+    expect(textOf(one.text)).toContain("Review submitted data");
+    // Past what the form parser reads, by its fields or its bytes: the same limit said, a 413, never the bare "not understood".
+    for (const n of [600, 3000]) {
+      const ids = many(n);
+      const res = await step(w, "dry-run", ids, { tokens: tokens(ids) });
+      expect(res.status, String(n)).toBe(413);
+      expect(textOf(res.text), String(n)).toContain("You can merge up to 500 items at once. You chose more than that");
+      expect(textOf(res.text), String(n)).not.toContain("not understood");
+    }
+    expect(merges(w)).toHaveLength(1);
+  });
+
   it("RV15: the row closes: studio-review-submitted's route is the page's path, which the GOV.UK route list holds once, at its end", () => {
     // The rows as the build gathers them: FUNCTIONS.yaml, then each batch's own file (this page's row is in functions.d/b3-fc11.yaml).
     const base = fileURLToPath(new URL("../../FUNCTIONS.yaml", import.meta.url));
