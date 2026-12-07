@@ -462,7 +462,7 @@ def _split_into_a_batch_list(tree: Tree, route: str) -> None:
 
 
 def test_a_route_a_batch_lists_beside_the_list_counts_as_the_page(tmp_path: Path) -> None:
-    """A row whose route is in a batch's own list has its page (the real `/cases/link-types` is listed so). Red without the
+    """A row whose route is in a batch's own list has its page (the real `/cases/dossier` is listed so). Red without the
     batch's list: the same tree with the file taken away is partial."""
     tree, rows, _ = complete_tree(tmp_path)
     route = next(row["route"] for row in rows if row["route"])
@@ -487,6 +487,6 @@ def test_a_path_given_twice_across_the_lists_is_an_error(tmp_path: Path) -> None
 
 
 def test_the_real_batch_lists_are_read() -> None:
-    """The real `routes.d/` is read: batch 2's `/cases/link-types`, which `routes.yaml` does not hold."""
-    assert "/cases/link-types" not in tree_parity._routes(tree_parity.ROUTE_LIST)
-    assert "/cases/link-types" in tree_parity.govuk_tree_routes()
+    """The real `routes.d/` is read: batch 3's `/cases/dossier`, which `routes.yaml` does not hold."""
+    assert "/cases/dossier" not in tree_parity._routes(tree_parity.ROUTE_LIST)
+    assert "/cases/dossier" in tree_parity.govuk_tree_routes()

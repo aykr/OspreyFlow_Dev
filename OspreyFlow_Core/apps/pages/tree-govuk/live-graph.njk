@@ -286,7 +286,6 @@
 {#- Batch 8 (R50 B): Ask beside the graph, at the top of the side column (the frame admits its four panels alone). -#}
 {% if view.ask %}{{ graphAsk(view.ask, csrfToken) }}{% endif %}
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
-{% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
 {#- Batch 7 (R32, R62): an item open in the inspector (scripts off) offers to play it on the graph's map. -#}
 {% if view.playOnMap %}<p id="inspector-play"><a href="{{ view.playOnMap.href }}">{{ view.playOnMap.text }}</a></p>{% endif %}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>

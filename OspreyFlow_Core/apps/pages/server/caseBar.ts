@@ -92,7 +92,6 @@ const HOLDER_ONLY: Readonly<Record<string, (query: Record<string, unknown>) => b
   "/cases/assessment": () => true,
   "/cases/boards": () => true,
   "/cases/document": (query) => query["add"] === undefined,
-  "/cases/link-types": (query) => query["new"] === undefined,
   "/cases/sites": (query) => query["site"] !== undefined && query["add"] === undefined,
 };
 

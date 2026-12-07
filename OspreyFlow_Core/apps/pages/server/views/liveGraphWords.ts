@@ -36,7 +36,6 @@ export const LIVE_WORDS = {
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
     history: "History and restore",
-    define: "Define a new link type",
   },
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
@@ -48,7 +47,6 @@ export const LIVE_WORDS = {
   retry: "Open the case's live graph again",
   matrixEntry: "Matrix view: the graph as two tables",
   rankingEntry: "Ranking: measures such as betweenness",
-  defineForLink: "Define a new link type for this link",
   closeMessage: "Close the message",
   // REQ-035: a starter question's run, said once on the graph page.
   starterPut: (items: number, links: number): string =>

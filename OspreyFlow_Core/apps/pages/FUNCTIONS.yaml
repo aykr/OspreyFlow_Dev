@@ -45,7 +45,9 @@ functions:
     where: "apps/workspace/src/linktypes/DefineLinkType.tsx, defineType.ts; mounted only apps/workspace/src/inspector/LinkChange.tsx:6"
     slice: "none named"
     scenario: "B11"
-    route: "/cases/link-types"
+    # FC8 part 2 (R94; the conductor's 15:27 answer 1): batch 2's `/cases/link-types` page went; a new kind of link is named on
+    # a board's link form ("Or a new kind of link") and submitted as the case's proposal.
+    route: "/cases/boards"
     status: "built"
   # Dead code: mounted nowhere. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: admin-proposed-types

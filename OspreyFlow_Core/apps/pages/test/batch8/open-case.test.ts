@@ -242,7 +242,6 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/explore", { case: "c" }],
       ["/cases/boards", { case: "c" }],
       ["/cases/document", { case: "c", document: "d" }],
-      ["/cases/link-types", { case: "c" }],
     ];
     const levelAlone: [string, Record<string, string>][] = [
       ["/cases", { case: "c", settings: "1" }],
@@ -259,7 +258,6 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/ownership", { case: "c", node: "n", type: "t" }],
       ["/cases/paths", { case: "c" }],
       ["/cases/connections", { case: "c" }],
-      ["/cases/link-types", { case: "c", new: "1" }],
       ["/cases/document", { case: "c", add: "1" }],
     ];
     for (const [path, query] of holder) expect(holderOnly(path, query), `${path} ${JSON.stringify(query)}`).toBe(true);
