@@ -68,7 +68,8 @@
     {
       "request": "POST /v1/analytics/histogram",
       "when": {
-        "bucketing": "categorical"
+        "bucketing": "categorical",
+        "field": "edge_type"
       },
       "status": 200,
       "body": {

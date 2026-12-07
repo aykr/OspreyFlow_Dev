@@ -1532,7 +1532,8 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     w.conduit.calls.splice(0);
     const some = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=MET`);
     expect(some.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), ...FRAME_READS]);
+    // (The one meeting is on one day, so it is asked again by the hour: TL2.)
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), histogramAsk({ edge_types: ["MET"] }, "fixed_interval", 3600), ...FRAME_READS]);
     expect(boxesOf(some.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", false]]);
     // Twenty-two kinds: the default form, every box ticked (22 of them), draws the page whole, never the 404.
     const many: TimelineCase["events"] = Array.from({ length: 22 }, (_, i) => ({ at: `2026-03-${String(2 + (i % 20)).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
@@ -1553,8 +1554,10 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     expect(over.text).toMatch(/<a href="#timeline-kind">Choose at most twenty kinds, or show every kind<\/a>/);
     expect(boxesOf(over.text).filter(([, , on]) => on)).toHaveLength(21);
     expect(linkTo(over.text, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time`);
-    expect(calls(wide.conduit)).toEqual([kindsAsk(CASE), ...FRAME_READS]);
-    expect(structureProblems(over.text)).toEqual([]);
+    // The counts alone, as the window's own refusal draws no case frame either.
+    expect(calls(wide.conduit)).toEqual([kindsAsk(CASE)]);
+    // The summary takes the focus as the page arrives, as the window's does (TL19).
+    expect(over.text).toMatch(/<div tabindex="-1" autofocus data-part="kinds-problem">\s*<div class="govuk-error-summary"/);
     // A hand-made address of more than twenty, with no form behind it, keeps the 404 above; a `choose` of anything else is that 404.
     for (const query of ["&choose=other&kind=MET", "&choose=kinds&choose=kinds&kind=MET"]) {
       w.conduit.calls.splice(0);

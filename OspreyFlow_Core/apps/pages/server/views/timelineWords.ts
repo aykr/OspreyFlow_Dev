@@ -151,6 +151,11 @@ export const TIMELINE_WORDS = {
   itemAny: "Show events with any item",
   onlyWith: (name: string): string => `Only events with ${name}`,
   noEventsNarrowed: "No events match the kinds and item chosen.",
+  // Review3's M1: more than twenty kinds chosen at the form is said there, never the page of a path nothing serves.
+  kindsTooMany: "Choose at most twenty kinds, or show every kind",
+  kindsProblem: "There is a problem with the kinds chosen",
+  // Review3's S2: an item the route's event names at neither end (a node a successor replaced) is said so, never "could not be read".
+  itemChosen: "the item chosen",
   // FC6 part 3 (the final prototype's Play and Speed): shown only by the timeline module; with scripts off, Show one week at a time and
   // each week's Previous week and Next week do what Play does.
   playerHeading: "Play week by week",
@@ -375,6 +380,8 @@ export interface KindsPanel {
   boxes: { value: string; text: string; checked: boolean }[];
   fields: { name: string; value: string }[];
   all?: string;
+  /** Review3's M1: the refusal said at the form, when more than twenty kinds were chosen there. */
+  refused?: string;
 }
 export function kindsPanel(caseId: string, view: TimelineChoice, window: DateWindow | null, narrow: Narrow, counted: { label: string; count: number }[]): KindsPanel | undefined {
   const chosen = new Set(narrow.kinds);
@@ -389,6 +396,8 @@ export function kindsPanel(caseId: string, view: TimelineChoice, window: DateWin
       { name: "view", value: view },
       ...(window ? [{ name: "from", value: window.from }, { name: "to", value: window.to }] : []),
       ...narrowFields(narrow, { kinds: false, item: true }),
+      // Review3's M1: the form says it is the form, so every box ticked is no narrowing and more than twenty is said in words.
+      { name: "choose", value: "kinds" },
     ],
     ...(narrow.kinds.length > 0 ? { all: timelineHref(caseId, view, window, { narrow: { kinds: [], item: narrow.item } }) } : {}),
   };

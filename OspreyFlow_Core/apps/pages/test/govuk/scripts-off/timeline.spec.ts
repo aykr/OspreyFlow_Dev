@@ -87,7 +87,7 @@ test.describe("the timeline page with scripts switched off", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Show these kinds" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-20&kind=MET$`));
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-20&choose=kinds&kind=MET$`));
       // The meeting of the 7th alone: one event on one day, so counted by the hour (TL2).
       await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026, 22:00 to 23:00"]);
       await page.getByRole("link", { name: "Show one week at a time" }).focus();

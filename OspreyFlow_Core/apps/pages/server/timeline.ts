@@ -189,11 +189,14 @@ const kindCounts = (caseId: string, window: DateWindow | null, narrow: Narrow): 
   json: { filter: filterOf(caseId, window, { kinds: [], item: narrow.item }), bucketing: "categorical", field: "edge_type" },
 });
 
-/** The kinds asked: each a plain value, at most twenty, the first of each kept in order; `undefined` for a query the page refuses. */
+/** The kinds asked: each a plain value, the first of each kept in order, at most `most`; `undefined` for a query the page refuses. A
+ * hand-made address may name twenty; the kinds' own form (`choose=kinds`) may send every kind the page drew, up to `MOST_FORM_KINDS`,
+ * and is answered in words beyond twenty (review3's M1). */
 const MOST_KINDS = 20;
-function kindsAsked(value: unknown): string[] | undefined {
+const MOST_FORM_KINDS = 500;
+function kindsAsked(value: unknown, most: number): string[] | undefined {
   const asked = value === undefined ? [] : Array.isArray(value) ? (value as unknown[]) : [value];
-  if (asked.length > MOST_KINDS || !asked.every(plain)) return undefined;
+  if (asked.length > most || !asked.every(plain)) return undefined;
   return [...new Set(asked as string[])];
 }
 
@@ -234,7 +237,10 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   if (pageAsked !== undefined && (choice !== "list" || typeof pageAsked !== "string" || !/^[1-9]\d{0,5}$/.test(pageAsked))) return notFound(res);
   const page = pageAsked === undefined ? 1 : Number(pageAsked);
   // FC6 part 4: the kinds and the item, as asked; a bad one is the page of a path nothing serves, and nothing is asked.
-  const kinds = kindsAsked(req.query["kind"]);
+  const chooseAsked = req.query["choose"];
+  if (chooseAsked !== undefined && chooseAsked !== "kinds") return notFound(res);
+  const fromForm = chooseAsked === "kinds";
+  const kinds = kindsAsked(req.query["kind"], fromForm ? MOST_FORM_KINDS : MOST_KINDS);
   const itemAsked = req.query["item"];
   if (kinds === undefined || (itemAsked !== undefined && !plain(itemAsked))) return notFound(res);
   const narrow: Narrow = { kinds, item: typeof itemAsked === "string" ? itemAsked : null };
@@ -296,8 +302,29 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     const first = read.events[0];
     if (first === undefined) return notFound(res);
     const end = first.source.id === narrow.item ? first.source : first.target.id === narrow.item ? first.target : undefined;
-    if (end === undefined) return unreadable();
-    itemName = end.label;
+    // Review3's S2: an event of the item that names it at neither end (a node a successor replaced) is the route's own answer: said so.
+    itemName = end === undefined ? TIMELINE_WORDS.itemChosen : end.label;
+  }
+
+  // Review3's M1: from the kinds' own form, the counts first. Every counted kind ticked is no narrowing: the address with no kind. More
+  // than twenty really chosen is said at the form, and nothing else is asked.
+  let counted: { label: string; count: number }[] | undefined;
+  if (fromForm) {
+    const outcome = await readOne(conduit, kindCounts(caseId, window, narrow));
+    if (typeof outcome === "string" || "right" in outcome) return answered(outcome);
+    const read = kindsOf(outcome.body);
+    if (read === undefined) return unreadable();
+    counted = read.kinds;
+    const asked = new Set(narrow.kinds);
+    const unnarrowed: Narrow = { kinds: [], item: narrow.item };
+    if (read.kinds.length > 0 && read.kinds.every((k) => asked.has(k.label))) return void res.redirect(303, timelineHref(caseId, choice, window, { narrow: unnarrowed }));
+    if (narrow.kinds.length > MOST_KINDS) {
+      const panel = kindsPanel(caseId, choice, window, narrow, read.kinds);
+      const shown = timelineView(caseId, choice, { kind: "none", sentence: "" } as Body, window, unnarrowed);
+      const said = itemName === undefined ? {} : { item: { name: itemName, any: timelineHref(caseId, choice, window) } };
+      res.status(400).render("timeline", context({ ...shown, body: { kind: "refused" }, ...said, kinds: { ...panel, refused: TIMELINE_WORDS.kindsTooMany } }));
+      return;
+    }
   }
 
   let body: Body | Read | "empty";
@@ -342,11 +369,15 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   if (itemName !== undefined) extra["item"] = { name: itemName, any: timelineHref(caseId, choice, window, { narrow: { kinds: narrow.kinds, item: null } }) };
   // The kinds' counts, once, wherever the page draws events or a narrowed or windowed view of none (not for the whole case's holders).
   if (body.kind !== "elsewhere" && !(body.kind === "none" && body.sentence === TIMELINE_WORDS.noEvents)) {
-    const counted = await readOne(conduit, kindCounts(caseId, window, narrow));
-    if (typeof counted === "string" || "right" in counted) return answered(counted);
-    const read = kindsOf(counted.body);
-    if (read === undefined) return unreadable();
-    const panel = kindsPanel(caseId, choice, window, narrow, read.kinds);
+    // From the kinds' form they were read first, above.
+    if (counted === undefined) {
+      const outcome = await readOne(conduit, kindCounts(caseId, window, narrow));
+      if (typeof outcome === "string" || "right" in outcome) return answered(outcome);
+      const read = kindsOf(outcome.body);
+      if (read === undefined) return unreadable();
+      counted = read.kinds;
+    }
+    const panel = kindsPanel(caseId, choice, window, narrow, counted);
     if (panel !== undefined) extra["kinds"] = panel;
   }
   const play = extra["play"] as { end: string } | undefined;

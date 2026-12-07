@@ -7,8 +7,8 @@
  * same) with the status and body the Conduit gave. An answer may also say `when`: top-level fields of the JSON body the request must
  * send, each equal, so one path asked two ways is answered each its own way (FC6 part 4: the timeline's count and its kinds' counts,
  * both `POST /v1/analytics/histogram`); an answer with a `when` that matches is taken before one with none, and a request no `when`
- * fits and no plain answer holds is answered by the first of its path, as before `when` was read (a recording made for another
- * harness, `graph-timeline.json`, keeps its answers). The recorded Conduit:
+ * fits and no plain answer holds is not recorded (review3's S1: a conditioned answer never answers a body it does not fit). The
+ * recorded Conduit:
  *  - refuses, as the real one does, any request that does not carry the person's own bearer (401);
  *  - answers a request it holds no recording for with 501, and the page's test fails naming it: a page is never quietly
  *    given an answer nobody recorded;
@@ -117,9 +117,7 @@ export async function recordedConduit(rec: Recording, token: string): Promise<Re
         rec.answers.find((a) => fits(a, withQuery, true)) ??
         rec.answers.find((a) => fits(a, bare, true)) ??
         rec.answers.find((a) => fits(a, withQuery, false)) ??
-        rec.answers.find((a) => fits(a, bare, false)) ??
-        rec.answers.find((a) => a.request === withQuery) ??
-        rec.answers.find((a) => a.request === bare);
+        rec.answers.find((a) => fits(a, bare, false));
       if (!answer) {
         unrecorded.push(withQuery);
         return send(501, { detail: `no recording: ${withQuery}` });

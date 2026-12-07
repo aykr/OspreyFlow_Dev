@@ -261,6 +261,10 @@ test.describe("the timeline page with scripts", () => {
       await openTimeline(page, base, CASE_ID);
       await expect(page.getByRole("checkbox", { name: "Called (4)" })).toBeChecked();
       await expect(page.getByRole("checkbox", { name: "Met (1)" })).toBeChecked();
+      // Review3's M1: Show these kinds with every box ticked is no narrowing: the page with no kind in its address.
+      await page.getByRole("button", { name: "Show these kinds" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time$`));
       await page.getByRole("checkbox", { name: "Called (4)" }).focus();
       await page.keyboard.press("Space");
       await expect(page.getByRole("checkbox", { name: "Called (4)" })).not.toBeChecked();
@@ -268,7 +272,7 @@ test.describe("the timeline page with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Show these kinds" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&kind=MET$`));
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&choose=kinds&kind=MET$`));
       // The meeting of the 7th alone: one event on one day, so counted by the hour (TL2).
       await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026, 22:00 to 23:00"]);
       await page.getByRole("link", { name: "List", exact: true }).focus();
