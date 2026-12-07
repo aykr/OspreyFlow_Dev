@@ -534,3 +534,36 @@ def test_a_new_type_is_not_merged_into_a_dataset_with_no_live_model(
         assert refused.json()["detail"]["error"] == "no_live_model"
     assert asyncio.run(pw.models.draft("src")) is None
     assert subs.items[drawn["proposal"]].state == "verified"
+
+
+# --- review3's S1: each rule-3 line has a case only it catches -----------------------------------------------------------
+
+
+def test_rule_3_the_stores_line_alone_hides_a_row_held_above_the_merger(pw: SimpleNamespace, subs: InMemorySubmissionStore) -> None:
+    """The row's own handling, as the store holds it, is above Erin while the element is not (a raise the row has and the
+    graph read would not catch): the store's query alone hides it, and she is answered as for a missing item. Dana, cleared
+    above it, may merge it, so nothing else refuses it."""
+    board = _board()
+    made = _verified(board, label="Held high")
+    item = made["item_id"]
+    subs.handlings[item] = [h.model_copy(update={"classification": "OFFICIAL-SENSITIVE"}) for h in subs.handlings[item]]
+    tokens = _queued("dana")
+    answer = _merge([item], confirm=False, who="erin", tokens=tokens)
+    assert (answer.status_code, answer.json()) == (404, {"detail": MISSING})
+    assert _merge([item], confirm=False, who="dana", tokens=tokens).status_code == 200
+
+
+def test_rule_3_the_graphs_line_alone_hides_an_element_reclassified_above_the_merger(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore
+) -> None:
+    """The element was reclassified above Erin and its row not yet refreshed: the store's query lets the row through, and
+    the graph read as the merger alone hides it; she is answered as for a missing item. Dana may merge it."""
+    board = _board()
+    made = _verified(board, label="Reclassified")
+    node = pw.graph.node(made["element_id"])
+    raised = node.model_copy(update={"handling": node.handling.model_copy(update={"classification": "OFFICIAL-SENSITIVE"})})
+    pw.graph._graph_nodes[made["element_id"]] = raised
+    tokens = _queued("dana")
+    answer = _merge([made["item_id"]], confirm=False, who="erin", tokens=tokens)
+    assert (answer.status_code, answer.json()) == (404, {"detail": MISSING})
+    assert _merge([made["item_id"]], confirm=False, who="dana", tokens=tokens).status_code == 200
