@@ -24,12 +24,13 @@ import { bearer } from "../support/studioWorld.js";
 import type { Assets } from "./helpServer.js";
 
 export const CASE = "c-viewer";
-const APP_PY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "services", "api", "app.py");
+export const APP_PY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "services", "api", "app.py");
 /** The Reports viewer's rights, as `packages/schemas/rights.py`'s `rights_for(["reports_viewer"])` gives them (R128). */
 export const VIEWER_RIGHTS = ["read_alert_queue", "read_cases", "read_data_feeds", "read_report_feed", "read_reports"] as const;
 
 /** Every route the Conduit gates on a right, with the rights it asks, read from `app.py`: the decorator's own `dependencies`, inline or
- * by a module-level list's name (`_DRAWS`, `CASE_GRAPH_READS`), with or without a leading underscore or a type annotation. */
+ * by a module-level list's name (`_DRAWS`, `CASE_GRAPH_READS`), with or without a leading underscore or a type annotation; its path a
+ * string, a module-level string constant, or a sum of them (`_DOSSIER + "/publications/{version}/withdraw"`; review3's S1). */
 export function rightGates(source: string): { method: string; path: RegExp; route: string; rights: string[] }[] {
   const rightsIn = (deps: string): string[] => [...deps.matchAll(/require_right\(\s*Right\.([A-Z_]+)\s*\)/g)].map((m) => (m[1] ?? "").toLowerCase());
   const lists = new Map<string, string[]>();
@@ -37,12 +38,21 @@ export function rightGates(source: string): { method: string; path: RegExp; rout
     const rights = rightsIn(m[2] ?? "");
     if (rights.length > 0) lists.set(m[1] ?? "", rights);
   }
+  const constants = new Map<string, string>();
+  for (const m of source.matchAll(/^(_?[A-Z][A-Z0-9_]*)(?:\s*:\s*str)?\s*=\s*"([^"\n]*)"\s*$/gm)) constants.set(m[1] ?? "", m[2] ?? "");
+  // A path is a sum of parts, each a string or a constant's name: anything else is no path this reader knows, so it is left out.
+  const pathOf = (expr: string): string | undefined => {
+    const parts = expr.split("+").map((part) => part.trim());
+    const values = parts.map((part) => (/^"[^"]*"$/.test(part) ? part.slice(1, -1) : constants.get(part)));
+    return values.every((v) => v !== undefined) ? values.join("") : undefined;
+  };
   const gates: { method: string; path: RegExp; route: string; rights: string[] }[] = [];
-  for (const m of source.matchAll(/@app\.(get|post|put|patch|delete)\(\s*"([^"]+)"([\s\S]*?)\)\n(?:@|async def|def)/g)) {
+  for (const m of source.matchAll(/@app\.(get|post|put|patch|delete)\(\s*((?:"[^"\n]*"|_?[A-Z][A-Z0-9_]*)(?:\s*\+\s*(?:"[^"\n]*"|_?[A-Z][A-Z0-9_]*))*)([\s\S]*?)\)\n(?:@|async def|def)/g)) {
     const deps = m[3] ?? "";
     const rights = [...rightsIn(deps), ...[...lists].filter(([name]) => new RegExp(`dependencies=${name}\\b`).test(deps)).flatMap(([, r]) => r)];
     if (rights.length === 0) continue;
-    const route = m[2] ?? "";
+    const route = pathOf(m[2] ?? "");
+    if (route === undefined) continue;
     const pattern = route.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}:]+:path\}/g, ".+").replace(/\{[^}]+\}/g, "[^/]+");
     gates.push({ method: (m[1] ?? "").toUpperCase(), path: new RegExp(`^${pattern}$`), route, rights: [...new Set(rights)] });
   }

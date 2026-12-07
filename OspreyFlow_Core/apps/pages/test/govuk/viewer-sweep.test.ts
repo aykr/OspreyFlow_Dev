@@ -23,7 +23,9 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { providerFor } from "../support/studioWorld.js";
-import { CASE, rightGates, viewerConduit } from "./viewerWorld.js";
+import { readFileSync } from "node:fs";
+
+import { APP_PY, CASE, rightGates, viewerConduit } from "./viewerWorld.js";
 
 vi.setConfig({ testTimeout: 180_000 });
 
@@ -60,7 +62,9 @@ async function world(): Promise<World> {
 const words = (el: Element): string => (el.textContent ?? "").replace(/\s+/g, " ").trim();
 const ofTheCase = (path: string): boolean => new URL(path, "https://pages.test").searchParams.get("case") === CASE;
 /** An address whose purpose is a write: its query asks a form that adds, starts, changes, withdraws or deletes something. */
-export const WRITE_MARKERS = ["new", "start", "edit", "add", "withdraw", "change", "delete"] as const;
+// The words the page tree's write addresses use (review3's S2): each asks a form that adds, starts, changes, withdraws, deletes,
+// removes, publishes, reopens, restores, takes a History step, hands over, verifies, rejects, reverts, undoes, discards or confirms.
+export const WRITE_MARKERS = ["new", "start", "edit", "add", "withdraw", "change", "delete", "remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm"] as const;
 export const writes = (path: string): string | undefined => {
   const query = new URL(path, "https://pages.test").searchParams;
   return WRITE_MARKERS.find((m) => query.has(m));
@@ -122,6 +126,9 @@ function waysOn(html: string, at: string): string[] {
   return ways;
 }
 
+/** The fewest gates the real app.py holds: 7 December 2026's count, less a margin for a route retired. */
+const GATES_FLOOR = 400;
+
 const STARTS = ["/", `/cases?case=${CASE}`, `/cases/graph?case=${CASE}`, `/reports?case=${CASE}`, `/reports/published?case=${CASE}`, `/reports/data-feeds?case=${CASE}`, `/reports/dashboards?case=${CASE}`, `/alert-queue?case=${CASE}`];
 
 describe("FE12: a Reports viewer is shown no write on any page they can open (R100)", () => {
@@ -153,6 +160,18 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
     }
   });
 
+  it("FV2b: the gate reader holds against the real app.py: hundreds of gates, and named ones of each shape (review3's S1)", () => {
+    // A change of the decorators' shape the reader did not follow would find fewer gates, and the fake would refuse less: a floor, and
+    // a gate of each shape: a path that is a string with a list's name, a sum of a constant and a string, and inline rights.
+    const gates = rightGates(readFileSync(APP_PY, "utf8"));
+    expect(gates.length).toBeGreaterThan(GATES_FLOOR);
+    const asks = (method: string, path: string): string[] | undefined => gates.find((g) => g.method === method && g.path.test(path))?.rights;
+    expect(asks("GET", "/v1/investigations/c/dossiers")).toEqual(["investigate"]);
+    expect(asks("POST", "/v1/investigations/c/dossiers/d/publications/2/withdraw")).toEqual(["record_assessment"]);
+    expect(asks("POST", "/v1/investigations/c/canvas-reports/r/publications/2/withdraw")).toEqual(["record_assessment"]);
+    expect(asks("GET", "/v1/investigations/c/published/reports")).toEqual(["read_reports"]);
+  });
+
   it("FV2: the gate reader finds a right inline and by a list's name, and leaves out a route that asks none (rule 15)", () => {
     const planted = [
       'CASE_READS = [Depends(require_right(Right.INVESTIGATE))]',
@@ -169,6 +188,9 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
     ]);
     expect(gates[0]?.path.test("/v1/investigations/c/boards/b/links")).toBe(true);
     expect(writes("/reports/published?case=c&report=r&withdraw=2")).toBe("withdraw");
+    for (const word of ["remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm"]) {
+      expect(writes(`/cases/history?case=c&${word}=1`), word).toBe(word);
+    }
     expect(writes("/reports/published?case=c&report=r")).toBeUndefined();
     expect(writesOffered('<main><form method="post" action="/x"><button>Withdraw</button></form><form><button formmethod="post" formaction="/y">Save</button></form><a href="/cases/boards?case=c&new=1">New</a><a href="/x?case=c">Read</a></main>', "/")).toEqual([
       'a button that posts ("Save") to /y',
