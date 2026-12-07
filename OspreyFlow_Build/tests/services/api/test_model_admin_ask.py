@@ -238,7 +238,10 @@ EGRESS.add(
 
 
 def _hosted(
-    defaults: dict[str, str], *, keyless_gemini: bool = False, vision_gemini: bool = False
+    defaults: dict[str, str],
+    *,
+    keyless_gemini: bool = False,
+    vision_gemini: bool = False,
 ) -> dict[str, str]:
     """An `openai` engine with its own `ask` model, its key present, extraction's default on it, the
     handling code `P` sendable: the render's own environment for `Installed.from_env`."""
@@ -251,7 +254,9 @@ def _hosted(
     keyed = {}
     if vision_gemini:
         # A keyed engine with neither an Ask nor an extraction model (review2's S1 of 5c).
-        engines.append({"name": "gemini", "label": "Gemini", "roles": {"vision": "gemini-vision"}})
+        engines.append(
+            {"name": "gemini", "label": "Gemini", "roles": {"vision": "gemini-vision"}}
+        )
         keyed["OSPREY_MODEL_KEY_PRESENT_GEMINI"] = "yes"
     return {
         **keyed,

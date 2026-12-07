@@ -206,7 +206,9 @@ def test_what_may_leave_is_what_the_router_sends(
     so a later change to routing that the notice does not follow is caught. Two plants, each red in a case of its
     own: the configured default read for the router's (`[both]`: only where Ask follows extraction can the two
     readings differ for an engine that serves the role), and an engine with no key listed (`[keyless-default]`)."""
-    environ = _hosted(defaults, keyless_gemini=keyless is True, vision_gemini=keyless == "vision")
+    environ = _hosted(
+        defaults, keyless_gemini=keyless is True, vision_gemini=keyless == "vision"
+    )
     world = World(tmp_path, environ=environ)
     routes = world.admin.routes()
     routed = RoutedModel(object(), routes=routes)  # type: ignore[arg-type]
