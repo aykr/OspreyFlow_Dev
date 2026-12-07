@@ -5939,7 +5939,8 @@ async def draw_link(
     Review2's M1: nothing is written until every check the link would fail has passed (both ends on
     the board and theirs to see, then `check_link_write`: its marking and its source document; the
     type's own checks are the proposal's). The stores are not one transaction, so a submission row
-    or a link that still fails takes the proposal back; the audit is written last, once all is."""
+    or a link that still fails takes the proposal back, and its row if written (C-0503); the audit
+    is written last, once all is."""
     board = await boards.own_board(investigation.id, board_id, principal.id)
     _graded_in_the_deployments_scheme(body.grading, grading)
     proposal_id: str | None = None
@@ -5972,6 +5973,9 @@ async def draw_link(
             made = await boards.link(board, body.model_copy(update={"new_type": None}), principal)
         except BaseException:
             await link_types.discard(investigation.id, proposal.id)
+            # C-0503: and its row, if it was written (B3's store: only this kind, only while Added,
+            # only in this case).
+            await submissions.take_back_type_proposal(proposal.id, case_id=investigation.id)
             raise
         await audit.record(
             principal=principal,
