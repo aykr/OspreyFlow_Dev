@@ -164,3 +164,89 @@ async def test_the_engines_whose_key_only_deployment_env_declares_are_named(
     assert World(tmp_path / "b", environ=ENVIRON).admin.view().keys_to_enter_again == []
     await world.admin.set_ask_model("admin-1", SMALL_H)
     assert world.admin.view().keys_to_enter_again == []
+
+
+# --- review2's S1 and S2 of step 5b: the notice held to the router; the effective defaults beside the configured ones --------
+
+from schemas.domain import Handling
+from services.api.datasets import Dataset
+from services.api.model_routing import (
+    SHOWN_ROLES,
+    EngineRefused,
+    RoutedModel,
+    what_leaves,
+)
+
+_HANDLING = Handling(
+    classification="OFFICIAL", handling_code="P", owning_unit="u", originator="u"
+)
+_HELD = {"open": Dataset(id="open", name="open", owning_unit="u", created_by="seed", egress="any",  # type: ignore[arg-type]
+                         created_at="2026-11-01T00:00:00Z")}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("defaults", "keyless"),
+    [
+        ({"extraction": "local", "ask": "openai"}, False),
+        ({"extraction": "openai"}, False),
+        ({"extraction": "openai", "ask": "local"}, False),
+        (
+            {"extraction": "openai", "ask": "gemini"},
+            True,
+        ),  # Ask's default keyless: it runs here
+    ],
+    ids=["ask-only", "both", "ask-may", "keyless-default"],
+)
+def test_what_may_leave_is_what_the_router_sends(
+    tmp_path: Path, defaults: dict[str, str], keyless: bool
+) -> None:
+    """The notice's "is sent" and "may be sent" are the router's own choices, role by role and engine by engine,
+    so a later change to routing that the notice does not follow is caught."""
+    world = World(tmp_path, environ=_hosted(defaults, keyless_gemini=keyless))
+    routes = world.admin.routes()
+    routed = RoutedModel(object(), routes=routes)  # type: ignore[arg-type]
+    sent, may = what_leaves(routes)
+    for role in SHOWN_ROLES:
+        if role == "embedding":
+            continue
+        chosen = routed.choose(
+            role, "asked", _HANDLING, datasets=["open"], held=_HELD
+        ).engine
+        for engine in routes.engines.values():
+            by_default = chosen == engine.name
+            assert (role in sent.get(engine.name, [])) == by_default, (
+                role,
+                engine.name,
+                sent,
+            )
+            try:
+                routed.choose(
+                    role,
+                    "asked",
+                    _HANDLING,
+                    engine=engine.name,
+                    datasets=["open"],
+                    held=_HELD,
+                )
+                reachable = True
+            except EngineRefused:
+                reachable = False
+            listed = role in sent.get(engine.name, []) or role in may.get(
+                engine.name, []
+            )
+            assert listed == reachable, (role, engine.name, sent, may)
+
+
+def test_the_view_gives_the_effective_default_beside_the_configured_one(
+    tmp_path: Path,
+) -> None:
+    """Review2's S2: a configured default whose engine has no key runs here; the view says both."""
+    world = World(
+        tmp_path,
+        environ=_hosted({"extraction": "openai", "ask": "gemini"}, keyless_gemini=True),
+    )
+    view = world.admin.view()
+    assert view.defaults.get("ask") == "gemini"
+    assert view.effective_defaults["ask"] == "local"
+    assert view.effective_defaults["extraction"] == "openai"
+    assert set(view.effective_defaults) == set(SHOWN_ROLES)
