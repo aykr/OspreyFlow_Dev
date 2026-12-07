@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.88** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.89** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.89 | 2026-12-07 | §5.14: **Add to a board** and **Attach evidence…** from the graph's item menu and the Inspector, choosing one of your own boards or a new one; evidence is a file added on the board as submitted data (FC9; the owner's R94 (2)). Version set at merge. |
 | 1.88 | 2026-12-07 | §5.14 and §5.15: a new kind of link is named on a board's link form, and **Same as…** submits two items as the same; the case's *Link types in this case* page and the graph's **Define a new link type** are gone (FC8 part 2; the owner's R94). Version set at merge. |
 | 1.87 | 2026-12-06 | §5.14: what you draw on a board is submitted data, checked by another person; a board has no *Promote…* any more, and drawing needs the right to submit data (FC8; the owner's R94 and R127 Q3). |
 | 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
@@ -1035,6 +1036,15 @@ fits** (section 5.15).
 - **Alerts on a board.** A board shows an **Alerts** panel: the case's open alerts by source and age,
   and the newest, counted for you. Nothing is opened from it. On the canvas, an entity with open
   alerts carries a badge: **!** for one, **!3** for three.
+
+**From the graph: Add to a board and Attach evidence.** On the case's graph, an item's menu (open it with \\ on the
+selected item) and an item open in the Inspector offer **Add to a board** and **Attach evidence…**; a link offers **Add to
+a board**, which places both of its items. Each asks **Which board**: your own boards, the one you opened last first, or
+**A new board** with its name. **Add to the board** places the item as it is in the data ("‹name› added to the board.");
+nothing about it changes. **Attach evidence…** opens the chosen board's form: the **File** (a picture, a video or a text
+file), **What it shows**, its marking and its grade, then **Attach**. The file is added on that board as Evidence of the
+item, with the item placed beside it, and both are submitted data, *Added* with your name ("Evidence attached to ‹name›.
+It's in Submitted data as Added."). Evidence is attached to items, not links, for now. You need the right to submit data.
 
 **When new data meets a drawn item.** What you draw is watched in the case's dataset, with nothing to
 set. When a load writes something that looks like a drawn item (the same identifier, or a like name
