@@ -58,8 +58,10 @@ def _core(tmp_path: Path, files: dict[str, str]) -> Path:
         ),
         (
             "services/api/ask.py",
-            'DEFAULT = f"{PREFIX}granite4:micro"\n',
-            "granite4:micro",
+            # An uncatalogued tag of a known family, found by the family rule alone (review2's S2:
+            # granite4:micro is catalogued since R129, so it no longer shows that rule red).
+            'DEFAULT = f"{PREFIX}granite4:3b"\n',
+            "granite4:3b",
         ),
         ("harness/cluster.py", 'MODEL = "llama3.1:8b"\n', "llama3.1:8b"),
     ],
@@ -76,8 +78,8 @@ def test_a_model_named_in_code_is_found(
 def test_a_comment_or_a_docstring_naming_a_model_is_not_code(tmp_path: Path) -> None:
     files = {
         "harness/history.py": (
-            '"""Measured on granite4:small-h, 4 November 2026."""\n'
-            "# the 14b (granite4:small-h) used 12 GiB\n"
+            '"""Measured on granite4:small-h, the first time it ran."""\n'
+            "# granite4:small-h asks for a 24 GB GPU\n"
             "X = 1\n"
         ),
         "apps/pages/server/notes.ts": "// granite4:tiny-h replaced the 7b\nexport const X = 1;\n",

@@ -152,6 +152,10 @@ def test_without_a_gpu_nothing_of_it_is_asked(tmp_path: Path) -> None:
         {"resources": {"gpu": "nvidia"}},
         {"resources": {"gpu": "nvidia"}, "models": {"extraction": "granite4:micro"}},
         {"resources": {"gpu": "nvidia"}, "models": {"local_only": True}},
+        # Review2's S1 (7 December): a GPU file of an earlier release naming a retired model reads as
+        # not naming it (ADR-095 Amendment 4), so doctor checks the GPU for the model that will run.
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "qwen2.5:14b-instruct"}},
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "qwen2.5:7b-instruct"}},
     ],
 )
 def test_the_command_reads_the_extraction_model_as_the_schema_does(raw: dict[str, Any]) -> None:

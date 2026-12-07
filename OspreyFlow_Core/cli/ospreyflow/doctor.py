@@ -171,9 +171,11 @@ def gpu_plan(config: Mapping[str, object]) -> GpuPlan | None:
         return None
     models = config.get("models")
     named = models.get("extraction") if isinstance(models, Mapping) else None
-    if named:
-        return GpuPlan(str(named))
     try:
+        # ADR-095 Amendment 4: a retired name reads as not named, as the schema reads it (review2's
+        # S1), so the GPU is checked for the model that will run, not the one the file once named.
+        if named and str(named) not in (_catalogue().get("retired") or {}):
+            return GpuPlan(str(named))
         return GpuPlan(gpu_extraction_model())
     except CatalogueUnreadable as exc:
         return GpuPlan("", unreadable=str(exc))

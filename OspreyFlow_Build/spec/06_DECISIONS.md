@@ -43613,7 +43613,10 @@ The conditions:
 
 The pair was B7's own and throwaway: two containers named `b7-golden-*` in the build account's rootless Docker, on a
 private network. Only the gateway was published, on loopback, at a port outside the runner's. **No shared stack and
-no lane stack was used**, and no other container was touched or reached. The pair, its volume, network and image were
+no lane stack was used**, and no other container was touched or reached. **The GPU had no other tenant**
+(review2's S3): before the pair started, `nvidia-smi` showed 2 MiB in use and no compute process; and the Preview's
+own Ollama (`osprey-v075-preview-ollama-1`, up throughout) had no GPU device request (`docker inspect`:
+`DeviceRequests []`), so it ran on the processors and could not contend for the GPU. The pair, its volume, network and image were
 removed at 04:28:31 UTC, and `docker ps -a` showed no `b7-golden-*`. The two runs' full output, with each question's
 recall, is in the reports folder (`screens/M-step2-am7-micro-golden-run.txt`, `â€¦-run2.txt`).
 
@@ -43633,7 +43636,9 @@ recall, is in the reports folder (`screens/M-step2-am7-micro-golden-run.txt`, `â
 - **The recall floor (0.22) is barely above refusing everything (0.20).** At micro's level, the F1 floor of decision 3
   is what fails an answer that ignores the question, and it does fail the plants in
   `tests/test_ask_to_search_golden_gate.py`.
-- **micro is close to that floor.** Its F1 is 0.01 to 0.05 above the best constant's. The best constant is found over
+- **micro is close to that floor.** Its F1 is 0.01 to 0.05 above the best constant's. Its two runs gave F1 0.51
+  and 0.55 against a hard floor of 0.50, so a third run could fail the gate by chance (review2's S3). The live
+  test is not in `make ci`, but whoever runs it should expect that. The best constant is found over
   a finite family, so a wider constant could score more; that gap is what the margin was for.
 - **micro gets many questions wrong.** It had zero recall on 7 of the 16 answerable questions in run 1. Ask to search
   says it proposes and the analyst checks, but the owner should know how often it will propose the wrong pattern or
