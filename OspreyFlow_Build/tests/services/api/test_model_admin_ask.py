@@ -369,3 +369,27 @@ async def test_the_choice_refuses_an_installed_model_the_catalogue_does_not_give
         await world.admin.set_ask_model("admin-1", "moondream:1.8b-v2-q4_K_M")
     assert refused.value.status == 409
     assert world.ask_model() == MICRO
+
+
+async def test_the_key_path_says_which_model_ask_was_chosen_in_admin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR-114 Amendment 51: `ospreyflow models remove` refuses the model Ask's choice names, read through
+    `python -m services.api.model_keys status` (`ask-model <name>`); with none chosen, no such line."""
+    from services.api import model_keys
+
+    class _Audit(InMemoryModelAdminAudit):
+        async def close(self) -> None:
+            pass
+
+    world = World(tmp_path)
+
+    async def admin(*, reconcile: bool = True):  # type: ignore[no-untyped-def]
+        return world.admin, httpx.AsyncClient(), _Audit()
+
+    monkeypatch.setattr(model_keys, "_admin", admin)
+    assert await model_keys._run(["status"]) == 0
+    assert "ask-model" not in capsys.readouterr().out
+    await world.admin.set_ask_model("admin-1", SMALL_H)
+    assert await model_keys._run(["status"]) == 0
+    assert f"ask-model {SMALL_H}" in capsys.readouterr().out.splitlines()

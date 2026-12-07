@@ -43822,3 +43822,50 @@ serves Ask; a `defaults.ask` naming a keyless engine falls back to local; the ch
 - `tests/harness/test_deployment_models.py`: `models.local`, its pulls and routes, and `OSPREY_LOCAL_MODELS`;
 - `tests/services/api/test_readiness.py`;
 - the install's words.
+
+### ADR-114, Amendment 51 (7 December 2026) — `ospreyflow models add` and `ospreyflow models remove`: a local model installed or removed by the server command, through `apply`'s own path, the operator's `osprey.yaml` edited in its one line — ACCEPTED (the owner's landing M step 5; C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 5): models are "installed and removed only by the server
+command". The conductor's ruling, 7 December 2026 (C-0433): `ospreyflow models add <name>` and `ospreyflow models
+remove <name>`, each editing `models.local` and pulling or pruning, through `apply`'s own path; a name not in the
+catalogue, or retired, refused in words.*
+
+**Why.** ADR-135 Amendment 17 lets `models.local` list more installed models, and lets *Admin › Models* choose
+Ask's among them. But installing one meant editing `osprey.yaml` by hand and running `apply`, and nothing ever
+removed a model's weights: the model server never prunes (`OLLAMA_NOPRUNE`, ADR-114 Amendment 7), so a model
+taken out of the file stayed on the disk.
+
+**Decisions.**
+1. **`ospreyflow models add <name>`.**
+   - It refuses in words, with nothing changed, a name that is:
+     - not in the model catalogue;
+     - retired (naming its successor, ADR-095 Amendment 4);
+     - not one the catalogue gives `ask` or `extraction` (ADR-135 Amendment 17 decision 1).
+   - A model already installed (in `models.local`, or the extraction or Ask model, which are always installed) is
+     said, and nothing is changed.
+   - Otherwise it adds the name to `models.local` and re-applies through `apply`'s own path (`harness.apply
+     --reapply`). That pulls the model at its pin, verifies its digest, and names it with its size while it downloads.
+2. **`ospreyflow models remove <name>`.**
+   - It refuses in words, with nothing changed:
+     - a name not in `models.local`;
+     - the extraction model or `osprey.yaml`'s Ask model, which are always installed;
+     - the model *Admin › Models* has chosen for Ask (ADR-135 Amendment 17 decision 3), read from the Conduit's own
+       models file through the key path it already uses (`services.api.model_keys status`), as the prototype says:
+       "make another model the default first".
+   - Otherwise it takes the name out of `models.local`, re-applies, then removes the model's weights from the model
+     server (`ollama rm`), which nothing did before.
+3. **The operator's file is edited in its one line.** No writer before this kept an operator's `osprey.yaml` as it
+   was: the install's dump the whole file and drop its comments.
+   - These commands change only the `models.local` line: a flow list (`local: [a, b]`), added under `models:` where
+     there is none, and taken away when the list empties.
+   - The result is read back and must be the old document with `models.local` changed, and nothing else.
+   - A file whose shape cannot be edited so (a block list under `local:`, an inline `models: {…}`) is refused in
+     words, naming what to write by hand, with nothing changed.
+4. **Where.** These are server commands on a deployment `ospreyflow` installed (Lite, Small), as `ospreyflow models
+   key` is. They run nowhere else.
+
+**Tests.** `tests/cli/test_models_local_verb.py`, red first:
+- the line edit, with the rest of the file byte for byte, comments included;
+- `apply`'s re-apply run, and `ollama rm` after a removal;
+- each refusal's own words, with nothing changed and nothing run: uncatalogued, retired, not for Ask or extraction,
+  already installed, not in `models.local`, always installed, Ask's choice, a shape not edited.
