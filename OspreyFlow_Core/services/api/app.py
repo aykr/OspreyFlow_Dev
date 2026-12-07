@@ -256,6 +256,8 @@ from schemas.boards import (
     BoardMove,
     BoardOpened,
     BoardPictures,
+    BoardPlaced,
+    BoardReference,
     DrawingInput,
     DrawnItemEdit,
     DrawnItemInput,
@@ -6122,6 +6124,30 @@ async def decide_board_match(
                        board_id=board_id, drawn=body.drawn, loaded=body.loaded,
                        same=body.same, edge_id=edge_id)  # fmt: skip
     return MatchDecided(edge_id=edge_id)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/references",
+    dependencies=_DRAWS,
+)
+async def place_on_board(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: BoardReference,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+) -> BoardPlaced:
+    """*Add to the board* (FC9; R94 (2)), from a right-click on the graph or the map: an existing
+    item, or a link's two ends, placed on the person's own board as live references. Read as the
+    caller first (rule 3); nothing is written into the data (rule 6). Audited only when something
+    was placed."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    added = await boards.place(board, body, principal)
+    if added:
+        await _audit_board(audit, principal, "place_on_board", investigation.id,
+                           board_id=board_id, node_ids=added)  # fmt: skip
+    return BoardPlaced(added=added)
 
 
 @app.post(

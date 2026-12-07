@@ -541,6 +541,8 @@ export type { Withdrawn } from "./Withdrawn";
 export type { MatchSuggestion } from "./MatchSuggestion";
 export type { MatchSuggestions } from "./MatchSuggestions";
 export type { MatchDecision } from "./MatchDecision";
+export type { BoardReference } from "./BoardReference";
+export type { BoardPlaced } from "./BoardPlaced";
 export type { SameAsInput } from "./SameAsInput";
 export type { MatchDecided } from "./MatchDecided";
 export type { BoardPictures } from "./BoardPictures";

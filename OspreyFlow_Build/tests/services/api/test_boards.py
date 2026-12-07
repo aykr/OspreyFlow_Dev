@@ -354,6 +354,12 @@ BOARD_ROUTES = [
     ("get", "boards/{board}/pictures", None),
     ("get", "boards/{board}/nodes/{node}/picture", None),
     ("get", "drawn-watches", None),
+    # FC9 (R94 (2)): Add to the board and Attach evidence, from the graph or the map.
+    ("post", "boards/{board}/references", {"node_id": "p-loaded"}),
+    ("post", "boards/{board}/evidence",
+     {"params": {"node": "p-loaded", "name": "x.png", "marking": "OFFICIAL", "shows": "s",
+                 "grading_source": "B", "grading_intelligence": "2", "grading_handling": "1"},
+      "content": b"png"}),
 ]  # fmt: skip
 
 
@@ -951,6 +957,171 @@ def _drawn_link(world: SimpleNamespace) -> tuple[str, str, str]:
     made = _link(board, drawn, "p-loaded").json()
     return board, made["item_id"], made["element_id"]
 
+
+
+# --- FC9 (R94 (2)): Add to the board, from a right-click on the graph or the map ---------------
+
+
+def _place(board: str, who: str = "alice", **body: Any) -> Any:
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/references", json=body)
+
+
+def _placed(board: str, who: str = "alice") -> list[str]:
+    return [n["id"] for n in _as(who).get(f"/v1/investigations/{K}/boards/{board}").json()["nodes"]]
+
+
+def test_an_item_on_the_graph_is_added_to_the_board_as_a_reference(world: SimpleNamespace) -> None:
+    """R94 (2): *Add to the board* places an existing item on one of the person's own boards as a live reference: the item is
+    untouched (rule 6), the board shows it, and placing it again adds nothing. Red: the board had no such route."""
+    board = _board()
+    writes = len(world.graph.node_writes) + len(world.graph.edge_writes)
+    placed = _place(board, node_id="p-loaded")
+    assert placed.status_code == 200, placed.text
+    assert placed.json() == {"added": ["p-loaded"]}
+    assert "p-loaded" in _placed(board)
+    again = _place(board, node_id="p-loaded")
+    assert (again.status_code, again.json()) == (200, {"added": []})
+    assert _placed(board).count("p-loaded") == 1
+    assert len(world.graph.node_writes) + len(world.graph.edge_writes) == writes
+    (audited,) = [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert audited["resolved_query"] == {"board_id": board, "node_ids": ["p-loaded"]}
+
+
+def test_a_link_on_the_graph_is_added_to_the_board_by_its_two_ends(world: SimpleNamespace) -> None:
+    """A relationship right-clicked: both its ends placed, so the board draws the link between them."""
+    _, _, link = _drawn_link(world)
+    (drawn_end,) = [e.source for e in world.graph.edge_writes if e.id == link]
+    board = _board(name="Second board")
+    placed = _place(board, edge_id=link)
+    assert placed.status_code == 200, placed.text
+    assert sorted(placed.json()["added"]) == sorted([drawn_end, "p-loaded"])
+    opened = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
+    assert link in [e["id"] for e in opened["edges"]]
+
+
+def test_what_the_reader_cannot_see_is_placed_as_a_missing_one(world: SimpleNamespace) -> None:
+    """Rule 3: an item above the reader, a link they may not see, and one that does not exist answer alike, byte for byte, and
+    nothing is placed or audited. Red with the route reading unscoped."""
+    _, _, link = _drawn_link(world)
+    hidden_on = _board(start="selection", node_ids=["p-loaded"])
+    secret_link = _link(hidden_on, _item(hidden_on)["element_id"], "p-loaded", marking="OFFICIAL-SENSITIVE")
+    board = _board("bob")
+    answers = [
+        _place(board, "bob", node_id="p-secret"),
+        _place(board, "bob", node_id="no-such-item"),
+        _place(board, "bob", edge_id=secret_link.json().get("element_id", "x")),
+        _place(board, "bob", edge_id="no-such-link"),
+    ]
+    assert secret_link.status_code == 201, secret_link.text
+    assert [a.status_code for a in answers] == [404, 404, 404, 404]
+    assert len({a.content for a in answers}) == 1, [a.content for a in answers]
+    assert _placed(board, "bob") == []
+    assert not [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert link  # the visible link exists; only the hidden one is refused
+
+
+def test_only_the_boards_creator_places_and_only_one_thing_at_a_time(world: SimpleNamespace) -> None:
+    """Another person's board is the board's own refusal, as for drawing; a Viewer is refused by the board's rights; the body
+    names exactly one item or one link."""
+    board = _board()
+    assert _place(board, "bob", node_id="p-loaded").status_code == 404
+    assert _place(board, "rita", node_id="p-loaded").status_code == 403
+    for body in ({}, {"node_id": "p-loaded", "edge_id": "e"}, {"node_id": "p-loaded", "extra": 1}):
+        refused = _place(board, **body)
+        assert refused.status_code == 422, (body, refused.text)
+    assert _placed(board) == []
+
+
+# --- FC9 (R94 (2); C-0525 as revised): Attach evidence to an item on the graph or the map --------
+
+
+def _evidence(board: str, who: str = "alice", content: bytes = b"photo", **over: Any) -> Any:
+    params = {"node": "p-loaded", "name": "Cell door.png", "marking": "OFFICIAL", "shows": "The cell door forced",
+              "grading_source": "B", "grading_intelligence": "2", "grading_handling": "1", **over}
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/evidence", params=params, content=content)
+
+
+def _no_evidence_written(world: SimpleNamespace, store: Any, writes: int, media: int) -> None:
+    assert len(world.graph.node_writes) + len(world.graph.edge_writes) == writes
+    assert len(world.media.files) == media
+    assert [s for s in store.items.values() if s.case_id == K] == []
+    assert not [r for r in world.audit.records if r["action"] == "attach_evidence"]
+
+
+def test_evidence_attached_to_an_item_is_a_drawn_document_mentioning_it_both_submitted(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R94 (2) and C-0525 (revised to `MENTIONED_IN`): *Attach evidence* on an existing item draws the file as a Document into the
+    case's layer, at the drawer's marking, and links the item to it by `MENTIONED_IN`; both are board items, so both are submitted
+    data *Added* by the drawer; the item is placed on the board as a reference, and is itself untouched (rule 6). Red: no route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board()
+    before = world.graph.node("p-loaded")
+    made = _evidence(board)
+    assert made.status_code == 201, made.text
+    body = made.json()
+    (document,) = [n for n in world.graph.node_writes if n.id == body["document_id"]]
+    assert document.type == "Document" and document.handling.classification == "OFFICIAL"
+    assert (document.properties["title"], document.properties["media_kind"]) == ("Cell door.png", "image")
+    assert document.provenance.drawn is not None and document.provenance.drawn.source_note == "The cell door forced"
+    assert world.media.files[document.properties["object_ref"]] == b"photo"
+    (link,) = [e for e in world.graph.edge_writes if e.id == body["edge_id"]]
+    assert (link.type, link.source, link.target) == ("MENTIONED_IN", "p-loaded", body["document_id"])
+    assert link.handling.classification == "OFFICIAL" and link.provenance.drawn is not None
+    added = sorted((s.item_id, s.kind, s.state, s.added_by) for s in store.items.values() if s.case_id == K)
+    assert added == sorted([(body["document_item_id"], "element", "added", "alice"), (body["link_item_id"], "element", "added", "alice")])
+    assert "p-loaded" in _placed(board)
+    assert world.graph.node("p-loaded") == before
+    (audited,) = [r for r in world.audit.records if r["action"] == "attach_evidence"]
+    assert audited["resolved_query"]["node_id"] == "p-loaded" and audited["resolved_query"]["classification"] == "OFFICIAL"
+
+
+@pytest.mark.parametrize(
+    ("over", "content", "status", "error"),
+    [
+        ({"shows": "   "}, b"photo", 422, "no_shows"),
+        ({"marking": "SECRET"}, b"photo", 409, "above_the_ceiling"),
+        ({"name": "notes.pdf"}, b"%PDF", 422, None),
+        ({"grading_source": "Z"}, b"photo", 422, "grading_scheme"),
+    ],
+)
+def test_evidence_refused_writes_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, over: dict[str, str], content: bytes, status: int, error: str | None
+) -> None:
+    """Each refusal for its own reason, before the file is kept or anything is written or audited: nothing said of what it shows,
+    a marking above the case's ceiling (rule 3: the Document takes the drawer's marking, checked as any drawn item is), a file the
+    case's uploads do not take, a grade outside the deployment's scheme."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board()
+    writes, media = len(world.graph.node_writes) + len(world.graph.edge_writes), len(world.media.files)
+    refused = _evidence(board, content=content, **over)
+    assert refused.status_code == status, refused.text
+    if error is not None:
+        assert refused.json()["error"] == error, refused.text
+    _no_evidence_written(world, store, writes, media)
+
+
+def test_evidence_on_an_item_the_reader_cannot_see_is_a_missing_one(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 3: an item above the reader and one that does not exist answer alike, byte for byte, with nothing kept."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board("bob")
+    writes, media = len(world.graph.node_writes) + len(world.graph.edge_writes), len(world.media.files)
+    hidden, missing = _evidence(board, "bob", node="p-secret"), _evidence(board, "bob", node="no-such-item")
+    assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
+    _no_evidence_written(world, store, writes, media)
+    assert _placed(board, "bob") == []
 
 def test_a_drawn_links_marking_is_kept_and_no_second_link_is_left(
     world: SimpleNamespace,

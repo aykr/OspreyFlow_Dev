@@ -259,6 +259,29 @@ class MatchDecision(BaseModel):
     same: bool
 
 
+class BoardReference(BaseModel):
+    """*Add to the board* (FC9; R94 (2)): an existing item, or a relationship by its two ends,
+    right-clicked on the graph or the map and placed on one of the person's own boards as a live
+    reference. Exactly one of the two. Nothing is written into the data (rule 6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    node_id: NodeId | None = None
+    edge_id: EdgeId | None = None
+
+    @model_validator(mode="after")
+    def _one_thing(self) -> BoardReference:
+        if (self.node_id is None) == (self.edge_id is None):
+            raise ValueError("name one item or one link to add to the board")
+        return self
+
+
+class BoardPlaced(BaseModel):
+    """What *Add to the board* placed: the items newly on the board (none when all already were)."""
+
+    added: list[NodeId]
+
+
 class SameAsInput(BaseModel):
     """*Same as…* (FC8 part 2; R94): any two items on the board, drawn or placed there, linked as
     the same by one confirmed `SAME_AS` in the layer, submitted data like any drawn link. Neither
@@ -329,6 +352,8 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     MatchSuggestion,
     MatchSuggestions,
     MatchDecision,
+    BoardReference,
+    BoardPlaced,
     SameAsInput,
     MatchDecided,
     BoardPictures,
