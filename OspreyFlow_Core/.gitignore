@@ -18,7 +18,7 @@
 /osprey.local.yaml
 
 # Python and Node.
-.venv/
+.venv
 __pycache__/
 *.pyc
 .mypy_cache/
