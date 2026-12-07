@@ -322,3 +322,36 @@ def test_a_site_that_cannot_be_made_leaves_no_held_pdf(
         _send(world, TWO_SHEETS)
     assert world.images == {}
     assert len(deletions) == 1 and deletions[0].endswith("/plan.pdf")
+
+
+
+def test_a_claim_never_finished_is_taken_again_after_a_minute(
+    world: _World, deletions: list[str]  # noqa: F811
+) -> None:
+    """The race re-check's S1: a choice claimed and never finished (the process died between the
+    claim and the draw) does not lose the site. A claim under a minute old still answers
+    `plan_page_chosen`; an older one is taken by the next choice, which draws the page."""
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    site_id = _send(world, TWO_SHEETS).json()["id"]
+    asyncio.run(world.sites.claim_plan_page(site_id, SECRET))  # and then nothing: the crash
+    assert _choose(world, site_id, 1).status_code == 409
+    # A minute and more later (the store's own clock, as a claim's age is read).
+    stale = (datetime.now(UTC) - timedelta(minutes=2)).replace(tzinfo=None)
+    world.pool.con.execute("UPDATE sites SET claimed_at = ? WHERE id = ?", [stale, site_id])
+    taken = _choose(world, site_id, 1)
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["plan_pages"] is None
+    stored = world.images[taken.json()["image_object_key"]]
+    assert image_dimensions(stored) == (taken.json()["image_width_px"], taken.json()["image_height_px"])
+
+
+def test_while_a_page_is_drawn_the_site_still_lists_its_pages(world: _World) -> None:  # noqa: F811
+    """The claim keeps the pages until the page is drawn, so a reader opening the site during the
+    draw is shown the list, never a site that cannot be read."""
+    import asyncio
+
+    site_id = _send(world, TWO_SHEETS).json()["id"]
+    asyncio.run(world.sites.claim_plan_page(site_id, SECRET))
+    assert world.call("GET", f"/{site_id}", None, SECRET).json()["plan_pages"] is not None
