@@ -29,7 +29,7 @@ import { follow, submit } from "../kit/scriptsOff.js";
 
 afterEach(closeAll);
 
-const MAP = "/cases/map?case=k-depots&view=k-twelve";
+const MAP = "/cases/map?case=k-depots&graph=now";
 /** A box over the ring's east side: Depot A (51.43025, -1.13705), Depot B (51.43325, -1.13866) and Depot L (51.42725, -1.13866) inside;
  * Depot C (-1.14305) and Depot K (-1.14305) just outside. */
 const EAST = "51.42, -1.142\n51.44, -1.142\n51.44, -1.13\n51.42, -1.13";

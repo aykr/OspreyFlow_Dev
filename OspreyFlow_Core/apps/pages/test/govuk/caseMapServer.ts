@@ -32,7 +32,8 @@ export const PROVIDER = "synthetic-local";
 
 /** Twelve depots in a ring inside the archive's box, five that are never placed. */
 const CENTRE = { lat: 51.43025, lng: -1.14905 };
-const DEPOTS: Item[] = Array.from({ length: 12 }, (_, i): Item => ({ id: `k-depot-${i}`, type: "Location", properties: { name: `Depot ${String.fromCharCode(65 + i)}`, geometry_ref: `k-g-${i}` }, marking: "OFFICIAL" }));
+// Ids zero-padded, so the members route's id order (C-0154, Q3: the case's own map reads its working set, sorted by id) is the ring's order.
+const DEPOTS: Item[] = Array.from({ length: 12 }, (_, i): Item => ({ id: `k-depot-${String(i).padStart(2, "0")}`, type: "Location", properties: { name: `Depot ${String.fromCharCode(65 + i)}`, geometry_ref: `k-g-${i}` }, marking: "OFFICIAL" }));
 const UNPLACED: Item[] = [
   { id: "k-person-1", type: "Person", properties: { name: "Night driver", geometry_ref: "k-g-0" }, marking: "OFFICIAL" },
   { id: "k-person-2", type: "Person", properties: { name: "Day driver" }, marking: "OFFICIAL" },
@@ -64,16 +65,19 @@ const VIEWS: View[] = [
   { id: "k-none", case_id: CASE, name: "People and orders", created_by: ME, created_at: "2026-11-10T09:31:00Z", shared: false, items: UNPLACED.slice(0, 4).map((i) => i.id), layout: {} },
 ];
 
-export const TWELVE_PATH = `/cases/map?case=${CASE}&view=k-twelve`;
-export const NONE_PATH = `/cases/map?case=${CASE}&view=k-none`;
+// C-0154, Q3 (a): the case's own map. TWELVE is the case's graph holding the twelve depots and the four unplaced items (the fixture's
+// default graph, its first view's items); NONE is the same address over a graph of the unplaced alone (`NONE_GRAPH`, given as `graph`).
+export const TWELVE_PATH = `/cases/map?case=${CASE}&graph=now`;
+export const NONE_PATH = TWELVE_PATH;
+export const NONE_GRAPH: string[] = UNPLACED.slice(0, 4).map((i) => i.id);
 
 /** FC4 (C-2237b): depot `i`'s provenance, as `GET …/nodes/k-depot-<i>/provenance` answers it (`ItemProvenance`), keyed by its item id for
  * the conduit's `provenance` option. */
 export function depotProvenance(i: number): Record<string, Record<string, unknown>> {
   const label = `Depot ${String.fromCharCode(65 + i)}`;
   return {
-    [`k-depot-${i}`]: {
-      node: { id: `k-depot-${i}`, label, entity_type: "Location" },
+    [`k-depot-${String(i).padStart(2, "0")}`]: {
+      node: { id: `k-depot-${String(i).padStart(2, "0")}`, label, entity_type: "Location" },
       state: "asserted",
       stays_inferred: false,
       extracted_by: null,

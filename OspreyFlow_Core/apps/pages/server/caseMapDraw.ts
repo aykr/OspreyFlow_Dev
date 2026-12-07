@@ -16,7 +16,7 @@ import { nearHref } from "./views/batch7NearWords.js";
 
 export async function drawPart(input: MapPartInput): Promise<MapPartOutput> {
   const typed = input.query["boundary"];
-  // "Who was near" reads a saved view: on the graph's map (R68), which has none, the way on is not offered.
-  const near = typeof typed === "string" && input.viewId !== undefined && "corners" in readBoundary(typed) ? nearHref(input.caseId, input.viewId, typed) : undefined;
+  // "Who was near" for the boundary, on the case's own map (C-0154, Q3: it reads the case's graph now).
+  const near = typeof typed === "string" && "corners" in readBoundary(typed) ? nearHref(input.caseId, typed) : undefined;
   return { view: { words: DRAW_WORDS, ...(near === undefined ? {} : { nearHref: near }) }, data: { words: DRAW_MODULE_WORDS } };
 }

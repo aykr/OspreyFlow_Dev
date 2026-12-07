@@ -16,9 +16,7 @@ export interface MapPartInput {
   /** The person's own door to the Conduit; a 401 from it is for the part to hand to `ended`. */
   call: (what: Call) => Promise<Reply>;
   caseId: string;
-  /** The saved view the map draws; absent on the graph's map (R68, `graph=now`). */
-  viewId?: string;
-  /** The fields the map's own forms keep beside the case: the view's (`view`), or the graph's (`graph=now`). */
+  /** The fields the map's own forms keep beside the case: the graph's (`graph=now`; C-0154, Q3: never a view). */
   keep: readonly { name: string; value: string }[];
   /** The page's address fields, as Express parsed them: a field given twice is an array. */
   query: Request["query"];
@@ -32,10 +30,10 @@ export interface MapPartInput {
    * place itself so it holds whichever places a boundary leaves; absent when the page read none.
    */
   events?: ReadonlyMap<Place, number>;
-  /** The view's items and links, as the strict reader read them. */
+  /** The working set's items and links, as the strict reader read them. */
   nodes: readonly ItemRead[];
   edges: readonly LinkRead[];
-  /** The map's own address, `/cases/map?case=…&view=…`, or the graph's, `/cases/map?case=…&graph=now` (R68). */
+  /** The map's own address, `/cases/map?case=…&graph=now` (R68). */
   mapHref: string;
   /** The person's session ended (a 401): the page says so and draws nothing more. */
   ended: () => never;

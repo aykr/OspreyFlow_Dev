@@ -1,23 +1,10 @@
 /**
  * The case map's words added in 0.7.5 batch 6 (map and sites). A file of the batch's own, so no other batch edits it.
  *
- * Slice M1: the map with a case and no view (the F1 look of 2 December 2026, "`/cases/map` answers 404 even with a case"). The map is
- * a saved view's places, so the page lists the case's saved views, each a link to its own map.
+ * Slice M1's choice of a saved view, for a case with no view (the F1 look of 2 December 2026), went with FC1 (C-0154, Q3 (a)): the case
+ * alone is now a 303 to the case's own map, so it has no words here.
  */
 import { readsOn } from "./analyticsGates.js";
-
-export const MAP_CHOOSE_WORDS = {
-  title: "Places on a map",
-  lede: "A map shows the places in one saved view of this case. Choose a view to see its places on a map.",
-  listHeading: "This case's saved views",
-  shared: "Shared with the case",
-  onlyYou: "Only you",
-  noView: "This case has no saved view yet, so there are no places to show on a map.",
-  noneNext: "Save a view on the case's page, then come back to see its places on a map.",
-  noneNeedsRight: "Saving a view needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
-  noneUnread: "Whether you may save a view could not be read just now, so the way to save one is not offered.",
-  toCase: "Back to this case",
-} as const;
 
 /**
  * Slice M3: the heat layer and the hotspot cells (acceptance A2 and A3; `spec/08` "Implementation note — A2's mechanism"; REQ-067).

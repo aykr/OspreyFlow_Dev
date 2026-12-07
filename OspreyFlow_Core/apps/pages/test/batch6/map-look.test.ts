@@ -22,14 +22,15 @@ import { buttonProblems, mainActions } from "./support/buttons.js";
 
 afterEach(closeAll);
 
-const MAP = "/cases/map?case=k-depots&view=k-twelve";
+const MAP = "/cases/map?case=k-depots&graph=now";
 const at = (path: string): URL => new URL(`../../${path}`, import.meta.url);
 const classesIn = (path: string): string[] => [...readFileSync(at(path), "utf8").matchAll(/\bgovuk-[a-z0-9_-]+/g)].map((m) => m[0]);
 
 describe("the case map on the design-system pack (slice M5)", () => {
   it("ML1: the map's templates are in views/ and write no govuk- class of their own", () => {
     expect(existsSync(at("tree-govuk/case-map.njk"))).toBe(false);
-    for (const template of ["views/case-map.njk", "views/map-choose.njk"]) {
+    // `map-choose.njk` went with the choice of a saved view (C-0154, Q3).
+    for (const template of ["views/case-map.njk"]) {
       expect(existsSync(at(template)), template).toBe(true);
       expect(classesIn(template), template).toEqual([]);
     }

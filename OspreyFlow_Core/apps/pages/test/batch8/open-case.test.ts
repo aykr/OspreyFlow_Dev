@@ -334,7 +334,8 @@ describe("opening a case goes to its graph (R54)", () => {
       ["connections", "/cases/connections?case=c-quay", "case-page", 200],
       ["ownership", "/cases/ownership?case=c-harbour", "ownership-analyst", 200],
       ["ownership, no right", "/cases/ownership?case=c-harbour", "ownership-no-right", 403],
-      ["map", "/cases/map?case=c-harbour", "map-choose", 200],
+      // C-0154, Q3 (a): the case's own map (its address with the case alone is a 303 there, MC1).
+      ["map", "/cases/map?case=c-quay&graph=now", "batch8-case-map", 200],
       ["sites", "/cases/sites?case=c-harbour", "sites-list", 200],
       ["add a file", "/cases/document?case=c-quay&add=1", "document-add", 200],
       ["timeline, no right", "/cases/timeline?case=c-harbour", "timeline-no-right", 403],
@@ -356,7 +357,7 @@ describe("opening a case goes to its graph (R54)", () => {
     // The map of a saved view, to a reader without the right: since R103 the view and the graph both ask `investigate`, so its way is
     // Home, as the map's choice of a view is (the G4 map fix). Where a Reports viewer lands from a case is the owner's open question;
     // until it is answered, Home.
-    const map = await openPage("/cases/map?case=k-depots&view=k-twelve", { recording: "map-depots-no-investigate" });
+    const map = await openPage("/cases/map?case=k-depots&graph=now", { recording: "map-depots-no-investigate" });
     expect(map.status, "map, no right").toBe(403);
     expect(toAbout(map.html, "k-depots"), "map, no right").toEqual([]);
     const mapHrefs = Array.from(doc(map.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));

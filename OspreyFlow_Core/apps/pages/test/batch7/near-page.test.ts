@@ -52,7 +52,7 @@ const rows = (html: string): string[][] => Array.from(doc(html).querySelectorAll
 const nearBodies = (sent: { request: string; body: unknown }[]): Record<string, unknown>[] => sent.filter((s) => s.request === NEAR).map((s) => s.body as Record<string, unknown>);
 
 describe("who was near (batch 7, piece 6's page)", () => {
-  it("NR1: the subjects most incidents first, each named as the view names it, its places by the case's place there, the tolerance used beside them, and Inferred said", async () => {
+  it("NR1: the subjects most incidents first, each named as the case's graph names it, its places by the case's place there, the tolerance used beside them, and Inferred said", async () => {
     const { page } = await openNear(NEAR_PATH, nearWorld([answer200()]));
     expect(page.status).toBe(200);
     await checkPage(page);
@@ -64,7 +64,7 @@ describe("who was near (batch 7, piece 6's page)", () => {
     expect(rows(page.html)).toEqual([
       ["Grey van", NEAR_WORDS.near(14, 9), "Perimeter camera (2 times), Depot A, a camera"],
       ["White pickup", NEAR_WORDS.near(6, 5), "Depot A"],
-      [NEAR_WORDS.notInView, NEAR_WORDS.near(2, 2), "Perimeter camera"],
+      [NEAR_WORDS.notOnGraph, NEAR_WORDS.near(2, 2), "Perimeter camera"],
     ]);
     // The column and the caption say inferred too.
     expect(words(doc(page.html).querySelector("#near-results table caption"))).toContain("(inferred)");
@@ -156,7 +156,7 @@ describe("who was near (batch 7, piece 6's page)", () => {
     const hidden = await openNear(NEAR_PATH, nearWorld([], { answers: [{ request: "GET /v1/investigations/k-depots/views/k-twelve", status: 404, body: { detail: { error: "investigation_not_found" } } }] }));
     expect(hidden.page.status).toBe(404);
     expect(nearBodies(hidden.sent)).toEqual([]);
-    const none = await openNear("/cases/map/near?view=k-twelve&boundary=1", nearWorld([]));
+    const none = await openNear("/cases/map/near?graph=now&boundary=1", nearWorld([]));
     expect(none.page.status).toBe(404);
     const main = (html: string): string => words(doc(html).querySelector("main"));
     expect(main(refused.page.html)).toBe(main(none.page.html));
@@ -186,13 +186,13 @@ describe("who was near (batch 7, piece 6's page)", () => {
   }, 60_000);
 
   it("NR10: with no boundary, or one that is not one, the page says to draw one on the map and asks nothing", async () => {
-    for (const path of ["/cases/map/near?case=k-depots&view=k-twelve", `/cases/map/near?case=k-depots&view=k-twelve&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142")}`]) {
+    for (const path of ["/cases/map/near?case=k-depots&graph=now", `/cases/map/near?case=k-depots&graph=now&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142")}`]) {
       const { page, sent } = await openNear(path, nearWorld([answer200()]));
       expect(page.status, path).toBe(200);
       await checkPage(page);
       expect(page.text, path).toContain(NEAR_WORDS.noBoundary);
       const link = Array.from(doc(page.html).querySelectorAll("a")).find((a) => words(a) === NEAR_WORDS.drawBoundary);
-      expect(link?.getAttribute("href"), path).toBe("/cases/map?case=k-depots&view=k-twelve#case-map-boundary");
+      expect(link?.getAttribute("href"), path).toBe("/cases/map?case=k-depots&graph=now#case-map-boundary");
       expect(nearBodies(sent), path).toEqual([]);
     }
   }, 30_000);

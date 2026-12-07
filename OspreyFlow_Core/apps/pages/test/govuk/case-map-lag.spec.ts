@@ -33,7 +33,7 @@ test("LAG: 2,000 places; the time from an arrow key to the map's first move, as 
   await withCaseMap(
     assets,
     async ({ base }) => {
-      await openMap(page, base, `/cases/map?case=${CASE}&view=lag-view`);
+      await openMap(page, base, `/cases/map?case=${CASE}&graph=now`);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 60_000 });
       await page.locator("#map canvas").first().focus();
       const figures: number[] = [];

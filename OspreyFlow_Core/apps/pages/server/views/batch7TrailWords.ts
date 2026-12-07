@@ -110,24 +110,20 @@ export function sinceWords(ms: number | undefined): string {
 }
 
 /** The map's address with a subject sent from the graph (R32, "Play on the map"): the product's own item id, never a source system's.
- * With no view, the map lists the case's saved views, each carrying the subject on. */
+ * It is a 303 to the case's own map playing it (C-0154, Q3). */
 export function playOnMapHref(caseId: string, itemId: string): string {
   return `/cases/map?case=${encodeURIComponent(caseId)}&play=${encodeURIComponent(itemId)}`;
 }
-
-/** The saved-view chooser's words when a subject was sent from the graph. */
-export const PLAY_CHOOSE_WORDS = {
-  playing: "You chose “Play on the map”. Choose a view: the person or vehicle you sent is chosen on its map when the view holds it.",
-} as const;
 
 const count = (n: number, one: string, many: string): string => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 export const TRAIL_WORDS = {
   heading: "Trail",
-  lede: "Play where a person or vehicle was seen, in time order, from camera and number-plate reads. Choose up to two from this view's vehicles and people, or send one here from the graph with “Play on the map”.",
+  lede: "Play where a person or vehicle was seen, in time order, from camera and number-plate reads. Choose up to two from the vehicles and people on the case's graph, or send one here from the graph with “Play on the map”.",
   subjectsLegend: "Whom to play",
   subjectsHint: "Choose up to two.",
-  noSubjects: "This view has no vehicles or people, so there is nobody to play. Add a vehicle or a person to the view to play their sightings.",
+  // C-0154, Q3 (a): the case's own map, so its subjects are on the case's graph.
+  noSubjects: "The case's graph has no vehicles or people, so there is nobody to play. Put a vehicle or a person on the graph to play their sightings.",
   fromLabel: "From (UTC)",
   toLabel: "To (UTC)",
   sliceHint: "For example, 8 March 2026 07:20. Leave both empty to see the day of the first sighting.",

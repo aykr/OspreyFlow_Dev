@@ -230,8 +230,9 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
 
   test("RS8: places close together are grouped with their count, still counted as drawn; pressing the group zooms in and splits it", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
-    // Four synthetic yards about 40 m apart, near the middle of the ring: one group at the fitted zoom.
-    const yards: Item[] = Array.from({ length: 4 }, (_, i) => ({ id: "b7-yard-" + i, type: "Location", properties: { name: "Close yard " + (i + 1), geometry_ref: "b7-g-yard-" + i }, marking: "OFFICIAL" }));
+    // Four synthetic yards about 40 m apart, near the middle of the ring: one group at the fitted zoom. Their ids sort after the depots'
+    // (C-0154, Q3: the members route sends the graph sorted by id), so they are places 13 to 16.
+    const yards: Item[] = Array.from({ length: 4 }, (_, i) => ({ id: "z-yard-" + i, type: "Location", properties: { name: "Close yard " + (i + 1), geometry_ref: "b7-g-yard-" + i }, marking: "OFFICIAL" }));
     await withCaseMap(assets, async ({ base, options }) => {
       options.items.push(...yards);
       options.geometries.push(...yards.map((_, i) => ({ geometry_ref: "b7-g-yard-" + i, lat: 51.43025 + 0.0004 * (i % 2), lon: -1.14905 + 0.0006 * Math.floor(i / 2), marking: "OFFICIAL" as const })));
@@ -259,7 +260,7 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
   test("RS8b (batch 7 review W2): pressing a group of two splits it into two places drawn alone, none left grouped", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     // Two synthetic yards about 40 m apart near the middle of the ring: a group of two at the fitted zoom.
-    const yards: Item[] = Array.from({ length: 2 }, (_, i) => ({ id: "b7-pair-" + i, type: "Location", properties: { name: "Pair yard " + (i + 1), geometry_ref: "b7-g-pair-" + i }, marking: "OFFICIAL" }));
+    const yards: Item[] = Array.from({ length: 2 }, (_, i) => ({ id: "z-pair-" + i, type: "Location", properties: { name: "Pair yard " + (i + 1), geometry_ref: "b7-g-pair-" + i }, marking: "OFFICIAL" }));
     await withCaseMap(assets, async ({ base, options }) => {
       options.items.push(...yards);
       options.geometries.push(...yards.map((_, i) => ({ geometry_ref: "b7-g-pair-" + i, lat: 51.43025, lon: -1.14905 + 0.0006 * i, marking: "OFFICIAL" as const })));
@@ -322,7 +323,7 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
         await expect(shown).toHaveText("Shown on the map: Links between places.");
         expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
       },
-      { links: ringLinks("k") },
+      { links: ringLinks("k", true) },
     );
   });
 
@@ -357,7 +358,7 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
         await tabTo(page, `${DETAIL} a[data-respond="provenance"]`);
         await expect(link).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-1$/);
+        await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-01$/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Depot B");
         registerCovered(REGISTRY, "open-a-places-provenance-by-keyboard");
       },

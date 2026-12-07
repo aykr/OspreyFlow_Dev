@@ -25,6 +25,8 @@ import { basemapFor, rememberBasemap } from "./basemapChoice.js";
 import { fitOf } from "./siteFit.js";
 import type { Pair } from "./siteFit.js";
 import { caseGraphHref } from "./views/casesWords.js";
+// C-0154, Q3 (a): the case's own map, straight (its address with the case alone is a 303 there).
+import { graphMapHref } from "./views/batch7GraphMapWords.js";
 import { ADD_WORDS, BASEMAPS, MAPS_WORDS, isBasemap } from "./views/mapsAndSitesWords.js";
 import type { Basemap } from "./views/mapsAndSitesWords.js";
 import { SITE_LIST_WORDS } from "./views/batch6SitesWords.js";
@@ -56,7 +58,7 @@ function tabsOf(caseId: string, on: "map" | "sites"): { text: string; href: stri
 }
 
 function render(res: Response, status: number, caseId: string, tab: "map" | "sites", view: Record<string, unknown>, title: string = MAPS_WORDS.title, data?: string): void {
-  res.status(status).render("maps-sites", { title, page: "site-plans", mw: MAPS_WORDS, aw: ADD_WORDS, view: { caseId, tabs: tabsOf(caseId, tab), toCase: caseGraphHref(caseId), toMap: `/cases/map?case=${q(caseId)}`, ...view }, ...(data ? { pageData: data, draws: true } : {}) });
+  res.status(status).render("maps-sites", { title, page: "site-plans", mw: MAPS_WORDS, aw: ADD_WORDS, view: { caseId, tabs: tabsOf(caseId, tab), toCase: caseGraphHref(caseId), toMap: graphMapHref(caseId), ...view }, ...(data ? { pageData: data, draws: true } : {}) });
 }
 
 /** Where a step's map reads its basemap and its worker (the site page's own, `sitePlans.ts`); none, and no map is drawn. */

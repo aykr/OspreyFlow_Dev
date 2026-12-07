@@ -42,12 +42,12 @@ test("MO1: with no script, a place's row opens its panel; Provenance there, by E
       await expect(page).toHaveURL(/[?&]place=4(&|$)/);
       const link = page.locator("#case-map-detail").getByRole("link", { name: "Provenance", exact: true });
       // Its item's check alone: never its id, nor its index (the review of C-2237b, M1; C-0057).
-      await expect(link).toHaveAttribute("href", /^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&item=[A-Za-z0-9_-]{43}$/);
+      await expect(link).toHaveAttribute("href", /^\/cases\/map\/provenance\?case=k-depots&graph=now&item=[A-Za-z0-9_-]{43}$/);
       expect(await page.content()).not.toMatch(/k-depot-\d/);
       await tabTo(page, '#case-map-detail a[data-respond="provenance"]');
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-4$/);
+      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-04$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Depot E");
       await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["Where each fact comes from", "How it reached the data", "In this case", "In dossiers", "In your other cases"]);
     },

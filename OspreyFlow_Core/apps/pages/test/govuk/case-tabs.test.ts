@@ -47,7 +47,7 @@ describe("the case's own navigation (FE2)", () => {
   it("CT2: each view's page marks its own tab: the graph, the map, the whiteboards", async () => {
     const current = async (path: string, rec: string): Promise<string | undefined> => tabs(doc((await openPage(path, { recording: rec })).html)).find(([, , on]) => on)?.[0];
     expect(await current("/cases/graph?case=c-harbour", "graph")).toBe("Graph");
-    expect(await current("/cases/map?case=c-quay&view=v-quay", "batch8-case-map")).toBe("Map");
+    expect(await current("/cases/map?case=c-quay&graph=now", "batch8-case-map")).toBe("Map");
     expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
   });
 
@@ -114,7 +114,7 @@ describe("the case's own navigation (FE2)", () => {
     for (const [path, rec] of [
       ["/cases/timeline?case=c-quay", "timeline-days"],
       ["/cases/graph?case=c-harbour", "graph"],
-      ["/cases/map?case=c-quay&view=v-quay", "batch8-case-map"],
+      ["/cases/map?case=c-quay&graph=now", "batch8-case-map"],
       ["/cases/boards?case=c-quay", "batch8-boards"],
     ] as const) {
       const d = doc((await openPage(path, { recording: rec })).html);
@@ -127,7 +127,8 @@ describe("the case's own navigation (FE2)", () => {
       // its own; its title is still its own name (CT6b).
       if (path.startsWith("/cases/map")) {
         expect(words(d.querySelector("title")).endsWith(words(h1)), path).toBe(false);
-        expect(words(d.querySelector("title")), path).toContain("places on a map");
+        // The case's own map (C-0154, Q3) is titled in R68's words: "<case>: the graph now, on a map".
+        expect(words(d.querySelector("title")), path).toContain("on a map");
         continue;
       }
       const own = Array.from(d.querySelectorAll("main h2")).find((h) => (h1.compareDocumentPosition(h) & 4) === 4 && h.closest(".app-case-header") === null);

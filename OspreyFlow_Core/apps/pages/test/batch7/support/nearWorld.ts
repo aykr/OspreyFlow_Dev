@@ -22,8 +22,10 @@ export const VIEW = "k-twelve";
 export const NEAR = "POST /v1/analytics/near-incidents";
 /** A box over the ring's east side (batch 6's MB2): Depot A, Depot B and Depot L inside. */
 export const BOUNDARY = "51.42, -1.142\n51.44, -1.142\n51.44, -1.13\n51.42, -1.13";
-export const NEAR_PATH = nearHref(CASE, VIEW, BOUNDARY);
-export const MAP_PATH = `/cases/map?case=${CASE}&view=${VIEW}`;
+// C-0154, Q3 (a): Who was near, and the map it is reached from, are the case's own (`graph=now`); the world's view's items are its
+// working set's members (`mapWorld`).
+export const NEAR_PATH = nearHref(CASE, BOUNDARY);
+export const MAP_PATH = `/cases/map?case=${CASE}&graph=now`;
 
 /** The camera, a place of the view inside the boundary; Depot A's position (from the depots' recording). */
 export const CAMERA = { lat: 51.4305, lon: -1.1355 } as const;

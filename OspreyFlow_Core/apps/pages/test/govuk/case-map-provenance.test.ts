@@ -37,12 +37,14 @@ import { GRAPH_MAP, MEMBERS, graphMapWorld, graphMapWorldNoInvestigate } from ".
 
 afterEach(closeAll);
 
-const VIEW = "GET /v1/investigations/k-depots/views/k-twelve";
+// C-0154, Q3 (a): a place's Provenance reads the case's own map's source, the case and its working set's members, never a view's. `VIEW`
+// keeps its name for the plants below: each changes what the map read, now the members answer.
+const VIEW = "GET /v1/investigations/k-depots/working-set/members";
 const GEOMETRIES = "POST /v1/analytics/geometries";
-const READS = [VIEW, "GET /v1/ontology", GEOMETRIES];
+const READS = ["GET /v1/investigations/k-depots", VIEW, "GET /v1/ontology", GEOMETRIES];
 /** A check of the right shape that no app drew: a check for nothing. */
 const SHAPED = "A".repeat(43);
-const BASE = "/cases/map/provenance?case=k-depots&view=k-twelve";
+const BASE = "/cases/map/provenance?case=k-depots&graph=now";
 const AT = (more = ""): string => `${BASE}${more}`;
 /** A page byte for byte but for its script nonce and its session's anti-forgery token (each page here is opened by a session of its own). */
 const withoutNonce = (html: string): string =>
@@ -107,13 +109,15 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
   it("MPV1: a place's address is a 303 to its own item's Provenance page, read as the map reads it", async () => {
     const map = await openPage(MAP, { recording: mapWorld() });
     const drawn = addresses(map);
+    // The places come in the members route's id order (C-0154, Q3): k-depot-0, -1, -10, -11, -2 … -9.
     for (const [place, node] of [
       [0, "k-depot-0"],
       [1, "k-depot-1"],
-      [11, "k-depot-11"],
+      [3, "k-depot-11"],
+      [11, "k-depot-9"],
     ] as const) {
       const href = drawn[place] as string;
-      expect(href, String(place)).toMatch(/^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&item=[A-Za-z0-9_-]{43}$/);
+      expect(href, String(place)).toMatch(/^\/cases\/map\/provenance\?case=k-depots&graph=now&item=[A-Za-z0-9_-]{43}$/);
       const { res, calls } = await follow(map, href);
       expect(res.status, String(place)).toBe(303);
       expect(res.headers["location"], String(place)).toBe(`/cases/provenance?case=k-depots&node=${node}`);
@@ -127,7 +131,7 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
     expect(href).toMatch(/&from=2026-03-01&to=2026-03-31&item=[A-Za-z0-9_-]{43}$/);
     const { res } = await follow(map, href);
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe("/cases/provenance?case=k-depots&node=k-depot-4");
+    expect(res.headers["location"]).toBe("/cases/provenance?case=k-depots&node=k-depot-2");
   });
 
   it("MPV3: a view or item the reader can't see, or that is not there, is the map's own 404, byte for byte alike", async () => {
@@ -153,7 +157,7 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
     expect(withoutNonce(nothing.res.text)).toBe(own);
     // The last place's geometry no longer read by the reader since the map was drawn: its item is no place now.
     const last = addresses(map)[addresses(map).length - 1] as string;
-    answerNow(rec, GEOMETRIES, (body) => (body as unknown[]).filter((g) => (g as { geometry_ref: string }).geometry_ref !== "k-g-11"));
+    answerNow(rec, GEOMETRIES, (body) => (body as unknown[]).filter((g) => (g as { geometry_ref: string }).geometry_ref !== "k-g-9"));
     const fewer = await follow(map, last);
     expect(fewer.res.status).toBe(404);
     expect(withoutNonce(fewer.res.text)).toBe(own);
@@ -172,9 +176,9 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
       AT(`${item}&place=1`),
       AT(`${item}&node=k-depot-1`),
       AT(`${item}&graph=now`),
-      `/cases/map/provenance?view=k-twelve${item}`,
+      `/cases/map/provenance?graph=now${item}`,
       `/cases/map/provenance?case=k-depots${item}`,
-      `/cases/map/provenance?case=..&view=k-twelve${item}`,
+      `/cases/map/provenance?case=..&graph=now${item}`,
     ]) {
       const page = await openPage(path, { recording: { answers: [] } });
       expect(page.status, path).toBe(404);
@@ -239,16 +243,17 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
 
   it("MPV8: once the view or the working set has changed, a place's link still opens its own item, or the map's 404 once it has gone (M1, C-0057)", async () => {
     const own = await mapsOwn404();
-    // A view: one located item put on it before place 4 after the map was drawn. Place 4's link still opens depot E.
+    // The case's map (C-0154, Q3: its working set): one located item put on it before place 4 after the map was drawn. Place 4's link
+    // still opens its own item, depot C (`k-depot-2`: the places come in id order).
     const rec = mapWorld();
     const map = await openPage(MAP, { recording: rec });
     const four = addresses(map)[4] as string;
     locatedBefore(rec, 3, "k-depot-new");
     const moved = await follow(map, four);
     expect(moved.res.status).toBe(303);
-    expect(moved.res.headers["location"]).toBe("/cases/provenance?case=k-depots&node=k-depot-4");
-    // Depot E taken off the view: its link is the map's 404, never another item.
-    without(rec, "k-depot-4", "k-g-4");
+    expect(moved.res.headers["location"]).toBe("/cases/provenance?case=k-depots&node=k-depot-2");
+    // Depot C taken off the graph: its link is the map's 404, never another item.
+    without(rec, "k-depot-2", "k-g-2");
     const gone = await follow(map, four);
     expect(gone.res.status).toBe(404);
     expect(withoutNonce(gone.res.text)).toBe(own);
@@ -280,7 +285,7 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
     const b = addresses(first)[2] as string;
     const secret = addresses(first)[1] as string;
     // The address holds no index: it is the map's fields and the item's check alone.
-    expect(b).toMatch(/^\/cases\/map\/provenance\?case=k-depots&view=k-twelve&item=[A-Za-z0-9_-]{43}$/);
+    expect(b).toMatch(/^\/cases\/map\/provenance\?case=k-depots&graph=now&item=[A-Za-z0-9_-]{43}$/);
     expect(b).not.toContain("place=");
     // The second reader: the same link, the Conduit answering as one who is not sent the hidden item.
     without(rec, "k-depot-secret", "k-depot-secret-g");

@@ -172,7 +172,7 @@
 {% if view.links.length %}{% set rows = [] %}{% for l in view.links %}{% set rows = (rows.push([{ text: l.from }, { text: l.to }, { text: l.link }, { text: l.onMap }]), rows) %}{% endfor %}
 <div id="case-map-links">{{ table({ caption: words.linksCaption, head: [{ text: words.linkHeaders.from }, { text: words.linkHeaders.to }, { text: words.linkHeaders.link }, { text: words.linkHeaders.onMap }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}<p>{{ words.noLinks }}</p>
-{% endif %}{% if view.toMatrix %}<p><a href="{{ view.toMatrix }}">{{ words.toMatrix }}</a></p>{% endif %}
+{% endif %}
 </section>{% endset %}
 {{ details({ summary: words.linksHeading + ": " + fw.links(view.links.length), html: linksHtml, open: false, id: "case-map-fold-links" }) }}
 {#- The place search and the case's gazetteers (slice GG5d1): plain forms, whole with scripts off. -#}
@@ -204,7 +204,6 @@
 {% endif %}</section>{% endset %}
 {{ details({ summary: placesWords.gazetteersHeading + ": " + (fw.notRead if view.search.gazetteersProblem else fw.gazetteers(view.search.gazetteers.length if view.search.gazetteers else 0)), html: gazetteersHtml, open: view.said, id: "case-map-fold-gazetteers" }) }}
 </div>
-{% if view.toView %}<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>{% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
@@ -217,15 +216,9 @@
 <p>{{ viewWords.noPageYet }}</p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "cannot-place" %}
-<h1>{{ words.cannotPlaceTitle }}</h1>
-<div role="alert"><p>{{ words.cannotPlace }}</p><p>{{ words.cannotPlaceTodo }}</p></div>
-<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "change-failed" %}
 <h1>{{ placesWords.changeFailed }}</h1>
-<p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
+<p><a href="{{ view.toMap }}">{{ words.toMap }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% elif view.kind == "right" %}
 <h1>{{ view.title }}</h1>

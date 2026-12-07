@@ -294,6 +294,12 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
       expect(refusalProblems(page, unknown), address).toEqual([]);
     }
     expect(said(w.conduit)).toEqual([]);
+    // The review's S1 (03:46): on a post too, the judgement's form and the export's, nothing is asked.
+    for (const fields of [JUDGEMENT(["n-order"]), [["action", "export"], ["kind", "subgraph"]]] as [string, string][][]) {
+      const posted = await postAs(w, `${PATH}?case=${CASE}&view=v-orders`, fields);
+      expect(posted.status, fields[0]?.[1]).toBe(404);
+    }
+    expect(said(w.conduit)).toEqual([]);
   });
 
   it("AS6: the flag's reason, replaced evidence, and the evidence counted as React counts it", async () => {

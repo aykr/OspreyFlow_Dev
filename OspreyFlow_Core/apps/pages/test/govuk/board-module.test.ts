@@ -336,6 +336,10 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(texts.module).toContain('assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARD_MODULE_SPEC)');
     const lists = { boards: PROVED_IN_BOARDS_SPEC as readonly string[], module: PROVED_IN_BOARD_MODULE_SPEC as readonly string[] };
     expect(splitProblems(OFFERED_BOARD_ACTIONS, lists, texts)).toEqual([]);
+    // The review's S3 (04:26): and every BOARD_ACTIONS id is in one spec's list or tabled as not yet offered, so an id neither offered nor
+    // tabled is named too (BD114 holds the same two sets apart).
+    const tabled = NOT_YET_OFFERED.filter((n) => n.registry === "BOARD_ACTIONS").map((n) => n.id);
+    expect([...lists.boards, ...lists.module, ...tabled].sort()).toEqual([...(BOARD_ACTIONS as readonly string[])].sort());
     // Planted (rule 15), in the shapes the lists and the files really take: a new action offered and in neither list; an id in both; a
     // proving case dropped from its own file; an id listed for the file that does not prove it.
     expect(splitProblems([...OFFERED_BOARD_ACTIONS, "a-new-board-action"], lists, texts)).toEqual(["a-new-board-action is offered but in neither spec's list"]);

@@ -149,7 +149,8 @@ async function world(options: Omit<Partial<CaseMapConduitOptions>, "readers"> & 
   return { app, conduit, readers, cookies, csrf };
 }
 
-const BASE = `/cases/map?case=${CASE}&view=v-depots`;
+// C-0154, Q3 (a): the case's own map; its graph is the fixture's first view's items (`v-depots`).
+const BASE = `/cases/map?case=${CASE}&graph=now`;
 const getAs = (w: World, path: string, who = 0) => request(w.app).get(path).set("Cookie", w.cookies[who] as string);
 function postAs(w: World, pairs: [string, string][], token = true, who = 0) {
   const all: [string, string][] = token ? [["_csrf", w.csrf[who] as string], ...pairs] : pairs;
@@ -183,7 +184,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
       ["Ash Vale", "51.2741 N, 0.7213 W"],
     ]);
     expect(mainText(res.text)).toContain(PLACES_WORDS.found(3, "Ash"));
-    // The form keeps what was typed, and its fields carry the case and view as the address does.
+    // The form keeps what was typed, and its fields carry the case and the graph's mode as the address does.
     expect(res.text).toMatch(/<input[^>]*name="find"[^>]*value="Ash"/);
   });
 
@@ -249,7 +250,8 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
     expect(section).toContain("North region");
     expect(unescape(textOf(section))).not.toMatch(/\d/);
     expect(calls(w.conduit)).toEqual([
-      `GET /v1/investigations/${CASE}/views/v-depots`,
+      `GET /v1/investigations/${CASE}`,
+      `GET /v1/investigations/${CASE}/working-set/members`,
       "GET /v1/ontology",
       "GET /v1/map/providers",
       "POST /v1/analytics/geometries",
@@ -272,7 +274,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
 
   it("MP41: Add is one PUT to the dataset's route, then a 303 to the map page, which shows the list as returned", async () => {
     const w = await world();
-    const res = await postAs(w, [["case", CASE], ["view", "v-depots"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-south"]]);
+    const res = await postAs(w, [["case", CASE], ["graph", "now"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-south"]]);
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(BASE);
     expect(calls(w.conduit)).toEqual([`PUT /v1/datasets/${SOURCE.id}/gazetteers/gazetteer-south`]);
@@ -282,8 +284,8 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
       ["South region", PLACES_WORDS.added],
     ]);
     expect(mainText(after.text)).toContain(PLACES_WORDS.addedSaid("South region"));
-    // A form naming no case, view, dataset or gazetteer, or an action that is neither: the 404 page, nothing sent.
-    for (const pairs of [[["case", CASE], ["view", "v-depots"], ["action", "drop"], ["dataset", SOURCE.id], ["gazetteer", "g"]], [["case", CASE], ["view", "v-depots"], ["action", "add"], ["gazetteer", "g"]]] as [string, string][][]) {
+    // A form naming no case, dataset or gazetteer, an action that is neither, or a view (C-0154, Q3): the 404 page, nothing sent.
+    for (const pairs of [[["case", CASE], ["graph", "now"], ["action", "drop"], ["dataset", SOURCE.id], ["gazetteer", "g"]], [["case", CASE], ["graph", "now"], ["action", "add"], ["gazetteer", "g"]], [["case", CASE], ["view", "v-depots"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", "g"]]] as [string, string][][]) {
       w.conduit.calls.splice(0);
       const bad = await postAs(w, pairs);
       expect(bad.status).toBe(404);
@@ -293,7 +295,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
 
   it("MP42: Remove is one DELETE, and the route's said is shown word for word, once", async () => {
     const w = await world();
-    const res = await postAs(w, [["case", CASE], ["view", "v-depots"], ["action", "remove"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-north"]]);
+    const res = await postAs(w, [["case", CASE], ["graph", "now"], ["action", "remove"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-north"]]);
     expect(res.status).toBe(303);
     expect(calls(w.conduit)).toEqual([`DELETE /v1/datasets/${SOURCE.id}/gazetteers/gazetteer-north`]);
     const after = await getAs(w, BASE);
@@ -310,14 +312,14 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
     ];
     for (const [over, gazetteer, words] of cases) {
       const w = await world(over);
-      const res = await postAs(w, [["case", CASE], ["view", "v-depots"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", gazetteer]]);
+      const res = await postAs(w, [["case", CASE], ["graph", "now"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", gazetteer]]);
       expect(res.status, words).toBe(303);
       const after = await getAs(w, BASE);
       expect(mainText(after.text), words).toContain(words);
       for (const detail of [NO_SUCH_GAZETTEER, "right_required", "not_found", "a composite or a drawing takes no gazetteer"]) expect(after.text).not.toContain(detail);
     }
     const silent = await world({ answers: { [`PUT /v1/datasets/${SOURCE.id}/gazetteers/gazetteer-south`]: { status: 500, body: { detail: "boom" } } } });
-    const res = await postAs(silent, [["case", CASE], ["view", "v-depots"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-south"]]);
+    const res = await postAs(silent, [["case", CASE], ["graph", "now"], ["action", "add"], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-south"]]);
     expect(res.status).toBe(502);
     expect(mainText(res.text)).toContain(PLACES_WORDS.changeFailed);
   });
@@ -341,7 +343,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
   it("MP45: Add or Remove with no anti-forgery token is refused, and nothing is sent", async () => {
     const w = await world();
     for (const action of ["add", "remove"]) {
-      const res = await postAs(w, [["case", CASE], ["view", "v-depots"], ["action", action], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-north"]], false);
+      const res = await postAs(w, [["case", CASE], ["graph", "now"], ["action", action], ["dataset", SOURCE.id], ["gazetteer", "gazetteer-north"]], false);
       expect(res.status, action).toBe(403);
     }
     expect(w.conduit.calls).toEqual([]);

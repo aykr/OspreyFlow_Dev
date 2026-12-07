@@ -1,7 +1,8 @@
 /**
  * A place's Provenance on the case map (FC4; the conductor's rulings C-2135, C-2237b and C-0057):
  *
- *   GET  /cases/map/provenance?case=<case>&view=<view>&item=<check>[&from=…&to=…]     or `graph=now` in place of `view` (R68)
+ *   GET  /cases/map/provenance?case=<case>&graph=now&item=<check>[&from=…&to=…]     (R68; C-0154, Q3 (a): a `view` is the page of a path
+ *        nothing serves, and nothing is asked)
  *
  * The map's data block carries no node id (`caseMap.ts`). A place's panel links here with the map's own fields and `item`, a check of
  * the place's node that is not its id: an HMAC of the case, the view or "graph", and the node id, under a key derived from the session
@@ -31,11 +32,11 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { graphMapHref } from "./views/batch7GraphMapWords.js";
-import { caseMapHref, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import { ITEM_PROVENANCE_WORDS, provenanceHref } from "./views/itemProvenanceWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { rightRequired } from "./views/rightNeededWords.js";
-import { readMembers, readOpened } from "./views/savedViewWords.js";
+import { readMembers } from "./views/savedViewWords.js";
 import type { ItemRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { windowOf } from "./views/timelineWords.js";
@@ -59,7 +60,7 @@ interface Settings {
   log: (message: string) => void;
 }
 
-const FIELDS = new Set(["case", "view", "graph", "item", "from", "to"]);
+const FIELDS = new Set(["case", "graph", "item", "from", "to"]);
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
 class Ended extends Error {}
@@ -75,7 +76,6 @@ class RightNeeded extends Error {
 async function itemAt(
   call: (what: Call) => Promise<Reply>,
   caseId: string,
-  viewId: string | undefined,
   drawnFor: (nodeId: string) => boolean,
 ): Promise<string> {
   const read = async (what: Call): Promise<Reply> => {
@@ -86,23 +86,15 @@ async function itemAt(
     if (reply.status === 403 || reply.status === 404 || reply.status === 409) throw new Refused();
     return reply;
   };
-  let nodes: ItemRead[];
-  if (viewId === undefined) {
-    // The case's own read refuses before it names a right, as the map reads it (`caseMap.ts`; the review's S1).
-    const found = await call({ path: v1("investigations", caseId) });
-    if (found.status === 401) throw new Ended();
-    if (found.status === 403 || found.status === 404) throw new Refused();
-    if (found.status !== 200) throw new Unreadable();
-    const members = await read({ path: v1("investigations", caseId, "working-set", "members") });
-    const got = members.status === 200 ? readMembers(members.json) : undefined;
-    if (got === undefined) throw new Unreadable();
-    nodes = got.nodes;
-  } else {
-    const opened = await read({ path: v1("investigations", caseId, "views", viewId) });
-    const got = opened.status === 200 ? readOpened(caseId, viewId, opened.json) : undefined;
-    if (got === undefined) throw new Unreadable();
-    nodes = got.nodes;
-  }
+  // The case's own read refuses before it names a right, as the map reads it (`caseMap.ts`; the review's S1).
+  const theCase = await call({ path: v1("investigations", caseId) });
+  if (theCase.status === 401) throw new Ended();
+  if (theCase.status === 403 || theCase.status === 404) throw new Refused();
+  if (theCase.status !== 200) throw new Unreadable();
+  const members = await read({ path: v1("investigations", caseId, "working-set", "members") });
+  const got = members.status === 200 ? readMembers(members.json) : undefined;
+  if (got === undefined) throw new Unreadable();
+  const nodes: ItemRead[] = got.nodes;
   const types = await read({ path: v1("ontology") });
   const ontology = types.status === 200 ? readOntology(types.json) : undefined;
   if (ontology === undefined) throw new Unreadable();
@@ -123,11 +115,7 @@ async function placeProvenanceGet(req: Request, res: Response): Promise<void> {
   const notFound = (): void => void res.status(404).render("error", { ...NOT_FOUND });
   const query = req.query;
   const caseId = query["case"];
-  const viewId = query["view"];
-  const graph = query["graph"];
-  if (Object.keys(query).some((k) => !FIELDS.has(k)) || !plain(caseId)) return notFound();
-  const graphMode = graph === "now" && viewId === undefined;
-  if (!graphMode && (graph !== undefined || !plain(viewId))) return notFound();
+  if (Object.keys(query).some((k) => !FIELDS.has(k)) || !plain(caseId) || query["graph"] !== "now") return notFound();
   const itemField = query["item"];
   if (typeof itemField !== "string" || !CHECK.test(itemField)) return notFound();
   const key = req.app.locals["placeCheckKey"] as Buffer | undefined;
@@ -135,7 +123,7 @@ async function placeProvenanceGet(req: Request, res: Response): Promise<void> {
   if (dates !== null && "refused" in dates) return notFound();
 
   const W = ITEM_PROVENANCE_WORDS;
-  const mapHref = graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string);
+  const mapHref = graphMapHref(caseId);
   const words = { ...W, toGraph: "Back to the map" };
   const draw = (status: number, title: string, view: unknown): void =>
     void res.status(status).render("item-provenance", { title, page: "item-provenance", words, view, graphHref: mapHref });
@@ -161,8 +149,7 @@ async function placeProvenanceGet(req: Request, res: Response): Promise<void> {
     }
   };
   try {
-    const scope = graphMode ? "graph" : (viewId as string);
-    const nodeId = await itemAt(call, caseId, graphMode ? undefined : scope, (id) => sameCheck(placeCheck(key, caseId, scope, id), itemField));
+    const nodeId = await itemAt(call, caseId, (id) => sameCheck(placeCheck(key, caseId, "graph", id), itemField));
     res.redirect(303, provenanceHref(caseId, nodeId));
   } catch (error) {
     if (error instanceof Refused) return notFound();

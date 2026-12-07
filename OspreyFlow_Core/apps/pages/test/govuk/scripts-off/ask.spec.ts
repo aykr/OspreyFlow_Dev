@@ -8,6 +8,15 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { askWorld } from "../askConduit.js";
 
+/** Tab until `target` has the focus (at most 60 stops), as a keyboard reader reaches it with no script (the review's S2, 03:46). */
+async function tabUntil(page: import("@playwright/test").Page, target: import("@playwright/test").Locator): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the stop");
+}
+
 let assets: Assets;
 test.beforeAll(async () => {
   assets = await buildScratchAssets();
@@ -90,10 +99,13 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toHaveCount(0);
-      await page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }).focus();
+      await tabUntil(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
       await page.keyboard.press("Enter");
-      await page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }).fill("Vance and his associate");
-      await page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` }).focus();
+      await tabUntil(page, page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` }));
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type("Vance and his associate");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
       await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");

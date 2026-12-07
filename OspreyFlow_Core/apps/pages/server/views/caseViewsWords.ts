@@ -101,8 +101,6 @@ export interface ViewRow {
   remove: boolean;
   /** Whether it is shared with the case. */
   shared: boolean;
-  /** Its places on a map (slice C2): the map page needs a view, so each view links to it. */
-  map: string;
 }
 
 export interface ViewsPart {
@@ -177,7 +175,6 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
     share: mine && !shared,
     remove: mine,
     shared,
-    map: `/cases/map?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(id)}`,
   };
 }
 

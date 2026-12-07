@@ -48,7 +48,7 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN, "Harbour inquiry"],
   // The map, Sites, the whiteboards, the timeline and Ask read neither the case nor the case list: the frame reads the person's own case
   // list for them, so "Where you are" ends with the case's name on every case page (the owner's answer of 12:21, S2 (ii)).
-  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN, "Quay lights"],
+  ["The map", "/cases/map?case=c-quay&graph=now", "batch8-case-map", true, AN, "Quay lights"],
   ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN, "Quay lights"],
   ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN, "Harbour inquiry"],
   // The review's other case pages (S2): Ask, the whiteboards, the timeline, risk and saved views.
@@ -81,14 +81,15 @@ const html = async (path: string, rec: string): Promise<string> => {
 };
 
 describe("N1: a page's own thing is never named as its case (frame recheck N1; the S2 defect)", () => {
-  // The map's `view.name` is its saved view's ("Quay sketch", in the recording), not the case's. "Where you are" took it for the case's
-  // name until `whereFor` trusted only a view that is the case (About this case, the live graph). Red with that check taken out
-  // (`~/osprey-d246/g4frame/red_n1.sh`).
-  it("N1: the map's \"Where you are\" does not name its saved view", async () => {
-    const page = await html("/cases/map?case=c-quay&view=v-quay", "batch8-case-map");
-    expect(page, "the recording names the saved view").toContain("Quay sketch");
+  // The map's `view.name` was its saved view's ("Quay sketch", in the recording), not the case's, and "Where you are" took it for the
+  // case's name until `whereFor` trusted only a view that is the case (red with that check taken out: `~/osprey-d246/g4frame/red_n1.sh`).
+  // Since C-0154, Q3 the map is the case's own, read from the case: its "Where you are" names the case, and the saved view the recording
+  // still holds appears nowhere in it.
+  it("N1: the map's \"Where you are\" names the case, never a saved view", async () => {
+    const page = await html("/cases/map?case=c-quay&graph=now", "batch8-case-map");
     const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(page)?.[1] ?? "";
     expect(where, "the context bar draws Where you are").toMatch(/Where you are/);
+    expect(where.replace(/<[^>]+>/g, "")).toContain("Quay lights");
     expect(where.replace(/<[^>]+>/g, "")).not.toContain("Quay sketch");
   }, 60_000);
 });

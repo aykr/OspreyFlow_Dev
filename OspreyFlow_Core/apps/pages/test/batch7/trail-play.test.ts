@@ -17,10 +17,9 @@
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PLAY_CHOOSE_WORDS, TRAIL_WORDS, playOnMapHref } from "../../server/views/batch7TrailWords.js";
+import { TRAIL_WORDS, playOnMapHref } from "../../server/views/batch7TrailWords.js";
 import { closeAll, openPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
-import { follow } from "../kit/scriptsOff.js";
 import { switchReads } from "../support/analyticsSeam.js";
 import { CASE, HATCH, MAP, SIGHTINGS, VAN, closeTrail, openTrail, trailPath } from "./support/trailWorld.js";
 
@@ -76,19 +75,15 @@ describe("Play on the map (R32)", () => {
     expect(HATCH.id).toBeDefined();
   }, 30_000);
 
-  it("TP4: with a case and `play` and no view, the map lists the case's saved views, each link carrying `play`", async () => {
-    const page = await openPage("/cases/map?case=c-harbour&play=b7-v-van", { recording: "map-choose" });
-    expect(page.status).toBe(200);
-    await checkPage(page);
-    expect(page.text).toContain(PLAY_CHOOSE_WORDS.playing);
-    expect(page.html).toContain('href="/cases/map?case=c-harbour&amp;view=v-depots&amp;play=b7-v-van"');
-    expect(page.html).toContain('href="/cases/map?case=c-harbour&amp;view=v-mine&amp;play=b7-v-van"');
-    const opened = await follow(page, "Depots and yards");
-    expect(opened.url).toBe("/cases/map?case=c-harbour&view=v-depots&play=b7-v-van");
-    // The chooser without `play` is batch 6's, unchanged.
+  it("TP4: with a case and `play` and no view, a 303 to the case's own map playing it (C-0154, Q3); a `play` that is not one plain id is not there", async () => {
+    const page = await openPage(playOnMapHref("c-harbour", "b7-v-van"), { recording: "map-choose" });
+    expect(page.status).toBe(303);
+    expect(page.res.headers["location"]).toBe("/cases/map?case=c-harbour&graph=now&play=b7-v-van");
+    expect(page.calls.filter((c) => c.includes("/v1/investigations"))).toEqual([]);
+    // The case alone: a 303 to the case's own map, without `play`.
     const plain = await openPage("/cases/map?case=c-harbour", { recording: "map-choose" });
-    expect(plain.text).not.toContain(PLAY_CHOOSE_WORDS.playing);
-    expect(plain.html).toContain('href="/cases/map?case=c-harbour&amp;view=v-depots"');
+    expect(plain.status).toBe(303);
+    expect(plain.res.headers["location"]).toBe("/cases/map?case=c-harbour&graph=now");
     // A `play` that is not a plain id, or another field beside it, is the page of a path nothing serves.
     const unknown = await openPage("/nothing-is-served-here", { recording: "map-choose" });
     for (const path of ["/cases/map?case=c-harbour&play=", "/cases/map?case=c-harbour&play=a/b", "/cases/map?case=c-harbour&play=x&play=y", "/cases/map?case=c-harbour&play=x&find=y"]) {

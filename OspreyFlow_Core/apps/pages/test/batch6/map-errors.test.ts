@@ -22,7 +22,7 @@ import { announced, checkPage } from "../kit/pageRules.js";
 
 afterEach(closeAll);
 
-const MAP = "/cases/map?case=k-depots&view=k-twelve";
+const MAP = "/cases/map?case=k-depots&graph=now";
 const ADMIN = /ask an administrator/i;
 
 const mainText = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();

@@ -115,11 +115,11 @@ describe("the trail: whom to play (R32)", () => {
     for (const id of IDS) expect(page.html).not.toContain(id);
   }, 30_000);
 
-  it("TC6: a view with no vehicle or person says there is nobody to play, and offers no form", async () => {
-    // The depots' view holds one person; without it there is nobody.
+  it("TC6: a case's graph with no vehicle or person says there is nobody to play, and offers no form", async () => {
+    // The depots' graph holds one person; without it there is nobody (C-0154, Q3: the case's own map reads its members).
     const rec = mapWorld();
-    const view = rec.answers.find((a) => a.request === "GET /v1/investigations/k-depots/views/k-twelve")?.body as { nodes: { type: string }[] };
-    view.nodes = view.nodes.filter((n) => n.type !== "Person");
+    const members = rec.answers.find((a) => a.request === "GET /v1/investigations/k-depots/working-set/members")?.body as { nodes: { type: string }[] };
+    members.nodes = members.nodes.filter((n) => n.type !== "Person");
     const none = await openTrail(MAP, rec);
     expect(none.status).toBe(200);
     await checkPage(none);

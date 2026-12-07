@@ -64,7 +64,7 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
         answers: {
           "POST /v1/analytics/near-incidents": {
             status: 200,
-            body: { state: "inferred", tolerance_minutes: 15, incidents: 3, total: 1, subjects: [{ node_id: "k-depot-0", incidents: 2, days: 2, matches: [] }] },
+            body: { state: "inferred", tolerance_minutes: 15, incidents: 3, total: 1, subjects: [{ node_id: "k-depot-00", incidents: 2, days: 2, matches: [] }] },
           },
         },
       },
@@ -76,7 +76,7 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
       assets,
       async ({ base, calls }) => {
         switchReads({ near: true });
-        await openMap(page, base, `/cases/map/near?case=k-depots&view=k-twelve&boundary=${encodeURIComponent(BOUNDARY)}`);
+        await openMap(page, base, `/cases/map/near?case=k-depots&graph=now&boundary=${encodeURIComponent(BOUNDARY)}`);
         await tabTo(page, "input[name='minutes']");
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.type("30");
@@ -98,7 +98,7 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
         answers: {
           "POST /v1/analytics/near-incidents": {
             status: 200,
-            body: { state: "inferred", tolerance_minutes: 30, incidents: 3, total: 1, subjects: [{ node_id: "k-depot-0", incidents: 2, days: 2, matches: [] }] },
+            body: { state: "inferred", tolerance_minutes: 30, incidents: 3, total: 1, subjects: [{ node_id: "k-depot-00", incidents: 2, days: 2, matches: [] }] },
           },
         },
       },

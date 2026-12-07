@@ -11,9 +11,32 @@ import type { Item, Link } from "../../govuk/savedViewConduit.js";
 import { recording } from "../../kit/page.js";
 import type { Answer, Recording } from "../../kit/page.js";
 
-export const MAP = "/cases/map?case=k-depots&view=k-twelve";
+/** The case's own map (C-0154, Q3 (a): the map is never a saved view's; R68's `graph=now`). */
+export const MAP = "/cases/map?case=k-depots&graph=now";
 const UNIT = "supply-unit";
 const VIEW = "GET /v1/investigations/k-depots/views/k-twelve";
+const CASE_READ = "GET /v1/investigations/k-depots";
+const MEMBERS = "GET /v1/investigations/k-depots/working-set/members";
+
+/**
+ * The case's own read and its working set's members (`working_set_members`: a `Subgraph`, sorted by id), holding what the recorded saved
+ * view holds, so the case's own map draws what the view's map drew (C-0154, Q3). A view answer a test planted that is not a `200` (a
+ * 409 past the cap, a refusal, a right refused) is the members route's same answer, as the route gives the same refusals.
+ */
+function withMembers(answers: Answer[], planted: readonly Answer[]): void {
+  const view = answers.find((a) => a.request === VIEW);
+  if (!answers.some((a) => a.request === CASE_READ)) answers.push({ request: CASE_READ, status: 200, body: { id: "k-depots", name: "Depots watch" } });
+  if (planted.some((a) => a.request === MEMBERS) || view === undefined) return;
+  const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const body = view.body as { nodes?: { id: string }[]; edges?: { id: string }[] } | undefined;
+  const members: Answer =
+    view.status === 200 && body?.nodes !== undefined && body.edges !== undefined
+      ? { request: MEMBERS, status: 200, body: { nodes: [...body.nodes].sort(byId), edges: [...body.edges].sort(byId) } }
+      : { request: MEMBERS, status: view.status, body: view.body };
+  const at = answers.findIndex((a) => a.request === MEMBERS);
+  if (at >= 0) answers[at] = members;
+  else answers.push(members);
+}
 const GEOMETRIES = "POST /v1/analytics/geometries";
 
 /** A WKB polygon of one ring, base64 (the Conduit's `GeometryRecord.geometry_wkb`: little-endian, closed ring, lon then lat). */
@@ -85,7 +108,8 @@ export function mapWorld(change: WorldChange = {}): Recording {
     if (at >= 0) answers[at] = extra;
     else answers.push(extra);
   }
-  return { about: `${base.about ?? ""} With batch 7's additions.`, answers };
+  withMembers(answers, change.answers ?? []);
+  return { about: `${base.about ?? ""} With batch 7's additions, and the case's own read and members (C-0154, Q3).`, answers };
 }
 
 /** The depots and the prison's three shapes, with a link between the wing and its yard. */

@@ -151,7 +151,6 @@ describe("the working-set cap's held option lands on a live page (FC1, C-0154 Q1
         "server/addByList.ts", // Add many items' cap
         "server/ask.ts", // Ask's cap
         "views/ask.njk", // Ask's way to the case's views
-        "server/caseMap.ts", // the map's choice of a view, when the case has none
         "server/graphSeed.ts", // the search's cap
         "tree-govuk/live-graph.njk", // the graph's over-cap form
         "tree-govuk/saved-view.njk", // the saved view page's over-cap form

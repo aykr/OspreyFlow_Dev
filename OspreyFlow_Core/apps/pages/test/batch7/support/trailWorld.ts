@@ -29,7 +29,8 @@ import type { WorldChange } from "./mapWorld.js";
 
 export const CASE = "k-depots";
 export const VIEW = "k-twelve";
-export const MAP = `/cases/map?case=${CASE}&view=${VIEW}`;
+// C-0154, Q3 (a): the case's own map (`graph=now`); the world's view's items are its working set's members (`mapWorld`).
+export const MAP = `/cases/map?case=${CASE}&graph=now`;
 export const SIGHTINGS = "POST /v1/analytics/sightings";
 export const TOGETHER = "POST /v1/analytics/seen-together";
 
@@ -37,7 +38,8 @@ export const TOGETHER = "POST /v1/analytics/seen-together";
 export const VEHICLE_TYPE = { name: "Vehicle", pole_class: "object", channel: "jade", shape: "triangle", icon: null, icon_by_value: null, identifiers: [], properties: [], resolution: null };
 
 export const VAN: Item = { id: "b7-v-van", type: "Vehicle", properties: { name: "ZZ26 VXA" }, marking: "OFFICIAL" };
-export const HATCH: Item = { id: "b7-v-hatch", type: "Vehicle", properties: { name: "ZZ19 KPT" }, marking: "OFFICIAL" };
+// Its id sorts after the van's, so the members route (sorted by id: C-0154, Q3) lists the van, then the hatchback, as the view did.
+export const HATCH: Item = { id: "b7-v-zhatch", type: "Vehicle", properties: { name: "ZZ19 KPT" }, marking: "OFFICIAL" };
 export const KEEPER: Item = { id: "b7-p-keeper", type: "Person", properties: { name: "Rowan Tull" }, marking: "OFFICIAL" };
 
 /** The cameras, as the case's own places (R34: a camera is a Location). */
@@ -50,8 +52,9 @@ export const CAMERAS: Item[] = [
   { id: "b7-cam-dock", type: "Location", properties: { name: "Dock Approach camera", geometry_ref: "b7-g-dock" }, marking: "OFFICIAL" },
 ];
 
-/** The subjects as the page lists them: the view's vehicles and people, in the view's order (the depots' own "Night driver" first). */
-export const SUBJECT_NAMES = ["Night driver", "ZZ26 VXA", "ZZ19 KPT", "Rowan Tull"];
+/** The subjects as the page lists them: the vehicles and people on the case's graph, in the order its members route sends them, by id
+ * (C-0154, Q3: `b7-p-keeper`, `b7-v-van`, `b7-v-zhatch`, then the depots' own `k-person-1`, "Night driver"). */
+export const SUBJECT_NAMES = ["Rowan Tull", "ZZ26 VXA", "ZZ19 KPT", "Night driver"];
 export const I_VAN = 1;
 export const I_HATCH = 2;
 

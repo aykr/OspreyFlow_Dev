@@ -1477,7 +1477,15 @@ the settled nodes where they were.
     `view` in its address is the page of a path nothing serves; past the cap, the route's typed `limit_exceeded` is said with
     its three options and no checkbox (rule 2). AE2's export takes the same set. Tests: `assessment.test.ts` AS5, AS12, AS16,
     AS19; `assessment-export.test.ts` AS20, AS22 to AS25; `assessment-ux.test.ts` AX1 to AX4; `keyboard/assessment.spec.ts`.
-  - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
+  - **The case map is the case's own map only** (R68's `graph=now`; C-0154, Q3 (a)). `view=` is the map's 404, with nothing
+    asked, on the map, its gazetteer forms, "Who was near" and a place's Provenance address (its check's scope is `"graph"`
+    alone). The case alone (`/cases/map?case=…`), and with `play`, is a 303 to `graph=now` (and its Play); batch 6's choice of
+    a saved view (`map-choose.njk`, its words) goes. "Who was near" reads the case and its working set as the map does, and is
+    offered from a drawn boundary on the case's own map. The saved view's page (held with Q2) links to no map; the site plans'
+    page links the case's own map straight. The map's words say "the case's graph" where they said "this view". The places come
+    in the members route's id order. Tests: `batch7/graph-map.test.ts` GM9 to GM12 (MP110 to MP113); `batch6/map-choose.test.ts`
+    MC1 to MC3; `case-map.test.ts`, `case-map-graph.test.ts`, `case-map-provenance.test.ts` MPV1 to MPV9, `map-places.test.ts`,
+    the batch 6 and batch 7 map tests and the map's keyboard and scripts-off specs, each on the case's own map.
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller
     view…* and the search's cap page open), `/cases/views` with its POST (the over-cap form's *Save as a view*), and the page

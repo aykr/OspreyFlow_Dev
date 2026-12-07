@@ -47,30 +47,25 @@ export const MAP_DATES_WORDS = {
 } as const;
 
 export const CASE_MAP_WORDS = {
-  title: (name: string): string => `${name}: places on a map`,
   // R103: choosing a view to map reads the saved views, which ask the right to investigate (REQ-044: said, with the way Home).
   rightDoing: "open the case's map",
-  lede: "The places in a saved view of this case that have a map position, on the case's basemap. Nothing on this page changes the view.",
   skip: "Skip to the table of places",
-  mapLabel: "A map of the places in this view",
+  mapLabel: "A map of the places on the case's graph",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   drawing: "Drawing the map…",
-  tableHeading: "The places in this view",
-  caption: (n: number): string => (n === 1 ? "1 place in this view has a map position." : `${n.toLocaleString("en-GB")} places in this view have a map position.`),
+  tableHeading: "The places on the case's graph",
+  // C-0154, Q3 (a): the case's own map only, so its places are the case's graph's.
+  caption: (n: number): string => (n === 1 ? "1 place on the case's graph has a map position." : `${n.toLocaleString("en-GB")} places on the case's graph have a map position.`),
   headers: { name: "Name", type: "Type", where: "Where" },
-  noPlaces: "Nothing in this view has a map position.",
+  noPlaces: "Nothing on the case's graph has a map position.",
   // The module's own words: the table stays, and the page says why there is no map.
   // REQ-044 (0.7.5 batch 6, slice M2): each says what the person can do, not only what went wrong.
   basemapNotBuilt: "The map's basemap has not been built. Ask an administrator to build it in Admin, Maps. The table below shows the same places.",
   noBasemap: "This service has no basemap this page can draw. Ask an administrator to choose one in Admin, Maps. The table below shows the same places.",
   mapFailed: "The map could not be drawn just now. Reload the page to try again. The table below shows the same places.",
   mapShows: (n: number): string => (n === 1 ? "The map shows 1 place." : `The map shows ${n.toLocaleString("en-GB")} places.`),
-  cannotPlaceTitle: "You cannot see places on a map in this case",
-  // REQ-044 and the F1 look's finding 3 (0.7.5 batch 6, slice M2): the right by its name, and what to do.
-  cannotPlace: "You need the right “Investigate” to see where places are on a map, so no map or table of places is shown.",
-  cannotPlaceTodo: "Ask an administrator to give you the right, then try again. The view itself is on its own page, without a map.",
-  unreadable: "This view's places could not be read just now. Nothing is shown. Try again in a few minutes.",
+  unreadable: "The places on the case's graph could not be read just now. Nothing is shown. Try again in a few minutes.",
   unreadableTitle: "The places could not be read",
   // The map library owns the camera (0.7.5 batch 7, piece 2; R29): it turns and tilts, by its buttons and by the keys of the sketch's Keys tab.
   turnLeft: "Turn left",
@@ -81,19 +76,16 @@ export const CASE_MAP_WORDS = {
   keys: "On the map: the arrow keys move it, + and - zoom, Shift with left or right turns it, Shift with up or down tilts it, and ] and [ step from one place to the next and back, saying each one's name. Every action also has a button.",
   stepKeys: "On the map, press ] to move from one place to the next and [ to move back; the map centres on each place and says its name.",
   noWebgl: "This map needs a browser with WebGL 2. The tables below show the same places and links.",
-  linksHeading: "The links between places in this view",
+  linksHeading: "The links between places on the case's graph",
   linksCaption: "Links between places",
   linkHeaders: { from: "From", to: "To", link: "Link", onMap: "On the map" },
   drawnOnMap: "Drawn on the map",
   unlocatedEnd: "One end has no map position.",
-  noLinks: "No link in this view joins two of its items.",
-  toMatrix: "See this view's links in its Matrix",
-  toView: "See this view as a graph",
+  noLinks: "No link on the case's graph joins two of its items.",
   toMap: "Back to the map",
   toCase: "Back to this case",
   back: "Back to Home",
   // Batch 7 (batch 6's review W5): the saved view's page links to its map with these words.
-  fromView: "See this view's places on a map",
 } as const;
 
 /**
@@ -159,11 +151,6 @@ const isTextOrNull = (value: unknown): boolean => value === null || isText(value
 export function positionWords(lat: number, lng: number): string {
   const part = (value: number, positive: string, negative: string): string => `${Math.abs(value).toFixed(4)} ${value < 0 ? negative : positive}`;
   return `${part(lat, "N", "S")}, ${part(lng, "E", "W")}`;
-}
-
-/** The case map's address, the query form the saved view page uses. */
-export function caseMapHref(caseId: string, viewId: string): string {
-  return `/cases/map?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 }
 
 export interface OntologyRead {
