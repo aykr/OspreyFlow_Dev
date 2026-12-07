@@ -736,6 +736,25 @@ keyboard and its sheet's Escape went with the sheet, FC8); axe
 scans the Studio list, its details and rejection, the merge sheet and the delete question in
 dark, light and GOV.UK.
 
+**From the graph or the map: *Attach evidence* and *Add to the board*** (FC9; R94 (2), "right-click an existing item or
+relationship on the graph or the map"; the conductor's C-0525, as revised at 05:26 on 7 December 2026). These are the only
+two ways in, beside the board itself, that an analyst adds data:
+- **The menu.** An item's menu on the graph or the map (right-click, or the item's own menu by keyboard) offers *Attach
+  evidence…* and *Add to the board*; a link's menu offers *Add to the board* alone, which places its two ends. **A limit
+  consistent with the prototype, for 0.7.5:** evidence is attached to items only, as the prototype's own dialog is on an
+  item; a link cannot be the end of a link, so its evidence waits for a later release.
+- **Which board.** Both ask which of the person's own boards, the one they opened last first, and offer *New board* inline
+  to someone with none. **A difference from the prototype**, which has one board per case and so never asks.
+- ***Add to the board*** places the item, or the link's two ends, as live references (`POST …/boards/{board}/references`);
+  nothing is written into the data (rule 6).
+- ***Attach evidence to ‹name›*** asks for the file, *What it shows* (required: "Say what the file shows"), its marking (up
+  to the case's ceiling and the person's clearance) and its grading in the deployment's scheme
+  (`POST …/boards/{board}/evidence`). **A difference from the prototype**, whose dialog asks only for the file and the
+  note: every drawn element is graded (ADR-143 decision 11), and the evidence is drawn. The file is drawn on that board as
+  a Document, the item is linked to it by `MENTIONED_IN` (the page calls it *Evidence*), both are submitted data *Added*
+  by the person, and the item is placed on the board. **A stronger link type** ("evidence of") can follow with the next
+  planned ontology version; for 0.7.5 there is no ontology change (C-0525, as revised).
+
 ### 2.0c The search results page (ADR-145 Amendment 15 Part A; the owner's navigation decision of 13 November 2026)
 
 Enter on the words typed in the top bar's search box opens the results page (`search/SearchResults.tsx`); a suggestion
