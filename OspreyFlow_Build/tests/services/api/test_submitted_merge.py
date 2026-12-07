@@ -695,3 +695,103 @@ def test_the_undo_never_discards_a_draft_someone_else_opened_meanwhile(
     held = asyncio.run(pw.models.draft("src"))
     assert held is not None and held.version == theirs["version"]
     assert all(subs.items[i].state == "verified" for i in chosen)
+
+
+# --- review3's third pass: the undo touches only what is the merge's own -------------------------------------------------
+
+
+def test_the_undo_never_restores_over_a_version_someone_else_made_live(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M1: after the merge's *Make live*, a data engineer makes a later version live of their own; then the load fails. The
+    live version is theirs, not the merge's, so it is left as it is (logged); the claims go back."""
+    import asyncio
+
+    from services.api.promotions import Promotions
+
+    from .test_boards import PEOPLE
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    theirs: dict[str, int] = {}
+
+    async def theirs_live_then_fail(self: Promotions, record: Any, *, by: str | None) -> Any:
+        opened = await pw.models.open_draft("src", PEOPLE["dana"])
+        live, _previous = await pw.models.make_live("src", opened.version, PEOPLE["dana"])
+        theirs["version"] = live.version
+        raise RuntimeError("the load failed before it wrote")
+
+    monkeypatch.setattr(Promotions, "_commit", theirs_live_then_fail)
+    with pytest.raises(RuntimeError, match="the load failed"):
+        _merge(chosen, confirm=True)
+    assert asyncio.run(pw.models.live("src")).version == theirs["version"]
+    assert all(subs.items[i].state == "verified" for i in chosen[1:])
+
+
+def test_a_type_left_live_by_the_undo_keeps_its_proposal_accepted(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2: someone's draft is open, so the version the merge found cannot be made live again and the merge's type stays in
+    force (C-0956's known limit). Its proposal then stays accepted, so the state is coherent: the type is merged, and only
+    the items wait, *Verified*, for another merge, which goes through."""
+    import asyncio
+
+    from services.api.link_types import ProposalStatus
+    from services.api.promotions import Promotions
+
+    from .test_boards import PEOPLE
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    real = Promotions._commit
+    calls = {"n": 0}
+
+    async def a_draft_then_fail_once(self: Promotions, record: Any, *, by: str | None) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            await pw.models.open_draft("src", PEOPLE["dana"])
+            raise RuntimeError("the load failed before it wrote")
+        return await real(self, record, by=by)
+
+    monkeypatch.setattr(Promotions, "_commit", a_draft_then_fail_once)
+    with pytest.raises(RuntimeError, match="the load failed"):
+        _merge(chosen, confirm=True)
+    assert "MET_AT_NIGHT" in _in_force(pw)
+    assert drawn["service"]._store.rows[drawn["proposal"]].status is ProposalStatus.ACCEPTED
+    assert all(subs.items[i].state == "verified" for i in chosen[1:])
+    asyncio.run(pw.models.discard_draft("src", PEOPLE["dana"]))
+    again = _merge(chosen[1:], confirm=True)
+    assert again.status_code == 201, again.text
+
+
+def test_the_undo_reopens_only_the_merges_own_types(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S1: a data engineer accepts another, unrelated proposal of the dataset while the merge runs; the merge then fails.
+    Its own type is given back to pending; theirs stays accepted."""
+    import asyncio
+
+    from services.api.link_types import ProposalStatus
+
+    from .test_boards import PEOPLE
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    board = _board()
+    a, b = _item(board, "alice", label="Third man"), _item(board, "alice", label="Fourth man")
+    other = _link(board, a["element_id"], b["element_id"], type="SEEN_AT_GATE",
+                  new_type={"name": "SEEN_AT_GATE", "reason": "No type says seen at the gate."})  # fmt: skip
+    assert other.status_code == 201, other.text
+    (unrelated,) = [p for p, row in drawn["service"]._store.rows.items() if row.name == "SEEN_AT_GATE"]
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+
+    async def theirs_accepted_then_refused(dataset_id: str, version: int, principal: Any) -> Any:
+        await drawn["service"].accept("src", unrelated, PEOPLE["dana"], basis="direct", reason="Seen on the gate log.")
+        raise RuntimeError("the store refused to make the version live")
+
+    monkeypatch.setattr(pw.models, "make_live", theirs_accepted_then_refused)
+    with pytest.raises(RuntimeError, match="refused to make the version live"):
+        _merge(chosen, confirm=True)
+    rows = drawn["service"]._store.rows
+    assert rows[drawn["proposal"]].status is ProposalStatus.PENDING
+    assert rows[unrelated].status is ProposalStatus.ACCEPTED
+    assert asyncio.run(pw.models.live("src")).version == drawn["live"]
