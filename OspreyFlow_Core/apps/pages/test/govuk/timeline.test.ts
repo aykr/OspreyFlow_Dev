@@ -1483,7 +1483,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     // In the route's order (`GROUP BY label ORDER BY label`), every box ticked when none is chosen; nothing of what is above the reader.
     expect(boxesOf(all.text)).toEqual([["CALLED", "Called (2)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
     expect(all.text).not.toMatch(/SEIZED|Seized|A secret item/);
-    expect(hiddenOf(all.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time"]);
+    expect(hiddenOf(all.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "choose=kinds"]);
     expect(linkTo(all.text, "Show every kind")).toBeUndefined();
     expect(structureProblems(all.text)).toEqual([]);
     // Two kinds chosen: every read of the body is narrowed to them, the counts' read is not, and the boxes say which.
@@ -1522,6 +1522,45 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
       expect(withoutNonce(strip(res.text)), query).toBe(withoutNonce(strip(unknown.text)));
       expect(calls(w.conduit), query).toEqual([]);
     }
+    // Review3's M1: the page's own form never leads to that 404. Every box ticked, sent unchanged, is no narrowing: the counts are read
+    // first and the page goes to the address with no kind.
+    w.conduit.calls.splice(0);
+    const unchanged = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=CALLED&kind=MET&kind=VISITED`);
+    expect([unchanged.status, unchanged.headers["location"]]).toEqual([303, `/cases/timeline?case=${CASE}&view=time`]);
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE)]);
+    // Some boxes ticked: the counts read once, first, and the view narrowed.
+    w.conduit.calls.splice(0);
+    const some = await getAs(w, `${pageOf(CASE)}&choose=kinds&kind=MET`);
+    expect(some.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([kindsAsk(CASE), histogramAsk({ edge_types: ["MET"] }), ...FRAME_READS]);
+    expect(boxesOf(some.text)).toEqual([["CALLED", "Called (2)", false], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", false]]);
+    // Twenty-two kinds: the default form, every box ticked (22 of them), draws the page whole, never the 404.
+    const many: TimelineCase["events"] = Array.from({ length: 22 }, (_, i) => ({ at: `2026-03-${String(2 + (i % 20)).padStart(2, "0")}T09:00:00Z`, edge_type: `KIND_${String(i).padStart(2, "0")}` }));
+    const wide = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(many) : c)) });
+    const shown = await getAs(wide, pageOf(CASE));
+    const ticked = boxesOf(shown.text);
+    expect([ticked.length, ticked.every(([, , on]) => on)]).toEqual([22, true]);
+    const everyKind = ticked.map(([value]) => `&kind=${value}`).join("");
+    const sent = await getAs(wide, `${pageOf(CASE)}&choose=kinds${everyKind}`);
+    expect([sent.status, sent.headers["location"]]).toEqual([303, `/cases/timeline?case=${CASE}&view=time`]);
+    expect((await getAs(wide, pageOf(CASE))).status).toBe(200);
+    // Twenty-one of them really chosen: said at the form and in the summary, the boxes as chosen, Show every kind; never the 404.
+    const most = ticked.map(([value]) => `&kind=${value}`).slice(0, 21).join("");
+    wide.conduit.calls.splice(0);
+    const over = await getAs(wide, `${pageOf(CASE)}&choose=kinds${most}`);
+    expect(over.status).toBe(400);
+    expect(mainText(over.text)).toContain("Choose at most twenty kinds, or show every kind");
+    expect(over.text).toMatch(/<a href="#timeline-kind">Choose at most twenty kinds, or show every kind<\/a>/);
+    expect(boxesOf(over.text).filter(([, , on]) => on)).toHaveLength(21);
+    expect(linkTo(over.text, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    expect(calls(wide.conduit)).toEqual([kindsAsk(CASE), ...FRAME_READS]);
+    expect(structureProblems(over.text)).toEqual([]);
+    // A hand-made address of more than twenty, with no form behind it, keeps the 404 above; a `choose` of anything else is that 404.
+    for (const query of ["&choose=other&kind=MET", "&choose=kinds&choose=kinds&kind=MET"]) {
+      w.conduit.calls.splice(0);
+      expect((await getAs(w, `${pageOf(CASE)}${query}`)).status, query).toBe(404);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
   });
 
   it("TL33: an item: one read of its events first, the one 404 for an item not shown; its name said, every read narrowed to it, and a chosen event's items each offer it", async () => {
@@ -1533,7 +1572,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     expect(mainText(res.text)).toContain("3 events in all.");
     expect(boxesOf(res.text)).toEqual([["CALLED", "Called (1)", true], ["MET", "Met (1)", true], ["VISITED", "Visited (1)", true]]);
     expect(linkTo(res.text, "Show events with any item")).toBe(`/cases/timeline?case=${CASE}&view=time`);
-    expect(hiddenOf(res.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "item=n-pryce"]);
+    expect(hiddenOf(res.text, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "item=n-pryce", "choose=kinds"]);
     expect(structureProblems(res.text)).toEqual([]);
     // An item unknown, one above the reader, one in no event the reader may see, another case's: the one 404, after that one read.
     const unknown = await getAs(w, NOWHERE);
@@ -1551,6 +1590,13 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
       expect(calls(w.conduit), query).toEqual([]);
     }
     // A chosen event's items: each offers its own events, keeping the view, the window and the kinds.
+    // Review3's S2: an event the route gives for the item that names it at neither end (a node a successor replaced) is said as the item
+    // chosen, never "could not be read".
+    const odd = { total: 1, events: [{ event_id: "ev-x", edge_type: "MET", occurred_at: "2026-03-04T11:00:00Z", source: VANCE, target: PRYCE }] };
+    const replaced = await world({ cases: CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(KINDED) : c)), events_answer: (n) => (n === 0 ? { status: 200, body: odd } : undefined) });
+    const said = await getAs(replaced, `${pageOf(CASE)}&item=n-old-vance`);
+    expect(said.status).toBe(200);
+    expect(mainText(said.text)).toContain("Only events with the item chosen");
     const chosen = (await getAs(w, `${pageOf(CASE, "list")}&kind=MET&event=ev-met`)).text;
     expect(linkTo(chosen, "Only events with Vance, Ryan")).toBe(`/cases/timeline?case=${CASE}&view=list&kind=MET&item=n-vance`);
     expect(linkTo(chosen, "Only events with Pryce, Jamie")).toBe(`/cases/timeline?case=${CASE}&view=list&kind=MET&item=n-pryce`);
@@ -1566,7 +1612,7 @@ describe("kinds of event and an item (FC6 part 4; R100; the final prototype's ti
     expect(linkTo(windowed, "Show every kind")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-20&item=n-vance`);
     expect(linkTo(windowed, "Show events with any item")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-20&kind=MET`);
     expect(hiddenOf(windowed, "timeline-window-heading")).toEqual([`case=${CASE}`, "view=time", "kind=MET", "item=n-vance"]);
-    expect(hiddenOf(windowed, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "from=2026-03-02", "to=2026-03-20", "item=n-vance"]);
+    expect(hiddenOf(windowed, "timeline-kinds-heading")).toEqual([`case=${CASE}`, "view=time", "from=2026-03-02", "to=2026-03-20", "item=n-vance", "choose=kinds"]);
     // Play starts at the page's own first week, which keeps them, and each week's Next week keeps them (Play follows those alone).
     expect(firstWeekOf(docOf(windowed))).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08${keep}`);
     const first = (await getAs(w, `${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08${keep}`)).text;

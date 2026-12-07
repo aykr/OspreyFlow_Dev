@@ -36,6 +36,10 @@ describe("the kit's page opener", () => {
     const conduit = await recordedConduit(rec, "t");
     expect(await (await fetch(`${conduit.url}/v1/analytics/histogram`, asked("categorical"))).json()).toEqual({ said: "kinds" });
     expect(await (await fetch(`${conduit.url}/v1/analytics/histogram`, asked("fixed_interval"))).json()).toEqual({ said: "plain" });
+    // Review3's S1: with no plain answer, a body no `when` fits is not recorded (501), never given a conditioned answer.
+    const only = await recordedConduit({ answers: [rec.answers[1]] as typeof rec.answers }, "t");
+    expect((await fetch(`${only.url}/v1/analytics/histogram`, asked("fixed_interval"))).status).toBe(501);
+    await only.close();
     // The order of the answers is not what decides: the plain answer listed first still loses to a `when` that fits.
     const reversed = await recordedConduit({ answers: [rec.answers[1], rec.answers[0]] as typeof rec.answers }, "t");
     expect(await (await fetch(`${reversed.url}/v1/analytics/histogram`, asked("categorical"))).json()).toEqual({ said: "kinds" });
