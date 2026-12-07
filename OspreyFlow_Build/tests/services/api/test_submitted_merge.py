@@ -667,3 +667,31 @@ def test_an_undo_step_that_fails_is_logged_and_the_claims_still_go_back(
         _merge(chosen, confirm=True)
     assert "undoing its model version failed" in caplog.text
     assert all(subs.items[i].state == "verified" for i in chosen)
+
+
+def test_the_undo_never_discards_a_draft_someone_else_opened_meanwhile(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The undo discards only the merge's own draft, read by its version, never by how far the merge got: *Make live* used
+    the merge's draft, a data engineer then opened one of their own on the Model tab, and the load failed. Their draft is
+    left as it is (rule 15: a flag-driven discard stayed green until this case)."""
+    import asyncio
+
+    from services.api.promotions import Promotions
+
+    from .test_boards import PEOPLE
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+    theirs: dict[str, int] = {}
+
+    async def another_draft_then_fail(self: Promotions, record: Any, *, by: str | None) -> Any:
+        theirs["version"] = (await pw.models.open_draft("src", PEOPLE["dana"])).version
+        raise RuntimeError("the load failed before it wrote")
+
+    monkeypatch.setattr(Promotions, "_commit", another_draft_then_fail)
+    with pytest.raises(RuntimeError, match="the load failed"):
+        _merge(chosen, confirm=True)
+    held = asyncio.run(pw.models.draft("src"))
+    assert held is not None and held.version == theirs["version"]
+    assert all(subs.items[i].state == "verified" for i in chosen)
