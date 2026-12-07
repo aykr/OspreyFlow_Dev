@@ -53,10 +53,6 @@
 {% elif view.kind == "gone" %}
 <h1>{{ words.goneTitle }}</h1>
 {{ problem({ happened: words.gone, todo: words.goneNext, next: { text: words.toGraph, href: graphHref } }) }}
-{% elif view.kind == "changed" %}
-<h1 class="govuk-heading-l">{{ title }}</h1>
-<p class="govuk-body">{{ view.said }}</p>
-<p class="govuk-body"><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.about }}</h1>
 <p role="alert">{{ view.said }}</p>
@@ -64,5 +60,5 @@
 <h1>{{ words.unreadableTitle }}</h1>
 {{ problem({ happened: words.unreadable, todo: words.unreadableNext, next: { text: words.toGraph, href: graphHref } }) }}
 {% endif %}
-{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" and view.kind != "changed" %}<p class="govuk-body"><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
+{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p class="govuk-body"><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
 {% endif %}{% endblock %}
