@@ -1932,6 +1932,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Every case's level check reads it (its packs, ADR-126 Amendment 2): a closed store left
         # on the state would answer a later app (a test's, with no lifespan) "pool is closed".
         app.state.target_models = None
+        # ADR-140 Amendment 24's graph of every dataset's live types: its ArcadeDB client closes
+        # with the run's resources, so a later app (a test's, with no lifespan) reaching Make live
+        # or a dataset's types must not meet it (review3's and B3's finding, 7 December 2026).
+        app.state.dataset_types = None
         await sites.close()
         await judgements_store.close()
         await link_notes_store.close()
