@@ -109,6 +109,10 @@ const ALL_LABELS = 10_000;
 function setCanvasHeight(element: HTMLElement, pixels: number): void {
   element.style.height = `${pixels}px`;
 }
+/** The selection bar's height, so the legend ends above it (the B1 items 1-4 review, S2; `graphPage.css`); listed in `PATTERNS.md`. */
+function setSelectionHeight(element: HTMLElement, pixels: number): void {
+  element.style.setProperty("--selection-height", `${pixels}px`);
+}
 
 function pageData(): PageData | undefined {
   try {
@@ -439,13 +443,13 @@ function start(): void {
     canvas.focus();
   });
 
-  // ------------------------------------------------------------------------------------------ the selection bar and saving a view (GG2g1)
+  // --------------------------------------------------------------------------------------------------------- the selection bar (GG2g1)
   const barBox = byId("live-graph-selection");
   // The B1 items 1-4 review, S2: the bar's own height, so the legend ends above it (`graphPage.css`, --selection-height).
   const stageBox = byId("live-graph-stage");
   if (barBox && stageBox && typeof ResizeObserver === "function") {
     new ResizeObserver(() => {
-      if (!barBox.hidden) stageBox.style.setProperty("--selection-height", `${Math.ceil(barBox.getBoundingClientRect().height)}px`);
+      if (!barBox.hidden) setSelectionHeight(stageBox, Math.ceil(barBox.getBoundingClientRect().height));
     }).observe(barBox);
   }
   const barCount = byId("live-graph-selection-count");

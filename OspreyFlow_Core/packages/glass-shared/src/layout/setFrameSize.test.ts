@@ -102,9 +102,13 @@ const CANVAS_HELPER = "function setCanvasHeight(element: HTMLElement, pixels: nu
 // The site plan's map alone: the case map writes no style (its size and floor are the stylesheet's, `packages/design/caseMap.css`).
 const MAP_MODULES = ["site-plan.page.ts"].map((name) => join(MODULES, "map", name));
 const MAP_HELPER = "function setMapHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
+// The selection bar's height on the live graph alone (the owner's look at 17:08 on 6 December 2026, item 2, review S2).
+const SELECTION_MODULES = ["live-graph.page.ts"].map((name) => join(MODULES, "graph", name));
+const SELECTION_HELPER = 'function setSelectionHeight(element: HTMLElement, pixels: number): void {\n  element.style.setProperty("--selection-height", `${pixels}px`);\n}\n';
 const LISTED = [
   { modules: CANVAS_MODULES, helper: CANVAS_HELPER },
   { modules: MAP_MODULES, helper: MAP_HELPER },
+  { modules: SELECTION_MODULES, helper: SELECTION_HELPER },
 ];
 
 const unlisted = (file: { name: string; source: string }) =>
@@ -157,6 +161,26 @@ describe("the CSSOM writes the pattern note lists", () => {
     expect(unlisted({ name, source }).length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["the selection helper writing another property", (s: string) => s.replace('  element.style.setProperty("--selection-height", `${pixels}px`);\n', '  element.style.setProperty("--selection-height", `${pixels}px`);\n  element.style.setProperty("--panel-frame-side-width", `${pixels}px`);\n')],
+    ["the selection helper copied twice", (s: string) => `${s}\n${SELECTION_HELPER}`],
+    ["the bar's height written outside the helper, as it was before it", (s: string) => `${s}\nexport const tall = (c: HTMLElement) => { c.style.setProperty("--selection-height", "9px"); };\n`],
+  ])("would name %s", (_name, plant) => {
+    const name = join(MODULES, "graph", "live-graph.page.ts");
+    const real = readFileSync(name, "utf8");
+    expect(unlisted({ name, source: real })).toEqual([]);
+    const source = plant(real);
+    expect(source).not.toBe(real);
+    expect(unlisted({ name, source }).length).toBeGreaterThan(0);
+  });
+
+  it("would name the selection helper in a graph module the note does not list it for", () => {
+    const name = join(MODULES, "graph", "saved-view.page.ts");
+    const real = readFileSync(name, "utf8");
+    expect(unlisted({ name, source: real })).toEqual([]);
+    expect(unlisted({ name, source: `${real}\n${SELECTION_HELPER}` }).length).toBeGreaterThan(0);
+  });
+
   it("would name the canvas helper in a module the note does not list it for", () => {
     const name = join(MODULES, "panel-frame.ts");
     const real = readFileSync(name, "utf8");
@@ -185,6 +209,8 @@ describe("the CSSOM writes the pattern note lists", () => {
     expect(note).toContain("`setCanvasHeight(element, pixels)`");
     for (const module of ["live-graph", "saved-view", "studio-verify"]) expect(note).toContain(`\`apps/pages/modules/graph/${module}.page.ts\``);
     expect(note).toContain("`setMapHeight(element, pixels)`");
+    expect(note).toContain("`setSelectionHeight(element, pixels)`");
+    expect(note).toContain("`--selection-height`");
     for (const module of ["case-map", "site-plan"]) expect(note).toContain(`\`apps/pages/modules/map/${module}.page.ts\``);
     for (const property of Object.values(FRAME_SIZE_PROPERTIES)) expect(note).toContain(`\`${property}\``);
   });
