@@ -1,0 +1,22 @@
+# FC11's function ids (0.7.5, lane B3; slice L2's per-batch file). Read after ../FUNCTIONS.yaml, which no batch edits (the owner's
+# founding rule: each batch adds its rows in a file of its own, gathered at build, and two batches never edit one file).
+functions:
+  # FC11 (R94): the Submitted data tab, a case's submitted items and where each stands, with Verify by a form. Its route stays empty
+  # until I8, as the case's other pages' do.
+  - id: submitted-data
+    name: "Submitted data: a case's submitted items, and verifying one"
+    where: "GOV.UK page apps/pages/server/submitted.ts"
+    slice: "FC11"
+    scenario: "SD1, SD2, SD3, SD4, SD5, SD6, SD7, SD8, SD9"
+    route: ""
+    status: "planned"
+  # FC11 step 4 (R94): Review submitted data, a Studio page: the verified items waiting for the open dataset, by case, with Reject and the
+  # dry run and the merge. Reached by its path alone: no tab, link or strip is added to the frame (the layout freeze). Its route is its path,
+  # as the Studio's other pages' are.
+  - id: studio-review-submitted
+    name: "Studio: Review submitted data, the verified queue, reject, dry run and merge"
+    where: "GOV.UK page apps/pages/server/reviewSubmitted.ts"
+    slice: "FC11"
+    scenario: "RV1, RV2, RV3, RV4, RV5, RV6, RV7, RV8, RV9, RV10, RV11, RV12, RV13, RV14, RV15"
+    route: "/studio/review-submitted"
+    status: "planned"
