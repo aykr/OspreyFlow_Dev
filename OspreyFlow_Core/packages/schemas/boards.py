@@ -282,6 +282,16 @@ class BoardPlaced(BaseModel):
     added: list[NodeId]
 
 
+class EvidenceAttached(BaseModel):
+    """*Attach evidence* (FC9; R94 (2)): the file drawn as a Document, the item's `MENTIONED_IN`
+    link to it, and the two board items, each submitted data *Added*."""
+
+    document_id: NodeId
+    edge_id: EdgeId
+    document_item_id: str
+    link_item_id: str
+
+
 class SameAsInput(BaseModel):
     """*Same as…* (FC8 part 2; R94): any two items on the board, drawn or placed there, linked as
     the same by one confirmed `SAME_AS` in the layer, submitted data like any drawn link. Neither
@@ -354,6 +364,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     MatchDecision,
     BoardReference,
     BoardPlaced,
+    EvidenceAttached,
     SameAsInput,
     MatchDecided,
     BoardPictures,

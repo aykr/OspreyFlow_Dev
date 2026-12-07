@@ -1085,7 +1085,7 @@ def test_evidence_attached_to_an_item_is_a_drawn_document_mentioning_it_both_sub
     [
         ({"shows": "   "}, b"photo", 422, "no_shows"),
         ({"marking": "SECRET"}, b"photo", 409, "above_the_ceiling"),
-        ({"name": "notes.pdf"}, b"%PDF", 422, None),
+        ({"name": "notes.pdf"}, b"%PDF", 415, None),
         ({"grading_source": "Z"}, b"photo", 422, "grading_scheme"),
     ],
 )

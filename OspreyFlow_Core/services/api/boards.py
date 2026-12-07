@@ -36,6 +36,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+from types import SimpleNamespace
 from typing import Any, Protocol
 
 from services.ingest.ceiling import AboveTheDeploymentCeiling, DeploymentCeiling
@@ -62,6 +63,7 @@ from schemas.boards import (
     DrawnItemMade,
     DrawnLinkInput,
     DrawnWatch,
+    EvidenceAttached,
     MatchDecision,
     MatchSuggestion,
     MatchSuggestions,
@@ -93,7 +95,7 @@ from .board_store import BoardItem, BoardItemStore, new_item, new_watch
 from .case_views import CaseViewStore, StoredCaseView, ViewNotFound
 from .dataset_scope import analyst_writes_into
 from .datasets import COMPOSITE, DRAWN, Dataset, DatasetStore
-from .document_content import DOCUMENT_TYPE
+from .document_content import DOCUMENT_TYPE, UPLOAD_TYPES
 from .end_handling import request_after_write
 from .entity_pictures import DEPICTS, PICTURE_TYPES  # ADR-105's own names and formats
 from .evidence_brief import display_name
@@ -1233,6 +1235,103 @@ class Boards:
         if added:
             await self.views.update_board(board.case_id, board.id, principal.id, add_node_ids=added)
         return added
+
+    async def attach_evidence(
+        self,
+        board: StoredCaseView,
+        node_id: str,
+        principal: Principal,
+        *,
+        name: str,
+        data: bytes,
+        marking: str,
+        shows: str,
+        grading: Grading,
+        before_write: Callable[[], Awaitable[None]] | None = None,
+    ) -> EvidenceAttached:
+        """*Attach evidence* (FC9; R94 (2); C-0525 as revised): an existing item, read as the
+        principal (rule 3: one not seen is a missing one), gains a file as evidence. The file is
+        drawn into the case's layer as a Document at the drawer's marking, checked against the
+        ceiling as any drawn item is, and the item is linked to it by `MENTIONED_IN` (no ontology
+        change for 0.7.5). Both are board items, so both are submitted data; the item is placed on
+        the board as a reference and is itself untouched (rule 6). Every refusal comes before the
+        file is kept or the audit written."""
+        shows = shows.strip()
+        if not shows:
+            raise DrawingRefused("no_shows", "say what the file shows", status=422)
+        if self.media is None:
+            raise DrawingRefused("no_media_store", "files cannot be stored here", status=503)
+        extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        kind = UPLOAD_TYPES.get(extension)
+        if kind is None:
+            raise DrawingRefused(
+                "not_evidence", f"{name!r} is not a file a case takes as evidence", status=415
+            )
+        media_kind, content_type = kind
+        if not await self.graph.get_nodes([node_id], principal):
+            raise ItemNotFound(node_id)
+        self.check_marking(marking, await self.ceiling(board.case_id), principal)
+        into = await self.into(board.case_id)
+        ref = reference_for(data, content_type)
+        # The layer's own id, as a picture's: never the same element as the same file elsewhere.
+        document_id = "content:" + sha256(f"{into.dataset_id}:{ref}".encode()).hexdigest()[:32]
+        document_item, link_item = new_id(), new_id()
+        now = datetime.now(UTC)
+        handling = self._handling(marking, principal)
+        about = SimpleNamespace(
+            label=name[:200], grading=grading, source_note=shows, source_document=None
+        )
+        cited = SimpleNamespace(
+            label=f"Evidence: {name}"[:200], grading=grading, source_note=shows,
+            source_document=document_id,
+        )  # fmt: skip
+        document = NodeWrite(
+            id=document_id,
+            type=DOCUMENT_TYPE,
+            properties={
+                "title": name,
+                "media_kind": media_kind,
+                "object_ref": ref,
+                "size_bytes": len(data),
+            },  # fmt: skip
+            provenance=self._provenance(document_item, board, principal, about),
+            handling=handling,
+            created_by=principal.id,
+            created_at=now,
+            datasets=[into.dataset_id],
+        )
+        link = EdgeWrite(
+            id=new_edge_id(),
+            type="MENTIONED_IN",
+            source=node_id,
+            target=document_id,
+            provenance=self._provenance(link_item, board, principal, cited),
+            handling=handling,
+            created_by=principal.id,
+            created_at=now,
+            datasets=[into.dataset_id],
+        )
+        # The audit entry after every refusal and before anything is kept (ADR-127 Amendment 23).
+        if before_write is not None:
+            await before_write()
+        await self.media.put(data, content_type)
+        (written,), (edge_id,) = await self._write([document], [link])
+        held = new_item(
+            board_id=board.id, case_id=board.case_id, kind="node", element_id=written,
+            author=principal.id, dataset_id=into.dataset_id, item_id=document_item,
+        )  # fmt: skip
+        await self._register(held, None, handling, principal)
+        mentioned = new_item(
+            board_id=board.id, case_id=board.case_id, kind="link", element_id=edge_id,
+            author=principal.id, dataset_id=into.dataset_id, item_id=link_item,
+            source=node_id, target=written,
+        )  # fmt: skip
+        await self._register(mentioned, None, handling, principal)
+        await self.place(board, BoardReference(node_id=node_id), principal)
+        return EvidenceAttached(
+            document_id=written, edge_id=edge_id, document_item_id=document_item,
+            link_item_id=link_item,
+        )  # fmt: skip
 
     async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
         """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this

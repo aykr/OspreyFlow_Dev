@@ -121,3 +121,30 @@ def test_a_scheme_files_grades_are_offered_and_checked(
     assert _writes(world) == before
     _item(board, grading={"scheme": "force-4x3", "source": "W", "intelligence": "3",
                           "handling": "H"})  # fmt: skip
+
+
+def test_evidence_graded_outside_a_scheme_files_grades_is_refused_before_anything_is_kept(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FC9's *Attach evidence* (R94 (2)) grades the evidence in the deployment's scheme as every drawn item is: a grade that is not
+    one of a scheme file's, which `Grading` alone accepts, is refused in words, with no file kept and nothing written. The built-in
+    scheme's own check cannot show this (it refuses in `Grading` first), so this is the case that holds the route's own check."""
+    monkeypatch.setattr(app.state, "grading", GradingSettings(grades=FORCE), raising=False)
+    board = _board(start="blank")
+    before, files = _writes(world), len(world.media.files)
+    refused = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{board}/evidence",
+        params={"node": "p-loaded", "name": "Cell door.png", "marking": "OFFICIAL", "shows": "The door",
+                "grading_source": "Q", "grading_intelligence": "1", "grading_handling": "H"},
+        content=b"photo",
+    )  # fmt: skip
+    assert refused.status_code == 422, refused.text
+    assert "source 'Q' is not a grade of force-4x3" in refused.json()["detail"]
+    assert (_writes(world), len(world.media.files)) == (before, files)
+    kept = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{board}/evidence",
+        params={"node": "p-loaded", "name": "Cell door.png", "marking": "OFFICIAL", "shows": "The door",
+                "grading_source": "W", "grading_intelligence": "3", "grading_handling": "H"},
+        content=b"photo",
+    )  # fmt: skip
+    assert kept.status_code == 201, kept.text

@@ -264,6 +264,7 @@ from schemas.boards import (
     DrawnItemMade,
     DrawnLinkInput,
     DrawnWatch,
+    EvidenceAttached,
     MatchDecided,
     MatchDecision,
     MatchSuggestions,
@@ -6132,6 +6133,72 @@ async def place_on_board(
         await _audit_board(audit, principal, "place_on_board", investigation.id,
                            board_id=board_id, node_ids=added)  # fmt: skip
     return BoardPlaced(added=added)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/evidence",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def attach_evidence(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    request: Request,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+    grading: GradingSettingsDep,
+    node: str = Query(min_length=1),
+    name: str = Query(min_length=1),
+    marking: str = Query(min_length=1),
+    shows: str = Query(min_length=1, max_length=2000),
+    grading_source: str = Query(min_length=1, max_length=16),
+    grading_intelligence: str = Query(min_length=1, max_length=16),
+    grading_handling: str = Query(min_length=1, max_length=16),
+) -> EvidenceAttached:
+    """*Attach evidence* (FC9; R94 (2); C-0525 as revised), from a right-click on an item on the
+    graph or the map: the file drawn as a Document at the drawer's marking and graded as any drawn
+    item is (ADR-143 decision 11), the item `MENTIONED_IN` it, both submitted data on the person's
+    own board, the item placed there. Items only in 0.7.5 (C-0525 Q2). Audited after every refusal,
+    before the file or the graph is written."""
+    limit = max_upload_bytes()
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > limit:
+        raise HTTPException(status_code=413, detail="That file is larger than the upload limit.")
+    try:
+        filename = validate_upload_name(name, UPLOAD_CONTENT_EXTENSIONS)
+    except UploadRefused as refusal:
+        raise HTTPException(
+            status_code=_UPLOAD_REFUSAL_STATUS[refusal.code], detail=refusal.message
+        ) from refusal
+    try:
+        given = Grading(
+            scheme=grading.scheme, source=grading_source, intelligence=grading_intelligence,
+            handling=grading_handling,
+        )  # fmt: skip
+    except ValidationError as invalid:
+        raise DrawingRefused(
+            "grading_scheme", f"this deployment grades in {grading.scheme}: {invalid}", status=422
+        ) from None
+    _graded_in_the_deployments_scheme(given, grading)
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > limit:
+            raise HTTPException(
+                status_code=413, detail="That file is larger than the upload limit."
+            )
+
+    async def audited() -> None:
+        await _audit_board(audit, principal, "attach_evidence", investigation.id,
+                           board_id=board_id, node_id=node, name=filename, size=len(data),
+                           classification=marking)  # fmt: skip
+
+    return await boards.attach_evidence(
+        board, node, principal, name=filename, data=bytes(data), marking=marking, shows=shows,
+        grading=given, before_write=audited,
+    )  # fmt: skip
 
 
 @app.post(

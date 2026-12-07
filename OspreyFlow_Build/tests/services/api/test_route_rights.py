@@ -117,6 +117,7 @@ ROUTE_RIGHTS = {
     # FC8 part 2 (R94): *Same as…* on the board, submitted data like any drawn link.
     "board_same_as": "submit_data",
     "place_on_board": "submit_data",
+    "attach_evidence": "submit_data",
     "upload_drawn_picture": "submit_data",
     "choose_drawn_picture": "submit_data",
     "board_pictures": "investigate",
