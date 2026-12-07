@@ -43647,3 +43647,96 @@ recall, is in the reports folder (`screens/M-step2-am7-micro-golden-run.txt`, `�
 - 0.7.5's margin and switch are 0.05 and off.
 
 The plants (the wrong pattern, the best constant answer, refusing everything) still fail over the new baseline.
+
+## ADR-154 — The model allow list: a model's publisher and origin in the US, the UK, the EU or EEA, or Switzerland, and its licence Apache-2.0 or MIT, checked at build — ACCEPTED (the owner's decision of 6 December 2026, landing M step 3; the number reserved by the conductor, C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 3): "The allow list and its check: publishers
+US/UK/European, licences Apache 2.0 and MIT; `tools/model_allow_check.py` red first on a planted model, as
+`no_langchain_check.py`. First fill the licence register's missing rows (all-minilm, moondream, faster-whisper
+tiny.en, Stanza) for the owner to confirm." The conductor's rulings, 7 December 2026 (C-0433): what "European"
+means; that publisher and origin must both pass; the scope; and that the register's rows and the CI job go to the
+owner as diffs.*
+
+**Why.** ADR-095 Amendments 3 and 4 made the models a catalogue and moved them from Qwen (Alibaba, China) to
+Granite (IBM, United States). Nothing yet says which models may be catalogued. So nothing would stop the next
+model, or a recogniser's weights, from coming from a publisher outside the places the owner named, or under a
+licence other than the two the owner named.
+
+**Decisions.**
+1. **The list.** A model's publisher and its origin must each be seated in one of these places, by ISO 3166-1
+   alpha-2 code:
+   - the United States (`US`);
+   - the United Kingdom (`GB`);
+   - a member of the European Union or the European Economic Area (the 27 EU states, plus `IS`, `LI` and `NO`);
+   - Switzerland (`CH`).
+
+   Its licence must be `Apache-2.0` or `MIT`, written as the SPDX identifier. "European" as the EU and EEA plus
+   Switzerland is **the conductor's reading of the owner's "US/UK/European"** (C-0433), for the owner to confirm.
+2. **Two parties, both checked.**
+   - The **publisher** is who released the weights the deployment fetches: IBM for Granite, SYSTRAN for
+     faster-whisper.
+   - The **origin** is who made the model they were made from, one step back, as the model's own card names it
+     (its `base_model`, "a conversion of", "fine-tuned from"). Where the publisher trained the weights itself, the
+     origin is the publisher.
+
+   Both must be on the list (C-0433), so a European conversion of a model from elsewhere does not pass on its
+   converter's seat.
+3. **Where they are held.** Each party is a name and a country.
+   - **In the catalogue** (`packages/schemas/model_catalogue.yaml`), every model's `publisher` and `origin` is
+     `{name, country}`. These replace the strings Amendment 3 left as "not yet confirmed". The reader refuses a
+     country that is not two capital letters.
+   - **In the licence register** (`spec/LICENCE_REGISTER.yaml`, the owner's), every `weight` row carries the same
+     two parties. Each carries `read`, where its seat was read and when, or `country: null` and `must_read`, what to
+     read and where.
+   - **A catalogued model's parties and licence are its register row's.** The check holds the two files to each
+     other, as `tests/schemas/test_model_catalogue.py` holds their pins.
+4. **The scope** (C-0433): every catalogued model, and every `weight` row of the register, Stanza and the other
+   recognisers' weights included, whether catalogued or not. A retired name (ADR-095 Amendment 4) is not a model and
+   is not checked.
+5. **The check, `tools/model_allow_check.py`.** It fails, naming each, on:
+   - a licence not on the list;
+   - a party seated off the list;
+   - a party with no country and nothing to read;
+   - a catalogued model with no register row, or whose parties or licence differ from its row's.
+
+   **Unread is not a pass.** A party whose country has not been read (`country: null`, with `must_read`) is said as
+   unconfirmed. The gate allows it and `--release` refuses it, as the register gate already treats an unconfirmed
+   licence (PL11, the owner's rulings of 21 November 2026, `00_ARCHITECTURE.md` §7; `tools/licence_register.py`'s
+   `release_refusal`). An allow list never passes what it has
+   not read: it says so, and a release waits for it.
+6. **Shown red before it is trusted** (rule 15). `tests/test_model_allow_check.py` plants each violation in the
+   shape the check reads:
+   - a catalogue entry and its register row;
+   - a register-only row, as Stanza's is;
+   - a publisher on the list with an origin off it, which a check of the publisher alone would pass;
+   - a licence off the list;
+   - a European country outside the EU and EEA;
+   - a party with no country and no `must_read`;
+   - a catalogue party that differs from its row's.
+
+   Each is asserted to be named. Clean copies of the same files are asserted to pass.
+7. **Wiring.** These go to the owner as diffs, with M's one combined diff:
+   - a `model-allow-check` target in `OspreyFlow_Build/Makefile`, in `ci`;
+   - a `model-allow-check` job in `ci.yml`, beside `no-langchain-check`;
+   - the register's party columns.
+
+**The parties as read, 7 December 2026.** The register's rows carry each source.
+
+| Weights | Publisher | Origin | Licence |
+| --- | --- | --- | --- |
+| `granite4:micro`, `:tiny-h`, `:small-h`, `:1b` | IBM, `US` (ibm.com contact: Armonk, New York) | IBM, `US` | Apache-2.0 |
+| `smollm2:360m` | Hugging Face, `US` (its terms: a Delaware corporation, New York) | Hugging Face, `US` | Apache-2.0 |
+| `all-minilm:22m-l6-v2-fp16` | sentence-transformers, maintained by Hugging Face, `US` | Microsoft (MiniLM), **not read** | Apache-2.0 |
+| `moondream:1.8b-v2-q4_K_M` | M87 Labs, `US` (moondream.ai terms: Seattle, WA) | M87 Labs, `US` | Apache-2.0 |
+| `Systran/faster-whisper-tiny.en` | SYSTRAN, `FR` (its privacy policy: registered office Suresnes, France) | OpenAI, `US` (its terms: San Francisco, CA) | MIT |
+| `stanza:en` | Stanford NLP Group, **not read** | Stanford NLP Group, **not read** | Apache-2.0 |
+| `en_core_web_sm` | Explosion, `DE` (explosion.ai legal: Berlin, Germany) | Explosion, `DE` | MIT |
+| `dslim/bert-base-NER` | dslim, an individual, **not read** | Google (BERT), **not read** | MIT |
+
+**Unread, for the owner.** No page read today stated these seats: Microsoft's, Stanford's, Google's, and `dslim`'s,
+an individual whose profile gives none. They are carried as unconfirmed, so a release waits for each to be read or
+ruled on. `dslim/bert-base-NER` is the one whose publisher may never be readable. The owner may rule it out, or
+rule on it.
+
+**Tests.** `tests/test_model_allow_check.py` (decision 6, red first), and `tests/schemas/test_model_catalogue.py`
+(the parties' shape, and the shipped catalogue's parties).
