@@ -14,10 +14,17 @@ alone.
 no expansion, no list. A link comes back only with both its ends readable, as `get_edges` answers
 it.
 
-**What it cannot read.** An item marked with a restricted handling code (or since removed from the
-graph) is not read, so it is not put in the cache: it stays in the record, untouched, and is counted
-in the audit's `not_read`, never named. The cost is the trigger's, disclosed: a case's restricted
-items are missing from its cache after a rebuild until the conductor's Q4-2 is answered.
+**Restricted items, unit by unit (the conductor's C-1010).** A restricted item is readable only by a
+principal holding its code and of its owning unit or its originator (`principal_may_view`). The
+record holds ids alone, so an unread item's unit cannot be learned from it. After the first read,
+for each unit the deployment declares (`OrgUnitStore.names()`, given as `units`), the same identity
+of that unit, holding every restricted code of the scheme, is asked for **only the ids still
+unread**, and no unit is asked once none are left. A case with no restricted item asks no unit.
+
+**What it cannot read.** An item whose owning unit and originator are both units the deployment does
+not declare (an outside originator), or one since removed from the graph, is not read, so it is not
+put in the cache: it stays in the record, untouched, and is counted in the audit's `not_read`, never
+named.
 
 **Its audit.** `working_set_rebuilt`, with the case, the count read, and the count not read: never
 an id, a type or a name.
@@ -87,13 +94,26 @@ class RebuildBook:
 REBUILDS = RebuildBook()
 
 
-def rebuild_principal(scheme: HandlingScheme) -> Principal:
-    """The rebuild's own principal: made here, for `rebuild_case`'s read alone."""
+def rebuild_principal(scheme: HandlingScheme, unit: str | None = None) -> Principal:
+    """The rebuild's own principal: made here, for `rebuild_case`'s read alone. With no unit it
+    receives no restricted code; with a unit it is of that unit and receives every restricted code
+    of the scheme (C-1010), so it reads exactly that unit's restricted items."""
+    if unit is None:
+        return Principal(
+            id=REBUILD_PRINCIPAL_ID,
+            clearance=scheme.classification[-1],
+            org_unit=REBUILD_PRINCIPAL_ID,
+            receivable_handling_codes=[],
+        )
     return Principal(
         id=REBUILD_PRINCIPAL_ID,
         clearance=scheme.classification[-1],
-        org_unit=REBUILD_PRINCIPAL_ID,
-        receivable_handling_codes=[],
+        org_unit=unit,
+        receivable_handling_codes=sorted(
+            code
+            for code, defined in scheme.handling_codes.items()
+            if defined.dissemination == "restricted"
+        ),
     )
 
 
@@ -119,8 +139,20 @@ async def rebuild_case(
 ) -> RebuildOutcome:
     """Writes into the cache the bodies of what the record holds for `case_id`, and its tau."""
     node_ids, edge_ids = await record.ids(case_id)
-    principal = rebuild_principal(scheme)
-    nodes, edges = await _read_bodies(graph, node_ids, edge_ids, principal)
+    nodes: list[Node] = []
+    edges: list[Edge] = []
+    unread_nodes, unread_edges = set(node_ids), set(edge_ids)
+    # The first read receives no restricted code; then each declared unit, over what is unread.
+    readers = [rebuild_principal(scheme, unit) for unit in (None, *units)]
+    for principal in readers:
+        if not unread_nodes and not unread_edges:
+            break
+        found_nodes, found_edges = await _read_bodies(graph, unread_nodes, unread_edges, principal)
+        nodes += found_nodes
+        edges += found_edges
+        unread_nodes -= {n.id for n in found_nodes}
+        unread_edges -= {e.id for e in found_edges}
+    principal = readers[0]
     if nodes:
         await cache.add_nodes(case_id, nodes)
     if edges:

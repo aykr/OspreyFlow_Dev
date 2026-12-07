@@ -32,13 +32,14 @@ What a mistake here would do, and the case that catches it (rule 12):
 - the record not filled from a cache an older Conduit left, or filled twice over:
   `test_the_migration_fills_the_record_from_the_cache_and_is_idempotent`;
 - (C-1010) a restricted item of a unit the deployment holds left out of the rebuilt cache, or one of
-  a unit it does not hold read back: `test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_not`;
+  a unit it does not hold read back:
+  `test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_not`;
 - a unit's read asking for more than the ids still unread, or the units asked after none are left,
   red with the plant beside it: `test_each_unit_is_asked_only_for_the_ids_still_unread`;
 - a case with no restricted item asking any unit at all:
   `test_a_case_with_no_restricted_item_asks_no_unit`;
 - a restricted reader shown more, or less, after a per-unit rebuild than before:
-  `test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_their_projection_before`.
+  `test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_before`.
 """
 
 from __future__ import annotations
@@ -351,8 +352,9 @@ async def test_the_rebuilds_book_says_its_counts_to_administrators_alone() -> No
 # --- C-1010: the per-unit rebuild ---------------------------------------------------------------
 # A restricted item is readable only by a principal holding its code and of its owning unit or its
 # originator (`principal_may_view`). The record holds ids alone, so the rebuild cannot learn an
-# unread item's unit from the item: it tries each unit the deployment declares (`OrgUnitStore.names()`),
-# as `system:working-set-rebuild` of that unit holding the scheme's restricted codes, over only the ids
+# unread item's unit from the item: it tries each unit the deployment declares
+# (`OrgUnitStore.names()`), as `system:working-set-rebuild` of that unit holding the scheme's
+# restricted codes, over only the ids
 # still unread, and stops when none are left.
 
 UNITS = ("unit-1", "unit-2", "unit-4")
@@ -390,10 +392,12 @@ async def test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_
     assert done["resolved_query"] == {"not_read": 1}
     assert done["principal"].id == REBUILD_PRINCIPAL_ID
     assert w.book.not_read == 1
-    # Every read was the rebuild's own identity, and a unit's read held the scheme's restricted codes.
+    # Every read was the rebuild's own identity; a unit's read held the scheme's restricted codes.
     asked = [*w.graph.get_nodes_requests, *w.graph.get_edges_requests]
     assert {p.id for _, p in asked} == {REBUILD_PRINCIPAL_ID}
-    restricted = sorted(c for c, d in SCHEME.handling_codes.items() if d.dissemination == "restricted")
+    restricted = sorted(
+        c for c, d in SCHEME.handling_codes.items() if d.dissemination == "restricted"
+    )
     for _, p in asked:
         if p.org_unit != REBUILD_PRINCIPAL_ID:
             assert p.org_unit in UNITS and sorted(p.receivable_handling_codes) == restricted
@@ -403,7 +407,10 @@ def _unit_reads(graph: FakeGraphPort) -> list[tuple[str, str, list[str]]]:
     """Each read after the first, unit-less one: (kind, unit, ids asked)."""
     return [
         (kind, p.org_unit, sorted(ids))
-        for kind, requests in (("nodes", graph.get_nodes_requests), ("edges", graph.get_edges_requests))
+        for kind, requests in (
+            ("nodes", graph.get_nodes_requests),
+            ("edges", graph.get_edges_requests),
+        )
         for ids, p in requests
         if p.org_unit != REBUILD_PRINCIPAL_ID
     ]
@@ -415,7 +422,7 @@ async def test_each_unit_is_asked_only_for_the_ids_still_unread(
     w = await _wide_recorded()
     await w.store.node_ids(CASE)
     # unit-1 is asked for the three unread nodes and the unread link; it reads n-r1. unit-2 is asked
-    # for what is left and reads n-r2 and the link; unit-4 is asked for n-r3 alone, and reads nothing.
+    # for what is left and reads n-r2 and the link; unit-4 is asked for n-r3 alone, reading nothing.
     assert _unit_reads(w.graph) == [
         ("nodes", "unit-1", ["n-r1", "n-r2", "n-r3"]),
         ("nodes", "unit-2", ["n-r2", "n-r3"]),
@@ -430,7 +437,7 @@ async def test_each_unit_is_asked_only_for_the_ids_still_unread(
     done_early = _World(before.record, units=UNITS, graph=_wide_graph())
     await done_early.store.node_ids(CASE)
     assert {unit for _, unit, _ in _unit_reads(done_early.graph)} == {"unit-1", "unit-2"}
-    # The plant (rule 15): a rebuild that asks every unit for every recorded id, not the unread ones.
+    # The plant (rule 15): a rebuild asking every unit for every recorded id, not the unread ones.
     widened = await _wide_recorded()
     real = rebuild_module._read_bodies
 
@@ -452,11 +459,15 @@ async def test_a_case_with_no_restricted_item_asks_no_unit() -> None:
     assert _unit_reads(w.graph) == []
 
 
-async def test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_their_projection_before() -> None:
+async def test_a_restricted_readers_projection_after_a_per_unit_rebuild_equals_before() -> None:
     readers = [
         OFFICIAL_READER,
-        Principal(id="r-1", clearance="OFFICIAL", org_unit="unit-1", receivable_handling_codes=["R"]),
-        Principal(id="r-2", clearance="OFFICIAL", org_unit="unit-2", receivable_handling_codes=["R"]),
+        Principal(
+            id="r-1", clearance="OFFICIAL", org_unit="unit-1", receivable_handling_codes=["R"]
+        ),
+        Principal(
+            id="r-2", clearance="OFFICIAL", org_unit="unit-2", receivable_handling_codes=["R"]
+        ),
     ]
     before = _World(graph=_wide_graph())
     await before.store.add_nodes(CASE, WIDE_NODES[:3])
