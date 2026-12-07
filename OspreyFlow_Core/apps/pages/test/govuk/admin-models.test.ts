@@ -88,11 +88,12 @@ describe("Admin › Models (the govuk tree)", () => {
   it("MO1: each key's state in the React section's words, never its identifier and never a key", async () => {
     const res = await getAs(await world(), SECTION);
     expect(res.status).toBe(200);
-    const engines = rowsOf(res.text, "Engines");
-    expect(engines.map((r) => r[0])).toEqual(["This deployment's own models", "Provider Alpha (pr-alpha)", "Provider Beta (pr-beta)", "Provider Gamma (pr-gamma)", "Bedrock London (pr-bedrock)"]);
-    expect(engines.map((r) => r[3]?.split(" Set on ")[0])).toEqual(["No key needed", "Key set", "No key", "Key lost: enter it again", "IAM role: no key kept"]);
-    expect(engines[1]?.[3]).toContain("Set on 20 Nov 2026");
-    expect(engines[1]?.[4]).toBe("60 requests a minute; 2,000,000 tokens a month");
+    // ADR-135 Amendment 18: the engines are the Subscriptions shelf; this service's own models are On this service's (MO43).
+    const engines = rowsOf(res.text, "Subscriptions");
+    expect(engines.map((r) => r[0])).toEqual(["Provider Alpha (pr-alpha)", "Provider Beta (pr-beta)", "Provider Gamma (pr-gamma)", "Bedrock London (pr-bedrock)"]);
+    expect(engines.map((r) => r[3]?.split(" Set on ")[0])).toEqual(["Key set", "No key", "Key lost: enter it again", "IAM role: no key kept"]);
+    expect(engines[0]?.[3]).toContain("Set on 20 Nov 2026");
+    expect(engines[0]?.[4]).toBe("60 requests a minute; 2,000,000 tokens a month");
     // No key cell says a state by its identifier (the history's outcome is the Conduit's own word, and another column).
     for (const row of engines) expect(row[3]).not.toMatch(/^(?:set|none|lost|iam_role)\b/);
   });
@@ -168,7 +169,7 @@ describe("Admin › Models (the govuk tree)", () => {
     expect(res.status).toBe(200);
     expect(textOf(mainOf(res.text))).toContain(ADMIN_MODELS_WORDS.usageUnavailable);
     expect(res.text).not.toContain(USAGE_FAILURE);
-    expect(rowsOf(res.text, "Engines").length).toBe(5);
+    expect(rowsOf(res.text, "Subscriptions").length).toBe(4);
     // Usage served: the figures, the period, the total.
     const served = await getAs(await world(), SECTION);
     const usage = rowsOf(served.text, "Usage by engine and job, 2026-10-30 to 2026-11-28");
@@ -190,7 +191,8 @@ describe("Admin › Models (the govuk tree)", () => {
     expect(text).toContain("Case content may leave this deployment only with handling code OPEN");
     expect(text).toContain("Settings come from models file.");
     expect(text).toContain("Extraction from documents: Provider Alpha");
-    expect(text).toContain("Image description: This deployment's own model");
+    // Each job's model (Amendment 18): a job with no local model says so.
+    expect(text).toContain("Image description: none on this service");
     expect(rowsOf(res.text, "Being checked").map((r) => r[0])).toEqual(["Provider Delta (pr-delta) Passed its check; not offered to analysts until it is added."]);
     expect(peopleProblems(res.text)).toEqual([]);
     const local = await getAs(await world({ view: viewBody({ local_only: true }) }), SECTION);

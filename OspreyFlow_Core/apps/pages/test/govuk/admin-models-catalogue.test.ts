@@ -148,9 +148,9 @@ describe("Admin › Models as a catalogue (the govuk tree)", () => {
     const said = textOf(mainOf(refused.text));
     expect(said).toContain(`${LARGER} is not installed on this deployment, so Ask cannot run on it. Nothing was changed.`);
     expect(said).toContain(`Make ${LARGER} the default for Ask?`);
-    // Without confirm=yes nothing is sent.
+    // Without confirm=yes nothing is sent: a path nothing serves, as the section's other confirmed writes answer it.
     w.conduit.calls.splice(0);
-    expect((await postAs(w, CONFIRM(LARGER), {})).status).toBe(400);
+    expect((await postAs(w, CONFIRM(LARGER), {})).status).toBe(404);
     expect(writes(w.conduit)).toEqual([]);
   });
 
@@ -188,11 +188,15 @@ describe("Admin › Models as a catalogue (the govuk tree)", () => {
 
   it("MO54: by keyboard and with scripts off, the choice works: the picker is a plain GET form and the confirm step a plain POST, each with a submit button and no script", async () => {
     const w = await world();
-    const pick = formsOf((await getAs(w, PICK)).text).find((f) => f.inputs.some((i) => i.includes('name="model"')));
-    expect(pick?.method).toBe("get");
-    expect(pick?.inputs.some((i) => /type="submit"|<button/.test(i))).toBe(true);
-    const confirm = formsOf((await getAs(w, CONFIRM(LARGER))).text).find((f) => f.action === CONFIRM(LARGER));
-    expect(confirm?.method).toBe("post");
+    // Each form's own markup: its method, and a submit button inside it (the theme draws one as <button>).
+    const formOf = (html: string, method: string): string | undefined =>
+      [...mainOf(html).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)].find((f) => (f[1] as string).includes(`method="${method}"`))?.[2];
+    const pickHtml = (await getAs(w, PICK)).text;
+    expect(formsOf(pickHtml).find((f) => f.inputs.some((i) => i.includes('name="model"')))?.method).toBe("get");
+    expect(formOf(pickHtml, "get")).toMatch(/<button\b/);
+    const confirmHtml = (await getAs(w, CONFIRM(LARGER))).text;
+    expect(formsOf(confirmHtml).find((f) => f.action === CONFIRM(LARGER))?.method).toBe("post");
+    expect(formOf(confirmHtml, "post")).toMatch(/<button\b/);
     for (const path of [SECTION, MODEL(LARGER), PICK, CONFIRM(LARGER)]) {
       const html = mainOf((await getAs(w, path)).text);
       expect(html, path).not.toMatch(/<script\b|\son[a-z]+=|\sstyle=/);

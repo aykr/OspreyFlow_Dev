@@ -28,7 +28,70 @@ export const ADMIN_MODELS_WORDS = {
   source: (source: string): string => `Settings come from ${source}.`,
   extractionEngine: (engine: string): string =>
     `Extraction engine: ${engine === "laurium" ? "Laurium" : `${SERVICE} Deep read`}, chosen at set-up: change it in osprey.yaml, re-render, and have the platform team apply it.`,
-  engines: "Engines",
+  engines: "Subscriptions",
+  // ADR-135 Amendment 18 decision 6: the 12-06 prototype's Models screen, in this build's names (Ask & Chat; ospreyflow models add).
+  catalogueLede:
+    "The models this service runs, and the subscriptions it may use. Which model answers Ask & Chat and Ask to search by default is chosen here. Every change is audited.",
+  onThisService: "On this service",
+  onThisServiceNote: "Models that run on this server, so nothing leaves it. Each one is on the permitted list: publishers and licences fixed by the release.",
+  localColumns: ["Model", "Publisher", "Used for", "State"],
+  defaultForAsk: "Default for Ask",
+  installedState: "Installed",
+  helperState: "Installed · helper",
+  notChosen: "Installed for Ask, not chosen",
+  subscriptionsNote: "Models outside this service. A case's data decides whether a question may go to one: never this page.",
+  jobsHeading: "Each job's model",
+  jobLocal: (job: string, model: string): string => `${job}: ${model} on this service`,
+  jobEngine: (job: string, label: string): string => `${job}: ${label}`,
+  setToKeyless: (label: string): string => ` (set to ${label}, which has no key, so it runs here)`,
+  setTo: (label: string): string => ` (set to ${label})`,
+  chooseAskLink: "Choose the default for Ask",
+  keysWarning: (labels: readonly string[]): string =>
+    labels.length === 1
+      ? `Before you change anything here: the key of ${labels[0]} is only in deployment.env. Once the first change is saved here, it must be entered again in Admin › Models.`
+      : `Before you change anything here: the keys of ${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]} are only in deployment.env. Once the first change is saved here, each must be entered again in Admin › Models.`,
+  installHowSummary: "How a model is installed or removed",
+  installHow:
+    "The permitted list comes with the release. A server administrator installs a model from it with ospreyflow models add <name>, which downloads it, checks its checksum against the list, and lists it here as installed. ospreyflow models remove <name> takes one away. Nothing is installed from this screen.",
+  // A local model's own page (decision 6: a record page per model).
+  defaultForAskLine: "New questions in Ask & Chat and Ask to search use this model.",
+  recordLabels: {
+    party: "Publisher and origin",
+    licence: "Licence",
+    where: "Where a question goes",
+    does: "What it does",
+    used: "Used here for",
+    model: "Model",
+    context: "How much it reads at once",
+    gpu: "GPU it needs",
+  },
+  staysHere: "Stays on this service",
+  pinned: (size: string, digest: string): string => `${size} · pinned ${digest}, checked at every start`,
+  contextTokens: (n: string): string => `${n} tokens`,
+  gpuNeeded: (gb: number): string => `A GPU of ${gb} GB or more`,
+  madeFrom: (party: string): string => `made from ${party}`,
+  notYetRead: "not yet read",
+  nothingHere: "Nothing on this deployment yet",
+  makeDefault: "Make this the default for Ask",
+  helperNote: "A helper model: it does one job and is not offered for questions.",
+  installedBy: "Installed and removed from the server: ospreyflow models add and ospreyflow models remove.",
+  askCannotRemove: "The model Ask runs on cannot be removed: make another model the default first.",
+  audited: "Every change on this page is audited.",
+  // Choose the default for Ask, and its confirm step (decision 6; Amendment 17's PUT /v1/admin/models/ask).
+  pickTitle: "Choose the default for Ask",
+  pickLede: "New questions in Ask & Chat and Ask to search use this model. Analysts don't choose a model in this release.",
+  pickLegend: "Which installed model?",
+  continue: "Continue",
+  cancel: "Cancel",
+  alreadyDefault: (name: string): string => `${name} is already the default for Ask.`,
+  confirmTitle: (name: string): string => `Make ${name} the default for Ask?`,
+  confirmRows: { now: "Now", after: "After", changes: "What changes", worth: "Worth knowing" },
+  confirmChanges: (name: string): string => `New questions use ${name} from now. Answers already given keep the model that wrote them, and say which.`,
+  confirmGpu: (name: string, gb: number): string => `${name} needs a GPU of ${gb} GB or more.`,
+  makeIt: "Make it the default",
+  askDone: (name: string): string => `${name} is now the default for Ask. New questions use it from now. The change is audited.`,
+  askRefused: "The choice was refused, and nothing was changed.",
+  askNotKnown: "The Conduit could not be reached, so it is not known whether the default for Ask was changed. Read Models again.",
   engineColumns: ["Engine", "Jobs and models", "Privacy contract", "Key", "Limits"],
   ownModels: "This deployment's own models",
   nothingLeaves: "Nothing leaves",
@@ -108,8 +171,8 @@ export const ADMIN_MODELS_WORDS = {
   backToEngine: "Back to the engine",
   engineSaved: (label: string, checked: boolean): string => (checked ? `${label} is checked and saved.` : `${label} is saved.`),
   editNotKnown: "The Conduit could not be reached, so it is not known whether the engine was changed. Read it again before changing it.",
-  addEngine: "Add an engine",
-  newTitle: "Add an engine",
+  addEngine: "Add a subscription",
+  newTitle: "Add a subscription",
   newLede: "Choose the provider. Only a provider on this deployment's list can be added; its key and each model are checked before it is added.",
   noProviders: "There is no provider on this deployment's list to add.",
   newFormTitle: (label: string): string => `Add ${label}`,
@@ -265,12 +328,133 @@ export function addressSaid(address: string): string {
 const KEY_STATES = new Set(Object.keys(KEY_WORDS));
 const jobName = (role: string): string => JOB_WORDS[role] ?? role;
 
+/** ADR-154's allow list's countries in words; any other code is said as itself, and an unread seat as not yet read. */
+const COUNTRIES: Record<string, string> = {
+  US: "United States", GB: "United Kingdom", CH: "Switzerland", IS: "Iceland", LI: "Liechtenstein", NO: "Norway",
+  AT: "Austria", BE: "Belgium", BG: "Bulgaria", HR: "Croatia", CY: "Cyprus", CZ: "Czechia", DK: "Denmark", EE: "Estonia",
+  FI: "Finland", FR: "France", DE: "Germany", GR: "Greece", HU: "Hungary", IE: "Ireland", IT: "Italy", LV: "Latvia",
+  LT: "Lithuania", LU: "Luxembourg", MT: "Malta", NL: "Netherlands", PL: "Poland", PT: "Portugal", RO: "Romania",
+  SK: "Slovakia", SI: "Slovenia", ES: "Spain", SE: "Sweden",
+};
+/** The shown roles, in the order Each job's model gives them (Amendment 18 decision 1). */
+const SHOWN = ["ask", "extraction", "vision", "transcription", "embedding"] as const;
+/** What a model does here, in words: the shown roles' own, and the conformance model's. */
+const usedWords = (job: string): string => (job === "conformance" ? "The service's own checks" : jobName(job));
+
+function partyWords(party: unknown): string | undefined {
+  if (!isObject(party) || !isString(party["name"])) return undefined;
+  const country = party["country"];
+  if (country !== null && !isString(country)) return undefined;
+  return `${party["name"]} · ${country === null ? ADMIN_MODELS_WORDS.notYetRead : (COUNTRIES[country] ?? country)}`;
+}
+
+function sizeWords(bytes: number): string {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+}
+
+/** One local model, as `ModelsAdminView.on_this_service` gives it (Amendment 18 decision 4): its named fields alone. */
+export interface LocalModel {
+  name: string;
+  publisher: string;
+  origin: string;
+  licence: string;
+  size: string;
+  digest: string;
+  context: number | null;
+  gpu: number | null;
+  jobs: string[];
+  usedFor: string[];
+  mayAnswerAsk: boolean;
+  askRunsOn: boolean;
+}
+
+function localModelOf(e: unknown): LocalModel | undefined {
+  if (!isObject(e) || !isString(e["name"]) || !isString(e["licence"]) || !isString(e["digest"]) || !isNumber(e["download_bytes"])) return undefined;
+  const publisher = partyWords(e["publisher"]);
+  const origin = partyWords(e["origin"]);
+  const jobs = e["jobs"];
+  const used = e["used_for"];
+  if (publisher === undefined || origin === undefined || !Array.isArray(jobs) || !jobs.every(isString) || !Array.isArray(used) || !used.every(isString)) return undefined;
+  const context = e["context_tokens"];
+  const gpu = e["needs_gpu_gb"];
+  if ((context !== null && context !== undefined && !isNumber(context)) || (gpu !== null && gpu !== undefined && !isNumber(gpu))) return undefined;
+  return {
+    name: e["name"],
+    publisher,
+    origin,
+    licence: e["licence"],
+    size: sizeWords(e["download_bytes"]),
+    digest: e["digest"],
+    context: isNumber(context) ? context : null,
+    gpu: isNumber(gpu) ? gpu : null,
+    jobs: jobs as string[],
+    usedFor: used as string[],
+    mayAnswerAsk: e["may_answer_ask"] === true,
+    askRunsOn: e["ask_runs_on"] === true,
+  };
+}
+
+/** Every local model the view lists, or `undefined` for a body the page cannot draw (rule 2). */
+export function localModelsOf(body: unknown): LocalModel[] | undefined {
+  if (!isObject(body)) return undefined;
+  const entries = body["on_this_service"] ?? [];
+  if (!Array.isArray(entries)) return undefined;
+  const out: LocalModel[] = [];
+  for (const e of entries) {
+    const model = localModelOf(e);
+    if (model === undefined) return undefined;
+    out.push(model);
+  }
+  return out;
+}
+
+/** A local model's state in words (the prototype's State column). */
+const stateOf = (m: LocalModel): string => (m.mayAnswerAsk ? ADMIN_MODELS_WORDS.installedState : ADMIN_MODELS_WORDS.helperState);
+const usedOf = (m: LocalModel): string =>
+  m.usedFor.length > 0 ? m.usedFor.map(usedWords).join(" · ") : m.mayAnswerAsk ? ADMIN_MODELS_WORDS.notChosen : ADMIN_MODELS_WORDS.nothingHere;
+
+/** A local model's own page: its rows of facts, and what may be done with it. */
+export interface LocalModelPage {
+  model: LocalModel;
+  rows: [string, string][];
+}
+
+export function localModelPage(body: unknown, name: string): LocalModelPage | null | undefined {
+  const models = localModelsOf(body);
+  if (models === undefined) return undefined;
+  const model = models.find((m) => m.name === name);
+  if (model === undefined) return null;
+  const L = ADMIN_MODELS_WORDS.recordLabels;
+  const party = model.origin === model.publisher ? model.publisher : `${model.publisher}; ${ADMIN_MODELS_WORDS.madeFrom(model.origin)}`;
+  const rows: [string, string][] = [
+    [L.party, party],
+    [L.licence, model.licence],
+    [L.where, ADMIN_MODELS_WORDS.staysHere],
+    [L.does, model.jobs.map(usedWords).join(" · ")],
+    [L.used, usedOf(model)],
+    [L.model, `${model.name} · ${ADMIN_MODELS_WORDS.pinned(model.size, model.digest)}`],
+    [L.context, model.context === null ? "—" : ADMIN_MODELS_WORDS.contextTokens(formatNumber(model.context))],
+  ];
+  if (model.gpu !== null) rows.push([L.gpu, ADMIN_MODELS_WORDS.gpuNeeded(model.gpu)]);
+  return { model, rows };
+}
+
+/** Ask's choice as the view gives it (Amendment 17): the model it runs on now. */
+export function askRunsOn(body: unknown): string | undefined {
+  if (!isObject(body) || !isObject(body["ask"]) || !isString(body["ask"]["runs_on"])) return undefined;
+  return body["ask"]["runs_on"];
+}
+
 export interface ModelsView {
   declared: string[];
   /** `name` is the engine's own, for its page's link (slice AD3p1); none for the deployment's own models. */
   engines: { cells: string[]; name: string | null; address: string | null; keyNote: string | null; notMade: string | null }[];
   checks: { name: string; before: string }[];
   defaults: string[];
+  /** Amendment 18: the models that run here, each linked to its own page. */
+  local: { name: string; cells: string[]; isDefault: boolean }[];
+  /** The engines whose key only deployment.env holds, said before the first change (the conductor's 09:08 ruling), or null. */
+  keysWarning: string | null;
 }
 
 export function modelsView(body: unknown): ModelsView | undefined {
@@ -282,21 +466,8 @@ export function modelsView(body: unknown): ModelsView | undefined {
   if (Array.isArray(body["engine_kinds"]) && body["engine_kinds"].includes("bedrock")) declared.push(ADMIN_MODELS_WORDS.extractionEngine(String(body["extraction_engine"] ?? "deep_read")));
   const local = body["local_models"];
   const labels = new Map<string, string>();
-  const engines: ModelsView["engines"] = [
-    {
-      cells: [
-        ADMIN_MODELS_WORDS.ownModels,
-        ALL_JOBS.filter((j) => isString(local[j])).map((j) => `${jobName(j)}: ${local[j] as string}`).join("; "),
-        ADMIN_MODELS_WORDS.nothingLeaves,
-        ADMIN_MODELS_WORDS.noKeyNeeded,
-        ADMIN_MODELS_WORDS.noLimits,
-      ],
-      name: null,
-      address: null,
-      keyNote: null,
-      notMade: null,
-    },
-  ];
+  // This service's own models are On this service's (Amendment 18): the Subscriptions table lists the engines outside it.
+  const engines: ModelsView["engines"] = [];
   for (const e of body["engines"]) {
     if (!isObject(e) || !isObject(e["provider"]) || !KEY_STATES.has(e["key_state"] as string)) return undefined;
     const p = e["provider"];
@@ -336,12 +507,25 @@ export function modelsView(body: unknown): ModelsView | undefined {
     if (!isObject(c) || !isString(c["engine"]) || !isString(c["label"]) || !isString(c["expires_at"])) return undefined;
     checks.push({ name: `${c["label"]} (${c["engine"]})`, before: utcStampOf(c["expires_at"]) });
   }
-  const defaults = JOBS.map((job) => {
-    const chosen = body["defaults"] as Record<string, unknown>;
-    const engine = chosen[job];
-    return `${jobName(job)}: ${isString(engine) && engine !== "local" ? (labels.get(engine) ?? engine) : ADMIN_MODELS_WORDS.ownModel}`;
-  });
-  return { declared, engines, checks, defaults };
+  // Each job's model (Amendment 18; review2's S2 of 5b): the engine the router sends it to, the configured one beside it where they differ.
+  const configured = body["defaults"] as Record<string, unknown>;
+  const effective = isObject(body["effective_defaults"]) ? body["effective_defaults"] : {};
+  const defaults: string[] = [];
+  for (const job of SHOWN) {
+    const set = isString(configured[job]) ? configured[job] : job === "ask" ? undefined : "local";
+    const runs = isString(effective[job]) ? effective[job] : (set ?? "local");
+    const model = local[job];
+    let line = runs === "local" ? ADMIN_MODELS_WORDS.jobLocal(jobName(job), isString(model) ? model : "none") : ADMIN_MODELS_WORDS.jobEngine(jobName(job), labels.get(runs) ?? runs);
+    if (set !== undefined && set !== runs) line += runs === "local" ? ADMIN_MODELS_WORDS.setToKeyless(labels.get(set) ?? set) : ADMIN_MODELS_WORDS.setTo(labels.get(set) ?? set);
+    defaults.push(line);
+  }
+  const models = localModelsOf(body);
+  if (models === undefined) return undefined;
+  const localRows = models.map((m) => ({ name: m.name, cells: [m.publisher, m.licence, usedOf(m), stateOf(m)], isDefault: m.askRunsOn }));
+  const warned = body["keys_to_enter_again"] ?? [];
+  if (!Array.isArray(warned) || !warned.every(isString)) return undefined;
+  const keysWarning = warned.length > 0 ? ADMIN_MODELS_WORDS.keysWarning((warned as string[]).map((n) => labels.get(n) ?? n)) : null;
+  return { declared, engines, checks, defaults, local: localRows, keysWarning };
 }
 
 /** One engine, for its own page (slice AD3p1): its name and label, its key's state as an identifier and in words, and its notes. */

@@ -2766,18 +2766,36 @@ beside each provider ("privacy contract: yes (DPA 2026/07)" or "privacy contract
 ### 10.1 Models in Admin
 
 Admin → **Models** (`manage_models`) does on screen what `ospreyflow models` does from the command
-line, which stays for headless use and recovery. **What the installer declared** says whether the
-deployment is local-only (`local_only` in `osprey.yaml`). **Engines** lists each engine, its jobs and
-models, whether it is under a privacy contract, its key, its limits and **Edit**, **Set limits**,
-**Enter key** or **Rotate key**, **Remove key**, **Test the connection** and **Remove**; **Add an
-engine** adds one, and is described below. A key is **write-only**: its field says "not shown, never sent back", and the
-screen says only *Key set*, *No key*, or *Key lost: enter it again*. **Each job's default engine**
-sets the engine for extraction and Ask, image description, transcription and embeddings. **Limits**
+line, which stays for headless use and recovery (ADR-135 Amendment 18). **What the installer declared** says
+whether the deployment is local-only (`local_only` in `osprey.yaml`).
+
+**On this service** lists each model that runs on this server, so nothing leaves it: its publisher with its country,
+its licence, what it is used for here, and which one Ask & Chat and Ask to search run on (*Default for Ask*). Each is
+on the permitted list (ADR-154). A model's name opens its own page: its publisher and origin, licence, size and pin,
+how much it reads at once, the GPU it needs, and what it does. A model is installed or removed only from the server,
+with `ospreyflow models add <name>` and `ospreyflow models remove <name>` (section 8): nothing is installed from the
+screen.
+
+**Choose the default for Ask** offers the installed models that may answer questions (a helper model, which does one
+job, is not offered), then asks you to confirm, saying the model Ask runs on now and the one it will run on. The
+change is kept with the other model settings, takes effect with no restart, and is audited. Analysts don't choose a
+model in this release.
+
+**Subscriptions** lists the engines outside this service, each with its jobs and models, whether it is under a privacy
+contract, its key, its limits and **Edit**, **Set limits**, **Enter key** or **Rotate key**, **Remove key**, **Test
+the connection** and **Remove**; **Add a subscription** adds one, and is described below. A key is **write-only**: its
+field says "not shown, never sent back", and the screen says only *Key set*, *No key*, or *Key lost: enter it again*.
+**Each job's model** gives each job (Ask & Chat and Ask to search, extraction from documents, image description,
+transcription and embeddings) at the engine it really runs on; where that differs from the engine set for it, because
+the engine set has no key, it says both. **Change each job's default engine** sets them.
+
+**Before your first change here,** if a provider's key was given only in `deployment.env` at install, the page names
+it: once the first change is saved in *Admin › Models*, that key must be entered again here. **Limits**
 are requests a minute, tokens a minute and a token budget for a period, applied by the gateway on
 the engine's own key. **Usage** gives each engine's calls, failures and tokens by job, from the
 gateway's own records, never by person. Every change is in **History** and the audit log.
 
-**Adding an engine** (ADR-135 Amendment 14). Choose the **Provider** from the list: Google Gemini,
+**Adding a subscription** (ADR-135 Amendment 14). Choose the **Provider** from the list: Google Gemini,
 OpenAI, Anthropic, Azure OpenAI, Amazon Bedrock (on a cloud platform only), or *Another provider or
 your own gateway*. The form then knows the provider:
 

@@ -361,6 +361,17 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
         }
         if (canned) return refuse(canned);
         view["defaults"] = chosen;
+        // The router's own defaults after the save (`ModelRoutes.default_for`): an engine with no key set, and not signing in by an IAM
+        // role, runs the job here; Ask, with no default of its own, follows extraction's (Amendment 16).
+        const runs = (engine: unknown): string => {
+          const keyed = ["set", "iam_role"].includes(String(typeof engine === "string" ? (named(engine)?.["key_state"] ?? "") : ""));
+          return typeof engine === "string" && engine !== "local" && keyed ? engine : "local";
+        };
+        const saved = chosen as Record<string, unknown>;
+        const effective: Record<string, string> = {};
+        for (const role of ROLES) effective[role] = runs(saved[role]);
+        effective["ask"] = "ask" in saved ? runs(saved["ask"]) : (effective["extraction"] ?? "local");
+        view["effective_defaults"] = effective;
         for (const e of engines) e["default_for"] = Object.entries(chosen as Record<string, string>).filter(([, n]) => n === (e["provider"] as Record<string, unknown>)["name"]).map(([r]) => r);
         return send(200, view);
       }
