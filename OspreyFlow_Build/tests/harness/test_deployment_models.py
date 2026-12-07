@@ -41,7 +41,9 @@ def test_the_shipped_defaults_are_r129s() -> None:
 
 
 # granite4:1b is catalogued, for the conformance proof alone; granite4:350m never was (R129).
-@pytest.mark.parametrize("name", ["granite4:1b", "granite4:350m", "llama3.1:8b", "anything"])
+@pytest.mark.parametrize(
+    "name", ["granite4:1b", "granite4:350m", "llama3.1:8b", "anything"]
+)
 def test_a_model_off_the_list_is_refused(name: str) -> None:
     with pytest.raises(ValidationError):
         ModelsConfig(extraction=name)  # type: ignore[arg-type]
@@ -129,9 +131,13 @@ def test_the_model_server_never_prunes_a_download_in_progress() -> None:
     `ollama-models` was still pulling, the pull lost its file. Reproduced with the pinned image: a
     second server started mid-pull gives exactly that error; with `OLLAMA_NOPRUNE=1` the pull
     completes. The serving instance never pulls, so it never needs to prune."""
-    compose = yaml.safe_load(render(OspreyConfig(), allow_unpinned=True).artefacts["compose.yaml"])
+    compose = yaml.safe_load(
+        render(OspreyConfig(), allow_unpinned=True).artefacts["compose.yaml"]
+    )
     services = compose["services"]
-    assert "ollama-models" in services, "the premise: a separate step downloads the models"
+    assert "ollama-models" in services, (
+        "the premise: a separate step downloads the models"
+    )
     assert services["ollama-models"]["volumes"] == services["ollama"]["volumes"]
     assert services["ollama"].get("environment", {}).get("OLLAMA_NOPRUNE") == "1"
 
@@ -176,7 +182,10 @@ def test_the_catalogues_render_is_r129s(
         for line in render_ollama_pull_script(config).splitlines()
         if line.startswith("pull_and_verify ")
     ]
-    assert pulls == [*_BEFORE_PULLS, *(f"pull_and_verify {name} {pin}" for name, pin, _ in own)]
+    assert pulls == [
+        *_BEFORE_PULLS,
+        *(f"pull_and_verify {name} {pin}" for name, pin, _ in own),
+    ]
     routes = [
         (
             e["model_name"],
@@ -208,16 +217,35 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
     from schemas.model_catalogue import ModelCatalogue, load_catalogue
 
     document = load_catalogue().model_dump()
-    common = {"source": "ollama", "download_bytes": 1, "publisher": {"name": "x", "country": "US"}, "origin": {"name": "x", "country": "US"}}
+    common = {
+        "source": "ollama",
+        "download_bytes": 1,
+        "publisher": {"name": "x", "country": "US"},
+        "origin": {"name": "x", "country": "US"},
+    }
     document["models"] = [
         *document["models"],
-        {**common, "name": "vision-two:1b", "digest": "a" * 12, "licence": "MIT", "jobs": ["vision"]},
-        {**common, "name": "embed-two:1b", "digest": "b" * 12, "licence": "MIT", "jobs": ["embedding"]},
+        {
+            **common,
+            "name": "vision-two:1b",
+            "digest": "a" * 12,
+            "licence": "MIT",
+            "jobs": ["vision"],
+        },
+        {
+            **common,
+            "name": "embed-two:1b",
+            "digest": "b" * 12,
+            "licence": "MIT",
+            "jobs": ["embedding"],
+        },
     ]
     catalogue = ModelCatalogue.model_validate(document)
     monkeypatch.setattr(deployment, "_CATALOGUE", catalogue)
     monkeypatch.setattr(rendering, "_CATALOGUE", catalogue)
-    config = OspreyConfig(models=ModelsConfig(vision="vision-two:1b", embedding="embed-two:1b"))
+    config = OspreyConfig(
+        models=ModelsConfig(vision="vision-two:1b", embedding="embed-two:1b")
+    )
     pulls = [
         line
         for line in render_ollama_pull_script(config).splitlines()
@@ -233,6 +261,8 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
     assert routes["vision-two:1b"] == "ollama_chat/vision-two:1b"
     assert routes["embed-two:1b"] == "ollama/embed-two:1b"
     assert not {"moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"} & set(routes)
+
+
 # --- Ask's own model (landing M step 2; R129), point 1: the setting, the render, the Conduit's config ---------
 
 
@@ -333,3 +363,95 @@ def test_a_refresh_rewrites_the_ask_models_line() -> None:
     from scripts import refresh
 
     assert "OSPREY_ASK_MODEL" in refresh._MODEL_LINES
+
+
+# --- Several local models (ADR-135 Amendment 17; landing M step 4; C-0433) ----------------------------------
+
+TINY, MICRO, SMALL_H = "granite4:tiny-h", "granite4:micro", "granite4:small-h"
+
+
+def test_models_local_lists_the_installed_models() -> None:
+    """The extraction and Ask models are always installed, first, and each model once."""
+    assert OspreyConfig().installed_models == [TINY, MICRO]
+    assert OspreyConfig(models=ModelsConfig(local=[SMALL_H])).installed_models == [
+        TINY,
+        MICRO,
+        SMALL_H,
+    ]
+    listed = OspreyConfig(models=ModelsConfig(local=[MICRO, SMALL_H, TINY, SMALL_H]))
+    assert listed.installed_models == [TINY, MICRO, SMALL_H]
+
+
+@pytest.mark.parametrize(
+    "name", ["moondream:1.8b-v2-q4_K_M", "granite4:1b", "llama3.1:8b", "granite4:350m"]
+)
+def test_a_local_model_off_the_catalogue_or_unfit_for_ask_is_refused(name: str) -> None:
+    """A vision model, the conformance model, an uncatalogued tag: none may be a local model for Ask. Refused
+    for that reason, named, not as an unknown key (rule 15: the plant fails by the branch it claims)."""
+    with pytest.raises(
+        ValidationError, match=r"not in the model catalogue|cannot do ask or extraction"
+    ):
+        ModelsConfig(local=[name])
+
+
+def test_a_retired_local_model_is_dropped_and_said() -> None:
+    """C-0320's rule, as for every other model setting (ADR-095 Amendment 4)."""
+    models = ModelsConfig.model_validate({"local": ["qwen2.5:14b-instruct", SMALL_H]})
+    assert models.local == [SMALL_H]
+    assert any(
+        "models.local names qwen2.5:14b-instruct" in n for n in models.retired_notices
+    )
+
+
+def test_every_installed_model_is_pulled_routed_and_told_to_the_conduit() -> None:
+    config = OspreyConfig(models=ModelsConfig(local=[SMALL_H]))
+    script = render_ollama_pull_script(config)
+    for name in (TINY, MICRO, SMALL_H):
+        assert (
+            script.count(f"pull_and_verify {name} {EXTRACTION_MODELS[name]}\n") == 1
+        ), name
+    routes = {
+        e["model_name"]: e["litellm_params"]
+        for e in yaml.safe_load(render_litellm_config(config))["model_list"]
+    }
+    assert routes[SMALL_H] == {
+        "model": f"ollama_chat/{SMALL_H}",
+        "api_base": routes[TINY]["api_base"],
+        "num_ctx": 32768,
+    }
+    env = render(config, allow_unpinned=True).artefacts["deployment.env"].splitlines()
+    assert f"OSPREY_LOCAL_MODELS={TINY},{MICRO},{SMALL_H}" in env
+    shipped = (
+        render(OspreyConfig(), allow_unpinned=True)
+        .artefacts["deployment.env"]
+        .splitlines()
+    )
+    assert f"OSPREY_LOCAL_MODELS={TINY},{MICRO}" in shipped
+
+
+def test_a_refresh_rewrites_the_local_models_line() -> None:
+    from scripts import refresh
+
+    assert "OSPREY_LOCAL_MODELS" in refresh._MODEL_LINES
+
+
+def test_the_conduit_reads_the_installed_models(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from services.api.config import DeploymentModels
+
+    monkeypatch.setenv("OSPREY_LOCAL_MODELS", f"{TINY},{MICRO},{SMALL_H}")
+    assert DeploymentModels.from_env().installed == (TINY, MICRO, SMALL_H)
+    monkeypatch.delenv("OSPREY_LOCAL_MODELS")
+    shipped = DeploymentModels.from_env()
+    assert shipped.installed == (shipped.extraction, shipped.ask)
+
+
+def test_the_install_names_every_model_it_downloads() -> None:
+    """Until Amendment 17 the install named the extraction model alone, while Ask's came down beside it."""
+    from harness import model_downloads
+
+    config = OspreyConfig(models=ModelsConfig(local=[SMALL_H]))
+    words = model_downloads.downloading_models_words(config.installed_models)
+    for name in (TINY, MICRO, SMALL_H):
+        assert f"{name} ({model_downloads._download_size(name)})" in words, words

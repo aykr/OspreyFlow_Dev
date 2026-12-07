@@ -172,11 +172,7 @@ class Named:
 
 def _expression(text: str, term_ok: Any) -> bool:
     """`text` as an SPDX-style expression: OR needs one passing term, AND every one."""
-    parts = [
-        p.strip()
-        for p in re.split(r"(\(|\)|\s+and\s+|\s+or\s+)", text.lower())
-        if p.strip()
-    ]
+    parts = [p.strip() for p in re.split(r"(\(|\)|\s+and\s+|\s+or\s+)", text.lower()) if p.strip()]
     parts = [p if p in ("(", ")") else p.strip() for p in parts]
     position = 0
 
@@ -257,12 +253,7 @@ def read_sources(core: Path = CORE) -> dict[str, str]:
     found: dict[str, str] = {}
     for name in NAMED_FILES:
         found[name] = (core / name).read_text(encoding="utf-8")
-    for pattern in (
-        "harness/**/*.py",
-        "cli/**/*.py",
-        "scripts/*.py",
-        "providers/*.yaml",
-    ):
+    for pattern in ("harness/**/*.py", "cli/**/*.py", "scripts/*.py", "providers/*.yaml"):
         for path in sorted(core.glob(pattern)):
             if {"node_modules", ".venv", "__pycache__"} & set(path.parts):
                 continue
@@ -299,11 +290,7 @@ def _dockerfile_images(text: str) -> list[str]:
         reference, alias = match.group(1), match.group(2)
         if alias:
             stages.add(alias.lower())
-        if (
-            reference.lower() in stages
-            or reference.lower() == "scratch"
-            or "$" in reference
-        ):
+        if reference.lower() in stages or reference.lower() == "scratch" or "$" in reference:
             continue
         images.append(reference)
     return images
@@ -324,11 +311,7 @@ def _module_constants(tree: ast.AST) -> dict[str, ast.expr]:
 
 
 def _string(node: ast.expr | None) -> str | None:
-    return (
-        node.value
-        if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        else None
-    )
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
 #: `docker run` options that take a value in the next argument, so the image is not mistaken for it.
@@ -341,9 +324,7 @@ _RUN_VALUE_FLAGS = frozenset(
     }
 )  # fmt: skip
 #: Options only `docker compose run` has: a list holding one is a compose service, not an image.
-_COMPOSE_ONLY = frozenset(
-    {"--no-deps", "-T", "--service-ports", "--use-aliases", "--build"}
-)
+_COMPOSE_ONLY = frozenset({"--no-deps", "-T", "--service-ports", "--use-aliases", "--build"})
 
 
 def _docker_run_images(tree: ast.AST) -> list[str]:
@@ -357,9 +338,9 @@ def _docker_run_images(tree: ast.AST) -> list[str]:
         if not isinstance(node, ast.List) or len(node.elts) < 3:
             continue
         head, verb = node.elts[0], node.elts[1]
-        runtime = (
-            isinstance(head, ast.Constant) and head.value in ("docker", "podman")
-        ) or (isinstance(head, ast.Name) and "runtime" in head.id.lower())
+        runtime = (isinstance(head, ast.Constant) and head.value in ("docker", "podman")) or (
+            isinstance(head, ast.Name) and "runtime" in head.id.lower()
+        )
         if not (runtime and isinstance(verb, ast.Constant) and verb.value == "run"):
             continue
         words = [_string(e) for e in node.elts[2:]]
@@ -413,9 +394,7 @@ def _harness_images(sources: dict[str, str]) -> list[tuple[str, str]]:
                     found.append((literal, path))
     for path, text in sources.items():
         if path.endswith(".py") and path.split("/")[0] in ("harness", "cli", "scripts"):
-            found += [
-                (literal, path) for literal in _docker_run_images(ast.parse(text))
-            ]
+            found += [(literal, path) for literal in _docker_run_images(ast.parse(text))]
     return found
 
 
@@ -425,8 +404,7 @@ def _dict_of_strings(tree: ast.AST, name: str) -> dict[str, str]:
         return {
             k: v
             for k, v in (
-                (_string(a), _string(b))
-                for a, b in zip(node.keys, node.values, strict=True)
+                (_string(a), _string(b)) for a, b in zip(node.keys, node.values, strict=True)
             )
             if k is not None and v is not None
         }
@@ -463,12 +441,8 @@ def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     # Stanza: the language the image's build downloads, pinned by the hash file it checks against.
     ner = sources["services/ner/Dockerfile"]
     for language in re.findall(r"stanza\.download\(\s*'(\w+)'", ner):
-        digest = hashlib.sha256(
-            sources["services/ner/models.sha256"].encode()
-        ).hexdigest()
-        found.append(
-            (f"stanza:{language}", f"sha256:{digest}", "services/ner/Dockerfile")
-        )
+        digest = hashlib.sha256(sources["services/ner/models.sha256"].encode()).hexdigest()
+        found.append((f"stanza:{language}", f"sha256:{digest}", "services/ner/Dockerfile"))
     # spaCy: the default pipeline, pinned by the hash Laurium's requirements install it under.
     spacy = sources["packages/adapters/recognise_spacy/adapter.py"]
     named = re.search(r'pipeline_name: str = "([^"]+)"', spacy)
@@ -479,28 +453,20 @@ def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
             sources["services/laurium/requirements.txt"],
         )
         pin = f"sha256:{wheel.group(1)}" if wheel else "none"
-        found.append(
-            (named.group(1), pin, "packages/adapters/recognise_spacy/adapter.py")
-        )
+        found.append((named.group(1), pin, "packages/adapters/recognise_spacy/adapter.py"))
     # The transformers recogniser's default model: pinned by the revision it loads.
     adapter = "packages/adapters/recognise_transformers/adapter.py"
     transformers = sources[adapter]
     named = re.search(r'model_name: str = "([^"]+)"', transformers)
     if named:
-        revision = re.search(
-            re.escape(f'"{named.group(1)}": ') + r'"([0-9a-f]{40})"', transformers
-        )
-        found.append(
-            (named.group(1), revision.group(1) if revision else "none", adapter)
-        )
+        revision = re.search(re.escape(f'"{named.group(1)}": ') + r'"([0-9a-f]{40})"', transformers)
+        found.append((named.group(1), revision.group(1) if revision else "none", adapter))
     return found
 
 
 def _fonts(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     found: list[tuple[str, str, str]] = []
-    package = json.loads(
-        sources["apps/pages/package.json"]
-    )  # the fonts' packages, pinned by the page service (the React workspace's until 0.7.5 slice D3)
+    package = json.loads(sources["apps/pages/package.json"])  # the fonts' packages, pinned by the page service (the React workspace's until 0.7.5 slice D3)
     versions = {**package.get("devDependencies", {}), **package.get("dependencies", {})}
     for font in json.loads(sources["packages/design/fonts.json"])["fonts"]:
         if font.get("role") == "map-glyphs":
@@ -553,9 +519,7 @@ def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     constants = _module_constants(tree)
     if "PLANETILER_PIN" in constants:
         pinned = ast.literal_eval(constants["PLANETILER_PIN"])
-        found.append(
-            ("planetiler", f"{pinned['version']} sha256:{pinned['sha256']}", basemap)
-        )
+        found.append(("planetiler", f"{pinned['version']} sha256:{pinned['sha256']}", basemap))
     if "PLANETILER_SOURCES" in constants:
         for key, entry in ast.literal_eval(constants["PLANETILER_SOURCES"]).items():
             found.append((f"planetiler:{key}", f"sha256:{entry['sha256']}", basemap))
@@ -597,9 +561,7 @@ def load_register(path: Path = REGISTER_PATH) -> list[dict[str, Any]]:
 
 
 def _row_violations(
-    row: dict[str, Any],
-    core: Path,
-    code_files: dict[tuple[str, str, str], set[str]] | None = None,
+    row: dict[str, Any], core: Path, code_files: dict[tuple[str, str, str], set[str]] | None = None
 ) -> list[str]:
     label = f"{row.get('id', '?')} {row.get('name', '?')!r}"
     out: list[str] = []
@@ -607,16 +569,10 @@ def _row_violations(
     if test not in TESTS:
         out.append(f"{label}: the test {test!r} is not one of {', '.join(TESTS)}")
     if status not in STATUSES:
-        out.append(
-            f"{label}: the status {status!r} is not one of {', '.join(STATUSES)}"
-        )
+        out.append(f"{label}: the status {status!r} is not one of {', '.join(STATUSES)}")
     if row.get("kind") not in KINDS:
-        out.append(
-            f"{label}: the kind {row.get('kind')!r} is not one of {', '.join(KINDS)}"
-        )
-    elif test in TESTS and test not in tests_for(
-        row["kind"], str(row.get("name") or "")
-    ):
+        out.append(f"{label}: the kind {row.get('kind')!r} is not one of {', '.join(KINDS)}")
+    elif test in TESTS and test not in tests_for(row["kind"], str(row.get("name") or "")):
         allowed = " or ".join(tests_for(row["kind"], str(row.get("name") or "")))
         out.append(
             f"{label}: a {row['kind']} row cannot pass by the test {test} "
@@ -628,13 +584,9 @@ def _row_violations(
     licence = row.get("licence")
     if status == "unconfirmed":
         if licence:
-            out.append(
-                f"{label}: unconfirmed, so no licence may be written (read it first)"
-            )
+            out.append(f"{label}: unconfirmed, so no licence may be written (read it first)")
         if not str(row.get("must_read") or "").strip():
-            out.append(
-                f"{label}: unconfirmed, and must_read does not say what to read and where"
-            )
+            out.append(f"{label}: unconfirmed, and must_read does not say what to read and where")
     elif status in ("confirmed", "conditional"):
         if status == "confirmed":
             if not str(row.get("where_read") or "").strip():
@@ -645,24 +597,16 @@ def _row_violations(
                     "an owner ruling"
                 )
             elif test in TESTS and not licence_passes(licence, test):
-                out.append(
-                    f"{label}: the licence {licence!r} does not pass the test {test}"
-                )
+                out.append(f"{label}: the licence {licence!r} does not pass the test {test}")
         else:
             if not str(row.get("owner_ruling") or "").strip():
                 out.append(f"{label}: conditional, but cites no owner ruling")
             if not str(row.get("where_read") or "").strip():
-                out.append(
-                    f"{label}: conditional, but says nothing of where it was read"
-                )
-            if test in (
-                "osi-software",
-                "osi-weights",
-                "open-data",
-            ) and not licence_passes(licence, test):
-                out.append(
-                    f"{label}: the licence {licence!r} does not pass the test {test}"
-                )
+                out.append(f"{label}: conditional, but says nothing of where it was read")
+            if test in ("osi-software", "osi-weights", "open-data") and not licence_passes(
+                licence, test
+            ):
+                out.append(f"{label}: the licence {licence!r} does not pass the test {test}")
     if row.get("kind") == "image":
         packages = row.get("os_packages")
         if not isinstance(packages, dict) or packages.get("scan") not in OS_SCANS:
@@ -692,13 +636,9 @@ def _package_violations(
     name, pin = str(row.get("name") or ""), str(row.get("pin") or "")
     version = pin.rsplit(" ", 1)[-1] if " " in pin else ""
     if not name or not version:
-        return [
-            f"{label}: a package row's pin is the name and the version, as 'name 1.2.3'"
-        ]
+        return [f"{label}: a package row's pin is the name and the version, as 'name 1.2.3'"]
     if not listed:
-        return [
-            f"{label}: a package row names no manifest in named_in to hold its pin to"
-        ]
+        return [f"{label}: a package row names no manifest in named_in to hold its pin to"]
     # A JSON manifest (`package.json`) pins as `"name": "version"`; a TOML one (`pyproject.toml`, R53's `google-re2`) as
     # `"name==version"` in its dependency list. A floor (`>=`) is not a pin.
     as_json = re.compile(rf'"{re.escape(name)}"\s*:\s*"{re.escape(version)}"')
@@ -708,9 +648,7 @@ def _package_violations(
         path = core / named_in
         wanted = as_toml if named_in.endswith(".toml") else as_json
         if path.is_file() and not wanted.search(path.read_text(encoding="utf-8")):
-            out.append(
-                f"{label}: pin differs — {named_in} does not pin {name!r} at {version!r}"
-            )
+            out.append(f"{label}: pin differs — {named_in} does not pin {name!r} at {version!r}")
     return out
 
 
@@ -723,15 +661,10 @@ def find_register_violations(
     """Every way the register and the code part; empty when they agree."""
     out: list[str] = []
     ids = [r.get("id") for r in rows]
-    out += [
-        f"the row id {i!r} is used twice"
-        for i in sorted({i for i in ids if ids.count(i) > 1})
-    ]
+    out += [f"the row id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     code_files: dict[tuple[str, str, str], set[str]] = {}
     for item in named:
-        code_files.setdefault((item.kind, item.name, item.pin), set()).update(
-            item.files
-        )
+        code_files.setdefault((item.kind, item.name, item.pin), set()).update(item.files)
     for row in rows:
         out += _row_violations(row, core, code_files)
 
@@ -740,9 +673,7 @@ def find_register_violations(
         by_code.setdefault((item.kind, item.name), []).append(item)
     by_register: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
-        by_register.setdefault(
-            (row.get("kind") or "?", row.get("name") or "?"), []
-        ).append(row)
+        by_register.setdefault((row.get("kind") or "?", row.get("name") or "?"), []).append(row)
 
     for (kind, name), items in sorted(by_code.items()):
         listed = by_register.get((kind, name), [])
@@ -768,9 +699,7 @@ def find_register_violations(
                 f"register (it holds {', '.join(repr(p) for p in register_pins)})"
             )
         for register_pin in loose_register[len(loose_code) :]:
-            out.append(
-                f"{kind} {name!r}: the register's pin {register_pin!r} is one no code names"
-            )
+            out.append(f"{kind} {name!r}: the register's pin {register_pin!r} is one no code names")
 
     for (kind, name), listed in sorted(by_register.items()):
         if (kind, name) not in by_code and kind != "package":
@@ -804,9 +733,7 @@ def release_refusal(
                 f"  unconfirmed: {row.get('id')} {row.get('name')!r} — read: {row.get('must_read')}"
             )
     for name in sorted(held):
-        lines.append(
-            f"  held for the owner: {name!r} — its licence does not pass the definition"
-        )
+        lines.append(f"  held for the owner: {name!r} — its licence does not pass the definition")
     # ADR-154 decision 5 (review2's M1): the model allow list's whole check holds a release, a refused
     # line as well as an unread seat, whether or not CI's own allow-list job ran.
     from tools import model_allow_check
@@ -817,10 +744,7 @@ def release_refusal(
     lines.extend(f"  model allow list, {line}" for line in allow)
     if not lines:
         return None
-    return (
-        "the licence register (spec/LICENCE_REGISTER.yaml) is not settled:\n"
-        + "\n".join(lines)
-    )
+    return "the licence register (spec/LICENCE_REGISTER.yaml) is not settled:\n" + "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -837,9 +761,7 @@ def main(argv: list[str] | None = None) -> int:
     if refusal:
         print(refusal, file=sys.stderr)
         return 1
-    print(
-        "the licence register is settled: no row unconfirmed, no name held for the owner"
-    )
+    print("the licence register is settled: no row unconfirmed, no name held for the owner")
     return 0
 
 

@@ -434,3 +434,33 @@ def test_every_eu_member_passes(tmp_path: Path, country: str) -> None:
     catalogue, register = _clean()
     _set_both(catalogue, register, "moondream:1.8b-v2-q4_K_M", "publisher", country)
     assert _run(tmp_path, catalogue, register).refused == []
+
+
+def test_licence_check_says_a_refused_model_as_refused_not_as_unsettled(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review2's S1 (05:30): `licence-check` once printed every release-refusal line as "NOT YET SETTLED",
+    an allow-list refusal (a `CN` origin) among them. A refusal is said as one, naming the gate that fails on
+    it; only an unread seat is not yet settled."""
+    from tools import licence_check, licence_register
+
+    refusal = (
+        "the licence register (spec/LICENCE_REGISTER.yaml) is not settled:\n"
+        "  model allow list, refused — W9 x: the origin Y is seated in CN, which is not on the allow list\n"
+        "  model allow list, not read yet — W4 z: the origin M's seat is not read yet — read: a page\n"
+    )
+    monkeypatch.setattr(licence_register, "release_refusal", lambda *a, **k: refusal)
+    monkeypatch.setattr(licence_check, "run_pip_licenses", lambda _path: [])
+    monkeypatch.setattr(licence_check, "find_data_licence_offenders", list)
+    monkeypatch.setattr(licence_check, "find_own_licence_violations", list)
+    monkeypatch.setattr("sys.argv", ["licence_check"])
+    licence_check.main()
+    err = capsys.readouterr().err
+    refused = [line for line in err.splitlines() if "seated in CN" in line]
+    unread = [line for line in err.splitlines() if "M's seat" in line]
+    assert refused and all("NOT YET SETTLED" not in line for line in refused), err
+    assert all(
+        "MODEL ALLOW LIST REFUSES" in line and "model-allow-check" in line
+        for line in refused
+    ), err
+    assert unread and all("NOT YET SETTLED" in line for line in unread), err

@@ -43757,3 +43757,57 @@ owner's register.
 
 **Tests.** `tests/test_model_allow_check.py` (decision 6, red first), and `tests/schemas/test_model_catalogue.py`
 (the parties' shape, and the shipped catalogue's parties).
+
+### ADR-135, Amendment 17 (7 December 2026) — Several local models: `models.local` lists those installed, and the administrator chooses which of them Ask uses, stored and audited — ACCEPTED (the owner's decision of 6 December, landing M step 4; C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 4): "Several permitted local models: keep the single
+`local` engine in `model_routing.py`; the administrator chooses which installed model it uses for Ask (ADR-135/136
+behaviour unchanged)." The conductor's rulings, 7 December 2026 (C-0433): `models.local` in `osprey.yaml` lists the
+installed models, as the owner's "a list, with the default for Ask" says, and the pull step pulls each; Ask's
+choice is stored in the Conduit among the installed ones, overrides `osprey.yaml`'s default, and is audited;
+hosted-engine routing and egress are unchanged; C-0320's rule for absent and retired names still holds.*
+
+**Why.** Amendment 16 gave Ask a model of its own, but only from `osprey.yaml`. Changing it meant editing the
+file and running `apply`, and the deployment held exactly one model fit for Ask. The owner wants several models
+installed, and the administrator choosing between them for Ask without a restart.
+
+**A defect this amendment found, and fixes first.** Amendment 16's route for Ask (decision 1 there) never reached
+a running Conduit. Every deployment builds *Admin › Models* (`ModelAdmin`) at start, and requests follow its
+routes. But those routes' local models came from `Installed.from_env`, which named extraction, vision,
+transcription and embedding, and not Ask. So `RoutedModel.choose` found no Ask model, and Ask ran on the
+extraction model: on `granite4:tiny-h`, not `granite4:micro`. Amendment 16's tests built the routes through
+`routes_from_env`, which a running Conduit stops using once *Admin › Models* starts. That is the pattern rule 12
+names: a double that proves the logic, not the path its real caller takes. Nothing was sent off the deployment,
+since Ask stayed on a local model. `Installed` now carries Ask's model, and the tests go through `ModelAdmin`.
+
+**Decisions.**
+1. **The installed models.** `models.local` in `osprey.yaml` is a list of catalogued models that may do `ask` or
+   `extraction`. Absent, it is the extraction model and Ask's model, as before. Those two are installed whether
+   listed or not.
+   - Each installed model is pulled at its pin and routed with its context, once.
+   - A retired name in the list is dropped and said, as ADR-095 Amendment 4 says.
+   - A name never catalogued, or one that cannot do `ask` or `extraction`, is refused in words.
+2. **The Conduit is told the list.** The render writes `OSPREY_LOCAL_MODELS` (the names, comma-separated), and the
+   refresh `start --build` makes rewrites it, as it rewrites the other model lines.
+3. **Ask's choice.** *Admin › Models* holds one more setting, `ask_model`, in the models file with the engines and
+   defaults (Amendment 2): one of the installed models, or none.
+   - `PUT /v1/admin/models/ask` sets it, under `manage_models`, as every *Admin › Models* change does. A model not
+     installed is refused in words, with nothing changed.
+   - The change is audited as `ask_model_changed`, with who, when, and the model it changed from and to. A refused
+     one is audited with its refusal, as every refused change is.
+   - **Ask's local model** is the stored choice where it is installed; else `osprey.yaml`'s (`OSPREY_ASK_MODEL`,
+     Amendment 16).
+   - **A stored choice that is no longer installed** (removed with the server command, ADR-114 Amendment 51, or
+     retired) reads as not chosen, C-0320's rule. *Admin › Models* says which model Ask runs on and why.
+   - **The engine is still `local`.** Hosted engines, each role's default engine and egress are decided as before
+     (decisions 1 to 5; ADR-136). The choice picks which local model `local` runs for Ask, and nothing else.
+4. **Readiness and the install name every installed model.** `GET /v1/readiness` checks Ask's model and every
+   installed one, as it checks extraction's. The install says each model it is downloading, with its size: until
+   now it named only the extraction model, while Ask's came down in the same step.
+
+**Tests.** Each red first:
+- `tests/services/api/test_model_admin_ask.py`: the defect through `ModelAdmin`, the stored choice, its refusal,
+  its audit, its access control (rule 4), a choice no longer installed, and a hosted default unchanged;
+- `tests/harness/test_deployment_models.py`: `models.local`, its pulls and routes, and `OSPREY_LOCAL_MODELS`;
+- `tests/services/api/test_readiness.py`;
+- the install's words.

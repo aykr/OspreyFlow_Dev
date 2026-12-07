@@ -40,13 +40,19 @@ def _ollama(names: list[str] | None = None, *, status: int = 200, refuse: bool =
             raise httpx.ConnectError("connection refused", request=request)
         if status != 200:
             return httpx.Response(status, json={"error": "unwell"})
-        return httpx.Response(200, json={"models": [{"name": n, "model": n} for n in names or []]})
+        return httpx.Response(
+            200, json={"models": [{"name": n, "model": n} for n in names or []]}
+        )
 
-    return httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://ollama:11434")
+    return httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="http://ollama:11434"
+    )
 
 
 async def test_not_ready_until_the_extraction_model_is_present() -> None:
-    async with _ollama(["moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]) as http:
+    async with _ollama(
+        ["moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
+    ) as http:
         report = await check_models(MODELS, http)
     assert report.ready is False
     by_role = {m.role: m for m in report.models}
@@ -78,8 +84,12 @@ async def test_a_model_is_present_only_under_its_own_tag() -> None:
 
 
 @pytest.mark.parametrize("shape", ["refused", "500"])
-async def test_an_ollama_that_does_not_answer_is_not_ready_and_says_so(shape: str) -> None:
-    async with _ollama(status=500 if shape == "500" else 200, refuse=shape == "refused") as http:
+async def test_an_ollama_that_does_not_answer_is_not_ready_and_says_so(
+    shape: str,
+) -> None:
+    async with _ollama(
+        status=500 if shape == "500" else 200, refuse=shape == "refused"
+    ) as http:
         report = await check_models(MODELS, http)
     assert report.ready is False
     assert report.problem == "The model server did not answer."
@@ -102,13 +112,19 @@ def test_the_route_needs_a_principal() -> None:
     assert response.status_code in (401, 403)
 
 
-def test_the_route_reports_for_any_signed_in_principal(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_route_reports_for_any_signed_in_principal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import services.api.app as app_module
 
     async def fake_readiness():  # type: ignore[no-untyped-def]
-        return app_module.readiness_module.Readiness(ready=False, models=[], problem=None)
+        return app_module.readiness_module.Readiness(
+            ready=False, models=[], problem=None
+        )
 
-    monkeypatch.setattr(app_module.readiness_module, "deployment_readiness", fake_readiness)
+    monkeypatch.setattr(
+        app_module.readiness_module, "deployment_readiness", fake_readiness
+    )
     app.dependency_overrides[get_principal] = lambda: Principal(
         id="a", clearance="OFFICIAL", org_unit="u"
     )
@@ -117,3 +133,41 @@ def test_the_route_reports_for_any_signed_in_principal(monkeypatch: pytest.Monke
     finally:
         app.dependency_overrides.clear()
     assert body == {"ready": False, "models": [], "problem": None}
+
+
+async def test_not_ready_until_asks_model_and_every_installed_model_is_present() -> (
+    None
+):
+    """ADR-135 Amendment 17 decision 4: Ask's own model and each installed model are checked as extraction's is."""
+    models = DeploymentModels(
+        extraction="granite4:tiny-h",
+        vision=MODELS.vision,
+        transcription=MODELS.transcription,
+        embedding=MODELS.embedding,
+        ask="granite4:micro",
+        installed=("granite4:tiny-h", "granite4:micro", "granite4:small-h"),
+    )
+    base = ["granite4:tiny-h", "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"]
+    async with _ollama(base) as http:
+        report = await check_models(models, http)
+    assert report.ready is False
+    named = {m.name: m for m in report.models}
+    assert named["granite4:micro"].role == "ask" and not named["granite4:micro"].present
+    assert not named["granite4:small-h"].present
+    async with _ollama([*base, "granite4:micro"]) as http:
+        assert (await check_models(models, http)).ready is False
+    async with _ollama([*base, "granite4:micro", "granite4:small-h"]) as http:
+        assert (await check_models(models, http)).ready is True
+
+
+async def test_an_ask_model_that_is_extractions_is_checked_once() -> None:
+    models = DeploymentModels(
+        extraction="granite4:tiny-h",
+        vision=MODELS.vision,
+        transcription=MODELS.transcription,
+        embedding=MODELS.embedding,
+        ask="granite4:tiny-h",
+    )
+    async with _ollama(["granite4:tiny-h"]) as http:
+        report = await check_models(models, http)
+    assert [m.name for m in report.models].count("granite4:tiny-h") == 1
