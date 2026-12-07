@@ -1426,4 +1426,6 @@ export const ANALYSE_ACTIONS = defineActionRegistry("ANALYSE_ACTIONS", [
   // R97: Analyse on 2 to 25 chosen items, from the graph's selection bar, and from the selection's menu (the review of FC2, M1, M4).
   "connect-the-chosen-from-the-selection-bar-by-keyboard",
   "connect-the-chosen-from-the-selection-menu-by-keyboard",
+  // FC1 (the owner's R96, the conductor's ruling C-0154): Add them to the case, under a found route with items off the graph.
+  "add-a-found-routes-items-to-the-case-by-keyboard",
 ] as const);

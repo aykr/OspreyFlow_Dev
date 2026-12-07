@@ -39,4 +39,19 @@ test.describe("the Analyse panel with scripts switched off", () => {
       { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
+
+  // FC1 (R96; C-0154): Add them to the case is a plain post, so it completes with no script; the way back is the same Analyse address.
+  test("AO2: Add them to the case by Enter with no script: back on the same Analyse address, the add said", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected&source=n-callum&target=n-phone&steps=6`);
+        await page.locator("#analyse").getByRole("button", { name: "Add them to the case" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=connected&source=n-callum&target=n-phone&steps=6#analyse$/);
+        await expect(page.locator("#analyse [data-analyse-added]")).toHaveText("1 item added to the case. Case history records it.");
+      },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT], level: "editor" },
+    );
+  });
 });

@@ -244,6 +244,10 @@ export interface CasesConduitOptions {
   questions_answer?: Canned;
   /** FC2: each body the paths route was sent, as text. */
   paths_calls?: string[];
+  /** FC1 (R96): each body `POST …/working-set/add-by-ids` was sent and took, parsed. */
+  add_calls?: unknown[];
+  /** FC1: an answer for the add, once its gates have passed (the cap's 409, a failure). */
+  add_answer?: Canned;
   /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
   members_answer?: Canned;
   paths_answer?: Canned;
@@ -657,6 +661,42 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
       const item = options.provenance?.[caseId]?.[decodeURIComponent(provenanceRoute[2] as string)];
       return item === undefined ? send(404, { detail: "Not Found" }) : send(200, item);
+    }
+    // FC1 (R96): `POST …/working-set/add-by-ids`, as `app.py`'s `add_by_ids_route` declares it: `require_right(Right.INVESTIGATE)` first
+    // (403 `right_required`), then the case's gate (one 404 for none, another unit's and no level), then the Editor level (a Viewer is the
+    // gate's 403 `{"detail": "editor needed"}`), then `AddByIdsRequest` (two lists of strings; a plain `BaseModel`, so another key is
+    // dropped, as the real one drops it); then the add: each id the case's world holds and the graph does not is added, every other
+    // counted in `not_shown`, never named, as `WorkingSetService.add_by_ids` answers.
+    const addRoute = /^\/v1\/investigations\/([^/]+)\/working-set\/add-by-ids$/.exec(path);
+    if (addRoute) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const caseId = addRoute[1] as string;
+      const found = cases.find((c) => c.id === caseId);
+      const level = found && found.owning_unit === reader.unit ? levelOf(reader, found) : undefined;
+      if (!found || level === undefined) return send(404, NOT_FOUND_CASE);
+      if (level === "viewer") return send(403, { detail: "editor needed" });
+      let given: unknown;
+      try {
+        given = JSON.parse(sent);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
+      }
+      const g = (typeof given === "object" && given !== null ? given : {}) as Record<string, unknown>;
+      const listOk = (v: unknown): v is string[] => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === "string"));
+      if (!listOk(g["node_ids"]) || !listOk(g["link_ids"])) return send(422, { detail: [{ type: "list_type", loc: ["body", "node_ids"], msg: "Input should be a valid list" }] });
+      const body = { node_ids: (g["node_ids"] as string[] | undefined) ?? [], link_ids: (g["link_ids"] as string[] | undefined) ?? [] };
+      options.add_calls?.push(body);
+      if (options.add_answer) return send(options.add_answer.status, options.add_answer.body);
+      const held = options.members?.[caseId] ?? { nodes: [], edges: [] };
+      const onGraph = new Set((held.nodes as { id: string }[]).map((n) => n.id));
+      const world = new Map<string, unknown>();
+      for (const route of Object.values(options.paths ?? {})) for (const p of route as { nodes: { id: string }[] }[]) for (const n of p.nodes) world.set(n.id, n);
+      const added = body.node_ids.filter((id) => world.has(id) && !onGraph.has(id));
+      const notShown = body.node_ids.filter((id) => !world.has(id)).length;
+      return send(200, { outcome: { delta: { seq: 2, op: "add", nodes: added.map((id) => world.get(id)), edges: [] }, links_among: "not_asked" }, not_shown: notShown });
     }
     const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);
     if (analyseRoute) {

@@ -21,6 +21,15 @@ export const ANALYSE_WORDS = {
   none: (steps: number, from: string, to: string): string => `No connection within ${steps} steps between ${from} and ${to}.`,
   offGraph: (count: number): string => `${count} of these ${count === 1 ? "isn't" : "aren't"} on the case's graph yet.`,
   note: "A found path is shown, not stored.",
+  // FC1 (R96; the conductor's ruling C-0154): the prototype's "Add them to the case" under a found path, and what it says after.
+  addPath: "Add them to the case",
+  added: (n: number): string => (n === 0 ? "Nothing was added: these items are on the case's graph already." : `${n} item${n === 1 ? "" : "s"} added to the case. Case history records it.`),
+  notShown: (n: number): string => ` ${n} of them could not be added.`,
+  addNeedsEditor: "You need the Editor level on this case to add to it. Nothing was added.",
+  addNeedsRight: "You need the right to investigate cases to add to this case. Nothing was added.",
+  addFailed: "The items could not be added just now. Nothing was added. Try again.",
+  addNoRoute: "That connection is no longer found, so nothing was added.",
+  nothingAdded: "Nothing was added.",
   sameItem: "Choose two different items.",
   chooseSome: "Choose 2 to 25 items on the case's graph.",
   chosen: (count: number, links: number, joined: number): string =>

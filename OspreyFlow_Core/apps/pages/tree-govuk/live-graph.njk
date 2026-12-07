@@ -318,7 +318,7 @@
 {% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
 {#- Batch 7 (R32, R62): an item open in the inspector (scripts off) offers to play it on the graph's map. -#}
 {% if view.playOnMap %}<p id="inspector-play"><a href="{{ view.playOnMap.href }}">{{ view.playOnMap.text }}</a></p>{% endif %}
-{% elif part == "connections" and analyse %}{{ analysePanel(analyse, view.caseId) }}
+{% elif part == "connections" and analyse %}{{ analysePanel(analyse, view.caseId, csrfToken) }}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>

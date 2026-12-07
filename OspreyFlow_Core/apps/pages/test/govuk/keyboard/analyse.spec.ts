@@ -122,6 +122,23 @@ test.describe("the Analyse panel by keyboard", () => {
       { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
+
+  // FC1 (R96; the conductor's ruling C-0154): Add them to the case, under a found route with an item off the graph, by Enter, as an
+  // Editor; the page says once how many were added.
+  test("AK5: Add them to the case under a found route, by Enter, as an Editor: the add said once", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected&source=n-callum&target=n-phone&steps=6`);
+        await expect(page.locator("#analyse")).toContainText("1 of these isn't on the case's graph yet.");
+        await page.locator("#analyse").getByRole("button", { name: "Add them to the case" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#analyse [data-analyse-added]")).toHaveText("1 item added to the case. Case history records it.");
+        registerCovered("ANALYSE_ACTIONS", "add-a-found-routes-items-to-the-case-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT], level: "editor" },
+    );
+  });
 });
 
 // I7: every `ANALYSE_ACTIONS` id the panel offers was proved by a case above.

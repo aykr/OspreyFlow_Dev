@@ -43,6 +43,8 @@ import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
 import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
+import { ANALYSE_WORDS } from "./views/analyseWords.js";
+import { capSentence } from "@ospreyflow/glass-shared";
 import { askTries, graphNames } from "./askTry.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
@@ -446,8 +448,22 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
       const latest = (read.json as unknown[])[(read.json as unknown[]).length - 1];
       return askTries(caseId, latest, graphNames(members)).some((t) => t.source === source && t.target === target);
     },
+    // FC1 (R96, C-0154): Add them to the case is offered to an Editor or Author (`add-by-ids`' own level), read from the case list once,
+    // only when a found route holds items off the graph; the strictness section's read is used when it made one.
+    mayAdd: async () => {
+      if (strictness.kind === "read" && strictness.edits !== undefined) return strictness.edits;
+      const listed = await ask(conduit, { path: v1("investigations") });
+      if (listed?.status === 401) return "ended";
+      return listed?.status === 200 && editsIn(listed.json, caseId) === true;
+    },
   });
   if (analysed === "ended") return ended(res);
+  // FC1: what Add them to the case did, said once, on the Analyse address it was asked from.
+  const addSaid = req.session.analyseAdded;
+  if (req.method === "GET" && addSaid !== undefined && addSaid.caseId === caseId && addSaid.address === req.originalUrl) {
+    analysed.view.added = addSaid.says;
+    delete req.session.analyseAdded;
+  }
   // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
   // the case list, only for a holder of the right.
   // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
@@ -612,6 +628,8 @@ declare module "express-session" {
   interface SessionData {
     /** REQ-035: what a starter question's run did, said once by the graph page of the case it was run in. */
     starterSaid?: { caseId: string; says: string };
+    /** FC1 (R96): what Analyse's Add them to the case did, said once on the Analyse address it was asked from. */
+    analyseAdded?: { caseId: string; address: string; says: string };
   }
 }
 
@@ -643,8 +661,59 @@ async function starterPost(req: Request, res: Response): Promise<void> {
   res.redirect(303, graphHref(caseId));
 }
 
+/**
+ * FC1 (the owner's R96; the conductor's ruling C-0154; the prototype's "Add them to the case" under a found path): a plain post from the
+ * Analyse panel of exactly `_csrf`, `add_path`, `source`, `target` and `steps`, the search the panel's address already holds, never an
+ * item's id. The page asks `POST …/paths` again as the person, with the same body the panel asked, and sends that route's items and
+ * links to `POST …/working-set/add-by-ids` (an Editor, `investigate`; the route reads each id for the reader and counts, never names,
+ * what it could not add: rule 3). Then a `303` to the same Analyse address, where what was done is said once. A refusal is said as what it
+ * is (the level, the right, the cap in its own words, a failure), never as an add. A post that is not this form's is the 404 page and
+ * nothing is asked.
+ */
+async function addPathPost(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  const body = req.body as Record<string, unknown>;
+  const keys = Object.keys(body).sort();
+  const { source, target, steps } = body;
+  const stepsOk = typeof steps === "string" && (ANALYSE_WORDS.stepChoices as readonly number[]).map(String).includes(steps);
+  if (!plain(caseId) || Object.keys(req.query).length !== 1 || keys.join(",") !== "_csrf,add_path,source,steps,target" || body["add_path"] !== "1" || !plain(source) || !plain(target) || source === target || !stepsOk) return notFound(res);
+  const address = `${graphHref(caseId)}&analyse=connected&source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}&steps=${steps}`;
+  const conduit = await conduitAs(req);
+  if (conduit === undefined) return unreadable(res, caseId, 503);
+  const words = ANALYSE_WORDS;
+  const say = (says: string): void => {
+    req.session.analyseAdded = { caseId, address, says };
+    res.redirect(303, `${address}#analyse`);
+  };
+  const found = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "paths"), json: { source, target, max_hops: Number(steps), k: 1 } });
+  if (found?.status === 401) return ended(res);
+  if (found?.status === 404) return notFound(res);
+  if (found?.status === 403) return say(words.addNeedsRight);
+  const route = found?.status === 200 && Array.isArray(found.json) ? (found.json[0] as Record<string, unknown> | undefined) : undefined;
+  if (found?.status !== 200 || !Array.isArray(found.json)) return say(words.addFailed);
+  if (route === undefined) return say(words.addNoRoute);
+  const ids = (key: string): string[] => (Array.isArray(route[key]) ? (route[key] as unknown[]) : []).map((x) => (x as { id?: unknown } | null)?.id).filter((id): id is string => typeof id === "string");
+  const added = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "working-set", "add-by-ids"), json: { node_ids: ids("nodes"), link_ids: ids("edges") } });
+  if (added?.status === 401) return ended(res);
+  if (added?.status === 404) return notFound(res);
+  if (added?.status === 403) {
+    const wanting = (added.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required";
+    return say(wanting ? words.addNeedsRight : words.addNeedsEditor);
+  }
+  const json = (typeof added?.json === "object" && added.json !== null ? added.json : {}) as Record<string, unknown>;
+  const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+  if (added?.status === 409 && json["error"] === "limit_exceeded" && count(json["cap"]) && count(json["would_be"])) {
+    return say(`${capSentence({ cap: json["cap"], would_be: json["would_be"], ...(typeof json["cap_kind"] === "string" ? { cap_kind: json["cap_kind"] } : {}) })} ${words.nothingAdded}`);
+  }
+  const delta = (json["outcome"] as { delta?: { nodes?: unknown } } | undefined)?.delta;
+  if (added?.status !== 200 || !count(json["not_shown"]) || !Array.isArray(delta?.nodes)) return say(words.addFailed);
+  const notShown = json["not_shown"] as number;
+  return say(`${words.added((delta.nodes as unknown[]).length)}${notShown > 0 ? words.notShown(notShown) : ""}`);
+}
+
 async function liveGraphPost(req: Request, res: Response): Promise<void> {
   if (req.query["link"] !== undefined) return notesPost(req, res);
+  if (typeof req.body === "object" && req.body !== null && "add_path" in (req.body as Record<string, unknown>)) return addPathPost(req, res);
   if (typeof req.body === "object" && req.body !== null && "starter" in (req.body as Record<string, unknown>)) return starterPost(req, res);
   return strictnessPost(req, res);
 }

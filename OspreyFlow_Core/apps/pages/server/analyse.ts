@@ -33,6 +33,8 @@ export const OFFERED_ANALYSE_ACTIONS = [
   "connect-the-chosen-from-the-selection-bar-by-keyboard",
   // And from the selection's menu (\\, the ContextMenu key or Shift+F10), its item activated by Enter.
   "connect-the-chosen-from-the-selection-menu-by-keyboard",
+  // FC1 (R96, C-0154): Add them to the case, under a found route with items off the graph.
+  "add-a-found-routes-items-to-the-case-by-keyboard",
 ] as const;
 
 export type AnalyseTab = "connected" | "query" | "metrics";
@@ -71,6 +73,10 @@ export interface AnalyseView {
   unjoined?: string;
   steps?: Step[];
   offGraph?: string;
+  /** FC1 (R96, C-0154): under a found route with items off the graph, to an Editor or Author: the search to add, never an id. */
+  addPath?: { source: string; target: string; steps: number };
+  /** FC1: what Add them to the case did, said once on the way back. */
+  added?: string;
   problem?: string;
   /** FC3 (C-2108): over the tool's own answer to a question Ask AI's Try link put (`&via=ai`); never over a check or a refusal. */
   via?: { lead: string; rest: string };
@@ -139,6 +145,9 @@ export async function analysePanel(input: {
   /** FC3 (the review's S2): whether this pair is among the latest Ask answer's own Try pairs for this reader and case; asked only for
    * `via=ai` past every check, so the label is never the address's alone. `ended` when the read said the session has ended. */
   aiNamed?: (source: string, target: string) => Promise<boolean | "ended">;
+  /** FC1 (R96): whether the reader may add to the case (an Editor or Author: `add-by-ids`' own level), asked only under a found route
+   * with items off the graph. The route decides all the same (rule 4). */
+  mayAdd?: () => Promise<boolean | "ended">;
 }): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
   const { caseId, query } = input;
   const tab = input.tab ?? "connected";
@@ -199,8 +208,11 @@ export async function analysePanel(input: {
   const routeEdges = listOf(route, "edges");
   const stepsOf: Step[] = routeNodes.map((n, i) => ({ link: i === 0 ? null : typeof routeEdges[i - 1]?.["type"] === "string" ? (routeEdges[i - 1]?.["type"] as string) : null, label: labelOf(n) }));
   const off = routeNodes.filter((n) => !labels.has(n["id"] as string)).length;
+  const may = off > 0 && input.mayAdd ? await input.mayAdd() : false;
+  if (may === "ended") return "ended";
+  const addPath = may ? { addPath: { source, target, steps } } : {};
   return {
-    view: { ...asked, ...via, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}) },
+    view: { ...asked, ...via, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}), ...addPath },
     lit: { nodes: routeNodes.map((n) => n["id"] as string), edges: routeEdges.map((e) => e["id"] as string) },
   };
 }

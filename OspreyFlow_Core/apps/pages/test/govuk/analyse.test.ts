@@ -29,6 +29,10 @@
  *  - the 25 ceiling removed, or one item asked (M5)                                                                   -> AN7b
  *  - items with no links said as an empty graph on Metrics (S4)                                                       -> AN6
  *  - Metrics not counted from the case's graph (ties by name), Query not reaching the query builder                  -> AN6
+ *  - FC1 (R96, C-0154): Add them to the case not offered under a route with items off the graph, offered to a Viewer or
+ *    on a route wholly on the graph, or an id in its form                                                            -> AN16
+ *  - the add not asked as the person, of exactly the route's items, or not said once on the way back                  -> AN17
+ *  - a refusal of the add (the level, the cap, a failure) said as a success, or a form not the panel's asked           -> AN18
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +45,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
-import { cookieFrom, request } from "../support/http.js";
+import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
@@ -90,14 +94,16 @@ interface World {
   conduit: CasesConduit;
   cookie: string;
   paths: string[];
+  adds: unknown[];
 }
 
 async function world(rights: string[] = ["investigate"], level: "viewer" | "editor" = "viewer", more: Partial<CasesConduitOptions> = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights, levels: { [CASE]: level } };
   const paths: string[] = [];
+  const adds: unknown[] = [];
   const conduit = await casesConduit(
-    byRole({ readers: [reader], cases: CASES, members: { [CASE]: MEMBERS }, paths: { "n-ryan>n-phone": [PATH_RYAN_PHONE], "n-callum>n-phone": [PATH_CALLUM_PHONE] }, paths_calls: paths, ...more }),
+    byRole({ readers: [reader], cases: CASES, members: { [CASE]: MEMBERS }, paths: { "n-ryan>n-phone": [PATH_RYAN_PHONE], "n-callum>n-phone": [PATH_CALLUM_PHONE] }, paths_calls: paths, add_calls: adds, ...more }),
   );
   conduits.push(conduit);
   const app = createApp({
@@ -113,7 +119,7 @@ async function world(rights: string[] = ["investigate"], level: "viewer" | "edit
   const res = await request(app).get("/session/sign-in");
   const cookie = cookieFrom(res);
   conduit.calls.splice(0);
-  return { app, conduit, cookie, paths };
+  return { app, conduit, cookie, paths, adds };
 }
 
 const open = async (w: World, path: string): Promise<{ status: number; d: Document; html: string }> => {
@@ -431,5 +437,70 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
       await unlabelled(w, "source=n-ryan&target=n-phone");
       expect(w.conduit.calls.some((c) => c.url.endsWith("/questions")), String(status)).toBe(true);
     }
+  });
+
+  // FC1 (R96; the conductor's ruling C-0154; the prototype's "Add them to the case" under a found path): an Editor or Author holding the
+  // right to investigate, the add route's own gates, is offered a plain form under a route with items off the case's graph. It carries the
+  // search the address already holds, never an item's id; the page asks the route again as the person and adds that route's items.
+  const OFF_ROUTE = `${GRAPH}&analyse=connected&source=n-callum&target=n-phone&steps=6`;
+  const addForm = (d: Document): HTMLFormElement | null => panelOf(d)?.querySelector<HTMLFormElement>("form[data-analyse-add]") ?? null;
+  const post = async (w: World, fields: Record<string, string>) => {
+    const page = await request(w.app).get(OFF_ROUTE).set("Cookie", w.cookie);
+    return request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: csrfFromPage(page.text), ...fields }).toString());
+  };
+  const ADD_ASKED = { add_path: "1", source: "n-callum", target: "n-phone", steps: "6" };
+
+  it("AN16: an Editor is offered Add them to the case under a route with items off the graph: a POST to the graph, the search alone, no id; a Viewer is not, nor a route wholly on the graph", async () => {
+    const editor = await world(["investigate"], "editor");
+    const { d } = await open(editor, OFF_ROUTE);
+    const form = addForm(d);
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe(GRAPH);
+    expect(words(form?.querySelector("button"))).toBe("Add them to the case");
+    const fields = Array.from(form?.querySelectorAll<HTMLInputElement>("input") ?? []).map((i) => `${i.name}=${i.name === "_csrf" ? "…" : i.value}`);
+    expect(fields).toEqual(["_csrf=…", "add_path=1", "source=n-callum", "target=n-phone", "steps=6"]);
+    expect(form?.outerHTML).not.toContain("n-kestrel");
+    // Wholly on the graph: nothing to add, so nothing offered.
+    expect(addForm((await open(editor, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`)).d)).toBeNull();
+    // A Viewer: the add route's Editor gate, so it is not offered (rule 4: the route refuses all the same, AN18).
+    const viewer = await world(["investigate"], "viewer");
+    const seen = await open(viewer, OFF_ROUTE);
+    expect(words(panelOf(seen.d))).toContain("1 of these isn't on the case's graph yet.");
+    expect(addForm(seen.d)).toBeNull();
+    expect(editor.adds).toEqual([]);
+  });
+
+  it("AN17: Add them to the case asks the route again as the person, adds exactly its items, and says once on the way back how many, Case history recording it", async () => {
+    const w = await world(["investigate"], "editor");
+    const res = await post(w, ADD_ASKED);
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(`${OFF_ROUTE}#analyse`);
+    expect(w.paths.map((b) => JSON.parse(b) as unknown)).toEqual([{ source: "n-callum", target: "n-phone", max_hops: 6, k: 1 }, { source: "n-callum", target: "n-phone", max_hops: 6, k: 1 }]);
+    expect(w.adds).toEqual([{ node_ids: ["n-callum", "n-kestrel", "n-phone"], link_ids: ["e-9", "e-10"] }]);
+    const back = await open(w, OFF_ROUTE);
+    expect(words(panelOf(back.d)?.querySelector("[data-analyse-added]"))).toBe("1 item added to the case. Case history records it.");
+    expect(back.html).not.toMatch(/n-kestrel"?[^,]*added/);
+    const again = await open(w, OFF_ROUTE);
+    expect(panelOf(again.d)?.querySelector("[data-analyse-added]")).toBeNull();
+  });
+
+  it("AN18: a refusal of the add is said for what it is, never as added; a post that is not the panel's form is the 404 page and nothing is asked", { timeout: 30_000 }, async () => {
+    const viewer = await world(["investigate"], "viewer");
+    await post(viewer, ADD_ASKED);
+    expect(words(panelOf((await open(viewer, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"))).toBe("You need the Editor level on this case to add to it. Nothing was added.");
+    const capped = await world(["investigate"], "editor", { add_answer: { status: 409, body: { error: "limit_exceeded", cap: 50_000, would_be: 50_002, options: ["save_as_view", "filter", "promote_to_batch"] } } });
+    await post(capped, ADD_ASKED);
+    const capSaid = words(panelOf((await open(capped, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"));
+    expect(capSaid).toContain("50,000");
+    expect(capSaid).toContain("Nothing was added.");
+    const failing = await world(["investigate"], "editor", { add_answer: { status: 500, body: {} } });
+    await post(failing, ADD_ASKED);
+    expect(words(panelOf((await open(failing, OFF_ROUTE)).d)?.querySelector("[data-analyse-added]"))).toBe("The items could not be added just now. Nothing was added. Try again.");
+    const w = await world(["investigate"], "editor");
+    for (const fields of [{ ...ADD_ASKED, node_ids: "n-kestrel" }, { ...ADD_ASKED, steps: "10" }, { ...ADD_ASKED, source: "n-callum", target: "n-callum" }, { add_path: "1", source: "n-callum", target: "n-phone" }]) {
+      const res = await post(w, fields);
+      expect(res.status, JSON.stringify(fields)).toBe(404);
+    }
+    expect(w.adds).toEqual([]);
   });
 });

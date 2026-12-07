@@ -6,11 +6,13 @@
 {% from "ui/button.njk" import button %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/select.njk" import select %}
-{% macro analysePanel(a, caseId) %}
+{% macro analysePanel(a, caseId, csrf) %}
 <div id="analyse" class="analyse-panel"{% if a.asked %} data-open-asked{% endif %}>
 <nav aria-label="{{ a.words.tabsLabel }}"><ul class="analyse-panel__tabs">
 {% for t in a.tabs %}<li>{% if t.current %}<strong aria-current="page">{{ t.text }}</strong>{% else %}<a href="{{ t.href }}">{{ t.text }}</a>{% endif %}</li>
 {% endfor %}</ul></nav>
+{#- FC1 (R96): what Add them to the case did, said once on the way back, over whatever the panel answers now. -#}
+{% if a.added %}<p class="analyse-panel__added" data-analyse-added role="status">{{ a.added }}</p>{% endif %}
 {% if a.needsRight %}<p>{{ a.needsRight }}</p>
 {% elif a.blocked %}<p data-analyse-blocked>{{ a.blocked }}</p>
 {% elif a.tab == "metrics" %}
@@ -42,6 +44,15 @@
 {% if a.unjoined %}<p data-analyse-unjoined>{{ a.unjoined }}</p>{% endif %}
 {% if a.steps %}<ol data-analyse-steps>{% for s in a.steps %}<li>{% if s.link %}<span class="analyse-panel__link">{{ s.link }} → </span>{% endif %}{{ s.label }}</li>{% endfor %}</ol>
 {% if a.offGraph %}<p>{{ a.offGraph }}</p>{% endif %}
+{#- FC1 (R96; C-0154): the prototype's "Add them to the case", a plain post of the search alone; the page asks the route again. -#}
+{% if a.addPath %}<form method="post" action="/cases/graph?case={{ caseId | urlencode }}" data-analyse-add novalidate>
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="add_path" value="1">
+<input type="hidden" name="source" value="{{ a.addPath.source }}">
+<input type="hidden" name="target" value="{{ a.addPath.target }}">
+<input type="hidden" name="steps" value="{{ a.addPath.steps }}">
+{{ button({ text: a.words.addPath, kind: "secondary" }) }}
+</form>{% endif %}
 <p>{{ a.words.note }}</p>{% endif %}
 {% endif %}
 </div>

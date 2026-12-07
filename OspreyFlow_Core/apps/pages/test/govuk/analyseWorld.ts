@@ -10,6 +10,8 @@ const RYAN = node("n-ryan", "Vance, Ryan");
 const CALLUM = node("n-callum", "Vance, Callum");
 const HANDSET = node("n-handset", "Seized handset", "Device");
 const PHONE = node("n-phone", "07700 900418", "Endpoint");
+// FC1 (R96): an item the paths route finds that the case's graph does not hold, for Add them to the case.
+const KESTREL = node("n-kestrel", "Kestrel Holdings", "Organisation");
 
 export const ANALYSE_WORLD = {
   members: {
@@ -18,6 +20,7 @@ export const ANALYSE_WORLD = {
   },
   paths: {
     "n-ryan>n-phone": [{ nodes: [RYAN, HANDSET, PHONE], edges: [edge("e-1", "USES", "n-ryan", "n-handset"), edge("e-2", "CALLED", "n-handset", "n-phone")], length: 2 }],
+    "n-callum>n-phone": [{ nodes: [CALLUM, KESTREL, PHONE], edges: [edge("e-9", "DIRECTOR_OF", "n-callum", "n-kestrel"), edge("e-10", "PAID_BY", "n-kestrel", "n-phone")], length: 2 }],
   },
 };
 
