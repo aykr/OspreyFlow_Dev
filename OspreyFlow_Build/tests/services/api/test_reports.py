@@ -8,6 +8,8 @@ What a mistake would do, and the case that catches it:
   "histogram bucket" clause) — `test_a_hidden_alert_changes_no_figure`, the same report with and
   without it, equal;
 - held rows shown to a Viewer, who may not read them — `test_held_figures_are_for_editors_only`;
+- held rows shown to an Editor who does not hold `read_held_rows` (an Analyst, since R128): the conductor's
+  C-0137a — `test_held_figures_need_read_held_rows_as_well_as_editor`;
 - a report silently cut at its bound (rule 2) — `test_a_report_past_its_bound_says_so`;
 - the POLE figures counting something the reader cannot read, or something outside the case's
   datasets, or a link to or between such things (rule 3) —
@@ -812,3 +814,49 @@ def test_the_pole_figures_count_nothing_the_reader_cannot_read_at_the_route(
     assert people["total"] == 2 and plain_pole["links"] == 2, "a non-empty comparison"
     assert hidden_pole == plain_pole, "a hidden node or link is in a figure"
     assert plain_rows and hidden_rows == plain_rows, "the feed carries the same rows"
+
+
+ANALYST_EDITOR = "reports-analyst-editor"
+ENGINEER_EDITOR = "reports-engineer-editor"
+
+
+async def _case_with_a_held_row() -> str:
+    """`_case_with_an_alert`'s case, an Analyst and a data engineer each its Editor, and one OFFICIAL
+    row held in the case's dataset, in the running app's own database."""
+    case = await _case_with_an_alert()
+    store = await InvestigationStore.connect(PostgresConfig.from_env().dsn)
+    held = await HeldRowStore.connect(PostgresConfig.from_env().dsn, SCHEME)
+    try:
+        for sub in (ANALYST_EDITOR, ENGINEER_EDITOR):
+            await store.set_grant(case, sub, AccessLevel.EDITOR, by=AUTHOR)
+        await held.hold([HeldRow(
+            id=new_id(), recipe_id="r", recipe_version=1, load_id="l", source="s", row_index=0, row={"a": "1"},
+            rule_id="rule", reason="test", handling=_handling("OFFICIAL"), held_at=datetime.now(UTC),
+            dataset_id=dataset_for(AUTHOR))])  # fmt: skip
+        return case
+    finally:
+        await store.close()
+        await held.close()
+
+
+def test_held_figures_need_read_held_rows_as_well_as_editor(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The conductor's C-0137a (R128, ADR-112 Amendment 13: held rows are data engineers' work):
+    the case's figures count held rows for an Editor **who holds `read_held_rows`**. An Analyst who
+    is the case's Editor sees no held figure; a data engineer who is its Editor does. It narrows
+    who sees them, never widens: a Viewer still sees none (`test_the_view_and_the_feed_agree...`)."""
+    key, _ = keypair
+    case = asyncio.run(_case_with_a_held_row())
+
+    def as_role(sub: str, role: str) -> dict[str, str]:
+        claims = default_claims(sub=sub, roles=[role], org_unit="unit-1")
+        return {"Authorization": f"Bearer {sign_token(key, claims)}"}
+
+    with _app_client() as client:
+        analyst = client.get(f"/v1/investigations/{case}/reports", headers=as_role(ANALYST_EDITOR, "analyst"))
+        engineer = client.get(f"/v1/investigations/{case}/reports", headers=as_role(ENGINEER_EDITOR, "data_engineer"))
+    assert analyst.status_code == 200, analyst.text
+    assert engineer.status_code == 200, engineer.text
+    assert analyst.json()["held"] is None, "an Analyst Editor holds no read_held_rows (R128)"
+    assert engineer.json()["held"] is not None and engineer.json()["held"]["held"] >= 1
