@@ -1822,6 +1822,11 @@ def test_a_new_link_type_drawn_on_a_board_is_submitted_and_the_link_drawn_with_i
     assert drawn.type.startswith("MET_AT_NIGHT")
     listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
     assert ("type_proposal", proposals[0].item_id) in [(s["kind"], s["item_id"]) for s in listed]
+    # Review2's S3: the link's audit names the proposal it was drawn under, so History can tie the two rows.
+    (proposed,) = [r for r in world.audit.records if r["action"] == "link_type_propose"]
+    (drew,) = [r for r in world.audit.records if r["action"] == "draw_link"]
+    assert proposed["resolved_query"]["proposal_id"] == proposals[0].item_id
+    assert drew["resolved_query"]["proposal_id"] == proposals[0].item_id
 
 
 def test_a_new_link_type_the_service_refuses_writes_nothing(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1848,3 +1853,64 @@ def test_a_new_link_type_the_service_refuses_writes_nothing(world: SimpleNamespa
         assert why in refused.text, (over, refused.text)
     assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
     assert len(world.graph.edge_writes) == before
+
+
+def _no_new_type_left(world: SimpleNamespace, service: Any, store: Any, edges_before: int) -> None:
+    """Nothing of a new type whose link was not drawn: no proposal kept or offered, no submission row, no audit row, no link."""
+    assert service._store.rows == {}
+    offered = _as("alice").get(f"/v1/investigations/{K}/link-types").json()["types"]
+    assert "MET_AT_NIGHT" not in [t["definition"]["name"] for t in offered]
+    assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
+    assert [r["action"] for r in world.audit.records if r["action"] in ("link_type_propose", "draw_link")] == []
+    assert len(world.graph.edge_writes) == edges_before
+
+
+@pytest.mark.parametrize(
+    ("over", "status", "error"),
+    [
+        ({"marking": "SECRET"}, 409, "above_the_ceiling"),
+        ({"source_document": "no-such-document"}, 422, "no_such_document"),
+    ],
+)
+def test_a_new_link_type_whose_link_is_refused_leaves_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, over: dict[str, Any], status: int, error: str
+) -> None:
+    """Review2's M1: the link's own checks (its marking against the case's ceiling, its source document) come before the
+    proposal, its submission row and its audit, so a refused link leaves none of them. Red: the proposal was made first."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    refused = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."}, **over)
+    assert refused.status_code == status, refused.text
+    assert refused.json()["error"] == error
+    _no_new_type_left(world, service, store, before)
+
+
+def test_a_new_link_types_proposal_is_taken_back_when_its_submission_cannot_be_kept(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review2's M1: the stores are not one transaction, so a submission row that cannot be written takes the proposal back
+    with it, and nothing is drawn or audited. Red: the proposal stayed, offered in the case, with no row."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+
+    async def down(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("the submission store is down")
+
+    monkeypatch.setattr(store, "add", down)
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    with pytest.raises(RuntimeError, match="the submission store is down"):
+        _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."})
+    _no_new_type_left(world, service, store, before)
