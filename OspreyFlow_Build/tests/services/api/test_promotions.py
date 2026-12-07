@@ -161,6 +161,16 @@ async def _promote_stand_in(
     return await promotions.view(record, principal, with_board=True, show_case=True)
 
 
+def test_fc11_the_service_no_longer_offers_promote_or_its_sheet() -> None:
+    """The conductor's 17:58 ruling (a), carried out by FC11: no route has reached `Promotions.promote` or `.sheet` since FC8
+    (R127 Q3), and FC11's merge (`submitted_merge.py`) is how verified items reach a dataset now, so both go from the
+    service. The cases below keep their coverage through the stand-ins, which compose what the service still holds
+    (`_target`, `_seen`, `_problems`, `_plan`, `_record`, `_commit`) for the promotions still in flight."""
+    assert not hasattr(Promotions, "promote")
+    assert not hasattr(Promotions, "sheet")
+    assert not hasattr(Promotions, "_warnings")
+
+
 @pytest.fixture
 def pw(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:  # noqa: F811
     monkeypatch.setattr(app.state, "submissions", _InFlight(), raising=False)
