@@ -1858,7 +1858,7 @@ The form has event types as checkboxes, *Count* or *Sum* of a number property ev
 a series by event type or a category, up to five filters from the declared values — with nothing typed as a formula; *Preview* draws
 a bar per period with the table of the same figures, the sentence in words and the server's marking; past a bound it says the choices
 in words. A saved trend is chosen from the list, deleted ("Dossiers that cite it keep their copy."), or cited in a working dossier of
-the case, for or against (FC7, R98). *Published* (`/reports/published`, FC12; Scenario PB of `08_ACCEPTANCE_SCENARIOS.md`) lists the
+the case, for or against (FC7, R98). *Published* (`/reports/published`, FC12; Scenario PD of `08_ACCEPTANCE_SCENARIOS.md`) lists the
 case's live publications of dossiers this reader may read, newest first — each read by its published version and the versions before
 it, never a later one (R131) — with its version, marking, conclusion, who published it and when; one is read frozen and read-only;
 *Withdraw*, offered at an Editor's level with record_assessment, asks for a reason and keeps it in the record. Both reads and the

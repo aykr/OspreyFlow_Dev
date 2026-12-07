@@ -1,4 +1,4 @@
-"""Scenario PB: Reports › Published as a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; ADR-152 decisions 5, 6,
+"""Scenario PD: Reports › Published as a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; ADR-152 decisions 5, 6,
 7, 10 and 12). It was the published packs (slice GR6a1) until R124 took report packs away (ADR-113 Amendment 6); it is now the case's
 published dossiers and, beside them, its published reports (FS6; Amendment 7 decision 5), one read as published, and a publication
 withdrawn.
@@ -63,14 +63,14 @@ MODELS = {
     "PublishedReport": CORE / "services" / "api" / "report_canvas_service.py",
 }
 
-SECTION = "## Scenario PB "
-ID = re.compile(r"^PB\d+$")
-TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PB\d+): """)
+SECTION = "## Scenario PD "
+ID = re.compile(r"^PD\d+$")
+TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PD\d+): """)
 PAGE_TEST_NAME = "published-dossiers.test.ts"
 PATH = "/reports/published"
 ROW = "reports-published"
 #: The rows, in order (FC12).
-EXPECTED_IDS = [f"PB{n}" for n in range(1, 14)]
+EXPECTED_IDS = [f"PD{n}" for n in range(1, 14)]
 ROW_NAME = "Reports: published dossiers and reports, read and withdrawn"
 ROW_SLICE = "FC12"
 #: The models the census walks: the Conduit's own, in `dossier_service.py` and `report_canvas_service.py`.
@@ -99,7 +99,7 @@ def section_of(spec: str) -> str:
 def rows_of(section: str) -> dict[str, list[str]]:
     rows: dict[str, list[str]] = {}
     for line in section.splitlines():
-        if line.startswith("| PB"):
+        if line.startswith("| PD"):
             cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
             if len(cells) == 5:
                 rows[cells[0]] = cells[1:]
@@ -151,7 +151,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, (behaviour, read_from, page_test, tree) in rows.items():
         if not ID.match(row_id):
-            found.append(f"{row_id} is not an id of the form PB<number>")
+            found.append(f"{row_id} is not an id of the form PD<number>")
         if not behaviour or not read_from:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
@@ -315,7 +315,7 @@ def test_the_scenario_sits_after_scenario_c_and_pk_and_ts_are_gone() -> None:
     spec = read(SPEC_08)
     c = spec.find("## Scenario C ")
     pb = spec.find(SECTION)
-    assert c != -1 and c < pb < spec.find("## Scenario DM "), "Scenario PB is after Scenario C and before Scenario DM"
+    assert c != -1 and c < pb < spec.find("## Scenario DM "), "Scenario PD is after Scenario C and before Scenario DM"
     # R124 (ADR-113 Amendment 6): the Packs page and trends shown together went with the report packs.
     assert "## Scenario PK " not in spec and "## Scenario TS " not in spec
 
@@ -334,7 +334,7 @@ def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
 def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         section = section_of(data["spec_08"])
-        assert old in section, f"the plant's anchor {old!r} is not in the PB section"
+        assert old in section, f"the plant's anchor {old!r} is not in the PD section"
         data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new, 1), 1)
 
     return plant
@@ -355,9 +355,9 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 
 
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
-    ("a scenario row removed", _without_row("PB5"), scenario_problems, "titled PB5, which is no scenario"),
-    ("a case retitled", _replace("page_test", 'it("PB7: ', 'it("PB77: '), scenario_problems, "titled PB7"),
-    ("a row on the other tree", _in_section("| `published-dossiers.test.ts` | GOV.UK |\n| PB2 ", "| `published-dossiers.test.ts` | Default |\n| PB2 "), scenario_problems, "PB1 runs on"),
+    ("a scenario row removed", _without_row("PD5"), scenario_problems, "titled PD5, which is no scenario"),
+    ("a case retitled", _replace("page_test", 'it("PD7: ', 'it("PD77: '), scenario_problems, "titled PD7"),
+    ("a row on the other tree", _in_section("| `published-dossiers.test.ts` | GOV.UK |\n| PD2 ", "| `published-dossiers.test.ts` | Default |\n| PD2 "), scenario_problems, "PD1 runs on"),
     ("words a source does not hold", _in_section('`services/api/app.py` "def withdraw_dossier_version_route("', '`services/api/app.py` "def withdraw_pack_route("'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
     ("read-only left out", _in_section("It is read-only, but for Withdraw", "It reads, and withdraws"), prose_problems, "read-only"),
