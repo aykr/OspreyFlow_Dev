@@ -279,12 +279,17 @@ async function mergePost(req: Request, res: Response, frame: Frame, dry: boolean
   const caseId = frame.caseId as string;
   const from = plainId(oneOf(req, "from"));
   const chosen: { id: string; token: string }[] = [];
+  let short = 0;
   for (const id of new Set(valuesOf(req, "item"))) {
     const token = oneOf(req, `content:${id}`);
     if (plainId(id) !== null && token !== undefined) chosen.push({ id, token });
+    else short += 1;
   }
   const ticked = new Set(chosen.map((c) => c.id));
   if (from === null || chosen.length === 0) return showList(req, res, frame, { problem: W.nothingChosen, status: 400, ticked });
+  // A ticked item that came without what the queue showed of it (a hand-made post): the whole post is refused in words, never
+  // merged without it (the FC11 clearance's S4; rule 2).
+  if (short > 0) return showList(req, res, frame, { problem: W.notUnderstood, status: 400, ticked });
   // More than the route takes in one call: said with the figure, the ticks kept, nothing sent (rule 2: never a silent cut).
   if (chosen.length > MERGE_MAX) return showList(req, res, frame, { problem: W.tooMany(chosen.length), status: 422, ticked });
   const reply = await ask(conduit, {
