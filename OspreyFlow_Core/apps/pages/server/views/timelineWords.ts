@@ -156,6 +156,20 @@ export const TIMELINE_WORDS = {
   kindsProblem: "There is a problem with the kinds chosen",
   // Review3's S2: an item the route's event names at neither end (a node a successor replaced) is said so, never "could not be read".
   itemChosen: "the item chosen",
+  // FC6 part 5 (R135 (a)): Save as a trend, said plainly.
+  trendHeading: "Save as a trend",
+  trendTitle: "The trend's title",
+  trendSave: "Save as a trend",
+  trendTitleOf: (kinds: string): string => `${kinds} by week`,
+  trendTitleLong: "Kinds of event by week",
+  trendWhat: (kinds: string, weeks: number): string =>
+    `This saves the kinds shown here, ${kinds}, counted by week and split by kind, over the last ${weeks} ${weeks === 1 ? "week" : "weeks"} counted back from the day the trend is opened.`,
+  trendWindow: (from: string, to: string): string => `That is the length of this window, from ${from} to ${to}: the trend keeps the length, not the dates.`,
+  trendSpan: (from: string, to: string): string => `That is the length of the events shown here, from ${from} to ${to}: the trend keeps the length, not the dates.`,
+  trendMost: "A trend counts back at most 104 weeks.",
+  trendItem: (name: string): string => `It counts every event of these kinds, not only those with ${name}: a trend does not keep an item.`,
+  trendNeedsTime: "To save these kinds as a trend, show them over time or in a window of dates: a trend counts back over a length of time.",
+  trendTooMany: "Choose at most twelve kinds to save as a trend: a trend counts at most twelve.",
   // FC6 part 3 (the final prototype's Play and Speed): shown only by the timeline module; with scripts off, Show one week at a time and
   // each week's Previous week and Next week do what Play does.
   playerHeading: "Play week by week",
@@ -403,6 +417,68 @@ export function kindsPanel(caseId: string, view: TimelineChoice, window: DateWin
   };
 }
 
+/** FC6 part 5 (R135 (a)): the most kinds and weeks a trend holds (`TrendDefinitionInput`: `event_types` at most 12, `weeks` 1 to 104). */
+export const TREND_MOST_KINDS = 12;
+export const TREND_MOST_WEEKS = 104;
+
+/** The trends page's own save (`/reports/trends`, `action=save`), as hidden fields: the kinds counted by week, split by kind, over
+ * `weeks` counted back from now. The title is the reader's, beside them. TB33 posts exactly these to the trends page. */
+export function trendFormFields(kinds: readonly string[], weeks: number): { name: string; value: string }[] {
+  return [
+    { name: "action", value: "save" },
+    { name: "source", value: "events" },
+    ...kinds.map((kind) => ({ name: "types", value: kind })),
+    { name: "measure", value: "count" },
+    { name: "interval", value: "week" },
+    { name: "weeks", value: String(weeks) },
+    { name: "group_by", value: "event_type" },
+  ];
+}
+
+/** Save as a trend: what it saves, said plainly, and the form; or only the words, where the page has no length or too many kinds. */
+export interface TrendSave {
+  said: string[];
+  action?: string;
+  fields?: { name: string; value: string }[];
+  title?: string;
+}
+
+/** Names in words: "Called", "Called and Met", "Called, Met and Visited". */
+function listWords(names: readonly string[]): string {
+  let said = "";
+  names.forEach((name, i) => {
+    said += i === 0 ? name : i === names.length - 1 ? ` and ${name}` : `, ${name}`;
+  });
+  return said;
+}
+
+/** The days a span holds, both ends included. */
+const daysOf = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+
+/** R135 (a): the kinds shown (those chosen, or every kind counted), by week, over the length of the window (or, with none, of the events
+ * shown, from the count's first day to its last), counted back from the day the trend is opened. */
+export function trendSave(caseId: string, window: DateWindow | null, span: DateWindow | undefined, narrow: Narrow, counted: readonly { label: string }[], itemName: string | undefined): TrendSave {
+  const kinds = narrow.kinds.length > 0 ? [...narrow.kinds] : counted.map((k) => k.label);
+  const length = window ?? span;
+  if (kinds.length > TREND_MOST_KINDS) return { said: [TIMELINE_WORDS.trendTooMany] };
+  if (length === undefined) return { said: [TIMELINE_WORDS.trendNeedsTime] };
+  const days = daysOf(length.from, length.to);
+  const weeks = Math.min(Math.max(Math.ceil(days / 7), 1), TREND_MOST_WEEKS);
+  const named = listWords(kinds.map(typeWords));
+  const title = TIMELINE_WORDS.trendTitleOf(named);
+  return {
+    said: [
+      TIMELINE_WORDS.trendWhat(named, weeks),
+      (window ? TIMELINE_WORDS.trendWindow : TIMELINE_WORDS.trendSpan)(dateWords(length.from), dateWords(length.to)),
+      ...(Math.ceil(days / 7) > TREND_MOST_WEEKS ? [TIMELINE_WORDS.trendMost] : []),
+      ...(itemName === undefined ? [] : [TIMELINE_WORDS.trendItem(itemName)]),
+    ],
+    action: `/reports/trends?case=${encodeURIComponent(caseId)}`,
+    fields: trendFormFields(kinds, weeks),
+    title: title.length <= 120 ? title : TIMELINE_WORDS.trendTitleLong,
+  };
+}
+
 /** The item chosen: its name as the route names it for the reader, and the way back to any item. */
 export interface ItemPanel {
   name: string;
@@ -549,6 +625,8 @@ export interface TimelineView {
   event?: EventPanel;
   /** FC6 part 4: the kinds' form, and the item chosen. */
   kinds?: KindsPanel;
+  /** FC6 part 5: Save as a trend. */
+  trend?: TrendSave;
   item?: ItemPanel;
   /** FC6 part 4: the window form's own hidden fields for the kinds and the item, so it keeps them. */
   keep: { name: string; value: string }[];

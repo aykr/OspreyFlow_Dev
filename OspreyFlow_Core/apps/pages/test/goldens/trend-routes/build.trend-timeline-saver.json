@@ -1,0 +1,154 @@
+{
+  "answers": [
+    {
+      "body": {
+        "alert_fields": [
+          {
+            "kind": "category",
+            "labels": [
+              "Hotlists",
+              "Monitors"
+            ],
+            "name": "rule",
+            "values": [
+              "hotlists",
+              "monitors"
+            ]
+          },
+          {
+            "kind": "category",
+            "labels": [],
+            "name": "typology",
+            "values": []
+          },
+          {
+            "kind": "category",
+            "labels": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "name": "severity",
+            "values": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          {
+            "kind": "category",
+            "labels": [
+              "Open",
+              "Claimed",
+              "True match",
+              "False positive",
+              "Duplicate",
+              "No further action",
+              "Referred",
+              "Closed, no outcome"
+            ],
+            "name": "outcome",
+            "values": [
+              "open",
+              "claimed",
+              "true_positive",
+              "false_positive",
+              "duplicate",
+              "no_further_action",
+              "referred",
+              "closed"
+            ]
+          }
+        ],
+        "event_types": [
+          {
+            "fields": [
+              {
+                "kind": "category",
+                "labels": [],
+                "name": "place",
+                "values": []
+              },
+              {
+                "kind": "number",
+                "labels": [],
+                "name": "duration",
+                "values": []
+              }
+            ],
+            "label": "Met",
+            "name": "MET"
+          },
+          {
+            "fields": [
+              {
+                "kind": "category",
+                "labels": [],
+                "name": "caller",
+                "values": []
+              },
+              {
+                "kind": "number",
+                "labels": [],
+                "name": "duration",
+                "values": []
+              }
+            ],
+            "label": "Called",
+            "name": "CALLED"
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/trends/options",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "created_at": "2026-11-01T09:00:00Z",
+        "created_by": "trend-reader-timeline-saver",
+        "event_types": [
+          "MET",
+          "CALLED"
+        ],
+        "filters": [],
+        "group_by": "event_type",
+        "id": "trend-made-1",
+        "interval": "week",
+        "investigation_id": "case-estuary",
+        "measure": "count",
+        "measure_field": null,
+        "outside_case_domains": false,
+        "source": "events",
+        "title": "Met and Called by week",
+        "updated_at": "2026-11-01T09:00:00Z",
+        "weeks": 3
+      },
+      "json": {
+        "event_types": [
+          "MET",
+          "CALLED"
+        ],
+        "filters": [],
+        "group_by": "event_type",
+        "interval": "week",
+        "measure": "count",
+        "measure_field": null,
+        "source": "events",
+        "title": "Met and Called by week",
+        "weeks": 3
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/trends",
+      "query": {},
+      "status": 201
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "trend-timeline-saver",
+  "route": "trend-routes",
+  "world": "build",
+  "written_by": "python -m scripts.page_goldens --write trend-routes"
+}

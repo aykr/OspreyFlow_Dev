@@ -169,7 +169,7 @@ describe("a trend built on the GOV.UK Trends page", () => {
 
   it("TB33: the timeline's Save as a trend (FC6 part 5; R135 (a)) is a save this page takes as it is: one POST, and a 303 to the new trend", async () => {
     // The very fields the timeline draws (`trendFormFields`), with the title its reader may change: a field renamed on either side is red.
-    const p = await as("trend-saver");
+    const p = await as("trend-timeline-saver");
     const form: Form = { title: "Met and Called by week" };
     for (const f of trendFormFields(["MET", "CALLED"], 3)) {
       const held = form[f.name];

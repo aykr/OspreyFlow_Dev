@@ -291,13 +291,15 @@ function structureProblems(html: string): string[] {
   }
   const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
   // GG3h: the window of dates is the one form the page may hold besides the sign-out, a GET of this page's own path.
-  if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline")) found.push(`a form that is not the sign-out or the window: ${forms.join("; ")}`);
+  // FC6 part 5: Save as a trend posts to the trends page's own save, for this case alone.
+  const trendForm = (f: string): boolean => /^post \/reports\/trends\?case=[^&]+$/.test(f);
+  if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline" && !trendForm(f))) found.push(`a form that is not the sign-out, the window, the kinds or Save as a trend: ${forms.join("; ")}`);
   // FC6 part 3: the player's controls are the module's, inside its section, which is hidden until the module shows it.
   const player = /<section id="timeline-player"[^>]*>[\s\S]*?<\/section>/.exec(mainOf(page))?.[0];
   if (player !== undefined && !/^<section id="timeline-player"[^>]*\shidden>/.test(player)) found.push("the player is shown without a script");
   // FC6 part 4: the kinds' form is the second GET of this page's own path, labelled by its heading; no other form or control.
-  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-window-heading"[\s\S]*?<\/form>/, "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-kinds-heading"[\s\S]*?<\/form>/, "");
-  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's and the kinds'");
+  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-window-heading"[\s\S]*?<\/form>/, "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-kinds-heading"[\s\S]*?<\/form>/, "").replace(/<form method="post" action="\/reports\/trends\?case=[^"]*"[\s\S]*?<\/form>/, "");
+  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's, the kinds' and Save as a trend's");
   return found;
 }
 
@@ -328,6 +330,8 @@ function idProblems(html: string, ids: readonly string[]): string[] {
   // that query does.
   const page = strip(html)
     .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=[^"]*"/g, "")
+    // FC6 part 5: Save as a trend's form sends the case in its address, as a link's query does.
+    .replace(/\saction="\/reports\/trends\?case=[^"]*"/g, "")
     .replace(/<input type="hidden" name="case" value="[^"]+">/g, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;
@@ -634,7 +638,9 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       // count over time, Show one week at a time follows the forms. FC6 part 4: the kinds' form follows the window's: a box (FORTY's one
       // kind, Called) and Show these kinds.
       const weekByWeek = view === "week" ? [] : [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`];
-      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      // FC6 part 5: on the count over time, Save as a trend's title and button follow the body (the grid has no length to save).
+      const trend = view === "week" ? [] : ["", "Save as a trend"];
+      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, ...trend, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
@@ -643,7 +649,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world({ events: [] });
     const res = await getAs(w, pageOf(CASE));
     expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
-    const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
+    const sentence = /<p class="govuk-body">(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
     expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
     );
@@ -1673,11 +1679,15 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     expect(said(whole.text)).toContain("This saves the kinds shown here, Called, counted by week and split by kind, over the last 17 weeks counted back from the day the trend is opened.");
     expect(said(whole.text)).toContain("That is the length of the events shown here, from 2 March 2026 to 27 June 2026: the trend keeps the length, not the dates.");
     expect(structureProblems(whole.text)).toEqual([]);
+    // The conductor's 00:44: the page's own paragraphs take the pack's body class (the styled shots showed them tight against headings).
+    expect(mainOf(whole.text)).not.toMatch(/<p>|<p id=/);
     // A window of 2 to 20 March: 19 days, so 3 weeks.
     const windowed = (await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-20`)).text;
     expect(fieldsOf(windowed)).toContain("weeks=3");
     expect(said(windowed)).toContain("over the last 3 weeks counted back from the day the trend is opened.");
     expect(said(windowed)).toContain("That is the length of this window, from 2 March 2026 to 20 March 2026: the trend keeps the length, not the dates.");
+    // The window's own length, not its events' span: 1 to 31 March is 31 days (5 weeks), its events 2 to 29 March (4 weeks).
+    expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-01&to=2026-03-31`)).text)).toContain("weeks=5");
     // A week: one week.
     expect(fieldsOf((await getAs(w, `${pageOf(CASE)}&from=2026-03-02&to=2026-03-08`)).text)).toContain("weeks=1");
     // The kinds chosen, and an item: the item is not kept, and the page says so.

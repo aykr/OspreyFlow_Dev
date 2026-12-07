@@ -76,6 +76,7 @@ import {
   kindsPanel,
   narrowFilter,
   NOT_NARROWED,
+  trendSave,
   isWeek,
   listBody,
   plusDays,
@@ -379,6 +380,9 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     }
     const panel = kindsPanel(caseId, choice, window, narrow, counted);
     if (panel !== undefined) extra["kinds"] = panel;
+    // FC6 part 5 (R135 (a)): Save as a trend, from what is already read: the kinds, and the window's length (or the count's span).
+    const span = body.kind === "density" ? { from: body.firstDay, to: body.lastDay } : undefined;
+    if (counted.length > 0 || narrow.kinds.length > 0) extra["trend"] = trendSave(caseId, window, span, narrow, counted, itemName);
   }
   const play = extra["play"] as { end: string } | undefined;
   const pageData = play ? { pageData: JSON.stringify({ page: "timeline", play: { ...play, words: TIMELINE_WORDS.play } }).replace(/</g, "\\u003c") } : {};

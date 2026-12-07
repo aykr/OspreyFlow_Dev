@@ -61,6 +61,8 @@ READERS: dict[str, packs_world.Reader] = {
     "trend-refuser": packs_world._reader("trend-reader-refuser", "OFFICIAL", "editor"),
     "trend-limiter": packs_world._reader("trend-reader-limiter", "OFFICIAL", "editor"),
     "trend-saver": packs_world._reader("trend-reader-saver", "OFFICIAL", "editor"),
+    # FC6 part 5 (R135 (a)): the timeline's Save as a trend, saved through this page (TB33): a file of its own, its one write.
+    "trend-timeline-saver": packs_world._reader("trend-reader-timeline-saver", "OFFICIAL", "editor"),
     "trend-viewer-2": packs_world._reader("trend-reader-viewer-2", "OFFICIAL", "viewer"),
     "trend-viewer": packs_world._reader("trend-reader-viewer", "OFFICIAL", "viewer"),
     "trend-reports-reader": packs_world._reader("trend-reports-reader", "OFFICIAL", "viewer", roles=("reports_viewer",)),
@@ -99,10 +101,10 @@ def _add(trend: str) -> Ask:
 OPTIONS = Ask(path=f"/v1/investigations/{CASE}/trends/options")
 
 
-def _definition(title: str, types: list[str], group_by: str | None = None) -> dict[str, Any]:
+def _definition(title: str, types: list[str], group_by: str | None = None, weeks: int = 8) -> dict[str, Any]:
     """A `TrendDefinitionInput` exactly as the page sends one: every field, in the schema's own names."""
     return {"title": title, "source": "events", "event_types": types, "measure": "count", "measure_field": None, "interval": "week",
-            "weeks": 8, "group_by": group_by, "filters": []}  # fmt: skip
+            "weeks": weeks, "group_by": group_by, "filters": []}  # fmt: skip
 
 
 #: GR4d2's definitions: meetings and calls split by event type; a link type outside the case's domain models, posted by hand (the
@@ -111,6 +113,9 @@ PREVIEW = _definition("Meetings and calls", ["MET", "CALLED"], "event_type")
 REFUSED = _definition("Tolls", ["PAID_TOLL"])
 LIMITED = _definition("Calls by caller", ["CALLED"], "caller")
 SAVED = _definition("Meetings by week", ["MET"])
+#: FC6 part 5 (R135 (a)): the timeline's Save as a trend, as its form sends it through this page (TB33): the kinds shown, by week and
+#: split by kind, over three weeks.
+FROM_TIMELINE = _definition("Met and Called by week", ["MET", "CALLED"], "event_type", 3)
 MADE = "trend-made-1"
 
 
@@ -138,6 +143,7 @@ def goldens() -> list[Golden]:
         Golden("build", "trend-refuser", [OPTIONS, _preview(REFUSED)]),
         Golden("build", "trend-limiter", [OPTIONS, _preview(LIMITED)]),
         Golden("build", "trend-saver", [OPTIONS, _save(SAVED), _trends(), _figures(MADE), PACKS]),
+        Golden("build", "trend-timeline-saver", [OPTIONS, _save(FROM_TIMELINE)]),
         Golden("build", "trend-viewer-2", [OPTIONS, _save(SAVED)]),
         Golden("quiet", "trend-official", [_trends(QUIET_CASE)]),
     ]  # fmt: skip
