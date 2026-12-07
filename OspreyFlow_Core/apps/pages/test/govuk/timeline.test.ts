@@ -1731,6 +1731,14 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     const none = await world({ rights_answer: HOLDER, events: [] });
     expect(trendSection((await getAs(none, pageOf(CASE))).text)).toBe("");
     expect(calls(none.conduit).filter((c) => c === RIGHTS_READ)).toEqual([RIGHTS_READ]);
+    // FC6 S1: a window holding none of the case's events reads the kinds and counts none, so no save is drawn and the page reads no
+    // rights for one: the one rights read is the frame's (a plant reading them on every render stayed green on the case above).
+    const quiet = await world({ rights_answer: HOLDER });
+    const empty = await getAs(quiet, `${pageOf(CASE)}&from=2025-01-06&to=2025-01-12`);
+    expect(empty.status).toBe(200);
+    expect(calls(quiet.conduit)).toContain(kindsAsk(CASE, { window: { valid_from: "2025-01-06T00:00:00Z", valid_to: "2025-01-13T00:00:00Z" } }));
+    expect(trendSection(empty.text)).toBe("");
+    expect(calls(quiet.conduit).filter((c) => c === RIGHTS_READ)).toEqual([RIGHTS_READ]);
   });
 
   it("TL38: a reader without the right to run analysis is told the right in place of the form, before any work; rights that cannot be read offer no save", async () => {
