@@ -5,7 +5,15 @@
  */
 import { BOARDS_WORDS } from "./boardsWords.js";
 
+/** FC9's chooser for an item, a link, or an item's evidence, on the case's boards page (`boardsFromGraph.ts`). */
+export const placeHref = (caseId: string, node: string): string => `/cases/boards?case=${encodeURIComponent(caseId)}&place=${encodeURIComponent(node)}`;
+export const placeLinkHref = (caseId: string, edge: string): string => `/cases/boards?case=${encodeURIComponent(caseId)}&place-link=${encodeURIComponent(edge)}`;
+export const evidenceChooseHref = (caseId: string, node: string): string => `/cases/boards?case=${encodeURIComponent(caseId)}&evidence=${encodeURIComponent(node)}`;
+
 export const FROM_GRAPH_WORDS = {
+  // The ways in, from the graph's inspector and the map (FC9).
+  addToBoard: "Add to a board",
+  attachEvidence: "Attach evidence…",
   placeTitle: (label: string): string => `Add ${label} to a board`,
   placeLinkTitle: "Add this link to a board",
   placeLinkHint: "Both of its items are placed on the board.",

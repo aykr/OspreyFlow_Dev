@@ -32,6 +32,7 @@
  * Match strictness form's (slice GG4i3, `strictnessPost`). The GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays
  * empty until I8.
  */
+import { FROM_GRAPH_WORDS, evidenceChooseHref, placeHref, placeLinkHref } from "./views/boardsFromGraphWords.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -393,9 +394,20 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
   const graphSwitch = switchOf(caseId, "graph");
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
+  // FC9 (R94 (2)): an item open in the inspector, to a board (Add to a board, Attach evidence…); a link, Add to a board alone (C-0525 Q2,
+  // evidence on items only in 0.7.5). Offered to a holder of the rights a board's writes need (`submit_data`, `investigate`); the routes
+  // decide all the same.
+  const submits = Array.isArray(held) && held.includes("submit_data") && held.includes("investigate");
+  const toBoard = !submits || inspect === null
+    ? undefined
+    : "node" in inspect
+      ? { place: { text: FROM_GRAPH_WORDS.addToBoard, href: placeHref(caseId, inspect.node) }, evidence: { text: FROM_GRAPH_WORDS.attachEvidence, href: evidenceChooseHref(caseId, inspect.node) } }
+      : "link" in inspect
+        ? { place: { text: FROM_GRAPH_WORDS.addToBoard, href: placeLinkHref(caseId, inspect.link) } }
+        : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, toBoard, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.

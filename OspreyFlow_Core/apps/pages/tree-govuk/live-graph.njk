@@ -288,6 +288,9 @@
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
 {#- Batch 7 (R32, R62): an item open in the inspector (scripts off) offers to play it on the graph's map. -#}
 {% if view.playOnMap %}<p id="inspector-play"><a href="{{ view.playOnMap.href }}">{{ view.playOnMap.text }}</a></p>{% endif %}
+{#- FC9 (R94 (2)): to a board, from an item or a link open in the inspector (scripts off). -#}
+{% if view.toBoard %}<p id="inspector-to-board"><a href="{{ view.toBoard.place.href }}">{{ view.toBoard.place.text }}</a></p>{% if view.toBoard.evidence %}
+<p id="inspector-evidence"><a href="{{ view.toBoard.evidence.href }}">{{ view.toBoard.evidence.text }}</a></p>{% endif %}{% endif %}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
