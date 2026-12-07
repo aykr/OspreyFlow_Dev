@@ -821,6 +821,7 @@ from .entra_people import (
     access_current,
 )
 from .event_scope import own_events_only
+from .evidence_brief import display_name
 from .explore import (
     ExploreService,
     StarterNotOffered,
@@ -5536,6 +5537,15 @@ class SubmissionView(BaseModel):
     #: A token of the element's content as this reader read it; *Verify* sends it back.
     content: str = ""
     merged_at: datetime | None = None
+    #: FC11 (the Submitted data tab): what the item is, as the board names it, and its type, read
+    #: as this reader (the case's list alone fills them; other routes leave them empty).
+    label: str = ""
+    type: str = ""
+    #: Who acted, by name (the directory's, or the account's own where none answers).
+    added_by_name: str = ""
+    verified_by_name: str | None = None
+    rejected_by_name: str | None = None
+    merged_by_name: str | None = None
 
 
 class VerifySubmissionBody(BaseModel):
@@ -5549,8 +5559,11 @@ class RejectSubmissionBody(BaseModel):
 
 
 def _submission_view(held: Submission, kind: str, content: str) -> SubmissionView:
+    # The stored row's own fields; the list's labels and names are added by the case's list alone.
     fields = {
-        k: getattr(held, k) for k in SubmissionView.model_fields if k not in ("kind", "content")
+        k: getattr(held, k)
+        for k in SubmissionView.model_fields
+        if k not in ("kind", "content") and hasattr(held, k)
     }
     return SubmissionView(kind=kind, content=content, **fields)
 
@@ -5620,6 +5633,7 @@ async def _readable_submission(
 
 @app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
 async def list_submissions_route(
+    request: Request,
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     boards: BoardsDep,
@@ -5634,7 +5648,68 @@ async def list_submissions_route(
     if not held:
         return []
     readable = await _readable_rows(investigation.id, principal, boards, link_types, held)
-    return [_submission_view(s, *readable[s.item_id]) for s in held if s.item_id in readable]
+    listed = [s for s in held if s.item_id in readable]
+    # FC11: what each is, its type and its people's names, read as this reader (rule 3).
+    labels = await _submission_labels(investigation.id, principal, boards, link_types, listed)
+    people = sorted(
+        {p for s in listed for p in (s.added_by, s.verified_by, s.rejected_by, s.merged_by) if p}
+    )
+    directory = getattr(request.app.state, "principal_names", None)
+    names = (await directory.display_names(people) or {}) if directory and people else {}
+
+    def named(account: str | None) -> str | None:
+        return None if account is None else names.get(account, account)
+
+    return [
+        _submission_view(s, *readable[s.item_id]).model_copy(
+            update={
+                "label": labels.get(s.item_id, ("", ""))[0],
+                "type": labels.get(s.item_id, ("", ""))[1],
+                "added_by_name": named(s.added_by) or "",
+                "verified_by_name": named(s.verified_by),
+                "rejected_by_name": named(s.rejected_by),
+                "merged_by_name": named(s.merged_by),
+            }
+        )
+        for s in listed
+    ]
+
+
+async def _submission_labels(
+    case_id: str,
+    principal: Principal,
+    boards: Boards,
+    link_types: LinkTypeService | None,
+    rows: Sequence[Submission],
+) -> dict[str, tuple[str, str]]:
+    """Each row's label and type as this reader reads it (FC11): an element's as the board names it
+    (its drawn label; otherwise a node's display name or a link's type), through the graph as the
+    reader, as `Promotions._read` reads them; a new type's name, through `LinkTypeService`."""
+    out: dict[str, tuple[str, str]] = {}
+    wanted = {s.item_id for s in rows if s.kind == "element"}
+    items = [i for i in await boards.items.in_case(case_id) if i.item_id in wanted]
+    node_ids = [i.element_id for i in items if i.kind == "node"]
+    edge_ids = [i.element_id for i in items if i.kind != "node"]
+    nodes = {n.id: n for n in await boards.graph.get_nodes(node_ids, principal)} if node_ids else {}
+    edges = {e.id: e for e in await boards.graph.get_edges(edge_ids, principal)} if edge_ids else {}
+    for item in items:
+        element: Node | Edge | None = nodes.get(item.element_id) or edges.get(item.element_id)
+        if element is None:
+            continue
+        drawn = element.provenance.drawn
+        label = (
+            drawn.label
+            if drawn is not None
+            else display_name(element)
+            if isinstance(element, Node)
+            else element.type
+        )
+        out[item.item_id] = (label, element.type.split("__")[0])
+    if link_types is not None and any(s.kind == "type_proposal" for s in rows):
+        for name, offered in (await link_types.case_types(case_id, principal)).items():
+            if offered.proposal_id is not None:
+                out[offered.proposal_id] = (name, "New type")
+    return out
 
 
 @app.post(
