@@ -330,8 +330,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const w = await world();
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);
-    // And, once the form is offered, the case's saved views, for what a new board starts with (REQ-071).
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, `GET /v1/investigations/${CASE}/views`, ...CASE_FRAME_READS]);
+    // No saved view is read for the form: a board starts blank (FC1, C-0154 Q1 (a); REQ-071's choice went with the views).
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, ...CASE_FRAME_READS]);
     const form = formFor(res.text, "make");
     expect(form).toBeDefined();
     expect(form?.method).toBe("post");
@@ -398,8 +398,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
   });
 
   it("BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent", async () => {
-    // Nothing is written: the one call is the read of the case's saved views, to draw the form's choice again (REQ-071, 0.7.5).
-    const VIEWS_READ = [`GET /v1/investigations/${CASE}/views`];
+    // Nothing is written, and nothing is read: the form is drawn again from what was typed (FC1: no saved view to choose).
+    const VIEWS_READ: string[] = [];
     for (const name of ["", "a".repeat(201), `${"b".repeat(150)}"<x>&'${"c".repeat(100)}`]) {
       const w = await world();
       const res = await make(w, name);

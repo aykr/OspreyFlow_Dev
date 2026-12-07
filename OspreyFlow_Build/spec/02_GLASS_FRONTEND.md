@@ -1467,6 +1467,11 @@ the settled nodes where they were.
     own form, drawn there for it alone, where the error summary's link lands. The not-saved page's way to the case's form says
     "Save a view of this case". Tests: `ask-actions.test.ts` AC59, AC62 to AC64, AC70; `ask-look.test.ts` A1b (the cap page's
     field); `keyboard/ask.spec.ts` AK3, AK7 (the cap page's save by Tab and Enter); `scripts-off/ask.spec.ts` AO1, AO7.
+  - **A new whiteboard starts blank** (REQ-071's start from a saved view goes): the form reads and offers no saved view, the
+    make sends `{name, start: "blank"}` alone, and a `view` posted by hand is the page of a path nothing serves (an empty one,
+    as the old form sent for blank, is a blank board). Boards themselves are untouched. Tests: `boards-new.test.ts` NB1 to
+    NB6; `boards-write.test.ts` BD18, BD20; `boards.test.ts` BD9; `keyboard/boards.spec.ts` BK4b; `scripts-off/boards.spec.ts`
+    BO3b.
   - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
   - **Held with Q2, until the owner rules** (C-0154, Q1 narrowed): what the cap's held `save_as_view` needs, and nothing
     else — the save form the cap links to (the case page's `#saved-views` form, which the expansion cap's *Save a smaller

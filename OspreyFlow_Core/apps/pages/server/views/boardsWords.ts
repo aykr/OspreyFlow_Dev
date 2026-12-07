@@ -44,7 +44,6 @@ import { STATUS_WORDS, addsInWords, rightName, startingTicks, utcStampOf } from 
 
 import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
-import { savedViewOf } from "./caseViewsWords.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
 
 /** A right as the sentence "You need the right to …" says it (REQ-044): the boards' own rights in their own words, any other by the shared
@@ -120,13 +119,6 @@ export const BOARDS_WORDS = {
   makeButton: "Make the board",
   // What a new board starts with (0.7.5 batch 3, REQ-071): a blank board or a saved view's items, one control (radios, or a select past
   // six views: REQ-006). Who can see a new board, said on its own (REQ-054).
-  startLegend: "What the board starts with",
-  startHint: "A saved view's items are put on the board as loaded items: you draw beside them, and they are not changed.",
-  startBlank: "A blank board",
-  startFromView: (name: string): string => `The items in the saved view ${name}`,
-  noViews: "A new board starts blank: this case has no saved views to start one from.",
-  viewsUnread: "The case's saved views could not be read just now, so a new board starts blank.",
-  viewGone: "That saved view is no longer one you can see: choose another, or a blank board",
   newVisible: "Only you can see a new board until you share it with the case.",
   errorTitle: "There is a problem",
   errorPrefix: "Error:",
@@ -946,68 +938,22 @@ export function refusesTheName(body: unknown): boolean {
   return (body["detail"] as unknown[]).some((problem) => isObject(problem) && JSON.stringify(problem["loc"]) === JSON.stringify(["body", "name"]));
 }
 
-/** A saved view a new board may start from: its id (sent back as the form's value, never shown) and its name. */
-export interface StartView {
-  id: string;
-  name: string;
-}
-
-/** Fewer choices than this are radios; this many or more, a select (REQ-006, the kit's own count). */
-const SHORT_LIST = 7;
-
-/**
- * The case's saved views (`GET .../views`, `CaseView`), read as strictly as the case's page reads them (`savedViewOf`), each of this
- * case: the choices a new board may start from, in the order sent. `undefined` when the answer is not the route's, so the form says the
- * views could not be read rather than that there are none (rule 2).
- */
-export function startViewsOf(caseId: string, body: unknown): StartView[] | undefined {
-  if (!Array.isArray(body)) return undefined;
-  const views: StartView[] = [];
-  for (const view of body as unknown[]) {
-    if (savedViewOf(caseId, view) === undefined || !isObject(view) || view["case_id"] !== caseId) return undefined;
-    views.push({ id: view["id"] as string, name: view["name"] as string });
-  }
-  return views;
-}
-
-type StartControl =
-  | { kind: "radios"; items: { value: string; text: string; checked: boolean }[]; error: string | undefined }
-  | { kind: "select"; items: { value: string; text: string; selected: boolean }[]; error: string | undefined }
-  | { kind: "none"; says: string };
-
 /** The new-board form as the template draws it (`views/boards-new.njk`). */
 export interface NewBoardForm {
   action: string;
   name: { value: string; error: string | undefined };
-  start: StartControl;
   errors: { href: string; text: string }[];
 }
 
 /**
- * The new-board form (REQ-071, REQ-005, REQ-008): its name and what it starts with, with what was typed and chosen kept and each problem
- * on its own field and in the summary. `views` `undefined` is a list that could not be read: the form then makes a blank board, and says
- * why. A view kept that is no longer offered is not chosen: a blank board is.
+ * The new-board form (REQ-005, REQ-008): its name, with what was typed kept and its problem on its own field and in the summary. FC1 (the
+ * owner's R96; the conductor's ruling C-0154, Q1 (a)): a board starts blank, so the form offers no saved view to start from (REQ-071's
+ * choice went with the views).
  */
-export function newBoardForm(caseId: string, views: StartView[] | undefined, kept: { name: string; view: string }, problems: { name?: string; view?: string } = {}): NewBoardForm {
-  const chosen = views?.some((v) => v.id === kept.view) === true ? kept.view : "";
-  const choices = [{ value: "", text: BOARDS_WORDS.startBlank }, ...(views ?? []).map((v) => ({ value: v.id, text: BOARDS_WORDS.startFromView(v.name) }))];
-  const start: StartControl =
-    views === undefined
-      ? { kind: "none", says: BOARDS_WORDS.viewsUnread }
-      : views.length === 0
-        ? { kind: "none", says: BOARDS_WORDS.noViews }
-        : choices.length < SHORT_LIST
-          ? { kind: "radios", items: choices.map((c) => ({ ...c, checked: c.value === chosen })), error: problems.view }
-          : { kind: "select", items: choices.map((c) => ({ ...c, selected: c.value === chosen })), error: problems.view };
-  const errors = [
-    ...(problems.name !== undefined ? [{ href: "#board-name", text: problems.name }] : []),
-    ...(problems.view !== undefined ? [{ href: "#board-view", text: problems.view }] : []),
-  ];
-  return { action: boardsHref(caseId), name: { value: kept.name, error: problems.name }, start, errors };
+export function newBoardForm(caseId: string, kept: { name: string }, problems: { name?: string } = {}): NewBoardForm {
+  const errors = problems.name !== undefined ? [{ href: "#board-name", text: problems.name }] : [];
+  return { action: boardsHref(caseId), name: { value: kept.name, error: problems.name }, errors };
 }
-
-/** Whether a make's 404 is the route's refusal of the view it named (`view_not_found`), said on the form's choice. */
-export const refusesTheView = (body: unknown): boolean => isObject(body) && body["error"] === "view_not_found";
 
 /** The id of the board a `201` says was made, read as strictly as any board of this case; `undefined` when it cannot be read. */
 export function madeBoardId(caseId: string, body: unknown): string | undefined {

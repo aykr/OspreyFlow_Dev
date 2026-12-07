@@ -75,8 +75,8 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { BOARDS_WORDS, boardHref, cannotView, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, missingMakeRight, nameFits, newBoardForm, picturesView, promotionsView, refusesTheName, refusesTheView, rightRequired, startViewsOf, watchesOf, withWatches } from "./views/boardsWords.js";
-import type { BoardView, NewBoardForm, StartView } from "./views/boardsWords.js";
+import { BOARDS_WORDS, boardHref, cannotView, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, missingMakeRight, nameFits, newBoardForm, picturesView, promotionsView, refusesTheName, rightRequired, watchesOf, withWatches } from "./views/boardsWords.js";
+import type { BoardView, NewBoardForm } from "./views/boardsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -169,14 +169,6 @@ async function readBoard(conduit: Conduit, res: Response, caseId: string, boardI
   return view;
 }
 
-/** The case's saved views a new board may start from (REQ-071): `undefined` when they cannot be read (the form then says so and makes a
- * blank board), `"ended"` when the session has ended. */
-async function readStartViews(conduit: Conduit, caseId: string): Promise<StartView[] | undefined | "ended"> {
-  const read = await ask(conduit, { path: v1("investigations", caseId, "views") });
-  if (read?.status === 401) return "ended";
-  return read?.status === 200 ? startViewsOf(caseId, read.json) : undefined;
-}
-
 /** What the drawing pages and writes are given (`boardsDraw.ts`, slice GG4d). */
 function drawContext(req: Request, res: Response, conduit: Conduit, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: (body?: unknown) => void): DrawContext {
   return {
@@ -227,13 +219,9 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     const rights = await ask(conduit, { path: v1("me", "rights") });
     if (rights?.status === 401) return ended(rights.json);
     const mayMake = rights?.status === 200 ? mayMakeBoards(rights.json) : undefined;
-    // The case's saved views a new board may start from (REQ-071), read once, and only when the form is offered.
-    let make: NewBoardForm | undefined;
-    if (mayMake === true) {
-      const views = await readStartViews(conduit, caseId);
-      if (views === "ended") return ended();
-      make = newBoardForm(caseId, views, { name: "", view: "" });
-    }
+    // FC1 (the owner's R96; the conductor's ruling C-0154, Q1 (a)): a new board starts blank, and no saved view is read for it (REQ-071's
+    // choice of a view went with the views).
+    const make: NewBoardForm | undefined = mayMake === true ? newBoardForm(caseId, { name: "" }) : undefined;
     // The delete's banner: said once, by the list of the case it was deleted from, and only when that list is drawn.
     const deleted = req.method === "GET" && req.session.boardDeleted === caseId;
     if (deleted) delete req.session.boardDeleted;
@@ -378,22 +366,21 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
   const { back, unreadable, ended } = answers(res, making ? BOARDS_WORDS.listTitle : BOARDS_WORDS.about, caseId, !making);
 
   const name = field(req.body, "name") ?? "";
-  // The saved view it starts from (REQ-071): empty, or no field at all, is a blank board.
-  const viewId = field(req.body, "view") ?? "";
+  // FC1 (C-0154, Q1 (a)): a board starts blank. A `view` named (no form draws one since REQ-071's choice went) is no form of this page's,
+  // and nothing is asked; the empty one the old form sent for a blank board is still a blank board.
+  if (making && (field(req.body, "view") ?? "") !== "") return notFound(res);
 
   const conduit = await conduitAs(req, unreadable);
   if (conduit === undefined) return;
-  /** The form drawn again with each problem on its own field (REQ-008), from one read of the views: nothing is written. */
-  const formWrong = async (problems: { name?: string; view?: string }): Promise<void> => {
-    const views = await readStartViews(conduit, caseId);
-    if (views === "ended") return ended();
-    const view = { kind: "name-error", form: newBoardForm(caseId, views, { name, view: viewId }, problems), ...back };
+  /** The form drawn again with its problem on its own field (REQ-008): nothing is read and nothing is written. */
+  const formWrong = (problems: { name?: string }): void => {
+    const view = { kind: "name-error", form: newBoardForm(caseId, { name }, problems), ...back };
     res.status(422).render("boards", context(`${BOARDS_WORDS.errorPrefix} ${BOARDS_WORDS.newTitle}`, view));
   };
   if (making && !nameFits(name)) return formWrong({ name: BOARDS_WORDS.nameError });
-  // Each write's call is built here: of the form, only the name and the view go on.
+  // Each write's call is built here: of the form, only the name goes on, and the board starts blank.
   const call: Call = making
-    ? { method: "POST", path: v1("investigations", caseId, "boards"), json: viewId === "" ? { name, start: "blank" } : { name, start: "view", view_id: viewId } }
+    ? { method: "POST", path: v1("investigations", caseId, "boards"), json: { name, start: "blank" } }
     : action === "share"
       ? { method: "POST", path: v1("investigations", caseId, "boards", boardId as string, "share") }
       : { method: "DELETE", path: v1("investigations", caseId, "boards", boardId as string) };
@@ -406,8 +393,6 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     res.status(403).render("boards", context(BOARDS_WORDS.cannot, cannotView(BOARDS_WORDS.cannot, reply.json, back.toBoards)));
     return;
   }
-  // A view gone since the form was drawn (someone else's private view, another case's, none: one refusal) is said on its choice.
-  if (making && reply.status === 404 && viewId !== "" && refusesTheView(reply.json)) return formWrong({ view: BOARDS_WORDS.viewGone });
   if (reply.status === 404) return notFound(res);
   if (making) {
     if (reply.status === 422 && refusesTheName(reply.json)) return formWrong({ name: BOARDS_WORDS.nameError });

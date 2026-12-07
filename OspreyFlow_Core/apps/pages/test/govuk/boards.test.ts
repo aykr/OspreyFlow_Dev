@@ -975,8 +975,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
   it("BD9: the Conduit is asked as the person, each route exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, listOf()).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    // The case's saved views, once, when the person may make a board (REQ-071, 0.7.5).
-    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", `GET /v1/investigations/${CASE}/views`, ...CASE_FRAME_READS])).toEqual([]);
+    // No saved view is read: a new board starts blank (FC1, C-0154 Q1 (a)).
+    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", ...CASE_FRAME_READS])).toEqual([]);
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
     // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
