@@ -338,7 +338,7 @@ def _parser() -> argparse.ArgumentParser:
         parents=[common],
     )
     add_local.add_argument(
-        "name", help="the model, as the catalogue names it (granite4:small-h, …)"
+        "name", help="the model, as the model catalogue names it"
     )
     remove_local = key_actions.add_parser(
         "remove",

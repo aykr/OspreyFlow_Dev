@@ -27,7 +27,7 @@ _ASK_JOBS = ("ask", "extraction")
 #: Said after every refusal: the operator's file and the deployment are as they were.
 NOTHING_CHANGED = "nothing was changed."
 BY_HAND = (
-    "Write it as one line under models:, for example\n  local: [granite4:small-h]\n"
+    "Write it as one line under models:, for example\n  local: [<model>]\n"
     "or edit it by hand, then run ospreyflow apply. Nothing was changed."
 )
 
