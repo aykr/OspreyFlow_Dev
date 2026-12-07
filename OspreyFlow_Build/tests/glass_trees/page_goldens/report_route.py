@@ -97,9 +97,12 @@ FEED_DATASET = "ds-case"
 
 _EDITOR_ON_ALL = {case: "editor" for world, case in CASES.items() if world != "missing"}
 _VIEWER_ON = ("main", "empty", "closed-not-raised", "open-not-raised")
+#: The two editors hold the held-rows grant as well (R128: no built-in reading role holds it now, and §7.8 shows the held
+#: figures to an Editor holding it, C-0137a), so their goldens still show that held rows are counted per reader.
+_HELD_READER = ("reports_viewer", "right:read_held_rows")
 READERS: dict[str, Reader] = {
-    "official-editor": _reader("reader-official", "OFFICIAL", _EDITOR_ON_ALL, datasets=[FEED_DATASET]),
-    "secret-editor": _reader("reader-secret", "SECRET", _EDITOR_ON_ALL, datasets=[FEED_DATASET]),
+    "official-editor": _reader("reader-official", "OFFICIAL", _EDITOR_ON_ALL, roles=_HELD_READER, datasets=[FEED_DATASET]),
+    "secret-editor": _reader("reader-secret", "SECRET", _EDITOR_ON_ALL, roles=_HELD_READER, datasets=[FEED_DATASET]),
     "official-viewer": _reader("viewer", "OFFICIAL", {CASES[w]: "viewer" for w in _VIEWER_ON}),
     # Another member of the `team` world's case: the team view's "Mine" is each reader's own.
     "colleague": _reader("colleague", "OFFICIAL", {CASES["team"]: "editor"}),

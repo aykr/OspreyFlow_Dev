@@ -23,11 +23,7 @@
         "as_of": "2026-11-23",
         "drawing": null,
         "generated_at": "2026-11-23T09:00:00Z",
-        "held": {
-          "held": 2,
-          "rejected": 1,
-          "released": 5
-        },
+        "held": null,
         "kyc": null,
         "monitoring": {
           "closed_by_outcome": [
