@@ -1154,7 +1154,7 @@ def test_the_starting_graph_mode_s_own_resources_open_no_analytics_store() -> No
     import inspect
 
     source = inspect.getsource(seed_pid._working_set_resources).lower()
-    for opened in ("arcadedbclient", "valkey(", "postgresdatasetstore"):
+    for opened in ("arcadedbclient", "valkey(", "postgresdatasetstore", "_open_record_beside("):
         assert opened in source, opened
     for never in ("analytics", "duckdb", "clickhouse", "build_run_resources"):
         assert never not in source, never
@@ -2721,7 +2721,7 @@ def _wire_the_seed(
             return SimpleNamespace(added=0)
 
     monkeypatch.setattr(seed_pid, "WorkingSetService", Working)
-    monkeypatch.setattr(seed_pid, "ValkeyWorkingSetStore", lambda *a, **k: None)
+    monkeypatch.setattr(seed_pid, "_working_store", lambda resources: None)
     monkeypatch.setattr(seed_pid, "EntityPictureService", Pictures)
     queue = _Queue()
     resources = SimpleNamespace(

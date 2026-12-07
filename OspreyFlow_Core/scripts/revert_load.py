@@ -67,7 +67,8 @@ from services.api.held_rows import HeldRowStore
 from services.api.history import InvestigationHistoryStore
 from services.api.recipe_runs import RecipeRunStore
 from services.api.working_set.service import WorkingSetService
-from services.api.working_set.store import ValkeyWorkingSetStore
+from services.api.working_set.store import WorkingSetStorage
+from services.api.working_set.wiring import open_working_set_record
 from services.api.working_set_revert import WorkingSetReverter
 from services.ingest.load_revert import (
     Refusal,
@@ -223,14 +224,16 @@ def build_revert_deps(
     audit: AuditWriter,
     history: InvestigationHistoryStore,
     valkey: Valkey,
+    working_store: WorkingSetStorage,
 ) -> RevertDeps:
     """The revert's collaborators over stores already opened (ADR-127 Amendment 23: one
     construction, shared by this script and by the Prison Intelligence seed's reset, never copied).
     It opens nothing. From outside the Conduit, as `strip_change_provenance` reaches the working
-    sets: the store on Valkey, the removal published on each case's channel, the stored history,
+    sets: the store given (Q4: its record before its Valkey cache, opened by the caller through
+    `open_working_set_record`), the removal published on each case's channel, the stored history,
     and the kept results, which are keys in the same Valkey."""
     working_sets = WorkingSetReverter(
-        WorkingSetService(graph, ValkeyWorkingSetStore(valkey), scheme, valkey=valkey),
+        WorkingSetService(graph, working_store, scheme, valkey=valkey),
         valkey,
         history,
     )
@@ -298,6 +301,7 @@ async def _main(args: argparse.Namespace) -> int:
     history = await InvestigationHistoryStore.connect(dsn)
     valkey_config = ValkeyConfig.from_env()
     valkey = Valkey(**valkey_config.client_kwargs())
+    recorded = await open_working_set_record(dsn)
     try:
         graph = GraphArcadeDBAdapter(client, scheme)
         deps = build_revert_deps(
@@ -310,6 +314,7 @@ async def _main(args: argparse.Namespace) -> int:
             audit=audit,
             history=history,
             valkey=valkey,
+            working_store=recorded.store(valkey, graph=graph, scheme=scheme, audit=audit),
         )
         return await run(
             args.load_id,
@@ -326,6 +331,7 @@ async def _main(args: argparse.Namespace) -> int:
         await alerts.close()
         await audit.close()
         await history.close()
+        await recorded.close()
         await valkey.aclose()
         await close_analytics()
 

@@ -50,7 +50,7 @@ from services.api.history import InvestigationHistoryStore
 from services.api.promotion_store import PostgresPromotionStore, PromotionRecord, PromotionStore
 from services.api.promotions import LAYER_DELETE_PREFIX, LAYER_DELETER, PromotionRefused
 from services.api.working_set.service import WorkingSetService
-from services.api.working_set.store import ValkeyWorkingSetStore
+from services.api.working_set.wiring import open_working_set_record
 from services.api.working_set_revert import WorkingSetReverter
 from valkey.asyncio import Valkey
 
@@ -295,10 +295,17 @@ async def _main(args: argparse.Namespace) -> int:
     valkey_config = ValkeyConfig.from_env()
     valkey = Valkey(**valkey_config.client_kwargs())
     history = await InvestigationHistoryStore.connect(dsn)
+    # Q4: the case's set written through its record, as the Conduit writes it.
+    recorded = await open_working_set_record(dsn)
     # A drawn merge's copies and links are reverted as a load's own writes, so they leave every
     # case's working set as a load's do (`scripts.revert_load`'s same reverter).
     working_sets = WorkingSetReverter(
-        WorkingSetService(graph, ValkeyWorkingSetStore(valkey), scheme, valkey=valkey),
+        WorkingSetService(
+            graph,
+            recorded.store(valkey, graph=graph, scheme=scheme, audit=audit),
+            scheme,
+            valkey=valkey,
+        ),
         valkey,
         history,
     )
@@ -318,6 +325,7 @@ async def _main(args: argparse.Namespace) -> int:
         await views.close()
         await audit.close()
         await history.close()
+        await recorded.close()
         await valkey.aclose()
 
 

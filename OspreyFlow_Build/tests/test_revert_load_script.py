@@ -255,7 +255,7 @@ def test_the_script_reaches_the_working_sets_the_history_and_the_caches_directly
     # The cache clear is `_after_a_revert`'s, which also forgets the watches' signatures (R28, 3 December 2026).
     source = inspect.getsource(script.build_revert_deps) + inspect.getsource(script._after_a_revert)
     for needed in (
-        "ValkeyWorkingSetStore",
+        "working_store",
         "WorkingSetReverter",
         "invalidate_every_cache",
         "forget_monitor_signatures",
@@ -265,6 +265,8 @@ def test_the_script_reaches_the_working_sets_the_history_and_the_caches_directly
     assert "working_sets=" in source and "invalidate_caches=" in source
     assert "InvestigationHistoryStore" in inspect.getsource(script._main)
     assert "build_revert_deps(" in inspect.getsource(script._main), "the script uses its own"
+    # Q4: the store it hands the revert is the recorded one, opened through the record.
+    assert "open_working_set_record(" in inspect.getsource(script._main)
 
 
 def test_the_shared_construction_hands_every_store_it_is_given_to_the_revert() -> None:
@@ -276,7 +278,7 @@ def test_the_shared_construction_hands_every_store_it_is_given_to_the_revert() -
     }
     valkey = SimpleNamespace(marker="valkey")
     deps = script.build_revert_deps(
-        scheme=object(), valkey=valkey, **marks  # type: ignore[arg-type]
+        scheme=object(), valkey=valkey, working_store=object(), **marks  # type: ignore[arg-type]
     )
     assert deps.graph is marks["graph"] and deps.analytics is marks["analytics"]
     assert deps.ledger is marks["ledger"] and deps.held_rows is marks["held_rows"]

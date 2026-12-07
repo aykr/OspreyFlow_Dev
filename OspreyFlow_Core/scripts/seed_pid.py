@@ -153,7 +153,8 @@ from services.api.studio_recipes import (
     check_seeded_recipe,
 )
 from services.api.working_set.service import WorkingSetService
-from services.api.working_set.store import ValkeyWorkingSetStore
+from services.api.working_set.store import WorkingSetStorage
+from services.api.working_set.wiring import OpenedRecord, open_working_set_record
 from services.extract.writer import NodeNotFoundError
 from services.ingest.engine import RowKeyDefinitionChanged, RowKeyRunInProgress, StaleRecipeError
 from services.ingest.load_revert import (
@@ -1214,6 +1215,30 @@ def starting_graph_lines(summary: StartingGraph) -> list[str]:
     return lines
 
 
+def _working_store(resources: Any) -> WorkingSetStorage:
+    """A case's working set store, through its record before its Valkey cache (Q4), as the Conduit
+    writes it: the record opened beside the resources (`_open_record_beside`)."""
+    opened: OpenedRecord = resources.working_set_record
+    return opened.store(
+        resources.valkey,
+        graph=resources.graph,
+        scheme=resources.handling_scheme,
+        audit=getattr(resources, "audit", None),
+    )
+
+
+async def _open_record_beside(resources: Any, dsn: str) -> None:
+    """The working sets' record and the declared units, opened beside the resources and closed
+    with them by `_close_record_beside`."""
+    resources.working_set_record = await open_working_set_record(dsn)
+
+
+async def _close_record_beside(resources: Any) -> None:
+    opened = getattr(resources, "working_set_record", None)
+    if opened is not None:
+        await opened.close()
+
+
 def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[str, Any]:
     """`seed_starting_graph`'s three parts through the case's working set, as the case-scoped reader
     `principal`: the links
@@ -1221,7 +1246,7 @@ def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[
     (rule 2)."""
     working = WorkingSetService(
         resources.graph,
-        ValkeyWorkingSetStore(resources.valkey),
+        _working_store(resources),
         resources.handling_scheme,
         valkey=resources.valkey,
     )
@@ -2654,12 +2679,15 @@ async def _seed(args: argparse.Namespace, root: Path) -> int:
         agree_on_repository(repo_root, resources.recipe_repo_root)
         base = engineer(args.org_unit, args.run_as)
         await _find_case(config.postgres.dsn, args, base)  # refuses two cases of one name
+        # Q4: after the checks that stop the seed before any write, as the run's own stores are.
+        await _open_record_beside(resources, config.postgres.dsn)
         store = await StudioRecipeStore.connect(config.postgres.dsn)
         try:
             return await _seed_into(args, root, resources, store, repo_root, base)
         finally:
             await store.close()
     finally:
+        await _close_record_beside(resources)
         await resources.close()
 
 
@@ -2827,7 +2855,7 @@ async def _seed_into(
     async def pictures(principal: Principal) -> PictureSummary:
         working = WorkingSetService(
             resources.graph,
-            ValkeyWorkingSetStore(resources.valkey),
+            _working_store(resources),
             resources.handling_scheme,
             valkey=resources.valkey,
         )
@@ -2994,6 +3022,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
     store = await StudioRecipeStore.connect(config.postgres.dsn)
     history = await InvestigationHistoryStore.connect(config.postgres.dsn)
     try:
+        await _open_record_beside(resources, config.postgres.dsn)
         scoped = await scope_to_the_dataset(base, resources.datasets_store)
         graph = GraphArcadeDBAdapter(resources.arcadedb_client, resources.handling_scheme)
         deps = build_revert_deps(
@@ -3006,6 +3035,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             audit=resources.audit,
             history=history,
             valkey=resources.valkey,
+            working_store=_working_store(resources),
         )
         source = source_of(root, pid_files.REPORTS)
 
@@ -3055,6 +3085,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
     finally:
         await history.close()
         await store.close()
+        await _close_record_beside(resources)
         await resources.close()
 
 
@@ -3070,6 +3101,7 @@ class _WorkingSetResources:
         self.handling_scheme = load_uk_le_scheme()
 
     async def close(self) -> None:
+        await _close_record_beside(self)
         await self.valkey.aclose()
         await self.datasets_store.close()
 
@@ -3081,7 +3113,9 @@ async def _working_set_resources(config: Any) -> _WorkingSetResources:
     graph.use_schema(load_deployment_ontology())
     valkey = Valkey(**config.valkey.client_kwargs())
     datasets = await PostgresDatasetStore.connect(config.postgres.dsn)
-    return _WorkingSetResources(graph, valkey, datasets)
+    resources = _WorkingSetResources(graph, valkey, datasets)
+    await _open_record_beside(resources, config.postgres.dsn)
+    return resources
 
 
 async def _starting(args: argparse.Namespace) -> int:

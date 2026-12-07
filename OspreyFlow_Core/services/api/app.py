@@ -1364,8 +1364,10 @@ from .working_set.models import (
     decode_delta,
     lacks_record,
 )
+from .working_set.record import PostgresWorkingSetRecord
 from .working_set.service import WorkingSetService, _cap_breach
-from .working_set.store import DELTA_STREAM_MAXLEN, ValkeyWorkingSetStore
+from .working_set.store import DELTA_STREAM_MAXLEN
+from .working_set.wiring import start_up_in_background, valkey_recorded_store
 from .ws_ticket import WsTicketResponse, mint_ws_ticket, redeem_ws_ticket
 
 logger = logging.getLogger(__name__)
@@ -1547,11 +1549,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-100 Amendment 3: the Explore panel's figures, kept per access class, cleared on a write
     # (the hook is on the graph, in `build_run_resources`).
     app.state.explore_cache = resources.explore_cache
-    working_store = ValkeyWorkingSetStore(valkey)
+    # Q4 (spec 03 §4): PostgreSQL the record of a case's ids, Valkey the cache, a cold cache rebuilt
+    # from the record unit by unit (C-1010). Built in `working_set.wiring` alone, as every script
+    # that writes a case's set builds it, so no write reaches the cache without the record.
+    working_set_record = await PostgresWorkingSetRecord.connect(config.postgres.dsn)
+    working_store = valkey_recorded_store(
+        valkey,
+        working_set_record,
+        graph=graph,
+        scheme=handling_scheme,
+        units=org_units.names,
+        audit=audit,
+    )
+    app.state.working_set_record = working_set_record
     # Spec 03 §4 as amended on 6 December 2026 (R96: a case's items stay until removed): a key an
-    # older Conduit gave the 24-hour idle TTL loses it now, so an upgrade empties no case's graph.
-    # In the background, retried and logged (round 2, cause 2): the start never waits on Valkey.
-    keep_cases_task = asyncio.create_task(working_store.keep_every_case_in_background())
+    # older Conduit gave the 24-hour idle TTL loses it now, so an upgrade empties no case's graph;
+    # then the record is filled once from what the cache already holds (Q4's migration). In the
+    # background, retried and logged (round 2, cause 2): the start never waits on Valkey.
+    keep_cases_task = asyncio.create_task(start_up_in_background(working_store, working_set_record))
     app.state.working_set = WorkingSetService(graph, working_store, handling_scheme, valkey=valkey)
     app.state.audit = audit
     # SE8c: the first time a session is seen is recorded, from `get_principal`, and the page service
@@ -1969,6 +1984,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # with the run's resources, so a later app (a test's, with no lifespan) reaching Make live
         # or a dataset's types must not meet it (review3's and B3's finding, 7 December 2026).
         app.state.dataset_types = None
+        # Q4: the working sets' record, closed with the run, and off the state for a later app.
+        app.state.working_set_record = None
+        await working_set_record.close()
         await sites.close()
         await judgements_store.close()
         await link_notes_store.close()
@@ -12495,6 +12513,7 @@ async def add_dataset_gazetteer_route(
         resolved_query={"dataset_id": dataset_id, "gazetteer": gazetteer_id},
         result_cardinality=1,
     )
+
     async def on_raised(node_ids: Sequence[str]) -> None:
         await _refresh_submissions_resting_on(graph, scheme, node_ids)
 

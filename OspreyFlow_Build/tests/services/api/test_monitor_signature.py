@@ -138,12 +138,11 @@ async def test_a_revert_forgets_the_watches_signatures(monkeypatch: pytest.Monke
     monkeypatch.setattr(revert_load, "invalidate_every_cache", caches)
     monkeypatch.setattr(revert_load, "WorkingSetReverter", lambda *a, **k: None)
     monkeypatch.setattr(revert_load, "WorkingSetService", lambda *a, **k: None)
-    monkeypatch.setattr(revert_load, "ValkeyWorkingSetStore", lambda *a, **k: None)
     valkey = FakeValkey()
     await valkey.set("monitor:last_signature:mon-1", "sig")
     deps = revert_load.build_revert_deps(
         scheme=None, graph=None, analytics=None, ledger=None, held_rows=None, alerts=None, audit=None,
-        history=None, valkey=valkey,
+        history=None, valkey=valkey, working_store=None,
     )  # type: ignore[arg-type]  # fmt: skip
     await deps.invalidate_caches()
     assert cleared == ["caches"]
