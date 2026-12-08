@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "5e154582302fb9a69779f558d65d1b2241f587b1ca1e61d2e11e2beb685bf2a4",
+    "body": "c2a92870e1ee833669628978f9cb13e12d7964993e06aab8f8cef23a5876f5ac",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,22 +12,22 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "b514f44520c1be46a24121da6de725701e9596e230626c88b0554937fd6ed1fb",
-    "source": "e5488a7eb6242da6c41e4a74f3cce630f408ac8e127d756eace6f58f5812b2bc",
-    "version": "2.60"
+    "pdf": "7152a31ea5a23d3f3e4ec0c89d93633a0499f4632e9f4de4df8205ed20b4a476",
+    "source": "4263dd37db9963e48a805d8423ac7d60111ba6016b2bceccb96378ae1a98d834",
+    "version": "2.61"
   },
   "architecture-guide.md": {
-    "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",
+    "body": "ee546acf9e076a9d8473abae8af850eabda3608c2cba008a095aaabecc00c31f",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "4f5c923f8c04f660cb689b00c76b63e0336e2cdc36a81e99b820ecdbdfd17934",
-    "source": "3fd2170299e73bca7feb3f861271ed546554e33daa67f6bb3788d6a29cd1c88b",
-    "version": "1.17"
+    "pdf": "2b038555041dda0f81b055885a9c8813cde6548eb24238278e361e9ec1e47137",
+    "source": "d1908e0cda9a25d8b5969615824077ae56be7735eb0ce8f1538ece84def2e9d0",
+    "version": "1.18"
   },
   "developer-guide.md": {
-    "body": "317f4e454d726680ac2bf7f8582da5d46060b18661053109f1d06dd0d0bb2efc",
+    "body": "5ad4c44327fc0e5cf1cf2eb6f68566bdcde906e0b71f11e2a194d36a11204fec",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/developer/01-studio-pipelines.png": "37cef8fe2178bcb0b1b53f406aefd85ba13b389a597f8764eb173a655f72c385",
@@ -45,9 +45,9 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "68318e275b16c65275a2658f4fd358ba7f4655aad25f78c77db6d3e2bf5ac76a",
-    "source": "989fd2ceb23b00727a0ef1f036a1e233dacc3469870f0ac988d2e88aec39819f",
-    "version": "1.50"
+    "pdf": "f6b758cb30dad6b5557a9039438d8cea09eabb1412cb627edc6f990641dfa222",
+    "source": "eb61527af398a4b519be265303ddb95df6a61358bd01ad7bdaafc3b777fb5f22",
+    "version": "1.51"
   },
   "user-guide.md": {
     "body": "5771aa0d8011818cf09232812c02805fa1dc44cecd96d9cf87f783bff0e8b45a",
