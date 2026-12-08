@@ -28,6 +28,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from typing import Any
 
@@ -103,6 +104,18 @@ def _published(r: str) -> list[tuple[str, str, Any]]:
     return [("GET", "/published/reports", None), ("GET", f"/published/reports/{r}", None)]
 
 
+def _stored(store: Any) -> str:
+    """Every stored version and publication, serialised: a deep, by-value picture a write in place cannot share (a shallow copy of the
+    store's dict shares its lists, so a change made in place changes the copy too)."""
+    return json.dumps(
+        {
+            "versions": {r: [v.model_dump(mode="json") for v in held] for r, held in store.versions.items()},
+            "published": {f"{r}/{n}": p.model_dump(mode="json") for (r, n), p in store.published.items()},
+        },
+        sort_keys=True,
+    )
+
+
 def _send(client: TestClient, method: str, path: str, body: object, case: str = C) -> Any:
     return client.request(method, f"{case}{path}", json=body)
 
@@ -113,11 +126,30 @@ def test_a_viewer_reads_and_cannot_change(rig: _Rig) -> None:
     rig.as_(VIEWER)
     for method, path, body in _reads(r):
         assert _send(rig.client, method, path, body).status_code == 200, path
-    before = rig.store.versions.copy() if hasattr(rig.store, "versions") else None
+    before = _stored(rig.store)
     for method, path, body in _writes(r, b):
         assert _send(rig.client, method, path, body).status_code == 403, path
-    if before is not None:
-        assert rig.store.versions == before
+    assert _stored(rig.store) == before
+
+
+def test_the_stored_snapshot_sees_a_version_changed_in_place(rig: _Rig) -> None:
+    """Rule 15 for `test_a_viewer_reads_and_cannot_change`: its "writes nothing" was `versions.copy()`, a shallow copy whose lists are the
+    store's own, so a write that changed a stored version in place changed the "before" with it and the check could not fail. The
+    snapshot is a serialised form; a change made in place (a block's place, a title, a publication) shows in it, and shows in no
+    shallow copy."""
+    r = rig.start()
+    rig.block(r)
+    rig.as_(EDITOR).client.post(f"{C}/canvas-reports/{r}/publish")
+    shallow = rig.store.versions.copy()
+    before = _stored(rig.store)
+    held = rig.store.versions[r]
+    held[-1].content.blocks[0].x = 9  # a write in place, the way the old check could not see
+    assert shallow == rig.store.versions  # the shallow copy shares it: the old check stayed green
+    assert _stored(rig.store) != before
+    held[-1].content.blocks[0].x = 0
+    assert _stored(rig.store) == before
+    rig.store.published[(r, 2)].version = 3  # and the publications, which a retitle or a withdrawal would change
+    assert _stored(rig.store) != before
 
 
 def test_someone_with_no_level_gets_the_missing_cases_404_on_every_route(rig: _Rig) -> None:
