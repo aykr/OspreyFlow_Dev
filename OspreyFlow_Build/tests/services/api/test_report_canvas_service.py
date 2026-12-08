@@ -358,6 +358,48 @@ async def test_a_hidden_dossier_block_leaves_no_trace_in_the_count_or_a_move() -
     assert held == {"b-first": (0, 8), hidden.id: (0, 4), "b-last": (0, 0)}
 
 
+async def _olu_fills_and_tidies(plant: bool) -> tuple[list[str], dict[str, tuple[int, int, int, int]], tuple[int, int] | None]:
+    """PRIYA starts a report of 22 event blocks, with or without a dossier block OLU may not read (planted at 6,0, where Tidy would
+    put OLU's second block). OLU then adds two blocks, the 23rd and 24th they are shown, and a third, refused at 24; then tidies.
+    Returns what OLU was told of each add, the places of the blocks OLU is shown after Tidy, and the hidden block's place."""
+    service, _, _, dossiers = _world()
+    report = await service.start(CASE, PRIYA, "Supply")
+    hidden_id = None
+    if plant:
+        hidden = await dossiers.start(CASE, PRIYA, "A source names the supplier")
+        await dossiers.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
+        hidden_id = hidden.id
+        await service.add_block(CASE, report.id, PRIYA, Block(id=hidden.id, source="dossier", kind=hidden.id, view="summary", x=6, y=0))
+    for n in range(22):
+        await service.add_block(CASE, report.id, PRIYA, Block(id=f"b-{n:02}", source="event", kind="CALLED", view="count", x=0, y=n))
+    told: list[str] = []
+    for n in range(22, 25):
+        try:
+            await service.add_block(CASE, report.id, OLU, Block(id=f"b-{n:02}", source="event", kind="CALLED", view="count", x=0, y=n))
+            told.append("added")
+        except Exception as refusal:  # noqa: BLE001 - what OLU is told, whatever its type
+            told.append(f"{type(refusal).__name__}: {refusal}")
+    tidied = await service.tidy(CASE, report.id, OLU)
+    places = {b.block.id: (b.block.x, b.block.y, b.block.w, b.block.h) for b in tidied.blocks}
+    held = (await service.store.latest(CASE, report.id)).content.blocks  # type: ignore[union-attr]
+    hidden_at = next(((b.x, b.y) for b in held if b.id == hidden_id), None)
+    return told, places, hidden_at
+
+
+async def test_a_hidden_dossier_block_is_neither_counted_by_the_cap_nor_laid_out_by_tidy() -> None:
+    """The F2/C4 re-clearing's N1 (rule 3): the 24-block cap counts, and Tidy lays out, only the blocks the person is shown, so OLU,
+    below the dossier's clearance, is told and given exactly what they would be with no hidden block there, and the hidden block keeps
+    its place. Red before: OLU, shown 23, was refused "at most 24 blocks"; and Tidy put the hidden block at (6, 0), OLU's second block
+    at (0, 4)."""
+    plain = await _olu_fills_and_tidies(plant=False)
+    planted = await _olu_fills_and_tidies(plant=True)
+    assert plain[0] == ["added", "added", "ReportRefusal: A report can hold at most 24 blocks."]
+    assert planted[0] == plain[0]
+    assert planted[1] == plain[1]
+    assert (plain[1]["b-00"], plain[1]["b-01"]) == ((0, 0, 6, 4), (6, 0, 6, 4))
+    assert planted[2] == (6, 0)
+
+
 class _LongAnalytics(_Analytics):
     """105 weeks of calls with no dates on the block: a trend past its periods is refused, as the adapters refuse it
     (`TrendLimitExceeded`, the bound in `TrendRequest.max_periods`)."""

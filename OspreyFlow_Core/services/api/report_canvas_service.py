@@ -567,8 +567,14 @@ class ReportCanvasService:
         block: Block,
         written: Written | None = None,
     ) -> ReportView:
+        # The re-clearing's N1: the cap counts the blocks the adder is shown, never a hidden one.
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
-            case_id, report_id, principal, lambda c: with_block(c, block), written
+            case_id,
+            report_id,
+            principal,
+            lambda c: with_block(c, block, self._shown(c, readable)),
+            written,
         )
 
     async def remove_block(
@@ -629,7 +635,11 @@ class ReportCanvasService:
     async def tidy(
         self, case_id: str, report_id: str, principal: Principal, written: Written | None = None
     ) -> ReportView:
-        return await self._change(case_id, report_id, principal, tidied, written)
+        # The re-clearing's N1: only the blocks the tidier is shown are laid out.
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
+        return await self._change(
+            case_id, report_id, principal, lambda c: tidied(c, self._shown(c, readable)), written
+        )
 
     async def publish(
         self, case_id: str, report_id: str, principal: Principal

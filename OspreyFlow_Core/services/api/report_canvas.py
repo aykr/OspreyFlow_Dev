@@ -225,8 +225,14 @@ def with_title(content: ReportContent, title: str) -> ReportContent:
     return content.model_copy(update={"title": _title(title)})
 
 
-def with_block(content: ReportContent, block: Block) -> ReportContent:
-    if len(content.blocks) >= MAX_BLOCKS:
+def with_block(
+    content: ReportContent, block: Block, shown: Collection[str] | None = None
+) -> ReportContent:
+    """The block added at the end. The cap counts the blocks the person adding is shown (`shown`,
+    their ids; the F2/C4 re-clearing's N1, rule 3): a block they may not see is never counted, so
+    the refusal tells them nothing of it. A report may so hold more than `MAX_BLOCKS` in all, by
+    blocks the last adder was not shown; a reader shown every block is then shown them all."""
+    if len([b for b in content.blocks if shown is None or b.id in shown]) >= MAX_BLOCKS:
         raise ReportRefusal(f"A report can hold at most {MAX_BLOCKS} blocks.")
     return content.model_copy(update={"blocks": [*content.blocks, _checked(block)]})
 
@@ -289,13 +295,18 @@ def with_block_reordered(
     return content.model_copy(update={"blocks": blocks})
 
 
-def tidied(content: ReportContent) -> ReportContent:
-    """The prototype's "Tidy": the blocks in their order, two to a row, each half the width."""
+def tidied(content: ReportContent, shown: Collection[str] | None = None) -> ReportContent:
+    """The prototype's "Tidy": the blocks in their order, two to a row, each half the width.
+
+    Only the blocks the person tidying is shown (`shown`, their ids; the F2/C4 re-clearing's N1,
+    rule 3) are laid out, as if no other were there: a block they may not see keeps its place and
+    takes none of theirs, so neither its place nor the gap it would leave tells them of it."""
     half = GRID_COLUMNS // 2
-    blocks = [
-        b.model_copy(update={"x": (n % 2) * half, "y": (n // 2) * 4, "w": half, "h": 4})
-        for n, b in enumerate(content.blocks)
-    ]
+    blocks = list(content.blocks)
+    mine = [i for i, b in enumerate(blocks) if shown is None or b.id in shown]
+    for n, i in enumerate(mine):
+        update = {"x": (n % 2) * half, "y": (n // 2) * 4, "w": half, "h": 4}
+        blocks[i] = blocks[i].model_copy(update=update)
     return content.model_copy(update={"blocks": blocks})
 
 
