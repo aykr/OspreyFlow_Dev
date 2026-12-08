@@ -171,6 +171,22 @@ describe("Admin › Models as a catalogue (the govuk tree)", () => {
     expect(await text(await world(), SECTION)).not.toContain("only in deployment.env");
   });
 
+  it("MO51: the same warning on each page that leads to the first change: a model's own page that offers Make it the default, and the confirm step, refused or not (landing M's S3)", async () => {
+    const warned = "the keys of Provider Alpha and Provider Beta are only in deployment.env. Once the first change is saved here, each must be entered again";
+    const w = await world({ view: viewBody({ source: "osprey.yaml", keys_to_enter_again: ["pr-alpha", "pr-beta"] }) });
+    expect(await text(w, MODEL(LARGER))).toContain(warned);
+    expect(await text(w, CONFIRM(LARGER))).toContain(warned);
+    const refused = await world({
+      view: viewBody({ source: "osprey.yaml", keys_to_enter_again: ["pr-alpha", "pr-beta"] }),
+      settingsAnswer: refusedBy(409, "Refused for this case. Nothing was changed."),
+    });
+    expect(textOf(mainOf((await postAs(refused, CONFIRM(LARGER), { confirm: "yes" })).text))).toContain(warned);
+    // With no key held only in deployment.env, neither page says it.
+    const clean = await world();
+    expect(await text(clean, MODEL(LARGER))).not.toContain("only in deployment.env");
+    expect(await text(clean, CONFIRM(LARGER))).not.toContain("only in deployment.env");
+  });
+
   it("MO52: how a model is installed or removed names the server command, and nothing installs or removes a model from the screen", async () => {
     const w = await world();
     const page = await getAs(w, SECTION);
