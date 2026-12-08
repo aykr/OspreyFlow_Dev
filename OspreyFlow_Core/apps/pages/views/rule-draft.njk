@@ -22,7 +22,7 @@
 {%- endmacro %}
 {#- One remove button in its own form (REQ-002): its accessible name is the visible words, then the part said to a screen reader alone. -#}
 {% macro removeForm(act, text, hidden) -%}
-{% set removeHtml %}{{ text }}<span class="visually-hidden"> {{ hidden }}</span>{% endset %}
+{% set removeHtml %}{{ text }}<span class="visually-hidden">{{ hidden }}</span>{% endset %}
 <form method="post" action="{{ view.editor.act }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="act" value="{{ act }}">{{ button({ html: removeHtml, kind: "secondary" }) }}</form>
 {%- endmacro %}
 {% block content %}

@@ -72,7 +72,10 @@ describe("the rule editor's conditions and count, one at a time on a draft (R113
   it("RE1: the draft lists its conditions and count in words; Add a condition offers the subject's own properties and saves the draft with it", async () => {
     const page = await openPage(DRAFT, { recording: REC });
     expect(page.status).toBe(200);
-    expect(words(page.html, "#conditions .govuk-summary-list__value")).toEqual(["family name is Okafor", "date of birth is between 1 January 1980 and 31 December 1990"]);
+    // Each value cell holds the condition in words and then its own remove form (the pack's summary list takes no form in its actions
+    // cell), so the words are the cell's first text.
+    const said = Array.from(doc(page.html).querySelectorAll("#conditions .govuk-summary-list__value")).map((e) => (e.firstChild?.textContent ?? "").trim());
+    expect(said).toEqual(["family name is Okafor", "date of birth is between 1 January 1980 and 31 December 1990"]);
     expect(page.text).toContain("Called a Phone 3 or more times in 14 days");
     await checkPage(page);
     const adding = await follow(page, "Add a condition");
@@ -546,7 +549,9 @@ describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
     expect((doc(area.html).querySelector("input[name=link_type][value=present_at]") as HTMLInputElement | null)?.checked).toBe(true);
     const page = await openPage(DRAFT, { recording: REC });
     const said = Array.from(doc(page.html).querySelectorAll("main p")).find((p) => (p.textContent ?? "").trim() === "A draft never runs.");
-    expect(said?.classList.contains("govuk-body")).toBe(true);
+    // A plain paragraph: the GOV.UK pack's plain type scale sets it at body size (the view names no design system's class).
+    expect(said?.tagName).toBe("P");
+    expect(said?.getAttribute("class")).toBeNull();
   });
 });
 
