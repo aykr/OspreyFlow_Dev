@@ -216,12 +216,18 @@ async def merge_submitted(
     for read in reads:
         written = getattr(read.element, "type", None)
         if read.item.kind != "node" and written in pending and written not in going:
-            raise MergeRefused(
-                "type_waits",
-                f"{promotions._label(read)} waits for its new type, {str(written).split('__')[0]}, "
-                "to be verified and merged with it: new types come first.",
-                422,
-            )
+            # R154 (rule 3): the type is named, and said to wait for its verification, only when
+            # the merger may view its proposal's submission row, as the queue lists it.
+            viewable = {s.item_id for s in await submissions.of_case(case_id, merger, boards.scheme)}
+            if pending[written] in viewable:
+                words = (
+                    f"{promotions._label(read)} waits for its new type, "
+                    f"{str(written).split('__')[0]}, to be verified and merged with it: new types "
+                    "come first."
+                )
+            else:
+                words = f"{promotions._label(read)} waits for its type: new types come first."
+            raise MergeRefused("type_waits", words, 422)
     # 8. The promotion's own checks, on exactly what goes. A link of a type this merge makes live
     # is not refused for being outside the model it is about to join; every other check stands.
     problems = await promotions._problems(reads, dataset, case_id, merger)
