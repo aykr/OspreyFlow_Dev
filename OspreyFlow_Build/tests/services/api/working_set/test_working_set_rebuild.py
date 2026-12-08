@@ -84,6 +84,7 @@ from services.api.working_set.rebuild import (
 from services.api.working_set.record import InMemoryWorkingSetRecord
 from services.api.working_set.recorded import RecordedWorkingSetStore, migrate_from_cache
 from services.api.working_set.service import WorkingSetService
+from services.api.working_set.store import CheckSuperseded
 from services.api.working_set.wiring import recorded_working_store
 
 from principal_auth import ClaimMapping, PrincipalResolutionError, principal_from_claims
@@ -367,14 +368,28 @@ async def test_two_conduits_checking_one_case_at_once_both_answer_in_full(
     for delay, jitter, offset in [(0.05, 0.0, 0.0), (0.05, 0.0, 0.01), (0.05, 0.0, 0.02)] + [(0.02, 0.012, 0.005 * n) for n in range(8)]:
         assert await _race(delay, jitter, offset) == [FULL, FULL], (delay, jitter, offset)
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
-    # The plant (rule 15): a check that takes the pending mark whether or not another holds it, as it did.
+    # The plant (rule 15): the check as it was at 8a6f15971, taking the pending mark whether or not another holds it and, when
+    # overtaken, beginning again at once, three times, then reading the cache as it is.
 
     async def overwrites(self: FakeWorkingSetStore, investigation_id: str, *_: Any) -> str:
         token = uuid.uuid4().hex
         self._ready_pending[investigation_id] = token
         return token
 
+    async def as_it_was(self: Any, investigation_id: str) -> None:
+        for _ in range(3):
+            if await self._cache.is_ready(investigation_id):
+                return
+            token = await self._cache.begin_ready(investigation_id)
+            try:
+                await self._check(investigation_id, token)
+            except CheckSuperseded:
+                continue
+            if await self._cache.finish_ready(investigation_id, token):
+                return
+
     monkeypatch.setattr(FakeWorkingSetStore, "begin_ready", overwrites)
+    monkeypatch.setattr(RecordedWorkingSetStore, "_ready", as_it_was)
     assert await _race(0.05, 0.0, 0.0) != [FULL, FULL]
 
 

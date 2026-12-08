@@ -238,8 +238,20 @@ class WorkingSetStorage(Protocol):
         whatever empties the cache takes it too."""
         ...
 
-    async def begin_ready(self, investigation_id: str) -> str:
-        """A check against the record begins: a pending mark, with a token of this check's own."""
+    async def begin_ready(self, investigation_id: str) -> str | None:
+        """A check against the record begins: the pending mark taken, with a token of this check's
+        own, only if no check holds it (`None` when one does: the caller waits for that check's
+        mark, never takes the case from it; the C2 re-check's M3, round 2). The mark expires unless
+        kept (`keep_ready`), so a check whose Conduit stopped does not hold the case for ever."""
+        ...
+
+    async def keep_ready(self, investigation_id: str, token: str) -> bool:
+        """The pending mark's expiry renewed while its check runs, if still the check's own."""
+        ...
+
+    async def give_up_ready(self, investigation_id: str, token: str) -> None:
+        """A check that failed gives its pending mark back, if still its own, so the next call
+        need not wait for the mark to expire."""
         ...
 
     async def finish_ready(self, investigation_id: str, token: str) -> bool:
@@ -325,10 +337,29 @@ def _ready_pending_key(investigation_id: str) -> str:
     return f"ws:{investigation_id}:ready_pending"
 
 
-#: The pending mark becomes the ready mark only if it is still this check's own (one step).
+#: The pending mark becomes the ready mark only if it is still this check's own (one step). The
+#: ready mark keeps no expiry (`RENAME` carries the pending mark's over, so it is removed).
 _FINISH_READY = """
 if redis.call('GET', KEYS[1]) == ARGV[1] then
   redis.call('RENAME', KEYS[1], KEYS[2])
+  redis.call('PERSIST', KEYS[2])
+  return 1
+end
+return 0
+"""
+
+#: The pending mark given back, only if it is still this check's own.
+_GIVE_UP_READY = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  redis.call('DEL', KEYS[1])
+end
+return 1
+"""
+
+#: The pending mark's expiry renewed, only while it is still this check's own.
+_KEEP_READY = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  redis.call('PEXPIRE', KEYS[1], ARGV[2])
   return 1
 end
 return 0
@@ -448,6 +479,9 @@ class ValkeyWorkingSetStore:
         #: single script from, and what a test reads the chunk sizes from.
         self.script_runs: list[tuple[str, int, float]] = []
         self._scripts: dict[str, Any] = {}
+        #: How long a check's pending mark holds the case unless kept (`keep_ready`): a check whose
+        #: Conduit stopped mid-check releases it after this long (the C2 re-check's M3, round 2).
+        self.pending_ms = 15_000
 
     async def _run_once(
         self,
@@ -1130,10 +1164,29 @@ class ValkeyWorkingSetStore:
     async def is_ready(self, investigation_id: str) -> bool:
         return bool(await _reply(self._client.exists(_ready_key(investigation_id))))
 
-    async def begin_ready(self, investigation_id: str) -> str:
+    async def begin_ready(self, investigation_id: str) -> str | None:
         token = uuid.uuid4().hex
-        await _reply(self._client.set(_ready_pending_key(investigation_id), token))
-        return token
+        taken = await _reply(
+            self._client.set(
+                _ready_pending_key(investigation_id), token, nx=True, px=self.pending_ms
+            )
+        )
+        return token if taken else None
+
+    async def keep_ready(self, investigation_id: str, token: str) -> bool:
+        script = self._scripts.get("keep_ready")
+        if script is None:
+            script = self._scripts["keep_ready"] = self._client.register_script(_KEEP_READY)
+        kept = await _reply(
+            script(keys=[_ready_pending_key(investigation_id)], args=[token, self.pending_ms])
+        )
+        return bool(kept)
+
+    async def give_up_ready(self, investigation_id: str, token: str) -> None:
+        script = self._scripts.get("give_up_ready")
+        if script is None:
+            script = self._scripts["give_up_ready"] = self._client.register_script(_GIVE_UP_READY)
+        await _reply(script(keys=[_ready_pending_key(investigation_id)], args=[token]))
 
     async def finish_ready(self, investigation_id: str, token: str) -> bool:
         script = self._scripts.get("finish_ready")

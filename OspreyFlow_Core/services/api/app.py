@@ -1365,6 +1365,7 @@ from .working_set.models import (
     lacks_record,
 )
 from .working_set.record import PostgresWorkingSetRecord
+from .working_set.recorded import WorkingSetNotReady
 from .working_set.service import WorkingSetService, _cap_breach
 from .working_set.store import DELTA_STREAM_MAXLEN
 from .working_set.wiring import start_up_in_background, valkey_recorded_store
@@ -3511,6 +3512,23 @@ RunnableStudioRecipeDep = Annotated[StudioRecipeDraft, Depends(get_runnable_stud
 
 
 # --- exception handling ----------------------------------------------------
+
+
+@app.exception_handler(WorkingSetNotReady)
+async def _working_set_not_ready_handler(
+    request: Request, exc: WorkingSetNotReady
+) -> JSONResponse:
+    """ADR-007 Amendment 1, decision 3 (the C2 re-check's M3, round 2): a case whose cache could
+    not be checked against its record in time is refused, typed and retryable, never answered from
+    an unchecked cache (rule 2). It names no case and no count."""
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "error": "working_set_not_ready",
+            "message": "This case's working set is being rebuilt. Try again in a few seconds.",
+        },
+        headers={"Retry-After": "5"},
+    )
 
 
 @app.exception_handler(LimitExceededError)

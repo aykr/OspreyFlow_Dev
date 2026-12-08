@@ -284,10 +284,21 @@ class FakeWorkingSetStore:
     async def is_ready(self, investigation_id: str) -> bool:
         return investigation_id in self._ready
 
-    async def begin_ready(self, investigation_id: str) -> str:
+    async def begin_ready(self, investigation_id: str) -> str | None:
+        """As the store's `SET … NX`: taken only if no check holds it. (The fake's mark does not
+        expire; the live test holds the expiry.)"""
+        if investigation_id in self._ready_pending:
+            return None
         token = uuid.uuid4().hex
         self._ready_pending[investigation_id] = token
         return token
+
+    async def keep_ready(self, investigation_id: str, token: str) -> bool:
+        return self._ready_pending.get(investigation_id) == token
+
+    async def give_up_ready(self, investigation_id: str, token: str) -> None:
+        if self._ready_pending.get(investigation_id) == token:
+            del self._ready_pending[investigation_id]
 
     def _still_checking(self, investigation_id: str, token: str) -> bool:
         """The scripts' guard (`access_scripts.py`): the pending mark is still this check's."""

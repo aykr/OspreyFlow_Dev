@@ -11,6 +11,7 @@ actually behave the way `FakeWorkingSetStore` was written to model them.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import random
@@ -1500,30 +1501,48 @@ async def test_case_ids_and_held_among_read_the_real_hashes(
 async def test_the_ready_mark_is_the_checks_own_and_goes_with_the_case(
     store: tuple[ValkeyWorkingSetStore, str],
 ) -> None:
-    """Q4 (the C2 clearing review's M1): the mark that a case was checked against the record. A
-    pending mark becomes the ready mark only while it is the check's own; a newer check's token, or
-    a loss of the case's keys meanwhile, leaves it unmarked; `clear` takes it with the case."""
+    """Q4 (the C2 clearing review's M1; round 2's M3): the mark that a case was checked against the
+    record. The pending mark is taken only if no check holds it (`SET NX`), so a second check gets
+    no token and never takes the case from the first; it expires unless kept, and a failed check
+    gives it back. It becomes the ready mark, with no expiry, only while it is the check's own; a
+    loss of the case's keys meanwhile leaves it unmarked; `clear` takes it with the case."""
     working_store, case = store
+    client = working_store._client
     assert await working_store.is_ready(case) is False
     first = await working_store.begin_ready(case)
-    second = await working_store.begin_ready(case)
-    assert await working_store.finish_ready(case, first) is False
-    assert await working_store.is_ready(case) is False
-    assert await working_store.finish_ready(case, second) is True
+    assert first is not None
+    assert await working_store.begin_ready(case) is None  # held: the second waits, takes nothing
+    assert await working_store.keep_ready(case, first) is True
+    assert await working_store.keep_ready(case, "not-the-checks") is False
+    assert await working_store.finish_ready(case, "not-the-checks") is False
+    assert await working_store.finish_ready(case, first) is True
     assert await working_store.is_ready(case) is True
+    assert await client.pttl(f"ws:{case}:ready") == -1  # the ready mark keeps no expiry
     await working_store.clear(case)
     assert await working_store.is_ready(case) is False
     lost = await working_store.begin_ready(case)
+    assert lost is not None
     await _lose_the_case(working_store, case)
     assert await working_store.finish_ready(case, lost) is False
     assert await working_store.is_ready(case) is False
+    # A check that failed gives its mark back; one whose Conduit stopped lets it expire.
+    failed = await working_store.begin_ready(case)
+    assert failed is not None
+    await working_store.give_up_ready(case, "not-the-checks")
+    assert await working_store.begin_ready(case) is None
+    await working_store.give_up_ready(case, failed)
+    working_store.pending_ms = 200
+    stopped = await working_store.begin_ready(case)
+    assert stopped is not None and 0 < await client.pttl(f"ws:{case}:ready_pending") <= 200
+    await asyncio.sleep(0.3)
+    assert await working_store.begin_ready(case) is not None
 
 
 async def test_a_checks_write_is_made_only_while_the_mark_is_its_own(
     store: tuple[ValkeyWorkingSetStore, str],
 ) -> None:
     """The C2 re-check's M2 on the real scripts: a rebuild's write (`write_checked`) asks the
-    pending mark in the same step as each write. Its own token writes; once a newer check, a clear
+    pending mark in the same step as each write. Its own token writes; once a clear
     or a loss has taken the mark, the items, the links and the threshold are each refused with
     `CheckSuperseded`, and nothing is written."""
     from services.api.working_set.store import CheckSuperseded
@@ -1532,20 +1551,25 @@ async def test_a_checks_write_is_made_only_while_the_mark_is_its_own(
     a, b = index_node("a", "OFFICIAL"), index_node("b", "OFFICIAL")
     link = index_edge("e-ab", "a", "b")
     mine = await working_store.begin_ready(case)
+    assert mine is not None
     await working_store.write_checked(case, mine, [a, b], [link], 0.7)
     assert await working_store.node_ids(case) == {"a", "b"}
     assert await working_store.edge_ids(case) == {"e-ab"}
     assert await working_store.get_threshold(case) == 0.7
     await working_store.clear(case)
     stale = await working_store.begin_ready(case)
-    await working_store.begin_ready(case)  # another check takes the case
+    assert stale is not None
+    await working_store.clear(case)  # a clear takes the mark (round 2: no check takes it from another)
+    assert await working_store.begin_ready(case) is not None  # and the next check holds the case
     for nodes, edges, tau in (([a], [], None), ([], [link], None), ([], [], 0.5)):
         with pytest.raises(CheckSuperseded):
             await working_store.write_checked(case, stale, nodes, edges, tau)
     assert await working_store.node_ids(case) == set()
     assert await working_store.edge_ids(case) == set()
     assert await working_store.get_threshold(case) is None
+    await working_store.clear(case)
     lost = await working_store.begin_ready(case)
+    assert lost is not None
     await _lose_the_case(working_store, case)
     with pytest.raises(CheckSuperseded):
         await working_store.write_checked(case, lost, [a], [], None)

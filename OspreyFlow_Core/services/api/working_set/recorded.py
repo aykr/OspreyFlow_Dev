@@ -18,11 +18,15 @@ cache). `RecordedWorkingSetStore` stands where `ValkeyWorkingSetStore` stood and
   the ready mark only if the mark is still its own (`finish_ready`): a loss during the check takes
   the pending mark too, and the check runs again. A cache emptied by its own writes has an empty
   record too, so it is never rebuilt.
-- **One check's write at a time, across Conduits.** The lock below holds one check of a case at a
-  time in this Conduit. Across Conduits (the cluster profile's replicas, a script beside the
-  Conduit) the pending mark decides: the rebuild writes only while the mark is its check's own
-  (`write_checked`), so a check another Conduit's check, clear or loss superseded writes nothing,
-  never what it read before that one's remove (the re-check's M2), and runs again.
+- **One check of a case at a time, across Conduits.** The lock below holds one check of a case at
+  a time in this Conduit. Across Conduits (the cluster profile's replicas, a script beside the
+  Conduit) the pending mark is taken only if free (`begin_ready`, `SET NX` with an expiry the
+  running check renews): a second check waits, with back-off, for the first's ready mark, and
+  never takes the case from it (round 2's M3). Only a loss or a clear takes a running check's mark,
+  and then its writes are refused (`write_checked`), so it never writes what it read before
+  (the re-check's M2) and checks again. A call that cannot see the case checked in time, or whose
+  checks keep losing it, is refused with `WorkingSetNotReady`, never answered from an unchecked
+  cache (rule 2).
 - **Reads are the cache's,** filtered by each reader's projection as they always were (rule 3).
 
 `migrate_from_cache` adopts at start every case a cache already holds (an older Conduit's, before
@@ -33,6 +37,7 @@ while it runs is never undone by it (the review's S3).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
@@ -46,9 +51,23 @@ from .store import CheckSuperseded, EdgeRewrite, WorkingSetStorage
 
 _log = logging.getLogger(__name__)
 
-#: How many times one call checks a case whose ready mark the cache keeps losing before it reads
-#: the cache as it is (the next call checks again: nothing is marked ready that was not).
+#: How many checks of its own one call makes of a case whose data the cache keeps losing before it
+#: is refused (`WorkingSetNotReady`): never answered from a cache that was not checked (rule 2).
 _CHECKS = 3
+#: How long one call waits for another Conduit's check of the case before it is refused.
+_WAIT_SECONDS = 30.0
+#: How often a running check renews its pending mark (well inside the store's `pending_ms`).
+_KEEP_SECONDS = 5.0
+
+
+class WorkingSetNotReady(Exception):  # noqa: N818 - says what the case is, as `CheckSuperseded` does
+    """A case whose cache could not be checked against its record in time: the call is refused,
+    typed and retryable, never answered from an unchecked cache (rule 2; the C2 re-check's M3,
+    round 2). The Conduit answers it 503 with `Retry-After`."""
+
+    def __init__(self, investigation_id: str) -> None:
+        super().__init__(f"the working set of {investigation_id} is being rebuilt")
+        self.investigation_id = investigation_id
 
 
 class RecordedWorkingSetStore:
@@ -64,6 +83,8 @@ class RecordedWorkingSetStore:
         #: One check of a case at a time in this Conduit; the others wait for it, never read a cache
         #: half rebuilt.
         self._locks: dict[str, asyncio.Lock] = {}
+        self.wait_seconds = _WAIT_SECONDS
+        self.keep_seconds = _KEEP_SECONDS
 
     @property
     def cache(self) -> WorkingSetStorage:
@@ -75,19 +96,51 @@ class RecordedWorkingSetStore:
         if await self._cache.is_ready(investigation_id) and not lock.locked():
             return
         async with lock:
-            for _ in range(_CHECKS):
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + self.wait_seconds
+            pause, checks = 0.01, 0
+            while True:
                 if await self._cache.is_ready(investigation_id):
                     return
                 token = await self._cache.begin_ready(investigation_id)
+                if token is None:
+                    # Another Conduit's check holds the case: wait for its mark, never take the
+                    # case from it (round 2's M3). Its mark gone with no ready mark (a loss, a
+                    # clear, a check that stopped and expired) lets this call take it.
+                    if loop.time() >= deadline:
+                        _log.warning("a case's check by another Conduit did not finish in time")
+                        raise WorkingSetNotReady(investigation_id)
+                    await asyncio.sleep(pause)
+                    pause = min(pause * 2, 0.5)
+                    continue
+                checks += 1
+                keeper = asyncio.create_task(self._keep(investigation_id, token))
                 try:
                     await self._check(investigation_id, token)
+                    if await self._cache.finish_ready(investigation_id, token):
+                        return
                 except CheckSuperseded:
-                    continue  # another check took the case: whatever it marked is read next
-                if await self._cache.finish_ready(investigation_id, token):
-                    return
-            _log.warning(
-                "the working set cache lost a case's ready mark %d times in one check", _CHECKS
-            )
+                    pass  # a loss or a clear took the mark: what this check read is not written
+                except BaseException:
+                    # A check that failed gives the case back at once; one whose Conduit stopped
+                    # gives it back when its mark expires.
+                    with contextlib.suppress(Exception):
+                        await self._cache.give_up_ready(investigation_id, token)
+                    raise
+                finally:
+                    keeper.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await keeper
+                if checks >= _CHECKS:
+                    _log.warning("the working set cache lost a case %d times in one call", checks)
+                    raise WorkingSetNotReady(investigation_id)
+
+    async def _keep(self, investigation_id: str, token: str) -> None:
+        """The running check's pending mark kept from expiring, until the check ends or loses it."""
+        while True:
+            await asyncio.sleep(self.keep_seconds)
+            if not await self._cache.keep_ready(investigation_id, token):
+                return
 
     async def _check(self, investigation_id: str, token: str) -> None:
         """Adopt what the cache holds if the record never had this case; then write into the
@@ -107,8 +160,14 @@ class RecordedWorkingSetStore:
     async def is_ready(self, investigation_id: str) -> bool:
         return await self._cache.is_ready(investigation_id)
 
-    async def begin_ready(self, investigation_id: str) -> str:
+    async def begin_ready(self, investigation_id: str) -> str | None:
         return await self._cache.begin_ready(investigation_id)
+
+    async def keep_ready(self, investigation_id: str, token: str) -> bool:
+        return await self._cache.keep_ready(investigation_id, token)
+
+    async def give_up_ready(self, investigation_id: str, token: str) -> None:
+        await self._cache.give_up_ready(investigation_id, token)
 
     async def finish_ready(self, investigation_id: str, token: str) -> bool:
         return await self._cache.finish_ready(investigation_id, token)
@@ -273,4 +332,4 @@ async def migrate_from_cache(cache: WorkingSetStorage, record: WorkingSetRecord)
     return len(cases)
 
 
-__all__ = ["RecordedWorkingSetStore", "migrate_from_cache"]
+__all__ = ["RecordedWorkingSetStore", "WorkingSetNotReady", "migrate_from_cache"]

@@ -233,3 +233,16 @@ def test_the_lifespan_builds_the_recorded_store_and_closes_the_record() -> None:
 @pytest.mark.parametrize("name", wiring.__all__)
 def test_the_wiring_names_what_it_exports(name: str) -> None:
     assert hasattr(wiring, name)
+
+
+async def test_a_case_not_ready_is_refused_typed_and_retryable() -> None:
+    """The C2 re-check's M3, round 2 (rule 2): a case whose cache could not be checked in time is answered 503
+    `working_set_not_ready` with `Retry-After`, naming no case, never an empty set."""
+    from services.api.app import _working_set_not_ready_handler
+    from services.api.working_set.recorded import WorkingSetNotReady
+
+    answer = await _working_set_not_ready_handler(None, WorkingSetNotReady(CASE))  # type: ignore[arg-type]
+    assert answer.status_code == 503
+    assert answer.headers["Retry-After"] == "5"
+    body = answer.body.decode()
+    assert '"error":"working_set_not_ready"' in body and CASE not in body
