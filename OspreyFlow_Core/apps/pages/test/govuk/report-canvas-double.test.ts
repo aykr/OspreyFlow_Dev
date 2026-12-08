@@ -15,6 +15,8 @@
  *  - A dossier block the reader may not read is hidden as the real service hides it: not read, not counted (the list, the cap), not
  *    laid out by Tidy, not Move's neighbour, `block_not_found` to Place, a change and Remove; a dossier block naming one they may
  *    not read and one naming none are the same 422 (the re-clearing's N1, its review's M1, M2 and S6; rule 3)            -> RD7
+ *  - A write to a dossier or a canvas report asks `investigate` as well as `record_assessment`, as the real routes do: each double
+ *    refuses edna, an Editor holding the one without the other, 403 `right_required` naming it (the second round's review S3) -> RD8
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,7 +34,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { CASE } from "./dossiersConduit.js";
+import { CASE, dossiersConduit } from "./dossiersConduit.js";
 import { canvasWorld, reportCanvasConduit } from "./reportCanvasConduit.js";
 import type { CanvasConduit, CanvasWorld } from "./reportCanvasConduit.js";
 
@@ -207,6 +209,30 @@ describe("the double hides a dossier block its reader may not read, as the real 
     const full = await call("POST", `${C}/r-calls/blocks`, event("count"));
     expect([full.status, full.json]).toEqual([422, REFUSED("A report can hold at most 24 blocks.")]);
     expect(conduit.world.reports[0]!.versions.at(-1)!.blocks).toHaveLength(25);
+  });
+});
+
+describe("a write asks investigate as well as record_assessment, in each double as in the real routes (the second round's review S3)", () => {
+  it("RD8: edna, an Editor holding record_assessment without investigate, is refused a dossier write and a canvas write, naming investigate", async () => {
+    const token = bearer();
+    const canvas = await reportCanvasConduit([{ token, key: "edna" }]);
+    const dossiers = await dossiersConduit([{ token, key: "edna" }]);
+    conduits.push(canvas, dossiers as unknown as CanvasConduit);
+    const send = async (base: string, method: string, path: string, body: unknown): Promise<{ status: number; json: any }> => {
+      const res = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: res.status, json: JSON.parse(await res.text()) };
+    };
+    const refused = { detail: { error: "right_required", right: "investigate" } };
+    const writes: [string, string, string, unknown][] = [
+      [canvas.url, "POST", C, { title: "Another" }],
+      [canvas.url, "PUT", `${C}/r-calls/title`, { title: "Renamed" }],
+      [canvas.url, "POST", `${C}/r-calls/blocks`, event("count")],
+      [dossiers.url, "POST", `/v1/investigations/${CASE}/dossiers`, { hypothesis: "Another" }],
+    ];
+    for (const [base, method, path, body] of writes) {
+      const answer = await send(base, method, path, body);
+      expect([method, path, answer.status, answer.json]).toEqual([method, path, 403, refused]);
+    }
   });
 });
 

@@ -246,6 +246,8 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
       if (route === undefined) return send(500, { detail: `not modelled: ${method} ${path}` });
       const [, , right, needs] = route;
       if (!who.rights.includes(right)) return send(403, { detail: { error: "right_required", right } });
+      // A write asks `investigate` as well, after `record_assessment` (`app.py`'s `_CHANGE_DOSSIERS`; the F2/C4 second round's review S3).
+      if (right === "record_assessment" && !who.rights.includes("investigate")) return send(403, { detail: { error: "right_required", right: "investigate" } });
       if (caseId !== CASE || who.level === undefined) return send(404, { error: "investigation_not_found" });
       if (needs === "editor" && who.level === "viewer") return send(403, { detail: "This needs editor access to the case." });
       const text = (value: unknown, what: string): string | undefined => {
