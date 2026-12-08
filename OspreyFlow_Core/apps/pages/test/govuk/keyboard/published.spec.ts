@@ -107,4 +107,15 @@ test.describe("Reports › Published by keyboard", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Published");
     }, "alex", publishedWorld(), reportPublished());
   });
+
+  test("PUK5: Edit the draft, from a published report, reached by Tab and Enter, opens the report on the canvas to edit (R155, Published 2 (a))", async ({ page }) => {
+    await withPublished(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${LIST}`);
+      await press(page, page.getByRole("link", { name: "Calls around the throw-overs", exact: true }));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Calls around the throw-overs");
+      await press(page, page.getByRole("link", { name: "Edit the draft Calls around the throw-overs" }));
+      await expect(page).toHaveURL(`${base}/reports/canvas?case=${CASE}&report=r-calls&edit=1`);
+    }, "alex", publishedWorld(), reportPublished());
+  });
 });

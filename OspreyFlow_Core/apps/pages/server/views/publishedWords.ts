@@ -28,6 +28,8 @@ export const PUBLISHED_WORDS = {
   // (the owner's R155, Published 1 (a)).
   reportDetail: (version: number, marking: string): string => `Report · Version ${version} · Marking ${marking}`,
   reportConclusion: "Report",
+  // R155, Published 2 (a): the way from a published report to its draft, for an editor.
+  editDraft: "Edit the draft",
   withdraw: "Withdraw",
   noPublished: "No dossier has been published in this case yet.",
   // REQ-040's next step: a closed dossier is published from its page.

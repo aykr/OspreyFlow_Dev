@@ -27,6 +27,7 @@
  *  - an investigator shown a report's newer draft on Published rather than what was published (review3 S1)                  -> PU13
  *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PU11
  *  - half a list: one list unreadable (a 500 or a body not its shape) and the other drawn alone (rule 2)                    -> PU12
+ *  - a published report's way to its draft offered to a Reports viewer, or not to an editor (R155, Published 2 (a))         -> PU14
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -295,6 +296,21 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(Array.from(main.querySelectorAll("section.report-block h2")).map((h) => textIn(h))).toEqual(["CALLED: a count", "CALLED: over time, by week"]);
     expect(page.text).not.toContain("Calls, worked on after publishing");
     expect(page.text).not.toContain("Version 3");
+  });
+
+  it("PU14: an editor reading a published report is offered Edit the draft, to the canvas; a Reports viewer is not (the owner's R155, Published 2 (a))", async () => {
+    const editor = await signedIn("alex", publishedWorld(), reportPublished());
+    const page = await follow(await open(editor, LIST), "Calls around the throw-overs");
+    expect(page.status).toBe(200);
+    const edit = Array.from(mainOf(page.html).querySelectorAll("a")).find((a) => textIn(a).startsWith("Edit the draft"));
+    expect(edit?.getAttribute("href")).toBe(`/reports/canvas?case=${CASE}&report=r-calls&edit=1`);
+    // Published still reads what was published, from the published route (R100); the offer only links to the canvas.
+    expect(editor.conduit.calls.map((c) => `${c.method} ${c.url}`).filter((c) => c.includes("/canvas-reports"))).toEqual([]);
+    const viewer = await signedIn("reports", publishedWorld(), reportPublished());
+    const read = await follow(await open(viewer, LIST), "Calls around the throw-overs");
+    expect(read.status).toBe(200);
+    expect(read.text).not.toContain("Edit the draft");
+    expect(read.text).not.toContain("/reports/canvas");
   });
 
   it("PU11: a report withdrawn by form alone: a reason is asked for; once withdrawn it leaves the list", async () => {

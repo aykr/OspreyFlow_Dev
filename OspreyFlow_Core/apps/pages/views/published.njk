@@ -69,6 +69,8 @@
 <p>{{ view.line }}</p>
 <h1>{{ view.title }}</h1>
 <p>{{ view.marking }}</p>
+{% if view.editHref %}<p><a href="{{ view.editHref }}">{{ words.editDraft }}<span class="visually-hidden"> {{ view.title }}</span></a></p>
+{% endif %}
 {% for b in view.blocks %}
 <section class="report-block" aria-labelledby="block-{{ b.id }}">
 <h2 id="block-{{ b.id }}">{{ b.title }}</h2>

@@ -235,9 +235,16 @@ async function reportPage(res: Response, conduit: Conduit, caseId: string, repor
   const report = reportOf(body);
   if (report === undefined) return unreadable(res);
   const marking = typeof (body as Record<string, unknown>)["marking"] === "string" ? String((body as Record<string, unknown>)["marking"]) : "";
+  // The owner's R155, Published 2 (a): an editor who may read and change the draft is offered it on the canvas. Published itself still
+  // reads only what was published (R100); the link is no gate, the canvas's routes decide.
+  const may = await offers(conduit, caseId);
+  const editHref = may.change && may.investigate
+    ? `/reports/canvas?case=${encodeURIComponent(caseId)}&report=${encodeURIComponent(reportId)}&edit=1`
+    : undefined;
   draw(res, 200, {
     kind: "report",
     title: report.title,
+    editHref,
     line: W.reportFrozenLine(report.version),
     marking: W.marking(marking),
     blocks: report.blocks,
