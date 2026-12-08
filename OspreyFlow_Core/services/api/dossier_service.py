@@ -899,6 +899,29 @@ class DossierService:
             raise NotPublishedError
         return await self._view(case_id, held, held.version, seen, frozen=True)
 
+    async def published_as_of(
+        self, case_id: str, dossier_id: str, reader: Principal, at: datetime
+    ) -> DossierView | None:
+        """The newest live publication of the dossier made at or before `at` that this reader may
+        read (R131, as `read_published`), read frozen; None when there is none. A published
+        report's dossier block (the F2/C4 clearing review's M2; R100): a working version is never
+        shown there, and nothing done to the dossier after the report's publication changes it."""
+        seen = await self._seen(case_id, reader)
+        live = [
+            p.version
+            for p in await self.store.publications(case_id)
+            if p.dossier_id == dossier_id
+            and p.withdrawn_at is None
+            and p.published_at <= at
+            and p.version <= seen.through.get(dossier_id, 0)
+        ]
+        if not live:
+            return None
+        held = await self.store.version(case_id, dossier_id, max(live))
+        if held is None:
+            return None
+        return await self._view(case_id, held, held.version, seen, frozen=True)
+
     async def restore(
         self, case_id: str, dossier_id: str, principal: Principal, version: int
     ) -> DossierView:

@@ -16,6 +16,9 @@ Each invariant and the case that fails without it:
 - a dossier block the reader may not read is left out entirely; one they may read is its summary
   (`test_a_dossier_block_is_left_out_for_a_reader_who_may_not_read_it`);
 - a published version is read as published, unchanged by later edits; withdrawn, it is gone (`test_a_published_version_is_read_as_published`).
+- a published report's dossier block is the dossier's newest publication by the report's own, frozen; a dossier never published
+  is left out, and later changes to it change nothing (`test_a_published_report_shows_only_dossier_versions_published_by_then`,
+  red before: the working dossier shown).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -205,3 +208,50 @@ async def test_a_published_version_is_read_as_published() -> None:
         await service.read_published(CASE, report.id, OLU)
     assert await service.published(CASE, OLU) == []
     _ = with_block  # the store's transitions are the service's
+
+
+async def test_a_published_report_shows_only_dossier_versions_published_by_then() -> None:
+    """The F2/C4 clearing review's M2 (R100, FS6 "frozen"): a published report's dossier block is the dossier's newest live
+    publication made at or before the report's own, read frozen. A dossier never published is left out, and nothing done to
+    the dossier after the report was published changes the published read. The draft still shows the working dossier."""
+    from datetime import timedelta
+
+    from ontology.yardstick import load_phia_yardstick
+
+    service, _, _, dossiers = _world()
+    labels = load_phia_yardstick().labels()
+    clock = [NOW]
+    dossiers._now = service._now = lambda: clock[0]
+    working = await dossiers.start(CASE, PRIYA, "Working theory, never published")
+    await dossiers.conclude(CASE, working.id, PRIYA, "Not yet.", labels[2])
+    closed = await dossiers.start(CASE, PRIYA, "Vance runs the supply")
+    await dossiers.conclude(CASE, closed.id, PRIYA, "Calls and the cell search agree.", labels[3])
+    await dossiers.close(CASE, closed.id, PRIYA, "supported")
+    await dossiers.publish(CASE, closed.id, PRIYA)
+    report = await service.start(CASE, PRIYA, "Supply")
+    for d in (working, closed):
+        await service.add_block(CASE, report.id, PRIYA, Block(id=d.id, source="dossier", kind=d.id, view="summary"))
+    clock[0] = NOW + timedelta(hours=1)
+    await service.publish(CASE, report.id, PRIYA)
+
+    def shown(view: Any) -> list[tuple[str, str | None, str | None]]:
+        return [(b.title, b.status, b.confidence) for b in view.blocks]
+
+    frozen = [("Vance runs the supply", "Supported", labels[3])]
+    for reader in (OLU, PRIYA):
+        assert shown(await service.read_published(CASE, report.id, reader)) == frozen
+    assert "never published" not in (await service.read_published(CASE, report.id, OLU)).model_dump_json()
+    # Later: the working dossier is closed and published, the published one reopened, changed and published again.
+    clock[0] = NOW + timedelta(hours=2)
+    await dossiers.close(CASE, working.id, PRIYA, "not_supported")
+    await dossiers.publish(CASE, working.id, PRIYA)
+    await dossiers.reopen(CASE, closed.id, PRIYA)
+    await dossiers.conclude(CASE, closed.id, PRIYA, "The search found nothing.", labels[1])
+    await dossiers.close(CASE, closed.id, PRIYA, "not_supported")
+    await dossiers.publish(CASE, closed.id, PRIYA)
+    for reader in (OLU, PRIYA):
+        assert shown(await service.read_published(CASE, report.id, reader)) == frozen
+    # The draft is the working canvas: every dossier as it stands now.
+    assert [b.title for b in (await service.read(CASE, report.id, PRIYA)).blocks] == [
+        "Working theory, never published", "Vance runs the supply",
+    ]  # fmt: skip

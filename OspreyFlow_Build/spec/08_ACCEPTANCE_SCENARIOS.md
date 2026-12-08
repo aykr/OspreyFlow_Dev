@@ -1576,6 +1576,8 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 
 **Withheld, never zero (R99).** An event block whose events include some above the reader's access says so in words, from the port's `any_withheld`; its count is of what the reader may see.
 
+**A published report's dossiers are as published (R100; the F2/C4 clearing review's M2).** Read as published, a dossier block is the dossier's newest live publication made at or before the report's own publication, as that reader may read it, frozen; a dossier with none is left out, as one the reader may not read is. A working version is never shown there, and nothing done to the dossier after the report's publication changes the published read (`test_report_canvas_service.py::test_a_published_report_shows_only_dossier_versions_published_by_then`). The draft shows each dossier as it stands.
+
 **Works with scripts off.** Every action is a form with this session's anti-forgery token, answered by a `303` and said once. `apps/pages/test/govuk/report-canvas.test.ts` holds these rows. The keyboard case (rule 13) is `apps/pages/test/govuk/keyboard/report-canvas.spec.ts`, walking every action with scripts on and off, and with scripts off `apps/pages/test/govuk/scripts-off/report-canvas.spec.ts`.
 
 | # | Behaviour | Read from (path and words) | Page test | Tree |

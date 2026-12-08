@@ -14,6 +14,10 @@ nothing of what is withheld: no port answers it, and a count never pretends to.
 
 **A dossier block the reader may not read is left out entirely** (rule 3), as a cited dossier is.
 
+**A published report's dossiers are as published** (R100; the F2/C4 clearing review's M2): read
+as published, a dossier block is the dossier's newest live publication made at or before the
+report's own, frozen (`DossierService.published_as_of`); with none, it is left out.
+
 **Never cut** (rule 2): a breakdown or a table of items is matched only when the graph's own count
 is below its cap; past it, the block says so in words and draws no figure.
 
@@ -283,11 +287,19 @@ class ReportCanvasService:
         return figures
 
     async def _dossier_figures(
-        self, case_id: str, block: Block, reader: Principal
+        self, case_id: str, block: Block, reader: Principal, published_at: datetime | None
     ) -> BlockFigures | None:
-        if await self._dossiers.title(case_id, block.kind, reader) is None:
+        if published_at is not None:
+            # The F2/C4 clearing review's M2 (R100): a published report shows the dossier's
+            # newest live publication made by the report's own, frozen; never a working version.
+            frozen = await self._dossiers.published_as_of(case_id, block.kind, reader, published_at)
+            if frozen is None:
+                return None  # not published by then, or not this reader's: left out entirely
+            view = frozen
+        elif await self._dossiers.title(case_id, block.kind, reader) is None:
             return None  # rule 3: left out entirely
-        view = await self._dossiers.read(case_id, block.kind, reader)
+        else:
+            view = await self._dossiers.read(case_id, block.kind, reader)
         conclusion = view.conclusion
         return BlockFigures(
             block=block, title=view.hypothesis, marking=view.marking,
@@ -296,7 +308,11 @@ class ReportCanvasService:
         )  # fmt: skip
 
     async def _figures(
-        self, case_id: str, content: ReportContent, reader: Principal
+        self,
+        case_id: str,
+        content: ReportContent,
+        reader: Principal,
+        published_at: datetime | None = None,
     ) -> list[BlockFigures]:
         out: list[BlockFigures] = []
         for block in content.blocks:
@@ -305,15 +321,20 @@ class ReportCanvasService:
             elif block.source == "item":
                 out.append(await self._item_figures(block, reader))
             else:
-                shown = await self._dossier_figures(case_id, block, reader)
+                shown = await self._dossier_figures(case_id, block, reader, published_at)
                 if shown is not None:
                     out.append(shown)
         return out
 
     async def _view(
-        self, case_id: str, held: StoredReportVersion, latest: int, reader: Principal
+        self,
+        case_id: str,
+        held: StoredReportVersion,
+        latest: int,
+        reader: Principal,
+        published_at: datetime | None = None,
     ) -> ReportView:
-        blocks = await self._figures(case_id, held.content, reader)
+        blocks = await self._figures(case_id, held.content, reader, published_at)
         names = await self._names({held.made_by})
         published = sorted(
             p.version
@@ -393,17 +414,19 @@ class ReportCanvasService:
     async def read_published(self, case_id: str, report_id: str, reader: Principal) -> ReportView:
         await self._latest(case_id, report_id)
         live = [
-            p.version
+            p
             for p in await self.store.publications(case_id)
             if p.report_id == report_id and p.withdrawn_at is None
         ]
         if not live:
             raise NotPublishedError
-        held = await self.store.version(case_id, report_id, max(live))
+        newest = max(live, key=lambda p: p.version)
+        held = await self.store.version(case_id, report_id, newest.version)
         if held is None:
             raise NotPublishedError
-        # A published read tells nothing of a later version (R100, as the dossiers' review S3).
-        return await self._view(case_id, held, held.version, reader)
+        # A published read tells nothing of a later version (R100, as the dossiers' review S3),
+        # and its dossiers are as published by the report's own publication (review M2).
+        return await self._view(case_id, held, held.version, reader, newest.published_at)
 
     # --- changes --------------------------------------------------------------------------
 
