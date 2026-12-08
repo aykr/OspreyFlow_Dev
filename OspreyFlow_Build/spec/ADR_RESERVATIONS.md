@@ -174,6 +174,9 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-080 Amendment 4 | The link menu's same as moves to the board; Confirm alone stays (C-2309) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
 | ADR-112 Amendment 16 | propose_link_type retires to nothing (C-2332) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
 | ADR-152 Amendment 8 | The case's Link types page and the graph's two ways to it go (FC8 part 2) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-094 Amendment 3 | A document's finding is a suggestion, placed on the board by a person, never accepted (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
+| ADR-098 Amendment 10 | Words marked by hand are the person's suggestion, not a node (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
+| ADR-108 Amendment 7 | Ruling Q1's bulk accept is retired (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
 
 ## Baseline
 
