@@ -255,3 +255,37 @@ async def test_a_published_report_shows_only_dossier_versions_published_by_then(
     assert [b.title for b in (await service.read(CASE, report.id, PRIYA)).blocks] == [
         "Working theory, never published", "Vance runs the supply",
     ]  # fmt: skip
+
+
+async def test_an_item_count_and_an_event_tables_ends_set_the_blocks_marking() -> None:
+    """The F2/C4 clearing review's M3 (b): a block's marking floors at what it shows. An item count is marked at the highest of
+    what it counted, so a count of a SECRET item never leaves the report at the scheme's lowest. An event table names each event's
+    ends, so their classifications count as well as the events'. Red before: the count had no marking, and the table was marked
+    OFFICIAL while naming a SECRET person."""
+    from schemas.analytics import EventRecord
+
+    service, _, analytics, _ = _world()
+    report = await service.start(CASE, PRIYA, "People and calls")
+    await service.add_block(CASE, report.id, PRIYA, Block(id="p", source="item", kind="Person", view="count"))
+    priya = await service.read(CASE, report.id, PRIYA)
+    (count,) = priya.blocks
+    assert (count.total, count.marking, priya.marking) == (2, "SECRET", "SECRET")
+    olu = await service.read(CASE, report.id, OLU)
+    assert (olu.blocks[0].total, olu.blocks[0].marking) == (1, "OFFICIAL")
+
+    async def one_call(req: Any, who: Principal) -> EventListResult:
+        row = EventRecord(
+            event_id="ev-1", edge_id="e-1", edge_type="CALLED", source_id=VANCE.id, target_id=SECRET_SOURCE.id,
+            occurred_at=datetime(2026, 3, 2, 9, tzinfo=UTC), investigation_scope=CASE, handling=_h("OFFICIAL"),
+        )  # fmt: skip
+        return EventListResult(total=1, events=[row])
+
+    analytics.events = analytics.events[:4]  # the calls themselves all OFFICIAL
+    analytics.list_events = one_call  # type: ignore[method-assign]
+    table = await service.start(CASE, PRIYA, "Calls")
+    await service.add_block(CASE, table.id, PRIYA, _calls("table"))
+    shown = (await service.read(CASE, table.id, PRIYA)).blocks[0]
+    assert shown.rows[0][1:] == ["Vance, Ryan", "Source 41"]
+    assert shown.marking == "SECRET"
+    hidden = (await service.read(CASE, table.id, OLU)).blocks[0]
+    assert (hidden.rows[0][2], hidden.marking) == ("An item", "OFFICIAL")

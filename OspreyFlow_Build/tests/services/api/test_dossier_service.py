@@ -487,3 +487,32 @@ async def test_the_page_fixtures_version_words_are_the_services() -> None:
     fill = {"title": "Seized handset", "side": "against", "dossier": "Vance runs the supply", "version": 4, "restored": 2}
     expected = {key: [t.format(**fill) for t in templates] for key, templates in words.items()}
     assert expected == said
+
+
+async def test_a_published_rows_marking_is_the_frozen_reads_own() -> None:
+    """The F2/C4 clearing review's M3 (a): a published dossier's marking, in the Published list and for each cited dossier inside
+    its frozen read, is worked out as that read shows it: a dossier cited at a version the reader may read, though they may not
+    read it now, counts at what it held then. Red before: the list said lower than the read, and the cited dossier's marking
+    left out the dossier it cites."""
+    sensitive = _node("node-ledger", "Ledger page", classification="OFFICIAL-SENSITIVE", type_="Document")
+    service = _service(_Graph(VANCE, sensitive, SECRET_SOURCE))
+    reader = Principal(id="acct-os", clearance="OFFICIAL-SENSITIVE", org_unit="unit-1")
+    labels = load_phia_yardstick().labels()
+    c = await service.start(CASE, PRIYA, "The ledger is the supplier's")
+    await service.add_item(CASE, c.id, PRIYA, "node-ledger", "for", "")  # C v2: OFFICIAL-SENSITIVE
+    b = await service.start(CASE, PRIYA, "The supplier pays the wing")
+    await service.cite(CASE, b.id, PRIYA, c.id, 2, "for", "")  # B v2 cites C v2
+    a = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.cite(CASE, a.id, PRIYA, b.id, 2, "for", "")
+    await service.conclude(CASE, a.id, PRIYA, "The ledger and the payments agree.", labels[3])
+    await service.close(CASE, a.id, PRIYA, "supported")
+    await service.publish(CASE, a.id, PRIYA)
+    # Later B and C each hold a SECRET item: this reader reads each only up to the version cited.
+    await service.add_item(CASE, b.id, PRIYA, "node-source", "for", "")
+    await service.add_item(CASE, c.id, PRIYA, "node-source", "for", "")
+    read = await service.read_published(CASE, a.id, reader)
+    (entry,) = read.entries
+    assert (entry.title, entry.marking) == ("The supplier pays the wing", "OFFICIAL-SENSITIVE")
+    assert read.marking == "OFFICIAL-SENSITIVE"
+    (row,) = await service.published(CASE, reader)
+    assert row.marking == read.marking

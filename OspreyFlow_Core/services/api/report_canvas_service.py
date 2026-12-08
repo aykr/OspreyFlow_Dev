@@ -21,9 +21,11 @@ report's own, frozen (`DossierService.published_as_of`); with none, it is left o
 **Never cut** (rule 2): a breakdown or a table of items is matched only when the graph's own count
 is below its cap; past it, the block says so in words and draws no figure.
 
-**The marking** of an event block is the highest classification the reader was counted; of an item
-table or breakdown, the highest of the items shown; of a dossier, its own; a report's is the
-highest of its blocks', and the scheme's lowest when nothing is shown.
+**The marking** of an event block is the highest classification the reader was counted, and for
+a table also of the ends it names; of an item count, the highest of the items counted (past the
+breakdown's cap, the reader's clearance: marked high, never low); of an item table or breakdown,
+the highest of the items shown; of a dossier, its own; a report's is the highest of its blocks',
+and the scheme's lowest when nothing is shown (the F2/C4 clearing review's M3 (b)).
 """
 
 from __future__ import annotations
@@ -223,7 +225,13 @@ class ReportCanvasService:
             )
             figures.total = listed.total
             ends = sorted({i for e in listed.events for i in (e.source_id, e.target_id)})
-            named = {n.id: display_name(n) for n in await self._graph.get_nodes(ends, reader)}
+            read = await self._graph.get_nodes(ends, reader)
+            named = {n.id: display_name(n) for n in read}
+            # Review M3 (b): the table names its ends, so their markings count as the events' do.
+            shown = [n.handling.classification for n in read]
+            if figures.marking is not None:
+                shown.append(figures.marking)
+            figures.marking = highest(shown, self._scheme.classification)
             figures.rows = [
                 [e.occurred_at.strftime("%-d %b %Y %H:%M"), named.get(e.source_id, "An item"),
                  named.get(e.target_id, "An item")]
@@ -258,12 +266,13 @@ class ReportCanvasService:
 
     async def _item_figures(self, block: Block, reader: Principal) -> BlockFigures:
         figures = BlockFigures(block=block, title=self._title(block))
+        pattern = PatternQuery(nodes=[PatternNode(var="n", entity_type=block.kind)], edges=[],
+                               limit=self.BREAKDOWN_CAP)  # fmt: skip
         if block.view == "count":
             counts = await self._graph.type_counts(reader)
             figures.total = counts.nodes.get(block.kind, 0)
+            figures.marking = await self._count_marking(pattern, figures.total, reader)
             return figures
-        pattern = PatternQuery(nodes=[PatternNode(var="n", entity_type=block.kind)], edges=[],
-                               limit=self.BREAKDOWN_CAP)  # fmt: skip
         count = await self._graph.match_count(pattern, reader, ceiling=self.BREAKDOWN_CAP)
         if count >= self.BREAKDOWN_CAP:
             figures.note = "Too many items to break down here. Narrow the dates or choose a count."
@@ -285,6 +294,23 @@ class ReportCanvasService:
         else:
             figures.rows = [[display_name(n), n.type] for n in nodes[:20]]
         return figures
+
+    async def _count_marking(
+        self, pattern: PatternQuery, total: int, reader: Principal
+    ) -> str | None:
+        """An item count's marking (review M3 (b)): the highest of the items it counted, read as
+        the reader. Past the breakdown's cap they are not read one by one, and the count is marked
+        at the reader's clearance, the most it can hold for them: marked high, never low."""
+        if total == 0:
+            return None
+        if total >= self.BREAKDOWN_CAP:
+            return reader.clearance
+        matched = await self._graph.match(pattern, reader)
+        kind = pattern.nodes[0].entity_type
+        return highest(
+            [n.handling.classification for n in matched.nodes if n.type == kind],
+            self._scheme.classification,
+        )
 
     async def _dossier_figures(
         self, case_id: str, block: Block, reader: Principal, published_at: datetime | None

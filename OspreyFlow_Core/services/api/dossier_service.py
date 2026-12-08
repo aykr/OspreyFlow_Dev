@@ -438,7 +438,9 @@ class DossierService:
                 id=entry.id, kind="dossier", side=entry.side, ref=entry.ref,
                 comment=entry.comment, title=pinned.content.hypothesis,
                 detail=STATUS_WORDS[pinned.content.status],
-                marking=await self._marking(case_id, pinned.content, seen),
+                # Review M3 (a): inside a frozen read, what the cited version cites counts as
+                # that read shows it, so its marking floors at what the read shows.
+                marking=await self._marking(case_id, pinned.content, seen, frozen=frozen),
                 version=entry.version,
                 # Review S3 (R100): a published read tells nothing of a later version.
                 latest_version=None if frozen else latest.version,
@@ -460,8 +462,10 @@ class DossierService:
         shown = [await self._entry_view(case_id, e, seen, frozen=frozen) for e in content.entries]
         return [e for e in shown if e is not None]
 
-    async def _marking(self, case_id: str, content: DossierContent, seen: _Seen) -> str:
-        entries = await self._entries(case_id, content, seen)
+    async def _marking(
+        self, case_id: str, content: DossierContent, seen: _Seen, *, frozen: bool = False
+    ) -> str:
+        entries = await self._entries(case_id, content, seen, frozen=frozen)
         return (
             highest([e.marking for e in entries], self._scheme.classification)
             or self._scheme.classification[0]
@@ -835,7 +839,9 @@ class DossierService:
             hypothesis=held.content.hypothesis,
             status=held.content.status,
             confidence=conclusion.confidence if conclusion is not None else None,
-            marking=await self._marking(case_id, held.content, seen),
+            # Review M3 (a): the row's marking is the frozen read's (`read_published`), never
+            # lower than what that read shows.
+            marking=await self._marking(case_id, held.content, seen, frozen=True),
             published_by=publication.published_by,
             published_by_name=names.get(publication.published_by),
             published_at=publication.published_at,
