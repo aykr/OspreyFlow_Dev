@@ -91,4 +91,20 @@ test.describe("Reports › Published by keyboard", () => {
       await expect(page.getByRole("link", { name: "Callum Vance throws the packages himself", exact: true })).toHaveCount(1);
     }, "alex", publishedWorld(), reportPublished());
   });
+
+  test("PUK4: the Reports tab, among the Reports places, is reached by Tab and Enter from Published and opens the case's reports (FC12)", async ({ page }) => {
+    await withPublished(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${LIST}`);
+      const places = page.getByRole("navigation", { name: "Reports" });
+      await expect(places.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("href", `/reports/canvas?case=${CASE}`);
+      await press(page, places.getByRole("link", { name: "Reports", exact: true }));
+      await expect(page).toHaveURL(`${base}/reports/canvas?case=${CASE}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports built in this case");
+      // On its own page the tab is the current one, said and not linked; Published is a link back.
+      await expect(places.getByRole("link", { name: "Reports", exact: true })).toHaveCount(0);
+      await press(page, places.getByRole("link", { name: "Published", exact: true }));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Published");
+    }, "alex", publishedWorld(), reportPublished());
+  });
 });
