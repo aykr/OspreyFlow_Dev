@@ -6,18 +6,27 @@ cache). `RecordedWorkingSetStore` stands where `ValkeyWorkingSetStore` stood and
   (`record.py`, ids alone) before the cache: a write the record refuses raises, and the cache is not
   touched, so the cache never holds what the record does not. A rewrite of links in place keeps
   their ids, so the record has nothing to change.
-- **A cold cache is rebuilt, once.** The first time this Conduit is asked anything about a case, and
-  the cache holds nothing for it while the record holds ids, `rebuild` fills the cache from the
-  record (`rebuild.py`). Each case is checked once per process; a cache emptied by its own writes
-  (a case whose items were all removed) has an empty record too, so it is never rebuilt.
+- **A cold cache is rebuilt, whenever it went cold.** Every call first asks the cache for the case's
+  ready mark (`is_ready`: one Valkey EXISTS, no record read). The mark is a key beside the case's
+  own, so a Valkey that loses its data (a restart without its snapshot, a flush) loses the mark with
+  it, while this Conduit keeps running or not (the C2 clearing review's M1). Without the mark, the
+  case is checked: the cache's ids adopted into the record if this case never was (`adopt`), then,
+  if the cache holds nothing while the record holds ids or a threshold, `rebuild` fills the cache
+  from the record (`rebuild.py`). The check writes a pending mark first and makes it the ready mark
+  only if the mark is still its own (`finish_ready`): a loss during the check takes the pending
+  mark too, and the check runs again. A cache emptied by its own writes has an empty record too,
+  so it is never rebuilt.
 - **Reads are the cache's,** filtered by each reader's projection as they always were (rule 3).
 
-`migrate_from_cache` fills the record once at start from the cases a cache already holds (an older
-Conduit's, before the record), idempotently.
+`migrate_from_cache` adopts at start every case a cache already holds (an older Conduit's, before
+the record): the same one-step adoption each write's check makes first, so a remove that lands
+while it runs is never undone by it (the review's S3).
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -27,6 +36,12 @@ from .access_index import AccessCounts, AccessEntries
 from .models import WorkingSetDelta
 from .record import WorkingSetRecord
 from .store import EdgeRewrite, WorkingSetStorage
+
+_log = logging.getLogger(__name__)
+
+#: How many times one call checks a case whose ready mark the cache keeps losing before it reads
+#: the cache as it is (the next call checks again: nothing is marked ready that was not).
+_CHECKS = 3
 
 
 class RecordedWorkingSetStore:
@@ -39,24 +54,55 @@ class RecordedWorkingSetStore:
         self._cache = cache
         self._record = record
         self._rebuild = rebuild
-        self._checked: set[str] = set()
+        #: One check of a case at a time in this Conduit; the others wait for it, never read a cache
+        #: half rebuilt.
+        self._locks: dict[str, asyncio.Lock] = {}
 
     @property
     def cache(self) -> WorkingSetStorage:
         return self._cache
 
     async def _ready(self, investigation_id: str) -> None:
-        """The case's cache, rebuilt from the record when it holds nothing the record holds."""
-        if investigation_id in self._checked:
+        """The case's cache checked against the record since it last lost its data."""
+        lock = self._locks.setdefault(investigation_id, asyncio.Lock())
+        if await self._cache.is_ready(investigation_id) and not lock.locked():
             return
+        async with lock:
+            for _ in range(_CHECKS):
+                if await self._cache.is_ready(investigation_id):
+                    return
+                token = await self._cache.begin_ready(investigation_id)
+                await self._check(investigation_id)
+                if await self._cache.finish_ready(investigation_id, token):
+                    return
+            _log.warning(
+                "the working set cache lost a case's ready mark %d times in one check", _CHECKS
+            )
+
+    async def _check(self, investigation_id: str) -> None:
+        """Adopt what the cache holds if the record never had this case; rebuild a cold cache."""
+        held_nodes = await self._cache.node_ids(investigation_id)
+        held_edges = await self._cache.edge_ids(investigation_id)
+        held_tau = await self._cache.get_threshold(investigation_id)
+        await self._record.adopt(investigation_id, held_nodes, held_edges, held_tau)
+        if held_nodes or held_edges:
+            return
+        node_ids, edge_ids = await self._record.ids(investigation_id)
         if (
-            await self._cache.node_count(investigation_id) == 0
-            and await self._cache.edge_count(investigation_id) == 0
+            node_ids
+            or edge_ids
+            or (held_tau is None and await self._record.threshold(investigation_id) is not None)
         ):
-            node_ids, edge_ids = await self._record.ids(investigation_id)
-            if node_ids or edge_ids:
-                await self._rebuild(investigation_id)
-        self._checked.add(investigation_id)
+            await self._rebuild(investigation_id)
+
+    async def is_ready(self, investigation_id: str) -> bool:
+        return await self._cache.is_ready(investigation_id)
+
+    async def begin_ready(self, investigation_id: str) -> str:
+        return await self._cache.begin_ready(investigation_id)
+
+    async def finish_ready(self, investigation_id: str, token: str) -> bool:
+        return await self._cache.finish_ready(investigation_id, token)
 
     def __getattr__(self, name: str) -> Any:
         """Anything else the cache offers that is not of one case (its own start-up work)."""
@@ -85,9 +131,9 @@ class RecordedWorkingSetStore:
         await self._cache.remove_edges(investigation_id, edge_ids)
 
     async def clear(self, investigation_id: str) -> None:
+        await self._ready(investigation_id)
         await self._record.clear(investigation_id)
         await self._cache.clear(investigation_id)
-        self._checked.add(investigation_id)
 
     async def set_threshold(self, investigation_id: str, tau: float) -> None:
         await self._ready(investigation_id)
@@ -194,15 +240,17 @@ class RecordedWorkingSetStore:
 
 
 async def migrate_from_cache(cache: WorkingSetStorage, record: WorkingSetRecord) -> int:
-    """Once at start: every case the cache holds is written into the record (its ids, and its
-    threshold where the record has none), idempotently. Returns how many cases the cache held."""
+    """At start: every case the cache holds adopted into the record (its ids, and its threshold
+    where the record has none), each in one step and once (`adopt`), as each write's check adopts
+    first. Returns how many cases the cache held."""
     cases = await cache.case_ids()
     for case_id in cases:
-        await record.add(case_id, "node", await cache.node_ids(case_id))
-        await record.add(case_id, "edge", await cache.edge_ids(case_id))
-        tau = await cache.get_threshold(case_id)
-        if tau is not None and await record.threshold(case_id) is None:
-            await record.set_threshold(case_id, tau)
+        await record.adopt(
+            case_id,
+            await cache.node_ids(case_id),
+            await cache.edge_ids(case_id),
+            await cache.get_threshold(case_id),
+        )
     return len(cases)
 
 

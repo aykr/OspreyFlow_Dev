@@ -81,6 +81,10 @@ class FakeWorkingSetStore:
         self._index: dict[str, IndexState] = {}
         self._deltas: dict[str, list[WorkingSetDelta]] = {}
         self._thresholds: dict[str, float] = {}
+        #: The ready and pending marks (Q4; the C2 review's M1): keys beside the case's own, gone
+        #: with them in `clear` and in `lose_everything`, as in Valkey.
+        self._ready: set[str] = set()
+        self._ready_pending: dict[str, str] = {}
         #: Set to simulate the capped stream trimming older entries —
         #: `None` means unbounded (the default; most tests don't care).
         self.stream_maxlen: int | None = None
@@ -273,6 +277,23 @@ class FakeWorkingSetStore:
         self._seq.pop(investigation_id, None)
         self._deltas.pop(investigation_id, None)
         self._thresholds.pop(investigation_id, None)
+        self._ready.discard(investigation_id)
+        self._ready_pending.pop(investigation_id, None)
+
+    async def is_ready(self, investigation_id: str) -> bool:
+        return investigation_id in self._ready
+
+    async def begin_ready(self, investigation_id: str) -> str:
+        token = f"t{len(self._ready_pending)}-{id(self)}-{investigation_id}-{object().__hash__()}"
+        self._ready_pending[investigation_id] = token
+        return token
+
+    async def finish_ready(self, investigation_id: str, token: str) -> bool:
+        if self._ready_pending.get(investigation_id) != token:
+            return False
+        del self._ready_pending[investigation_id]
+        self._ready.add(investigation_id)
+        return True
 
     async def get_threshold(self, investigation_id: str) -> float | None:
         return self._thresholds.get(investigation_id)

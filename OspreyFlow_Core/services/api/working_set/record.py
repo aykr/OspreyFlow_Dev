@@ -42,6 +42,15 @@ class WorkingSetRecord(Protocol):
         """Every case holding an id or a threshold."""
         ...
 
+    async def adopt(
+        self, case_id: str, node_ids: Iterable[str], edge_ids: Iterable[str], tau: float | None
+    ) -> bool:
+        """Once per case, in one step: what a cache already held for it (an older Conduit's, from
+        before the record), its ids and its threshold where the record has none. `False`, and
+        nothing written, when the case was adopted before. Every write's check adopts first, so a
+        remove is always after the adoption and is never undone by it (the C2 review's S3)."""
+        ...
+
 
 class InMemoryWorkingSetRecord:
     """The record in memory, for the service's tests: the same contract as the Postgres one."""
@@ -49,6 +58,7 @@ class InMemoryWorkingSetRecord:
     def __init__(self) -> None:
         self._ids: dict[str, dict[Kind, set[str]]] = {}
         self._tau: dict[str, float] = {}
+        self._adopted: set[str] = set()
 
     async def add(self, case_id: str, kind: Kind, ids: Iterable[str]) -> None:
         held = self._ids.setdefault(case_id, {"node": set(), "edge": set()})[_kind(kind)]
@@ -78,6 +88,20 @@ class InMemoryWorkingSetRecord:
         holding = {c for c, held in self._ids.items() if held["node"] or held["edge"]}
         return sorted(holding | set(self._tau))
 
+    async def adopt(
+        self, case_id: str, node_ids: Iterable[str], edge_ids: Iterable[str], tau: float | None
+    ) -> bool:
+        # The marker last, as in the Postgres record's one transaction: an adoption that fails to
+        # write is not one, and the start's next try adopts the case.
+        if case_id in self._adopted:
+            return False
+        await self.add(case_id, "node", node_ids)
+        await self.add(case_id, "edge", edge_ids)
+        if tau is not None and case_id not in self._tau:
+            self._tau[case_id] = tau
+        self._adopted.add(case_id)
+        return True
+
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS working_set_items (
@@ -90,6 +114,10 @@ CREATE TABLE IF NOT EXISTS working_set_items (
 CREATE TABLE IF NOT EXISTS working_set_thresholds (
     case_id TEXT PRIMARY KEY,
     tau DOUBLE PRECISION NOT NULL
+);
+CREATE TABLE IF NOT EXISTS working_set_cases (
+    case_id TEXT PRIMARY KEY,
+    adopted_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 """
 
@@ -176,6 +204,38 @@ class PostgresWorkingSetRecord:
                 "UNION SELECT case_id FROM working_set_thresholds"
             )
         return sorted(r["case_id"] for r in rows)
+
+    async def adopt(
+        self, case_id: str, node_ids: Iterable[str], edge_ids: Iterable[str], tau: float | None
+    ) -> bool:
+        # The marker row and the ids in one transaction: a second adoption of the same case waits on
+        # the first's row until it commits, then finds it and writes nothing.
+        async with self._pool.acquire() as conn, conn.transaction():
+            won = await conn.fetchval(
+                "INSERT INTO working_set_cases (case_id) VALUES ($1) "
+                "ON CONFLICT DO NOTHING RETURNING case_id",
+                case_id,
+            )
+            if won is None:
+                return False
+            for kind, ids in (("node", node_ids), ("edge", edge_ids)):
+                wanted = sorted(set(ids))
+                if wanted:
+                    await conn.execute(
+                        "INSERT INTO working_set_items (case_id, kind, item_id) "
+                        "SELECT $1, $2, unnest($3::text[]) ON CONFLICT DO NOTHING",
+                        case_id,
+                        kind,
+                        wanted,
+                    )
+            if tau is not None:
+                await conn.execute(
+                    "INSERT INTO working_set_thresholds (case_id, tau) VALUES ($1, $2) "
+                    "ON CONFLICT (case_id) DO NOTHING",
+                    case_id,
+                    tau,
+                )
+        return True
 
 
 __all__ = [

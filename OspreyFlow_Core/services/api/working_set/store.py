@@ -232,6 +232,21 @@ class WorkingSetStorage(Protocol):
 
     async def set_threshold(self, investigation_id: str, tau: float) -> None: ...
 
+    async def is_ready(self, investigation_id: str) -> bool:
+        """Whether the case was checked against the durable record since this cache last lost
+        its data (Q4; the C2 clearing review's M1): the mark is a key beside the case's own, so
+        whatever empties the cache takes it too."""
+        ...
+
+    async def begin_ready(self, investigation_id: str) -> str:
+        """A check against the record begins: a pending mark, with a token of this check's own."""
+        ...
+
+    async def finish_ready(self, investigation_id: str, token: str) -> bool:
+        """The check ends: its pending mark becomes the case's ready mark, only if the mark is
+        still this check's own; `False` when the cache lost it meanwhile (the check runs again)."""
+        ...
+
 
 def _node_key(investigation_id: str) -> str:
     return f"ws:{investigation_id}:nodes"
@@ -286,6 +301,24 @@ def _edge_counts_key(investigation_id: str) -> str:
 
 def _adjacency_key(investigation_id: str) -> str:
     return f"ws:{investigation_id}:adjacency"
+
+
+def _ready_key(investigation_id: str) -> str:
+    return f"ws:{investigation_id}:ready"
+
+
+def _ready_pending_key(investigation_id: str) -> str:
+    return f"ws:{investigation_id}:ready_pending"
+
+
+#: The pending mark becomes the ready mark only if it is still this check's own (one step).
+_FINISH_READY = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  redis.call('RENAME', KEYS[1], KEYS[2])
+  return 1
+end
+return 0
+"""
 
 
 def _script_keys(investigation_id: str) -> list[str]:
@@ -998,8 +1031,30 @@ class ValkeyWorkingSetStore:
                 _deltas_key(investigation_id),
                 _threshold_key(investigation_id),
                 *_index_keys(investigation_id),
+                _ready_key(investigation_id),
+                _ready_pending_key(investigation_id),
             )
         )
+
+    async def is_ready(self, investigation_id: str) -> bool:
+        return bool(await _reply(self._client.exists(_ready_key(investigation_id))))
+
+    async def begin_ready(self, investigation_id: str) -> str:
+        token = uuid.uuid4().hex
+        await _reply(self._client.set(_ready_pending_key(investigation_id), token))
+        return token
+
+    async def finish_ready(self, investigation_id: str, token: str) -> bool:
+        script = self._scripts.get("finish_ready")
+        if script is None:
+            script = self._scripts["finish_ready"] = self._client.register_script(_FINISH_READY)
+        done = await _reply(
+            script(
+                keys=[_ready_pending_key(investigation_id), _ready_key(investigation_id)],
+                args=[token],
+            )
+        )
+        return bool(done)
 
     async def get_threshold(self, investigation_id: str) -> float | None:
         value = await _reply(self._client.get(_threshold_key(investigation_id)))

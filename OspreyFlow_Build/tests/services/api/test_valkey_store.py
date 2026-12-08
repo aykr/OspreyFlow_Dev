@@ -1495,3 +1495,62 @@ async def test_case_ids_and_held_among_read_the_real_hashes(
     await working_store.drop_deltas(case)
     await working_store.drop_deltas(case)  # idempotent
     assert await working_store.deltas_after(case, 0) == [], "nothing is stored and no number moved"
+
+
+async def test_the_ready_mark_is_the_checks_own_and_goes_with_the_case(
+    store: tuple[ValkeyWorkingSetStore, str],
+) -> None:
+    """Q4 (the C2 clearing review's M1): the mark that a case was checked against the record. A
+    pending mark becomes the ready mark only while it is the check's own; a newer check's token, or
+    a loss of the case's keys meanwhile, leaves it unmarked; `clear` takes it with the case."""
+    working_store, case = store
+    assert await working_store.is_ready(case) is False
+    first = await working_store.begin_ready(case)
+    second = await working_store.begin_ready(case)
+    assert await working_store.finish_ready(case, first) is False
+    assert await working_store.is_ready(case) is False
+    assert await working_store.finish_ready(case, second) is True
+    assert await working_store.is_ready(case) is True
+    await working_store.clear(case)
+    assert await working_store.is_ready(case) is False
+    lost = await working_store.begin_ready(case)
+    await _lose_the_case(working_store, case)
+    assert await working_store.finish_ready(case, lost) is False
+    assert await working_store.is_ready(case) is False
+
+
+async def _lose_the_case(working_store: ValkeyWorkingSetStore, case: str) -> None:
+    """Every key of the case gone, its marks with them, as a Valkey restarted without its snapshot
+    leaves it (the shared Valkey is never flushed whole by a test)."""
+    client = working_store._client
+    keys = [raw async for raw in client.scan_iter(match=f"ws:{case}:*", count=500)]
+    if keys:
+        await client.delete(*keys)
+
+
+async def test_a_case_lost_from_a_live_valkey_is_rebuilt_by_the_running_store(
+    store: tuple[ValkeyWorkingSetStore, str],
+) -> None:
+    """The review's M1 on the real cache: one recorded store, as one running Conduit holds it, is
+    written and read; the case's keys are lost; the next read is rebuilt from the record, and a
+    write after a second loss keeps what the record held."""
+    from services.api.working_set.record import InMemoryWorkingSetRecord
+    from services.api.working_set.wiring import recorded_working_store
+
+    working_store, case = store
+    held = [_node("n1"), _node("n2")]
+    graph = FakeGraphPort(Subgraph(nodes=held, edges=[]), graph_nodes=held, graph_edges=[])
+
+    async def units() -> list[str]:
+        return []
+
+    recorded = recorded_working_store(
+        working_store, InMemoryWorkingSetRecord(), graph=graph, scheme=SCHEME, units=units, audit=None
+    )
+    await recorded.add_nodes(case, held)
+    assert await recorded.node_ids(case) == {"n1", "n2"}
+    await _lose_the_case(working_store, case)
+    assert await recorded.node_ids(case) == {"n1", "n2"}
+    await _lose_the_case(working_store, case)
+    await recorded.add_nodes(case, [_node("n3")])
+    assert await working_store.node_ids(case) == {"n1", "n2", "n3"}

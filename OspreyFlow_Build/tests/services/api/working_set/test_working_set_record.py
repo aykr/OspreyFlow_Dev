@@ -21,6 +21,9 @@ What a mistake here would do, and the case that catches it (rule 12):
 - a case holding only a threshold, or only links, not listed:
   `test_every_case_holding_anything_is_listed`;
 - a kind that is neither a node nor a link written: `test_a_kind_that_is_neither_is_refused`;
+- (the C2 clearing review's S3) a cache's ids adopted twice, so a remove made after the first
+  adoption is undone by a second, or a threshold the record holds overwritten by the cache's:
+  `test_a_case_is_adopted_once_and_a_later_remove_stays`;
 - (Postgres) the record lost when its store is opened again, as after a restart:
   `test_the_record_outlives_its_connection`.
 """
@@ -140,6 +143,24 @@ async def test_a_kind_that_is_neither_is_refused(record: WorkingSetRecord) -> No
     with pytest.raises(ValueError, match="node or edge"):
         await record.remove(CASE, "Node", ["x"])  # type: ignore[arg-type]
     assert await record.ids(CASE) == (set(), set())
+
+
+async def test_a_case_is_adopted_once_and_a_later_remove_stays(record: WorkingSetRecord) -> None:
+    assert await record.adopt(CASE, ["n-1", "n-2"], ["e-1"], 0.8) is True
+    assert await record.ids(CASE) == ({"n-1", "n-2"}, {"e-1"})
+    assert await record.threshold(CASE) == 0.8
+    await record.remove(CASE, "node", ["n-2"])
+    # The same cache read again (the start's migration, after a write's check adopted the case).
+    assert await record.adopt(CASE, ["n-1", "n-2"], ["e-1"], 0.5) is False
+    assert await record.ids(CASE) == ({"n-1"}, {"e-1"})
+    assert await record.threshold(CASE) == 0.8
+    # A case the record holds a threshold for keeps it when it is adopted.
+    await record.set_threshold("c-held", 0.7)
+    assert await record.adopt("c-held", [], [], 0.2) is True
+    assert await record.threshold("c-held") == 0.7
+    # Another case is its own.
+    assert await record.adopt("c-other", ["n-2"], [], None) is True
+    assert await record.ids("c-other") == ({"n-2"}, set())
 
 
 @pytest.mark.store
