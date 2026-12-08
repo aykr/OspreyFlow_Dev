@@ -18,8 +18,8 @@ export const VIEW_CHOICES: Readonly<Record<"item" | "event", { value: string; te
     { value: "table", text: "Table" }, { value: "map", text: "On the map" },
   ],
   item: [
+    // No map for an item: the route refuses it (`VIEWS_OF["item"]`: a count, a table, a breakdown), so it is not offered (review S6).
     { value: "count", text: "Count" }, { value: "table", text: "Table" }, { value: "breakdown", text: "Breakdown by a property" },
-    { value: "map", text: "On the map" },
   ],
 };
 
@@ -87,7 +87,7 @@ export const CANVAS_WORDS = {
   viewItems: [
     { value: "count", text: "Count" }, { value: "table", text: "Table" }, { value: "breakdown", text: "Breakdown by a property", hint: "Kinds of item only" },
     { value: "over_time", text: "Over time, by week", hint: "Kinds of event only" }, { value: "day_hour", text: "By day and hour", hint: "Kinds of event only" },
-    { value: "map", text: "On the map" },
+    { value: "map", text: "On the map", hint: "Kinds of event only" },
   ],
   // refusals
   rightDoing: "read this case's reports",

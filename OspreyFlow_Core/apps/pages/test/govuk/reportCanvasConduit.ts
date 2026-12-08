@@ -2,7 +2,7 @@
  * A Conduit for the report canvas's pages (FS6; R99, R100), refusing what the real routes refuse (rule 15): the route table's rights and
  * levels (`services/api/app.py`'s `…/canvas-reports` routes: a draft read with `investigate` at Viewer, changed with
  * `record_assessment` at Editor; `…/published/reports` with `read_reports`), the missing case's 404 for no level, a report not in the
- * case `report_not_found`, a block not on it `block_not_found`, a Move past an end `block_at_end` (409), an empty title or reason the dossiers' 422 `invalid_dossier_text`, a
+ * case `report_not_found`, a block not on it `block_not_found`, a Move past an end `block_at_end` (409), an empty or over-long title, a block its source cannot show, a breakdown with no property, dates the wrong way round, a 25th block or a place off the grid the route's 422 `report_refused`, a body not the route's FastAPI's 422 with a detail list, an empty reason the dossiers' 422 `invalid_dossier_text`, a
  * version published twice `already_published` (409), a withdrawn one `publication_not_found`.
  *
  * Figures are computed for each reader when read, as `ReportCanvasService` does: an event block counts the calls the reader may see and
@@ -21,6 +21,77 @@ const T = (day: number): string => `2026-12-0${day}T10:00:00Z`;
 const VIEW_TITLE: Record<string, string> = {
   over_time: "over time, by week", day_hour: "by day and hour", map: "on the map", table: "a table", count: "a count", summary: "a summary",
 };
+
+/**
+ * What the real route refuses of a block (`services/api/report_canvas.py`'s `VIEWS_OF`, `_checked`, `_title`, `MAX_BLOCKS`; `app.py`'s
+ * `ReportBlockBody`, `ReportBlockChange`, `ReportPlaceBody`, `ReportOrderBody`; review S6, rule 15: a double that accepts what the route
+ * rejects cannot show a page wrong for it). `report-canvas-double.test.ts` reads each table below from the Conduit's own source.
+ */
+export const VIEWS_OF: Readonly<Record<string, readonly string[]>> = {
+  event: ["count", "table", "breakdown", "over_time", "day_hour", "map"],
+  item: ["count", "table", "breakdown"],
+  dossier: ["summary"],
+};
+const ALL_VIEWS = ["count", "table", "breakdown", "over_time", "day_hour", "map", "summary"];
+const VIEW_WORDS: Record<string, string> = {
+  count: "a count", table: "a table", breakdown: "a breakdown by a property", over_time: "over time", day_hour: "by day and hour", map: "on the map", summary: "a summary",
+};
+const SOURCE_WORDS: Record<string, string> = { event: "A kind of event", item: "A kind of item", dossier: "A dossier" };
+const MAX_BLOCKS = 24;
+const MAX_TITLE_CHARS = 200;
+const GRID_COLUMNS = 12;
+type Problems = { loc: (string | number)[]; msg: string }[];
+const isDate = (v: unknown): boolean => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const isInt = (v: unknown, lo: number, hi: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+
+/** FastAPI's own validation of a body (a 422 whose `detail` is a list), for the body each route takes. */
+function bodyProblems(what: "add" | "change" | "place" | "order" | "title" | "reason", body: Record<string, unknown> | undefined): Problems {
+  const b = body ?? {};
+  const out: Problems = [];
+  const bad = (field: string, msg: string): void => void out.push({ loc: ["body", field], msg });
+  const optionalText = (field: string): void => { if (b[field] !== undefined && b[field] !== null && typeof b[field] !== "string") bad(field, "Input should be a valid string"); };
+  const optionalDate = (field: string): void => { if (b[field] !== undefined && b[field] !== null && !isDate(b[field])) bad(field, "Input should be a valid date or datetime"); };
+  if (what === "add") {
+    if (!["item", "event", "dossier"].includes(b["source"] as string)) bad("source", "Input should be 'item', 'event' or 'dossier'");
+    if (typeof b["kind"] !== "string") bad("kind", "Field required");
+    if (!ALL_VIEWS.includes(b["view"] as string)) bad("view", "Input should be a view the route names");
+  }
+  if (what === "change") {
+    optionalText("kind");
+    if (b["view"] !== undefined && b["view"] !== null && !ALL_VIEWS.includes(b["view"] as string)) bad("view", "Input should be a view the route names");
+  }
+  if (what === "add" || what === "change") { optionalText("property"); optionalDate("date_from"); optionalDate("date_to"); }
+  if (what === "place") {
+    for (const [field, lo, hi] of [["x", 0, 11], ["y", 0, 999], ["w", 1, 12], ["h", 1, 24]] as const) if (!isInt(b[field], lo, hi)) bad(field, `Input should be an integer from ${lo} to ${hi}`);
+  }
+  if (what === "order" && b["direction"] !== "up" && b["direction"] !== "down") bad("direction", "Input should be 'up' or 'down'");
+  if (what === "title" && typeof b["title"] !== "string") bad("title", "Field required");
+  if (what === "reason" && typeof b["reason"] !== "string") bad("reason", "Field required");
+  return out;
+}
+
+/** `report_canvas._title`: trimmed, not empty, at most 200 characters; the sentence when it is refused. */
+function titleRefusal(title: string): string | undefined {
+  const cleaned = title.trim();
+  if (cleaned === "") return "A title cannot be empty.";
+  return cleaned.length > MAX_TITLE_CHARS ? `A title can be at most ${MAX_TITLE_CHARS} characters.` : undefined;
+}
+
+/** `report_canvas._checked`: the sentence the route refuses a block with, or `undefined` when it holds. */
+function blockRefusal(b: { source: string; view: string; property: string | null; date_from: string | null; date_to: string | null; x: number; y: number; w: number; h: number }): string | undefined {
+  if (!(VIEWS_OF[b.source] ?? []).includes(b.view)) return `${SOURCE_WORDS[b.source]} cannot be shown ${VIEW_WORDS[b.view]}.`;
+  if (b.view === "breakdown" && (b.property ?? "").trim() === "") return "A breakdown needs the property it counts by.";
+  if (!(0 <= b.x && 1 <= b.w && b.x + b.w <= GRID_COLUMNS)) return "A block must sit on the twelve-column grid.";
+  if (!(0 <= b.y && 1 <= b.h && b.h <= GRID_COLUMNS)) return "A block must sit on the twelve-column grid.";
+  if (b.date_from && b.date_to && b.date_from > b.date_to) return "The dates are the wrong way round.";
+  return undefined;
+}
+
+/** `report_canvas.tidied`: the blocks in their order, two to a row, each half the width and four high. */
+export function tidied(blocks: CanvasBlock[]): CanvasBlock[] {
+  const half = GRID_COLUMNS / 2;
+  return blocks.map((b, n) => ({ ...b, x: (n % 2) * half, y: Math.floor(n / 2) * 4, w: half, h: 4 }));
+}
 
 export interface CanvasBlock {
   id: string;
@@ -159,12 +230,31 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         return t === "" ? undefined : t;
       };
 
+      // A body that is not the route's is FastAPI's 422, after the dependencies (rights, level) and before the handler (review S6).
+      const shape = method === "POST" && rest === "/canvas-reports" ? "title"
+        : method === "PUT" && /\/title$/.test(rest) ? "title"
+        : method === "POST" && /\/blocks$/.test(rest) ? "add"
+        : method === "PUT" && /\/blocks\/[^/]+$/.test(rest) ? "change"
+        : method === "PUT" && /\/blocks\/[^/]+\/place$/.test(rest) ? "place"
+        : method === "POST" && /\/order$/.test(rest) ? "order"
+        : method === "POST" && /\/withdraw$/.test(rest) ? "reason"
+        : undefined;
+      if (shape !== undefined) {
+        const problems = bodyProblems(shape, body);
+        if (problems.length > 0) return send(422, { detail: problems.map((p) => ({ type: "value_error", ...p })) });
+      }
+      // A refusal of the transition itself: `ReportRefusal`, a 422 `report_refused` with its sentence, nothing written.
+      const refuse = (sentence: string | undefined): boolean => {
+        if (sentence !== undefined) send(422, { error: "report_refused", detail: sentence });
+        return sentence !== undefined;
+      };
+
       if (rest === "/canvas-reports" && method === "GET")
         return send(200, { reports: world.reports.map((r) => { const v = latest(r); return { id: r.id, title: v.title, blocks: v.blocks.length, version: v.version,
           published: r.published.length > 0, last_by: v.made_by, last_by_name: nameOf(v.made_by), last_at: v.made_at }; }) });
       if (rest === "/canvas-reports" && method === "POST") {
-        const title = text(body?.["title"], "title");
-        if (title === undefined) return;
+        if (refuse(titleRefusal(String(body?.["title"])))) return;
+        const title = String(body?.["title"]).trim();
         const r: CanvasReport = { id: `r-new-${++ids}`, started_by: who.id, published: [], versions: [{ version: 1, made_by: who.id, made_at: T(6), title, blocks: [] }] };
         world.reports.push(r);
         return send(201, view(who, r, latest(r)));
@@ -198,13 +288,17 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
       const bm = /^\/blocks\/([^/]+)(\/place|\/order)?$/.exec(tail);
       if (bm !== null && !now.blocks.some((b) => b.id === bm[1])) return send(404, { error: "block_not_found", detail: "That block is not on this report." });
       if (tail === "/title") {
-        const title = text(body?.["title"], "title");
-        return title === undefined ? undefined : next((v) => ({ ...v, title }));
+        if (refuse(titleRefusal(String(body?.["title"])))) return;
+        const title = String(body?.["title"]).trim();
+        return next((v) => ({ ...v, title }));
       }
       if (tail === "/blocks") {
+        // As `ReportBlock(id=…, **body)`: the model's own place, x 0, y 0, six wide and four high (`Block`'s defaults), never below the others.
         const b: CanvasBlock = { id: `b-new-${++ids}`, source: body?.["source"] as CanvasBlock["source"], kind: String(body?.["kind"]), view: String(body?.["view"]),
           property: (body?.["property"] as string | null) ?? null, date_from: (body?.["date_from"] as string | null) ?? null, date_to: (body?.["date_to"] as string | null) ?? null,
-          x: 0, y: Math.max(0, ...now.blocks.map((x) => x.y + x.h)), w: 6, h: 4 };
+          x: 0, y: 0, w: 6, h: 4 };
+        if (now.blocks.length >= MAX_BLOCKS) return void refuse(`A report can hold at most ${MAX_BLOCKS} blocks.`);
+        if (refuse(blockRefusal(b))) return;
         return next((v) => ({ ...v, blocks: [...v.blocks, b] }));
       }
       if (bm !== null && method === "DELETE") return next((v) => ({ ...v, blocks: v.blocks.filter((b) => b.id !== bm[1]) }));
@@ -227,10 +321,16 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
           return { ...v, blocks };
         });
       }
-      if (bm !== null && bm[2] === "/place")
-        return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? { ...b, x: Number(body?.["x"]), y: Number(body?.["y"]), w: Number(body?.["w"]), h: Number(body?.["h"]) } : b)) }));
-      if (bm !== null) return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? { ...b, ...(body ?? {}) } : b)) }));
-      if (tail === "/tidy") return next((v) => ({ ...v, blocks: v.blocks.map((b, i) => ({ ...b, x: 0, y: i * 4 })) }));
+      if (bm !== null) {
+        // A place or a change is held to the same rules as a block added (`_replaced` → `_checked`), on the block as it would then stand.
+        const was = now.blocks.find((b) => b.id === bm[1])!;
+        const changed: CanvasBlock = bm[2] === "/place"
+          ? { ...was, x: Number(body?.["x"]), y: Number(body?.["y"]), w: Number(body?.["w"]), h: Number(body?.["h"]) }
+          : { ...was, ...Object.fromEntries(Object.entries(body ?? {}).filter(([k]) => ["kind", "view", "property", "date_from", "date_to"].includes(k))) };
+        if (refuse(blockRefusal(changed))) return;
+        return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? changed : b)) }));
+      }
+      if (tail === "/tidy") return next((v) => ({ ...v, blocks: tidied(v.blocks) }));
       if (tail === "/publish") {
         if (report.published.includes(now.version)) return send(409, { error: "already_published", detail: "That version is already published." });
         report.published.push(now.version);
