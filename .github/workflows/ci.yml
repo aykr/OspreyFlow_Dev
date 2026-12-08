@@ -695,6 +695,18 @@ jobs:
           docker restart "$pg"
           for i in $(seq 60); do docker exec "$pg" pg_isready -U osprey -d ospreyflow && break; sleep 1; done
           test "$(docker exec "$pg" psql -U osprey -d postgres -tAc 'SHOW max_connections')" = 400
+      # Q4's restore round trip (ADR-007 Amendment 1; the conductor's R152): `test_working_set_restore.py` dumps and
+      # restores the working sets' record with pg_dump and pg_restore, and fails in CI when they are not on the path.
+      # The runner has no PostgreSQL client, so each runs in this job's own Postgres service, whose version it matches.
+      - name: pg_dump and pg_restore on the path, the Postgres service's own
+        working-directory: .
+        run: |
+          dir="$RUNNER_TEMP/pg-client" && mkdir -p "$dir"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker exec -i %s %s "$@"\n' "${{ job.services.postgres.id }}" "$tool" > "$dir/$tool"
+            chmod +x "$dir/$tool"
+          done
+          echo "$dir" >> "$GITHUB_PATH"
       - uses: astral-sh/setup-uv@v3
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
@@ -867,6 +879,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_admin_converted_views.py
           ../OspreyFlow_Build/tests/services/api/test_audit_section_store.py
           ../OspreyFlow_Build/tests/services/api/test_promotion_sweep_live.py
+          ../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           ../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_type_store.py
@@ -968,8 +981,11 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_submission_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           ../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
+          ../OspreyFlow_Build/tests/services/api/working_set/test_working_set_record.py
+          ../OspreyFlow_Build/tests/services/api/working_set/test_working_set_restore.py
           ../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_item_provenance_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_places_shown_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_sites_list_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_admin_datasets_unit_route_store.py
@@ -1349,6 +1365,7 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_admin_converted_views.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_audit_section_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_promotion_sweep_live.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_type_store.py
@@ -1459,8 +1476,11 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_submission_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/working_set/test_working_set_record.py
+          --ignore=../OspreyFlow_Build/tests/services/api/working_set/test_working_set_restore.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_item_provenance_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_places_shown_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_sites_list_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_admin_datasets_unit_route_store.py
