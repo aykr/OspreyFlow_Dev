@@ -1691,23 +1691,28 @@ Valkey's snapshot, or a restore (which carries no Valkey data), loses no case's 
   removing, clearing and the threshold write the record, then the cache. A write the record refuses
   raises and leaves the cache untouched, so the cache never holds what the record does not. Reads stay
   on the cache, filtered by each reader's projection as below (rule 3).
-- **A cold cache is rebuilt once** (`working_set/rebuild.py`): the first time a Conduit is asked about a
-  case whose cache holds nothing while its record holds ids, the bodies of exactly the recorded ids are
-  read by `system:working-set-rebuild`, the Conduit's own identity, which no token can name and no
+- **A cold cache is rebuilt whenever it went cold** (`working_set/rebuild.py`; ADR-007 Amendment 1,
+  decision 3): every call on a case first asks Valkey for the case's ready mark (`ws:{case}:ready`, one
+  `EXISTS`), which goes with the case's keys whenever Valkey loses them, while a Conduit runs or not.
+  Without it the case is checked against the record before the call goes on, and where its cache holds
+  nothing while its record holds ids, the bodies of exactly the recorded ids are read by `system:working-set-rebuild`, the Conduit's own identity, which no token can name and no
   route hands out, and written into the cache alone. It reads first with no restricted handling code;
   then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs), as
   that unit holding the scheme's restricted codes, over only the ids still unread, asking no unit once
-  none are left. An item neither of whose units the deployment declares stays in the record, unread,
-  counted in the audit's `working_set_rebuilt` and on the System screen to administrators alone
+  none are left. An item neither of whose units the deployment declares, a link between two units'
+  restricted items, and a cached copy the graph no longer holds stay in the record, unread, counted in the audit's `working_set_rebuilt` and on the System screen to administrators alone
   (`GET /v1/admin/system`), never named and never told to a reader.
 - **One way to open it** (`working_set/wiring.py`): the Conduit's start and every script that writes a
   case's set (`seed_pid`, `revert_load`, `revert_promotion`, `remark_alert_nodes`) build the store
-  there. The start fills the record once from what the cache already holds (`migrate_from_cache`,
-  idempotent), in the same background task as the expiry sweep, so it never waits on Valkey.
+  there, each with an audit writer. What an older cache held is adopted into the record once per case,
+  in one transaction behind a marker row (`working_set_cases`), by each call's check and by the start's
+  `migrate_from_cache` (in the same background task as the expiry sweep, so it never waits on Valkey);
+  a remove is always after the adoption and never undone by it.
 - **Tests:** `working_set/test_working_set_record.py` (the record's suite, in memory and on Postgres,
   rule 1), `test_working_set_rebuild.py` (record first; the rebuild once, of exactly the recorded ids,
-  unit by unit; projection equality; the audit; the identity), `test_working_set_wiring.py` (no writer
-  builds the Valkey store bare) and `test_working_set_restore.py` (the record in the dumped database;
+  unit by unit; a cache lost while the Conduit runs, and a write after the loss; a remove during the
+  migration; projection equality; the audit; the identity), `test_valkey_store.py` (the ready mark on a
+  live Valkey), `test_working_set_wiring.py` (no writer builds the Valkey store bare; each is audited) and `test_working_set_restore.py` (the record in the dumped database;
   its rows alone rebuild a cold cache; a real `pg_dump`/`pg_restore` round trip, which fails in CI
   without the tools: R152).
 

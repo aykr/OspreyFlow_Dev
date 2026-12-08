@@ -43734,12 +43734,22 @@ storage of a case's items, with Valkey kept as their cache.
    the cache. A write the record refuses raises and leaves the cache untouched, so the cache never
    holds what the record does not. A rewrite of links in place keeps their ids, so it records
    nothing. Reads stay on the cache, filtered by each reader's projection (spec 03 §4).
-3. **A cold cache is rebuilt once, by the Conduit's own identity** (C-0956b, Q4-1 (a)). The first
-   time a Conduit is asked about a case whose cache is empty while its record holds ids, the bodies
-   of exactly the recorded ids are read (`get_nodes` and `get_edges`, no traversal) by
-   `system:working-set-rebuild`. It is made in one function (`rebuild_principal`), no token can
-   name it (`principal_auth` refuses a `system:` subject), no route hands it out, and its answers
-   go into the cache alone.
+3. **A cold cache is rebuilt whenever it went cold, by the Conduit's own identity** (C-0956b,
+   Q4-1 (a)). **How a loss is detected:** each case has a ready mark in Valkey, a key beside the
+   case's own (`ws:{case}:ready`). Every call on a case first asks whether the mark is there (one
+   `EXISTS`; the record is not read). Whatever empties the cache (a Valkey restarted without its
+   snapshot, a flush, the case's keys lost) takes the mark with it, whether or not the Conduit
+   kept running. So the next call on that case, a read or a write, checks it against the record
+   before it goes on. The check writes a pending mark with a token of its own, does its work, and
+   turns the pending mark into the ready mark in one step only if the token is still there. A loss
+   during the check takes the pending mark too, and the check runs again. One check of a case runs
+   at a time in a Conduit, and its other calls wait for it. **The check:** where the cache is empty
+   while the record holds ids, the bodies of exactly the recorded ids are read (`get_nodes` and
+   `get_edges`, no traversal) by `system:working-set-rebuild`. That identity is made in one function
+   (`rebuild_principal`), no token can name it (`principal_auth` refuses a `system:` subject), no
+   route hands it out, and its answers go into the cache alone. A write that follows a loss is
+   therefore made on the rebuilt set, never on an empty one that would hide what the record holds
+   (the C2 clearing review's M1).
 4. **Restricted items are read unit by unit** (C-1010). The first read holds no restricted code.
    Then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs),
    the same identity of that unit, holding every restricted code of the scheme, is asked for only
@@ -43751,30 +43761,59 @@ storage of a case's items, with Valkey kept as their cache.
    read back. No reader's route or page carries the count.
 6. **One way to open it.** `services/api/working_set/wiring.py` builds the store (the Valkey cache,
    the record and the rebuild's closure). The Conduit's start and every script that writes a case's
-   set (`seed_pid`, `revert_load`, `revert_promotion`, `remark_alert_nodes`) build it there. The
-   start's background task clears old expiries, then fills the record once from what the cache
-   already holds (`migrate_from_cache`, idempotent), retried, so the start never waits on Valkey. The
-   record is closed at shutdown and taken off the app's state.
+   set (`seed_pid`, `revert_load`, `revert_promotion`, `remark_alert_nodes`) build it there. Each is
+   given an audit writer, so a script's rebuild is audited as the Conduit's is (the review's S2).
+   The record is closed at shutdown and taken off the app's state.
+7. **What an older cache held is adopted once per case, in one step** (the review's S3). A case
+   whose ids an older Conduit's cache held, from before the record, is adopted into the record in one
+   transaction: a marker row (`working_set_cases`) and the cache's ids, plus its threshold where the
+   record has none. A second adoption of the same case waits for the first to commit, then writes
+   nothing. Every call's check (decision 3) adopts first, so a remove is always made after the
+   adoption and is never undone by it. The start's background task clears old expiries, then adopts
+   every case the cache holds (`migrate_from_cache`, the same step), retried, so the start never
+   waits on Valkey.
 
 **Not changed.** The caps, the typed `limit_exceeded` refusal (rule 2), the delta stream and the
 projection. Valkey still serves every read.
 
-**Cost.** A second write on every change to a case's set, and a table that grows with the sets.
-A rebuilt case costs one read per declared unit when it holds a restricted item. An item held only
-by a unit the deployment does not declare is missing from its case's cache after a rebuild, counted
-and disclosed to administrators.
+**Cost.**
+- **Writes.** A second write on every change to a case's set, and two tables that grow with the
+  sets.
+- **Reads.** One Valkey `EXISTS` on every call on a case, for the ready mark. The record is read
+  only when the mark is missing: once per case after each loss of Valkey's data, and once per case
+  at the first start of this version.
+- **Rebuilds.** A rebuilt case costs one read per declared unit when it holds a restricted item.
+- **What a rebuild cannot read back.** Some items are missing from a case's cache after a rebuild.
+  Each stays in the record, is counted in the audit's `not_read` and on the System screen, and is
+  never named:
+  - an item held only by a unit the deployment does not declare;
+  - a link whose two ends are restricted items of two different declared units, because no single
+    unit's identity reads both ends;
+  - a cached copy the graph no longer holds, read by id and not found (for example, a body that
+    `stamp_datasets` stamped for an element since gone from the graph).
+- **What the ready mark does not see.** It cannot tell a case whose keys were evicted one by one
+  under memory pressure, while its mark survived. Valkey runs without evicting
+  any key (`--maxmemory-policy noeviction`, in `harness/render.py` and `deploy/compose/dev.yaml`), so none is evicted.
 
 **Tests that would fail** (rules 1, 4, 12 and 15):
 - `tests/services/api/working_set/test_working_set_record.py`: the record's contract suite, run
   against the in-memory and the Postgres record (written first, rule 1);
 - `test_working_set_rebuild.py`: the record first and a refused write leaving the cache alone; the
-  rebuild once, of exactly the recorded ids, with a widening plant; projection equality for an open
-  and a restricted reader; each declared unit's restricted items rebuilt and an outside unit's not;
-  each unit asked only for the ids still unread, with its plant; the audit's counts; the identity no
-  token names; the book said to administrators alone; the migration, idempotent;
+  rebuild once, of exactly the recorded ids, with a widening plant; a cache lost while the Conduit
+  runs, rebuilt on the next read, and a write after the loss keeping what the record held (one
+  store; both red before decision 3's mark); a remove during the start's migration staying removed
+  (red before decision 7); projection equality for an open and a restricted reader; each declared
+  unit's restricted items rebuilt and an outside unit's not; a link across two units' restricted
+  items counted and not read, with its plant; each unit asked only for the ids still unread, with
+  its plant; the audit's counts; the identity no token names; the book said to administrators
+  alone; the migration, idempotent;
+- `test_working_set_record.py`: a case adopted once, a remove after it kept;
+- `tests/services/api/test_valkey_store.py` (live Valkey): the ready mark the check's own, gone with
+  the case; a case's keys lost under one running store, rebuilt on the next read and kept through a
+  write after a second loss;
 - `test_working_set_wiring.py`: no writer builds the Valkey store bare (its plant in the scripts'
-  own shape); the units read when the rebuild runs; the start's migration retried; the lifespan's
-  record closed;
+  own shape); every build of the store given an audit (its plant in the script's old shape); the
+  units read when the rebuild runs; the start's migration retried; the lifespan's record closed;
 - `test_working_set_restore.py`: the record in the database the backup dumps whole (the plant
   through `_without_secrets`); the record's rows alone rebuild a cold cache; a real `pg_dump` and
   `pg_restore` rebuild one, skipped without the tools on a developer's machine and failing in CI
