@@ -97,11 +97,16 @@ def test_no_writer_of_a_working_set_builds_the_valkey_store_bare(
 
 
 _FACTORIES = {"valkey_recorded_store", "recorded_working_store"}
+#: `OpenedRecord.store`'s own keywords: a `.store(` call given either is a build of the recorded
+#: store, whatever its receiver is named (`recorded`, `opened`, `resources.working_set_record`).
+_STORE_KEYWORDS = {"graph", "scheme"}
 
 
 def _unaudited(root: Path) -> list[str]:
-    """Each build of the recorded store (the factory, or an opened record's `.store`) whose `audit`
-    is missing or `None`: a cold case it rebuilds would leave no `working_set_rebuilt` entry."""
+    """Each build of the recorded store (a factory, or an opened record's `.store` on any receiver)
+    whose `audit` is not a writer named outright (a plain name or attribute): missing, `None`, or a
+    value worked out at the call (`getattr(resources, "audit", None)`) that may be `None`, so a cold
+    case it rebuilds would leave no `working_set_rebuilt` entry."""
     found: list[str] = []
     for top in ("services", "scripts"):
         for path in sorted((root / top).rglob("*.py")):
@@ -111,28 +116,39 @@ def _unaudited(root: Path) -> list[str]:
                     continue
                 f = call.func
                 named = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+                keywords = {k.arg for k in call.keywords}
                 if named not in _FACTORIES and not (
-                    named == "store" and isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name)
-                    and f.value.id == "recorded"
+                    named == "store" and isinstance(f, ast.Attribute) and keywords & _STORE_KEYWORDS
                 ):
                     continue
                 audit = next((k.value for k in call.keywords if k.arg == "audit"), None)
-                if audit is None or (isinstance(audit, ast.Constant) and audit.value is None):
+                if not isinstance(audit, ast.Name | ast.Attribute):
                     found.append(f"{path.relative_to(root).as_posix()}:{call.lineno}")
     return found
 
 
-def test_every_build_of_the_recorded_store_is_given_an_audit(tmp_path: Path) -> None:
-    """The C2 clearing review's S2: a script's rebuild of a cold case is audited as the Conduit's is."""
+@pytest.mark.parametrize(
+    "shape",
+    [
+        # remark_alert_nodes.py before the C2 review's S2.
+        "store = recorded.store(valkey, graph=graph, scheme=scheme, audit=None)\n",
+        # seed_pid.py's `_working_store` before the C2 re-check's S6: any receiver, a worked-out value.
+        "store = opened.store(\n    resources.valkey, graph=resources.graph, scheme=resources.handling_scheme,\n"
+        '    audit=getattr(resources, "audit", None),\n)\n',
+        # No audit given at all.
+        "store = valkey_recorded_store(valkey, record, graph=graph, scheme=scheme, units=units)\n",
+    ],
+)
+def test_every_build_of_the_recorded_store_is_given_an_audit(tmp_path: Path, shape: str) -> None:
+    """The C2 clearing review's S2 and the re-check's S6: a script's rebuild of a cold case is
+    audited as the Conduit's is."""
     assert _unaudited(CORE) == []
-    # The plant (rule 15): the script's own shape before the fix.
+    # The plant (rule 15): each shape a script has had, or could have.
     planted = tmp_path / "scripts"
     planted.mkdir()
     (tmp_path / "services").mkdir()
-    (planted / "remark_alert_nodes.py").write_text(
-        "store = recorded.store(valkey, graph=graph, scheme=scheme, audit=None)\n", encoding="utf-8"
-    )
-    assert _unaudited(tmp_path) == ["scripts/remark_alert_nodes.py:1"]
+    (planted / "a_script.py").write_text(shape, encoding="utf-8")
+    assert _unaudited(tmp_path) == ["scripts/a_script.py:1"]
 
 
 async def test_the_rebuild_asks_the_declared_units_when_it_runs() -> None:
