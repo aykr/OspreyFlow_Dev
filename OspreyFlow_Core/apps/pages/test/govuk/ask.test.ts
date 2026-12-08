@@ -631,7 +631,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       expect(res.status, address).toBe(403);
       expect(mainText(res.text), address).toContain("You need the right “Investigate” to read a case's conversation with the model. Ask an administrator to give it to you.");
       expect(mainText(res.text), address).not.toContain("That page could not be found");
-      expect(calls(w.conduit), address).toEqual([`GET /v1/investigations/${address}/questions`]);
+      // The way back from the refusal is read for (`wayBack.ts`): the person's rights, true whatever the case.
+      expect(calls(w.conduit), address).toEqual([`GET /v1/investigations/${address}/questions`, "GET /v1/me/rights"]);
     }
     for (const [as, address, key] of [
       ["unshared", CASE, "unshared"],

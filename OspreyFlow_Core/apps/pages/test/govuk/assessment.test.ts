@@ -265,7 +265,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     // true of the person whatever the case (assessment-ux.test.ts AX2 holds the words).
     const unrighted = await signedIn({ as: "noright" });
     const refused = await getAs(unrighted, THE_PAGE);
-    expect(said(unrighted.conduit)).toEqual([`GET /v1/investigations/${CASE}/judgements`]);
+    expect(said(unrighted.conduit)).toEqual([`GET /v1/investigations/${CASE}/judgements`, "GET /v1/me/rights"]);
     expect(refused.status).toBe(403);
     expect(textOf(refused.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", ASSESSMENT_WORDS.rightDoing.investigate));
     for (const as of ["outsider", "elsewhere"]) {

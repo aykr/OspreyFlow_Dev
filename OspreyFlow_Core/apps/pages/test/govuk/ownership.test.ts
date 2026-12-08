@@ -775,7 +775,8 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
         const res = await getAs(e, entityOf(node, type));
         expect(res.status, `${reader} ${node}`).toBe(403);
         expect(mainText(res.text), `${reader} ${node}`).toContain(named);
-        expect(calls(e.conduit), `${reader} ${node}`).toEqual([first]);
+        // The refusal names a right the routes asked for; the way back is then read for (`wayBack.ts`): the person's rights, once more.
+        expect(calls(e.conduit), `${reader} ${node}`).toEqual([first, RIGHTS]);
         expect(conduitWordProblems(res.text)).toEqual([]);
       }
     }

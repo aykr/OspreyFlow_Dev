@@ -375,8 +375,13 @@ describe("opening a case goes to its graph (R54)", () => {
       expect(toAbout(page.html, caseId), name).toEqual([]);
       // A way back to the case, which is its graph (the saved views list's own "Open the case's live graph" is that, with no second link).
       const hrefs = Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));
-      expect(hrefs, `${name}: a way back to the case`).toContain(graphHref(caseId));
-      for (const href of backToCase(page.html)) expect(href, name).toBe(graphHref(caseId));
+      // A refusal for want of a right, to a reader whose rights lack `investigate`, offers Home or the case's published reports in the
+      // graph's place (R153, R162; `wayBack.ts`; the sweep's B8S8 holds that); every other page here, and a refusal to a holder, the graph.
+      const away = status === 403 && !hrefs.includes(graphHref(caseId));
+      const published = "/reports/published?case=" + caseId;
+      if (away) expect(hrefs.some((h) => h === "/" || h === published), name + ": a way back that is not About this case").toBe(true);
+      else expect(hrefs, name + ": a way back to the case").toContain(graphHref(caseId));
+      for (const href of backToCase(page.html)) expect(away ? [graphHref(caseId), "/", published] : [graphHref(caseId)], name).toContain(href);
     }
     // The map of a saved view, to a reader without the right: since R103 the view and the graph both ask `investigate`, so its way is
     // Home, as the map's choice of a view is (the G4 map fix). Where a Reports viewer lands from a case is the owner's open question;

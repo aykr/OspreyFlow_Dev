@@ -1,5 +1,5 @@
 {
-  "about": "A reader with a level on the case but without investigate: the conversation's read is the route's 403 right_required. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json.",
+  "about": "A reader with a level on the case but without investigate: the conversation's read is the route's 403 right_required. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json. The person's rights, which the way back reads on a refusal (no investigate).",
   "answers": [
     {
       "request": "GET /v1/investigations/c-harbour/questions",
@@ -39,6 +39,16 @@
           "dataset_ids": []
         }
       ]
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "work_cases",
+          "edit_graph"
+        ]
+      }
     }
   ]
 }

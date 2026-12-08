@@ -64,6 +64,33 @@ const NO_INVESTIGATE: Answer = {
   body: { rights: ["administer_system", "remove_case", "work_cases", "edit_graph", "trace_ownership", "draw_on_boards", "extract_files"] },
 };
 
+/** The Reports viewer's rights: `read_reports` but not `investigate` (R151). */
+const REPORTS_NO_INVESTIGATE: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: ["read_reports", "read_cases"] } };
+
+/** The address a link goes to, as a path and query. */
+const addressOf = (a: Element, at: string): string => {
+  const target = new URL(a.getAttribute("href") ?? "", `https://pages.test${at}`);
+  return target.pathname + target.search;
+};
+/** Every link in the main landmark to the case's live graph or the case's page (any query): what this reader is never offered. */
+function offeredToTheCase(html: string, at: string): string[] {
+  const d = new JSDOM(html).window.document;
+  const found: string[] = [];
+  for (const a of Array.from(d.querySelectorAll("main a[href]"))) {
+    const target = new URL(a.getAttribute("href") ?? "", `https://pages.test${at}`);
+    if (target.host !== "pages.test" || addressOf(a, at) === at) continue;
+    if (target.pathname === "/cases/graph" || (target.pathname === "/cases" && target.searchParams.has("case"))) found.push(`${at}: "${(a.textContent ?? "").replace(/\s+/g, " ").trim()}" -> ${addressOf(a, at)}`);
+  }
+  return found;
+}
+/** Every link in the main landmark worded as the way to the case's published reports, as the page draws it. */
+function publishedWays(html: string, at: string): string[] {
+  const d = new JSDOM(html).window.document;
+  return Array.from(d.querySelectorAll("main a[href]"))
+    .filter((a) => (a.textContent ?? "").replace(/\s+/g, " ").trim() === "Back to the case's published reports")
+    .map((a) => `${at}: "Back to the case's published reports" -> ${addressOf(a, at)}`);
+}
+
 /** The recordings the pages of one case are answered from, each with the names it is made `c-harbour`'s by. The first answer for a
  * request wins. The map's saved view is made each of the graph's two saved views. */
 const SOURCES: [string, [string, string][]][] = [
@@ -110,10 +137,10 @@ function members(empty: boolean): Answer {
   return { request: `GET /v1/investigations/${CASE}/working-set/members`, status: 200, body: empty || !view ? { nodes: [], edges: [] } : { nodes: view.nodes, edges: view.edges } };
 }
 
-async function world(empty = false): Promise<World> {
+async function world(empty = false, rights: Answer = NO_INVESTIGATE): Promise<World> {
   const token = bearer();
   const gates = investigateGates(readFileSync(APP_PY, "utf8"));
-  const known = [NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
+  const known = [rights, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
   const unrecorded = new Set<string>();
   const refused = new Set<string>();
   let current = "";
@@ -310,6 +337,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(page.status).toBe(502);
     const hrefs = Array.from(new JSDOM(page.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     expect(hrefs.filter((href) => href === `/cases?case=${CASE}` || href.startsWith(`/cases?case=${CASE}#`))).toEqual([]);
+    // A failed read is not a refusal for want of a right (the real graph answers this reader a 403, not a 502): its retry stays.
     expect(hrefs).toContain(`/cases/graph?case=${CASE}`);
   });
 
@@ -334,7 +362,9 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(form.status).toBe(403);
     const hrefs = Array.from(new JSDOM(form.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href"));
     expect(hrefs).not.toContain(`/cases/link-types?case=${CASE}`);
-    expect(hrefs).toContain(`/cases/graph?case=${CASE}`);
+    // The way back is Home for this reader, who holds neither investigate nor read_reports (R153, R162), as the graph itself says.
+    expect(hrefs).not.toContain(`/cases/graph?case=${CASE}`);
+    expect(hrefs).toContain("/");
   });
 
   it("B8S2: the gates are read from the Conduit's own source: the expansion, the strength influencers and the connections are among them", () => {
@@ -349,6 +379,49 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     // A route on the case's level alone is not.
     expect(gated("GET", "/v1/me/rights")).toBe(false);
     expect(gates.length).toBeGreaterThanOrEqual(74);
+  });
+
+  it("B8S8: a reader with read_reports and no investigate is offered no way to the case's live graph or page; a page that drew one draws the way to the case's published reports, or Home (R151, R153, R155, R162)", async () => {
+    w = await world(true, REPORTS_NO_INVESTIGATE);
+    const offered: string[] = [];
+    const reportsWays: string[] = [];
+    const seen = new Set<string>();
+    const queue = [...STARTS];
+    while (queue.length > 0 && seen.size < 200) {
+      const path = queue.shift() as string;
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const page = await w.get(path);
+      if (page.status >= 300 && page.status < 400) continue;
+      offered.push(...offeredToTheCase(page.html, path));
+      reportsWays.push(...publishedWays(page.html, path));
+      // Walk on through the case's own pages (never the reports pages, which this walk has no recordings for).
+      if (ofTheCase(path)) for (const way of waysOn(page.html, path)) if (way.to.startsWith("/cases") || way.to.startsWith("/connection-strength")) queue.push(way.to);
+    }
+    expect(offered).toEqual([]);
+    // The pages that drew a way back to the case now draw the way to its published reports.
+    expect(reportsWays.length).toBeGreaterThanOrEqual(10);
+    for (const way of reportsWays) expect(way).toMatch(/-> \/reports\/published\?case=c-harbour$/);
+  });
+
+  it("B8S9: a link to the live graph or the case's page put back for this reader is flagged, in the shape the pages draw (rule 15)", () => {
+    const at = `/cases/search?case=${CASE}`;
+    const planted = (href: string, label: string): string => `<main><p><a class="govuk-back-link" href="${href}">${label}</a></p></main>`;
+    expect(offeredToTheCase(planted(`/cases/graph?case=${CASE}`, "Back to the case"), at)).toEqual([`${at}: "Back to the case" -> /cases/graph?case=${CASE}`]);
+    expect(offeredToTheCase(planted(`/cases?case=${CASE}&settings=1`, "Back to this case"), at)).toHaveLength(1);
+    expect(offeredToTheCase(planted(`/reports/published?case=${CASE}`, "Back to the case's published reports"), at)).toEqual([]);
+    expect(offeredToTheCase(planted("/", "Home"), at)).toEqual([]);
+    expect(publishedWays(planted(`/reports/published?case=${CASE}`, "Back to the case's published reports"), at)).toHaveLength(1);
+  });
+
+  it("B8S10: a reader who holds investigate is still offered Back to the case, to the graph, on at least two of the pages that drew it", async () => {
+    w = await world(false, { request: "GET /v1/me/rights", status: 200, body: { rights: [...(NO_INVESTIGATE.body as { rights: string[] }).rights, "investigate", "read_reports"] } });
+    const keeping: string[] = [];
+    for (const path of [`/cases/search?case=${CASE}`, `/cases/ownership?case=${CASE}`, `/cases/sites?case=${CASE}`, `/cases/paths?case=${CASE}`, `/cases/connections?case=${CASE}`]) {
+      const page = await w.get(path);
+      if (page.status === 200 && offeredToTheCase(page.html, path).some((o) => /Back to (the|this) case/.test(o) && o.includes(`/cases/graph?case=${CASE}`))) keeping.push(path);
+    }
+    expect(keeping.length, keeping.join(", ")).toBeGreaterThanOrEqual(2);
   });
 
   it("B8S7: a module-level list of checks is read with a type annotation and without a leading underscore (R103's `CASE_GRAPH_READS`)", () => {

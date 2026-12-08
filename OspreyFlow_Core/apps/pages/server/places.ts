@@ -214,6 +214,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           // Unreachable, or the session could not be renewed: no places, and nothing said. The page answers for itself.
           rights = null;
         }
+        // Left for the way back (`wayBack.ts`), which must not read them a second time.
+        res.locals["rightsRead"] = rights;
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
         const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current, order), where: named };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).

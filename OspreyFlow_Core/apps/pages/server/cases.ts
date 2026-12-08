@@ -396,7 +396,7 @@ type SettingsEdit = "name" | "author" | undefined;
  */
 async function drawSettings(req: Request, res: Response, conduit: Conduit, caseId: string, over?: SettingsOver, edit?: SettingsEdit): Promise<void> {
   const title = edit === "name" ? SETTINGS_WORDS.renameTitle : edit === "author" ? SETTINGS_WORDS.handTitle : SETTINGS_WORDS.title;
-  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseGraphHref(caseId) }));
+  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseGraphHref(caseId), wayBackReads: true }));
   const bodies = await readEach(
     res,
     conduit,
