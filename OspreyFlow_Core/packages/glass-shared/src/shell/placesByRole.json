@@ -433,6 +433,7 @@
    ],
    "places": [],
    "answered_hidden": [
+    "merge_submitted_route",
     "reject_queued_submission_route",
     "submissions_queue_route"
    ]
@@ -450,9 +451,7 @@
    "rights": [
     "propose_types"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:publish_pipelines": {

@@ -29,6 +29,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from ontology.packs import load_deployment_ontology
 from fastapi.testclient import TestClient
 from services.api import case_views as case_views_module
 from services.api.app import app
@@ -152,6 +153,8 @@ def world() -> Iterator[_World]:
         "working_set": WorkingSetService(held.graph, held.working, SCHEME),
         "case_views": held.views,
         "target_models": None,
+        # FC10: the findings list says "already in the dataset" by the type's identifiers.
+        "ontology": load_deployment_ontology(),
     }
     saved = {k: getattr(app.state, k, None) for k in state}
     for key, value in state.items():

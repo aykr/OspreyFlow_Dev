@@ -33,7 +33,8 @@ PLACE_RIGHTS: dict[str, frozenset[Right]] = {
             R.EXTRACT_FILES,
             R.INVESTIGATE,
             R.MANAGE_STRENGTH_INFLUENCERS,
-            R.PROPOSE_TYPES,
+            # `propose_types` opens no place since FC8 part 2 took the last route it guarded (ADR-112
+            # Amendment 16 item 2): a role holding it alone is offered nothing.
             R.READ_ALERT_QUEUE,
             R.READ_DATA_FEEDS,
             R.READ_REPORT_FEED,
