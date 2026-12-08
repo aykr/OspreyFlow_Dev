@@ -233,7 +233,14 @@ async def merge_submitted(
     goes, left = await promotions._plan(reads, problems, elements, dataset, merger)
     waiting = [x for x in left if x.item_id in elements]
     if waiting:
-        raise MergeRefused("link_waits", _waits(waiting[0].item_id, seen, promotions), 422)
+        # R154 (rule 3): an end is named only as the queue names it, by a submission row the
+        # merger may view, read through the store's own line as the merger; and only one that
+        # does not go.
+        viewable = {s.item_id for s in await submissions.of_case(case_id, merger, boards.scheme)}
+        named = viewable - {r.item.item_id for r in reads}
+        raise MergeRefused(
+            "link_waits", _waits(waiting[0].item_id, seen, promotions, named), 422
+        )
     nodes = sum(1 for r in goes if r.item.kind == "node")
     pictures_going = sum(1 for r in goes if r.item.kind == "picture")
     outcome = MergeOutcome(
@@ -397,15 +404,16 @@ async def _committed(promotions: Promotions, promotion_id: str) -> bool:
     return held is not None and held.status == "committed"
 
 
-def _waits(item_id: str, seen: dict[str, _Read], promotions: Promotions) -> str:
+def _waits(item_id: str, seen: dict[str, _Read], promotions: Promotions, nameable: set[str]) -> str:
     """ "<link> waits for <end> to be verified and merged with it: a link goes only with both its
-    ends." The end named is a drawn item of the case the merger may read and that does not go; with
-    none such, the words name no end."""
+    ends." The end named is a drawn item of the case the merger may read, whose submission row they
+    may view, and that does not go (`nameable`, R154: as the queue's `waits_for`); with none such,
+    the words name no end, so they never say a submission exists that the merger may not see."""
     link = seen[item_id]
     ends = {link.item.source, link.item.target}
     named = [
         promotions._label(r) for r in seen.values()
-        if r.item.kind == "node" and r.item.element_id in ends
+        if r.item.kind == "node" and r.item.element_id in ends and r.item.item_id in nameable
     ]  # fmt: skip
     if named:
         return (
