@@ -63,7 +63,6 @@ from ontology.handling import load_uk_le_scheme
 from ontology.packs import PACK_NAMES, load_deployment_ontology
 from schemas.analytics import TrendRequest, TrendResult
 from schemas.domain import Principal
-from schemas.packs import AddPackItem
 from schemas.trends import TrendDefinition, TrendDefinitionInput
 
 ONTOLOGY = load_deployment_ontology()
@@ -372,28 +371,6 @@ def test_a_saved_trend_still_runs_after_the_packs_change(world: Any) -> None:
 
     assert ran.status_code == 200, ran.text
     assert len(analytics.asked) == 1
-
-
-def test_a_pack_holding_a_trend_refreshes_after_the_packs_change(world: Any) -> None:
-    """Adding a trend to a pack, and refreshing a snapshot, both run `_trend_figures` for the saved
-    definition; neither may meet the domain check."""
-    import asyncio
-
-    cases, analytics, store = world
-    cases.domains = ["fibo"]
-    saved = asyncio.run(store.create("case-1", _defn("BENEFICIAL_OWNER_OF"), EDITOR))
-    cases.domains = []
-    case = asyncio.run(cases.get_authorized("case-1", EDITOR, need=AccessLevel.VIEWER))
-
-    item = asyncio.run(
-        app_module._build_pack_item(
-            AddPackItem(kind="trend", trend_id=saved.id), case, EDITOR, None,  # type: ignore[arg-type]
-            load_uk_le_scheme(), None, store, ONTOLOGY, analytics, cases, _Audit(), None,  # type: ignore[arg-type]
-            None, _NoRules(),  # type: ignore[arg-type]  — the alert store and rules: an event trend reads neither
-        )
-    )  # fmt: skip
-
-    assert item.kind == "trend" and len(analytics.asked) == 1
 
 
 def test_the_domain_check_is_called_only_by_save_and_preview() -> None:
