@@ -63,8 +63,9 @@ const words = (el: Element): string => (el.textContent ?? "").replace(/\s+/g, " 
 const ofTheCase = (path: string): boolean => new URL(path, "https://pages.test").searchParams.get("case") === CASE;
 /** An address whose purpose is a write: its query asks a form that adds, starts, changes, withdraws or deletes something. */
 // The words the page tree's write addresses use (review3's S2): each asks a form that adds, starts, changes, withdraws, deletes,
-// removes, publishes, reopens, restores, takes a History step, hands over, verifies, rejects, reverts, undoes, discards or confirms.
-export const WRITE_MARKERS = ["new", "start", "edit", "add", "withdraw", "change", "delete", "remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm"] as const;
+// removes, publishes, reopens, restores, takes a History step, hands over, verifies, rejects, reverts, undoes, discards, confirms, answers,
+// promotes, marks, pins or invites. The words are one net; the refused-link check below is the other, and needs no list (review S4).
+export const WRITE_MARKERS = ["new", "start", "edit", "add", "withdraw", "change", "delete", "remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm", "answer", "promote", "mark", "pin", "invite"] as const;
 export const writes = (path: string): string | undefined => {
   const query = new URL(path, "https://pages.test").searchParams;
   return WRITE_MARKERS.find((m) => query.has(m));
@@ -94,6 +95,18 @@ export function writesOffered(html: string, at: string): string[] {
   }
   dom.window.close();
   return found;
+}
+
+/** Every way on offered in a page's main landmark that the reader is refused: its target answers 403 or 404 for them. A link or a GET form
+ * the viewer is shown but cannot follow is a write (or a page of the case) offered to a reader who may not have it, whatever its words are
+ * (review S4). `statusOf` gives the status the target answers for this reader; a way that answers nothing is named too. */
+export async function refusedOffered(html: string, at: string, statusOf: (path: string) => Promise<number>): Promise<string[]> {
+  const refused: string[] = [];
+  for (const to of waysOn(html, at)) {
+    const status = await statusOf(to);
+    if (status === 403 || status === 404) refused.push(`${at}: a way on to ${to} answers ${status}`);
+  }
+  return refused;
 }
 
 /** Every way on from a page with no script: each link to the service, and each form sent by GET with its own values. */
@@ -138,6 +151,7 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
       const seen = new Set<string>();
       const queue = [...STARTS];
       const offered: string[] = [];
+      const walked = (to: string): boolean => seen.has(to) || queue.includes(to);
       const reached: string[] = [];
       while (queue.length > 0 && seen.size < 120) {
         const path = queue.shift() as string;
@@ -147,6 +161,14 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
         reached.push(`${page.status} ${path}${page.location ? ` -> ${page.location}` : ""}`);
         if (page.status !== 200) continue;
         for (const found of writesOffered(page.html, path)) offered.push(`${path}: ${found}`);
+        // The other net: any way on the viewer is shown that is refused them, 403 or 404, with no word list to miss it.
+        offered.push(...(await refusedOffered(page.html, path, async (to) => {
+          // A probe asks only whether the way is refused: a page no recording answers is not the sweep's to name (it is not walked).
+          const before = new Set(w.unrecorded);
+          const { status } = await w.get(to);
+          for (const line of [...w.unrecorded]) if (!before.has(line) && !walked(to)) w.unrecorded.delete(line);
+          return status;
+        })));
         // Walk on through the case's pages, never into a write's address (that is the finding, not a page to walk).
         if (path === "/" || ofTheCase(path)) for (const to of waysOn(page.html, path)) if (!seen.has(to) && writes(to) === undefined && (ofTheCase(to) || to === "/")) queue.push(to);
       }
@@ -188,7 +210,7 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
     ]);
     expect(gates[0]?.path.test("/v1/investigations/c/boards/b/links")).toBe(true);
     expect(writes("/reports/published?case=c&report=r&withdraw=2")).toBe("withdraw");
-    for (const word of ["remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm"]) {
+    for (const word of ["answer", "promote", "mark", "pin", "invite", "remove", "publish", "reopen", "restore", "step", "hand", "verify", "reject", "revert", "undo", "discard", "confirm"]) {
       expect(writes(`/cases/history?case=c&${word}=1`), word).toBe(word);
     }
     expect(writes("/reports/published?case=c&report=r")).toBeUndefined();
@@ -197,5 +219,25 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
       'a form that posts ("Withdraw") to /x',
       'a link "New" to /cases/boards?case=c&new=1 (asks new)',
     ]);
+  });
+
+  it("FV2c: a way on the viewer is shown and refused (403 or 404) is flagged whatever its words, a followable one is not (review S4; rule 15)", async () => {
+    // The shape the sweep reads: a link and a GET form in the main landmark. `/cases/handover?case=c&to=x` carries none of the write words.
+    const page =
+      '<main><a href="/cases/handover?case=c&to=x">Hand over</a><a href="/cases/history?case=c">History</a><a href="/gone?case=c">Gone</a><form method="get" action="/cases/lookup"><input name="q" type="search"></form><form method="post" action="/cases/x"><button>Save</button></form></main>';
+    const answers: Record<string, number> = { "/cases/handover?case=c&to=x": 403, "/cases/history?case=c": 200, "/gone?case=c": 404, "/cases/lookup?q=harbour": 403 };
+    const asked: string[] = [];
+    const refused = await refusedOffered(page, "/cases?case=c", async (to) => {
+      asked.push(to);
+      return answers[to] ?? 200;
+    });
+    expect(refused).toEqual([
+      "/cases?case=c: a way on to /cases/handover?case=c&to=x answers 403",
+      "/cases?case=c: a way on to /gone?case=c answers 404",
+      "/cases?case=c: a way on to /cases/lookup?q=harbour answers 403",
+    ]);
+    expect(writes("/cases/handover?case=c&to=x")).toBeUndefined(); // the word list alone would have missed it
+    expect(asked).toHaveLength(4);
+    expect(await refusedOffered(page, "/cases?case=c", async () => 200)).toEqual([]);
   });
 });

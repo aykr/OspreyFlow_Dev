@@ -94,7 +94,13 @@ function asViewer(known: Answer[]): Answer[] {
       const text = JSON.stringify(a.body).replace(/"(access_level|level)":"(author|editor)"/g, '"$1":"viewer"');
       return { ...a, body: JSON.parse(text) as unknown };
     });
-  return [rights, ...lists];
+  // The reader's Needs you, as the real route answers a reader without `accept_types`: no proposal to decide (`my_needs_you_route` counts
+  // proposals for a holder of that right alone), so Home offers a Reports viewer no link to a Studio page they are refused (review S4).
+  const needs = known
+    .filter((a) => a.request === "GET /v1/me/needs-you" && a.status === 200)
+    .slice(0, 1)
+    .map((a) => ({ ...a, body: { ...(a.body as Record<string, unknown>), proposals: [] } }));
+  return [rights, ...lists, ...needs];
 }
 
 export interface ViewerConduit {
