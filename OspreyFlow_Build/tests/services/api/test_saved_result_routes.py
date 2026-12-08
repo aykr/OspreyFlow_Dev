@@ -271,3 +271,52 @@ def test_the_real_runners_refuse_a_large_query_without_queuing_a_job(rig: _Rig) 
     assert kept.status_code == 201, kept.text
     assert jobs.submitted == [] and small.matched == 1
 
+
+
+def test_saving_a_trend_asks_run_analysis_and_is_audited_as_its_read(rig: _Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The F2/C4 clearing review's S9, through the real runners: saving a trend as a result reads its figures as the trend's own
+    route does, so it asks `run_analysis` (refused 403 `right_required` without it, nothing kept) and leaves the same
+    `read_trend` entry beside `result_save`. Red before: saved by `record_assessment` alone, with no `read_trend`."""
+    from datetime import UTC, datetime
+
+    from services.api import app as app_module
+    from services.api.app import get_analytics, get_trend_store, get_typology_rules
+
+    from schemas.analytics import CountedHandling, TrendPoint, TrendResult
+    from schemas.trends import TrendDefinition, TrendDefinitionInput, TrendFigures
+
+    at = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    saved = TrendDefinition(id="trend-ferry", investigation_id="inv-1", title="Ferry calls", event_types=["CALLED"],
+                            created_by=EDITOR.id, created_at=at, updated_at=at)  # fmt: skip
+
+    class _Trends:
+        async def get(self, case_id: str, trend_id: str) -> TrendDefinition | None:
+            return saved if trend_id == saved.id else None
+
+    async def figures(*_args: Any, **_kwargs: Any) -> TrendFigures:
+        handling = CountedHandling(classification="OFFICIAL", handling_code="P", originator="unit-1", owning_unit="unit-1")
+        return TrendFigures(
+            definition=TrendDefinitionInput(**saved.model_dump(include=set(TrendDefinitionInput.model_fields))),
+            result=TrendResult(interval="week", measure="count", total=2, events=2, classifications=["OFFICIAL"],
+                               handlings=[handling], points=[TrendPoint(period_start=at, value=2)]),  # fmt: skip
+            as_of=at, window_start=at, marking="OFFICIAL",
+        )
+
+    del app.dependency_overrides[get_result_runners]  # the real runners from here on
+    monkeypatch.setattr(app_module, "_trend_figures", figures)
+    app.dependency_overrides[get_trend_store] = lambda: _Trends()
+    for dep in (get_analytics, get_typology_rules):
+        app.dependency_overrides[dep] = lambda: object()
+    app.dependency_overrides[get_ontology] = lambda: object()
+    app.dependency_overrides[get_handling_scheme] = lambda: load_uk_le_scheme()
+    body = {"kind": "trend", "trend_id": "trend-ferry"}
+    no_analysis = EDITOR.model_copy(update={"roles": ["right:record_assessment", "right:investigate"]})
+    refused = rig.as_(no_analysis).client.post(f"{C}/results", json=body)
+    assert refused.status_code == 403, refused.text
+    assert (refused.status_code, refused.json()["detail"]["error"], refused.json()["detail"]["right"]) == (
+        403, "right_required", "run_analysis",
+    )  # fmt: skip
+    assert rig.audit.actions == []
+    kept = rig.as_(EDITOR).client.post(f"{C}/results", json=body)
+    assert kept.status_code == 201, kept.text
+    assert rig.audit.actions == ["read_trend", "result_save"]

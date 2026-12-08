@@ -10537,13 +10537,24 @@ def get_result_runners(
         return PatternRunAccepted(mode="sync", subgraph=subgraph, matched_count=len(subgraph.nodes))
 
     async def trend(case_id: str, trend_id: str, who: Principal) -> TrendFigures | None:
+        # The F2/C4 clearing review's S9: the figures are read as the trend's own route reads them
+        # (`trend_figures`): asking `run_analysis`, and recorded as its read.
+        if Right.RUN_ANALYSIS not in rights_for(who.roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error": "right_required", "right": Right.RUN_ANALYSIS.value},
+            )
         saved = await trends.get(case_id, trend_id)
         if saved is None:
             return None
-        return await _trend_figures(
+        figures = await _trend_figures(
             saved, investigation, who, ontology, analytics, investigations, audit, working_set,
             handling_scheme, typology_rules,
         )  # fmt: skip
+        await audit.record(principal=who, action="read_trend", investigation_id=case_id,
+                           resolved_query={"trend": trend_id},
+                           result_cardinality=figures.result.events)  # fmt: skip
+        return figures
 
     return ResultRunners(connections=connections, query=query, trend=trend)
 
