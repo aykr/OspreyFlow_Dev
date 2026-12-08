@@ -171,6 +171,8 @@ def _writes(d: str) -> list[tuple[str, str, Any]]:
         ("POST", f"/dossiers/{d}/publish", None),
         ("POST", f"/dossiers/{d}/publications/1/withdraw", {"reason": "Superseded."}),
         ("POST", f"/dossiers/{d}/reopen", None),
+        # The F2/C4 third review's S3 (rule 4): citing a saved result, a dossier write like the rest.
+        ("POST", f"/dossiers/{d}/results", {"result_id": "r-x", "side": "for"}),
     ]
 
 

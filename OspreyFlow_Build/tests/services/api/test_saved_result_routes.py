@@ -149,6 +149,34 @@ def _send(client: TestClient, method: str, path: str, body: object, case: str = 
     return client.request(method, f"{case}{path}", json=body)
 
 
+def _custom_saver() -> Principal:
+    """Someone given, through Admin > Menu, a custom role holding `record_assessment` without `investigate`, as the Conduit resolves
+    them (`custom_roles.expand`: the role's rights as single grants). Editor of the case, as EDITOR is (same id)."""
+    from services.api.custom_roles import expand
+
+    from schemas.rights import Right, rights_for
+
+    saver = expand(EDITOR.model_copy(update={"roles": ["role:result-saver"]}), {"result-saver": [Right.RECORD_ASSESSMENT]})
+    held = rights_for(saver.roles)
+    assert Right.RECORD_ASSESSMENT in held and Right.INVESTIGATE not in held
+    return saver
+
+
+def test_a_saver_who_may_not_investigate_is_refused_and_shown_nothing_found(rig: _Rig) -> None:
+    """The F2/C4 third review's S1 (an access leak; R162(3); rule 3): saving a result runs the connections, the query or the trend as
+    the person and answers with what it found, on `record_assessment` alone, where each of those reads asks `investigate`. Saving
+    (and citing a saved result) now asks `investigate` too: 403 `right_required` naming it, nothing kept, nothing found shown.
+    Red before: the save answered 201 with the path through Wing F and Okafor, Lee."""
+    r = rig.save_route()
+    kept = [x["id"] for x in rig.as_(EDITOR).client.get(f"{C}/results").json()["results"]]
+    rig.as_(_custom_saver())
+    for method, path, body in _all(r)[2:]:
+        answer = _send(rig.client, method, path, body)
+        assert (path, answer.status_code, answer.json()) == (path, 403, {"detail": {"error": "right_required", "right": "investigate"}})
+        assert "Okafor" not in answer.text and "Wing" not in answer.text
+    assert [x["id"] for x in rig.as_(EDITOR).client.get(f"{C}/results").json()["results"]] == kept
+
+
 def test_a_viewer_reads_and_cannot_save(rig: _Rig) -> None:
     r = rig.save_route()
     rig.as_(VIEWER)

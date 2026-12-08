@@ -9615,6 +9615,16 @@ async def _purpose_changed(
         await _record_purpose_edit(history, case_id, principal)
 
 
+#: A change to the purpose asks `investigate` as well as `work_cases`: each write answers with the
+#: whole `CasePurpose`, which names the answering dossiers by their hypotheses, and the purpose is
+#: read with `investigate` (the F2/C4 third review's S2, an access leak; R162(3); rule 3). No
+#: built-in role holds `work_cases` without `investigate`; a custom role could.
+_CHANGE_PURPOSE = [
+    Depends(require_right(Right.WORK_CASES)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/purpose",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -9630,7 +9640,7 @@ async def get_case_purpose_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def set_case_purpose_route(
     investigation: InvestigationAuthorDep,
@@ -9649,7 +9659,7 @@ async def set_case_purpose_route(
 @app.post(
     "/v1/investigations/{investigation_id}/purpose/questions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def add_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9670,7 +9680,7 @@ async def add_case_question_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def edit_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9691,7 +9701,7 @@ async def edit_case_question_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def remove_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9711,7 +9721,7 @@ async def remove_case_question_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}/status",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def set_case_question_status_route(
     investigation: InvestigationAuthorDep,
@@ -10601,7 +10611,13 @@ async def read_result_route(
 @app.post(
     "/v1/investigations/{investigation_id}/results",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    # The F2/C4 third review's S1 (an access leak; R162(3); rule 3): saving runs the connections,
+    # the query or the trend as the person and answers with what it found, and each of those reads
+    # asks `investigate`; so does saving, after `record_assessment`.
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_result_route(
     investigation: InvestigationEditorDep,
@@ -10657,6 +10673,15 @@ async def cite_result_route(
 # step is shown to every reader, and one for an attachment they may not read would be a trace of it.
 
 
+#: A change to the brief asks `investigate` as well as `work_cases`: each edit answers with the
+#: whole `CaseBrief`, its attachments' titles included, and the brief is read with `investigate`
+#: (R103; the leak of the F2/C4 third review's S2, found here while closing it; R162(3); rule 3).
+_CHANGE_BRIEF = [
+    Depends(require_right(Right.WORK_CASES)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/brief",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -10672,7 +10697,7 @@ async def get_case_brief_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/priority",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def set_brief_priority_route(
     investigation: InvestigationAuthorDep,
@@ -10697,7 +10722,7 @@ async def set_brief_priority_route(
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def add_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -10721,7 +10746,7 @@ async def add_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def edit_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -10748,7 +10773,7 @@ async def edit_brief_requirement_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def remove_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -10772,7 +10797,7 @@ async def remove_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/status",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def set_brief_requirement_status_route(
     investigation: InvestigationAuthorDep,
@@ -10799,7 +10824,7 @@ async def set_brief_requirement_status_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/attachments",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def attach_to_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -10824,7 +10849,7 @@ async def attach_to_brief_requirement_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}"
     "/attachments/{kind}/{attachment_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def detach_from_brief_requirement_route(
     investigation: InvestigationAuthorDep,
