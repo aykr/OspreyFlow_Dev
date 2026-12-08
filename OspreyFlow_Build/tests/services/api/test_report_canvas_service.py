@@ -58,33 +58,50 @@ def _h(classification: str) -> Handling:
 
 
 class _Analytics:
-    """Calls in March: four OFFICIAL and one SECRET; a reader is counted only what they may view."""
+    """Calls in March: four OFFICIAL and one SECRET (the 9th); one SECRET call in June; an OFFICIAL email and a SECRET meeting in March.
+    A reader is counted only the events they may view, and every read answers from the events its request's filter selects (the edge
+    type, the window, ends included, as the adapter's `WHERE` does): a fake that ignored the filter could not be shown wrong for
+    `any_withheld` saying "withheld" of a block whose own events are all the reader's (rule 15)."""
 
     def __init__(self) -> None:
-        self.events = [(datetime(2026, 3, 2 + n, 9, tzinfo=UTC), _h("OFFICIAL")) for n in range(4)]
-        self.events.append((datetime(2026, 3, 9, 22, tzinfo=UTC), _h("SECRET")))
+        self.events = [(datetime(2026, 3, 2 + n, 9, tzinfo=UTC), _h("OFFICIAL"), "CALLED") for n in range(4)]
+        self.events.append((datetime(2026, 3, 9, 22, tzinfo=UTC), _h("SECRET"), "CALLED"))
+        self.events.append((datetime(2026, 6, 1, 8, tzinfo=UTC), _h("SECRET"), "CALLED"))
+        self.events.append((datetime(2026, 3, 3, 10, tzinfo=UTC), _h("OFFICIAL"), "EMAILED"))
+        self.events.append((datetime(2026, 3, 4, 10, tzinfo=UTC), _h("SECRET"), "MET"))
         self.asked: list[tuple[str, Any]] = []
 
-    def _seen(self, who: Principal) -> list[datetime]:
-        return [at for at, h in self.events if principal_may_view(h, who, SCHEME)]
+    def _selected(self, flt: Any) -> list[tuple[datetime, Handling, str]]:
+        """The events the filter names: its edge types, and its window with both ends included."""
+        chosen = []
+        for at, h, kind in self.events:
+            if flt.edge_types and kind not in flt.edge_types:
+                continue
+            if flt.window is not None and (at < flt.window.valid_from or (flt.window.valid_to is not None and at > flt.window.valid_to)):
+                continue
+            chosen.append((at, h, kind))
+        return chosen
+
+    def _seen(self, who: Principal, flt: Any) -> list[datetime]:
+        return [at for at, h, _ in self._selected(flt) if principal_may_view(h, who, SCHEME)]
 
     async def any_withheld(self, req: Any, who: Principal) -> bool:
         self.asked.append(("withheld", req.filter))
-        return any(not principal_may_view(h, who, SCHEME) for _, h in self.events)
+        return any(not principal_may_view(h, who, SCHEME) for _, h, _ in self._selected(req.filter))
 
     async def trend(self, req: Any, who: Principal) -> TrendResult:
         self.asked.append(("trend", req.filter))
-        seen = self._seen(who)
+        seen = self._seen(who, req.filter)
         return TrendResult(interval="week", measure="count", points=[TrendPoint(period_start=datetime(2026, 3, 2, tzinfo=UTC), value=len(seen))],
-                           total=len(seen), events=len(seen), classifications=sorted({h.classification for at, h in self.events if at in seen}))  # fmt: skip
+                           total=len(seen), events=len(seen), classifications=sorted({h.classification for at, h, _ in self._selected(req.filter) if at in seen}))  # fmt: skip
 
     async def list_events(self, req: Any, who: Principal) -> EventListResult:
         self.asked.append(("list", req.filter))
-        return EventListResult(total=len(self._seen(who)), events=[])
+        return EventListResult(total=len(self._seen(who, req.filter)), events=[])
 
     async def histogram(self, req: Any, who: Principal) -> Histogram:
         self.asked.append(("histogram", req.bucketing))
-        seen = self._seen(who)
+        seen = self._seen(who, req.filter)
         if req.bucketing is HistogramBucketing.WEEKDAY_HOUR:
             buckets = [HistogramBucket(weekday=at.weekday(), hour=at.hour, count=1) for at in seen]
         else:
@@ -93,7 +110,7 @@ class _Analytics:
 
     async def geo_bins(self, req: Any, who: Principal) -> list[GeoBin]:
         self.asked.append(("geo", req.precision))
-        return [GeoBin(cell_id="c1", centroid_lon=-1.5, centroid_lat=54.0, count=len(self._seen(who)))]
+        return [GeoBin(cell_id="c1", centroid_lon=-1.5, centroid_lat=54.0, count=len(self._seen(who, req.filter)))]
 
 
 class _CountingGraph(_Graph):
@@ -145,6 +162,34 @@ async def test_an_event_block_over_time_says_withheld_only_when_some_are() -> No
     trend_filter = next(f for k, f in analytics.asked if k == "trend")
     assert (trend_filter.investigation_scope, trend_filter.edge_types, trend_filter.inherited) == (CASE, ["CALLED"], None)
     assert trend_filter.window is not None and trend_filter.window.valid_from == datetime(2026, 3, 1, tzinfo=UTC)
+
+
+async def test_withheld_is_decided_over_the_events_the_blocks_own_filter_selects() -> None:
+    """`any_withheld` is asked of the block's own events (its kind, its dates), as the adapter's `WHERE` does, never of every event the
+    case holds: a hidden SECRET meeting, a hidden call in June or one on the 9th says nothing of a block that does not name it (rule 3's
+    other face: a yes that tells of data the block never read). The fake answers from the filter's own events; red before, when it
+    answered from them all and said "withheld" of every block below."""
+    service, _, analytics, _ = _world()
+    report = await service.start(CASE, PRIYA, "Withheld by filter")
+    blocks = {
+        "emailed": _calls("count").model_copy(update={"id": "emailed", "kind": "EMAILED"}),  # its one event is OFFICIAL
+        "to-the-8th": _calls("count").model_copy(update={"id": "to-the-8th", "date_to": date(2026, 3, 8)}),  # the SECRET call is the 9th
+        "to-the-9th": _calls("count").model_copy(update={"id": "to-the-9th", "date_to": date(2026, 3, 9)}),  # the 9th, ends included
+        "june": _calls("count").model_copy(update={"id": "june", "date_from": date(2026, 6, 1), "date_to": date(2026, 6, 30)}),
+        "met": _calls("count").model_copy(update={"id": "met", "kind": "MET"}),
+        "none": _calls("count").model_copy(update={"id": "none", "kind": "SPOKE"}),  # no event at all
+    }
+    for block in blocks.values():
+        await service.add_block(CASE, report.id, PRIYA, block)
+    for reader, expected in (
+        (OLU, {"emailed": False, "to-the-8th": False, "to-the-9th": True, "june": True, "met": True, "none": False}),
+        (PRIYA, dict.fromkeys(blocks, False)),
+    ):
+        read = await service.read(CASE, report.id, reader)
+        assert {b.block.id: b.withheld for b in read.blocks} == expected, reader.id
+    # Each block asked with its own filter: the fake was shown the edge type and the window, and answered from them.
+    asked = {tuple(f.edge_types): f for k, f in analytics.asked if k == "withheld"}
+    assert {"EMAILED", "MET", "SPOKE", "CALLED"} == {kinds[0] for kinds in asked}
 
 
 async def test_each_event_view_reads_its_port() -> None:
@@ -320,12 +365,12 @@ class _LongAnalytics(_Analytics):
     def __init__(self) -> None:
         super().__init__()
         start = datetime(2024, 1, 1, 9, tzinfo=UTC)
-        self.events = [(start + timedelta(weeks=n), _h("OFFICIAL")) for n in range(105)]
+        self.events = [(start + timedelta(weeks=n), _h("OFFICIAL"), "CALLED") for n in range(105)]
 
     async def trend(self, req: Any, who: Principal) -> TrendResult:
         from ports.analytics import TrendLimitExceeded
 
-        seen = self._seen(who)
+        seen = self._seen(who, req.filter)
         first, last = min(seen), max(seen)
         weeks = (last - first).days // 7 + 1
         months = (last.year - first.year) * 12 + last.month - first.month + 1
