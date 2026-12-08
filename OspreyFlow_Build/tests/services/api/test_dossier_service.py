@@ -44,6 +44,7 @@ from services.api.dossiers import (
     DossierNotFoundError,
     InMemoryDossiers,
     ItemNotFoundError,
+    NotPublishedError,
     QuestionNotInCaseError,
     content_from_judgement,
 )
@@ -344,7 +345,7 @@ async def test_a_published_dossier_a_reader_may_not_read_is_not_there_for_them()
     hidden = await _closed_dossier(service, "A source names the supplier", "node-source")
     await service.publish(CASE, hidden, PRIYA)
     assert await service.published(CASE, OFFICIAL_READER) == []
-    with pytest.raises(DossierNotFoundError):
+    with pytest.raises(NotPublishedError):  # Published's one not-found answer (the F2/C4 review's S2)
         await service.read_published(CASE, hidden, OFFICIAL_READER)
     assert [p.dossier_id for p in await service.published(CASE, PRIYA)] == [hidden]
 
@@ -377,12 +378,12 @@ async def test_a_later_version_citing_a_hidden_item_never_hides_what_was_publish
     assert theirs.published == [first.version]
     assert (await service.read_published(CASE, dossier, PRIYA)).published == [first.version, second.version]
     assert (await service.read_published(CASE, dossier, PRIYA)).version == second.version
-    # The first withdrawn: nothing published is theirs, and the read is the one not-found answer for a dossier not theirs.
+    # The first withdrawn: nothing published is theirs, and the read is Published's one not-found answer (the F2/C4 review's
+    # S2: the same for a draft, a dossier not theirs, and none).
     await service.withdraw(CASE, dossier, first.version, PRIYA, "Superseded.")
     assert await service.published(CASE, OFFICIAL_READER) == []
-    with pytest.raises((DossierNotFoundError, NotPublishedError)) as refused:
+    with pytest.raises(NotPublishedError):
         await service.read_published(CASE, dossier, OFFICIAL_READER)
-    assert isinstance(refused.value, DossierNotFoundError)
 
 
 async def test_a_cited_dossiers_later_version_never_hides_it_in_a_publication() -> None:

@@ -240,3 +240,14 @@ def test_a_change_is_audited_even_when_its_figures_then_fail(rig: _Rig) -> None:
     answer = rig.as_(EDITOR).client.post(f"{C}/canvas-reports/{r}/blocks", json=BLOCK)
     assert answer.status_code == 500
     assert rig.audit.actions == ["report_start", "report_block_add"]
+
+
+def test_the_published_read_gives_one_answer_for_a_draft_and_for_no_report(rig: _Rig) -> None:
+    """The F2/C4 clearing review's S2 (rule 3): on Published, a report that exists only as a draft and no report at all are one
+    answer, word for word. Red before: `report_not_found` for none, `publication_not_found` for a draft."""
+    draft = rig.start()
+    rig.as_(REPORTS_VIEWER)
+    answers = [rig.client.get(f"{C}/published/reports/{r}") for r in (draft, "no-such-report")]
+    assert [a.status_code for a in answers] == [404, 404]
+    assert answers[0].json() == answers[1].json()
+    assert answers[0].json()["error"] == "publication_not_found"

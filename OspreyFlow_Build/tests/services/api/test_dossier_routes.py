@@ -328,8 +328,11 @@ def test_publishing_routes_keep_their_levels_rights_and_the_hidden_dossier_missi
     _close(rig, hidden)
     assert rig.client.post(f"{C}/dossiers/{hidden}/publish").status_code == 201
     absent = rig.as_(EDITOR).client.get(f"{C}/dossiers/no-such-dossier").json()
+    # Published's read gives its one not-found answer, the same as for no dossier (the F2/C4 review's S2).
+    none = rig.client.get(f"{C}/published/dossiers/no-such-dossier").json()
+    hidden_read = rig.client.get(f"{C}/published/dossiers/{hidden}")
+    assert (hidden_read.status_code, hidden_read.json()) == (404, none)
     for method, path, body in [
-        ("GET", f"/published/dossiers/{hidden}", None),
         ("POST", f"/dossiers/{hidden}/publish", None),
         ("POST", f"/dossiers/{hidden}/reopen", None),
         ("POST", f"/dossiers/{hidden}/publications/3/withdraw", {"reason": "No"}),
@@ -347,3 +350,15 @@ def test_publishing_routes_keep_their_levels_rights_and_the_hidden_dossier_missi
     rig.as_(STRANGER)
     for path in ("/published/dossiers", f"/published/dossiers/{hidden}"):
         assert _send(rig.client, "GET", path, None).status_code == 404, path
+
+
+def test_the_published_read_gives_one_answer_for_a_draft_and_for_no_dossier(rig: _Rig) -> None:
+    """The F2/C4 clearing review's S2 (rule 3): on Published, a dossier that exists only as a draft, one this reader may not
+    read, and no dossier at all are one answer, word for word, so a Reports viewer cannot tell a draft exists. Red before:
+    `dossier_not_found` for none, `publication_not_found` for a draft."""
+    draft = rig.start()
+    rig.as_(REPORTS_VIEWER)
+    answers = [rig.client.get(f"{C}/published/dossiers/{d}") for d in (draft, "no-such-dossier")]
+    assert [a.status_code for a in answers] == [404, 404]
+    assert answers[0].json() == answers[1].json()
+    assert answers[0].json()["error"] == "publication_not_found"

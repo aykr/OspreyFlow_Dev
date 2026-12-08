@@ -476,7 +476,12 @@ class ReportCanvasService:
         return out
 
     async def read_published(self, case_id: str, report_id: str, reader: Principal) -> ReportView:
-        await self._latest(case_id, report_id)
+        # The F2/C4 clearing review's S2: one answer on Published for a draft and for no report, so
+        # no draft is told to exist (rule 3).
+        try:
+            await self._latest(case_id, report_id)
+        except ReportNotFoundError:
+            raise NotPublishedError from None
         live = [
             p
             for p in await self.store.publications(case_id)

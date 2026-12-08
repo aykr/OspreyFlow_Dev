@@ -897,8 +897,8 @@ class DossierService:
             and p.version <= seen.through.get(dossier_id, 0)
         ]
         if not live:
-            if dossier_id not in seen.readable:
-                raise DossierNotFoundError
+            # The F2/C4 clearing review's S2: one answer on Published for a draft, a dossier this
+            # reader may not read, and none at all, so no draft is told to exist (rule 3).
             raise NotPublishedError
         held = await self.store.version(case_id, dossier_id, max(live))
         if held is None:
