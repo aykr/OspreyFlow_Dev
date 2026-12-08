@@ -973,7 +973,12 @@ async def test_what_the_model_is_sent_is_byte_for_byte_as_before() -> None:
         service, model, _, _, _ = await _case()
         await _asked(service, model, nodes=selection)
         (request,) = model.requests
-        digest = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+        # ADR-135 Amendment 16: Ask is routed under its own role. `role` is read by the Conduit's
+        # router alone (`model_routing.py`), never sent: the adapter sends the model, the text and
+        # the schema. Every other field is held to the same hash as before (FIX_M_PROBE cause 5).
+        assert request.role == "ask", name
+        sent = request.model_dump_json(exclude={"role"})
+        digest = hashlib.sha256(sent.encode()).hexdigest()
         assert digest == REQUEST_BEFORE_ABOUT[name], name
         assert " – " not in request.text  # no fact's `about` is in what the model reads
 
