@@ -1,5 +1,5 @@
 {
-  "about": "Accepting a finding another person decided first: the route's 409. Synthetic.",
+  "about": "Placing a finding another person placed or dismissed first: the route's 409 candidate_not_pending. Synthetic.",
   "answers": [
     {
       "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
@@ -54,7 +54,8 @@
       "body": {
         "rights": [
           "extract_files",
-          "investigate"
+          "investigate",
+          "submit_data"
         ]
       }
     },
@@ -71,8 +72,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "pending"
+          "locator": "char span 0-10",
+          "status": "pending",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": null,
+          "reviewed_at": null,
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": null,
+          "reviewed_by_name": null,
+          "in_dataset": false
         },
         {
           "id": "f-num",
@@ -83,8 +101,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "pending"
+          "locator": "char span 18-30",
+          "status": "pending",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": null,
+          "reviewed_at": null,
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": null,
+          "reviewed_by_name": null,
+          "in_dataset": false
         },
         {
           "id": "f-hf",
@@ -95,8 +130,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "accepted"
+          "locator": "char span 37-52",
+          "status": "placed",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": "acct-reviewer",
+          "reviewed_at": "2026-11-03T09:00:00Z",
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": "b-gate",
+          "placed_item_id": "i-gate",
+          "review_reason": null,
+          "reviewed_by_name": "Priya Shah",
+          "in_dataset": null
         },
         {
           "id": "f-old",
@@ -107,16 +159,141 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "rejected"
+          "locator": "char span 55-65",
+          "status": "rejected",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": "acct-reviewer",
+          "reviewed_at": "2026-11-03T09:00:00Z",
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": "Not at the quay",
+          "reviewed_by_name": "Alex Morgan",
+          "in_dataset": null
         }
       ]
     },
     {
-      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/f-ada/accept",
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "acct-reader",
+        "clearance": "SECRET",
+        "org_unit": "unit-quay",
+        "roles": [],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/boards",
+      "status": 200,
+      "body": [
+        {
+          "id": "b-gate",
+          "case_id": "c-quay",
+          "name": "Gate board",
+          "created_by": "acct-reader",
+          "created_at": "2026-11-02T09:05:00Z",
+          "shared": false,
+          "drawn": 0,
+          "start": "blank"
+        },
+        {
+          "id": "b-berth",
+          "case_id": "c-quay",
+          "name": "Berth board",
+          "created_by": "acct-reader",
+          "created_at": "2026-11-02T09:06:00Z",
+          "shared": false,
+          "drawn": 0,
+          "start": "blank"
+        },
+        {
+          "id": "b-theirs",
+          "case_id": "c-quay",
+          "name": "Someone else's board",
+          "created_by": "acct-other",
+          "created_at": "2026-11-02T09:07:00Z",
+          "shared": true,
+          "drawn": 0,
+          "start": "blank"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/boards/b-gate",
+      "status": 200,
+      "body": {
+        "board": {
+          "id": "b-gate",
+          "case_id": "c-quay",
+          "name": "Gate board",
+          "created_by": "acct-reader",
+          "created_at": "2026-11-02T09:05:00Z",
+          "shared": false,
+          "drawn": 0,
+          "start": "blank"
+        },
+        "nodes": [],
+        "edges": [],
+        "drawn": [],
+        "items": {},
+        "layout": {},
+        "missing": 0,
+        "node_types": [
+          "Person",
+          "Organisation",
+          "Location",
+          "Endpoint"
+        ],
+        "link_types": [],
+        "markings": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ],
+        "ceiling": "SECRET",
+        "grading_scheme": "5x5x5",
+        "grading_grades": {
+          "scheme": "5x5x5",
+          "source": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E"
+          ],
+          "intelligence": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "handling": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ]
+        },
+        "may_draw": true
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/f-ada/place",
       "status": 409,
       "body": {
-        "detail": "already decided"
+        "error": "candidate_not_pending"
       }
     }
   ]

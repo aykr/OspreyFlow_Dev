@@ -54,7 +54,8 @@
       "body": {
         "rights": [
           "extract_files",
-          "investigate"
+          "investigate",
+          "submit_data"
         ]
       }
     },

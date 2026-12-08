@@ -60,6 +60,8 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "READER_ACTIONS", id: "enter-on-a-document-opens-it-to-read", by: "unowned" },
   { registry: "READER_ACTIONS", id: "escape-closes-the-reader", by: "unowned" },
   { registry: "READER_ACTIONS", id: "read-full-screen-from-a-documents-menu", by: "unowned" },
+  // FC10 (R94): Accept all is closed, a finding becoming data only by being placed on the board; the registry's id is the workspace's own.
+  { registry: "READER_ACTIONS", id: "accept-all-pending-in-the-reader-by-keyboard", by: "unowned" },
   // GG4e2: the board page's ids not yet offered (its brief's item 7): GG4d's item and link ids by their menus and keys, GG4f's, and
   // those no brief owns.
   { registry: "BOARD_ACTIONS", id: "declare-an-item-by-keyboard", by: "GG4d" },
