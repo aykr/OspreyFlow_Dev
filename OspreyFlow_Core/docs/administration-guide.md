@@ -37,7 +37,7 @@ fullest account, with what holds each constraint today and what is "coming".
   reporting store in their own session, so give that right only to people cleared for all of it
   (section 6a.7).
 - **Security management.** Case reads, refusals of access to a case and changes are audited
-  (section 9.11, *Operations and Audit*), and report, assessment, pack and feed exports go in a ledger.
+  (section 9.11, *Operations and Audit*), and report, assessment and feed exports go in a ledger.
   Some other exports write an audit row but no ledger row, and a platform backup writes neither; a ledger
   row for every export is coming, as is recording every model call and every sign-in.
 - **Analytical accountability.** Judgements carry their evidence and a probability band, and what a model
@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.60** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 2.61** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.61 | 2026-12-08 | §1 and §9.11: exports in a ledger are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6), and §11 says a demo pack's case where it said a pack's. Version set at merge. |
 | 2.60 | 2026-12-07 | The Admin section people are managed in is called *People*, in the group *People and access*, where it was *People and roles* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame, scenarios AX1 and AX9; ADR-148 Amendment 19): *Admin › People*, in the refusals quoted in §6a.7 and in the installation steps that send an administrator there. Level with spec/10. PDF made again. |
 | 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
 | 2.58 | 2026-12-06 | Units are added, as well as removed, only by a holder of *Manage the organisation* (the rights table, §9.1's table); Lite's demo administrator holds it; on Entra ID (§6a.7) the first administrators are given it with Admin when first recorded, a holder gives it from then on (no Entra group gives a right), and the way back in gives it again when nobody holds it (ADR-145 Amendment 25; the owner's ruling R126). The rights table also lists F1's *Submit data* (`submit_data`), *Verify submitted* (`verify_submitted`) and *Merge submitted* (`merge_submitted`), in `roles.ts`' own words (R94). |
@@ -2580,8 +2581,8 @@ and they see what that role allows.
 
 **The first administrator** (`admin`, on a deployment with no demo accounts) holds both the
 **Admin** and the **Analyst** roles from the start, whether or not demo packs are loaded. The Admin
-role alone does not open a case's graph, and the first administrator is the Author of every demo
-pack's case there. 
+role alone does not open a case's graph, and the first administrator is the Author of the case of every demo
+pack there. 
 
 ### 9.3 Inviting someone
 

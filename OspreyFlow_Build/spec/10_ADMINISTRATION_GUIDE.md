@@ -36,7 +36,7 @@ fullest account, with what holds each constraint today and what is "coming".
   reporting store in their own session, so give that right only to people cleared for all of it
   (section 6a.7).
 - **Security management.** Case reads, refusals of access to a case and changes are audited
-  (section 9.11, *Operations and Audit*), and report, assessment, pack and feed exports go in a ledger.
+  (section 9.11, *Operations and Audit*), and report, assessment and feed exports go in a ledger.
   Some other exports write an audit row but no ledger row, and a platform backup writes neither; a ledger
   row for every export is coming, as is recording every model call and every sign-in.
 - **Analytical accountability.** Judgements carry their evidence and a probability band, and what a model
@@ -2327,8 +2327,8 @@ and they see what that role allows.
 
 **The first administrator** (`admin`, on a deployment with no demo accounts) holds both the
 **Admin** and the **Analyst** roles from the start, whether or not demo packs are loaded. The Admin
-role alone does not open a case's graph, and the first administrator is the Author of every demo
-pack's case there. 
+role alone does not open a case's graph, and the first administrator is the Author of the case of every demo
+pack there. 
 
 ### 9.3 Inviting someone
 

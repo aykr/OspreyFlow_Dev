@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.50** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.51** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.51 | 2026-12-08 | § on demonstration seeds: a plain wording change, so that no sentence reads as if report packs were live (R124; ADR-113 Amendment 6). Version set at merge. |
 | 1.50 | 2026-12-06 | Held rows are the Data Engineer's alone (ADR-112 Amendment 13; the owner's ruling R128): §2's table says an Analyst holds neither right; §6 and §9.1's route table give each held-rows route its right and the dataset's own gate in place of Editor and Author on a case. |
 | 1.49 | 2026-12-06 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
 | 1.48 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
@@ -430,7 +431,7 @@ since ("reports.csv has changed since Verify checked it"), or the run would read
 checked reports.csv; this run would read reports_corrected.csv"), it loads nothing and asks you to run
 Verify again. The Run panel therefore takes no file of its own: to load another file, choose it as the
 source and verify it. A recipe that no Verify has recorded a file for — one published before this
-check, or by a demonstration pack's seed — runs on its recorded file as before. Scheduled and watched
+check, or by the seed of a demonstration pack — runs on its recorded file as before. Scheduled and watched
 runs read each new export by design and are not held to it.
 
 **Known limits:** a re-run adds its events to the analytics database a second time (the graph is

@@ -8,9 +8,10 @@ Each invariant and the case that fails without it:
 - no Conduit route under a case's `/packs` answers, nor the packs-only `GET …/published` list; the ingest Studio's domain packs and
   Admin's demo packs, other things of the same word, stay (`test_no_report_pack_route_is_in_the_route_table`);
 - the Conduit connects no pack store at start (`test_the_conduit_connects_no_pack_store`);
-- the user guide says nothing of report packs: no Packs place, no pack export, no pack's alert item (`test_the_guide_says_nothing_of_packs`).
+- no guide says anything of report packs, the README and the demo guide included: no Packs place, no pack export, no pack's alert item
+  (`test_the_guides_say_nothing_of_packs`, over `SCANNED`; `test_the_check_fails_for_a_pack_sentence_in_each_scanned_file` plants one in each).
 
-THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): OspreyFlow_Core/docs/user-guide.md, OspreyFlow_Core/services/api/app.py.
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): OspreyFlow_Core/docs/*.md, OspreyFlow_Core/README.md, OspreyFlow_Core/DEMO_GUIDE.md, OspreyFlow_Core/services/api/app.py.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 from fastapi.routing import APIRoute
 
 CORE = Path(__file__).resolve().parents[4] / "OspreyFlow_Core"
@@ -44,14 +46,57 @@ def test_the_conduit_connects_no_pack_store() -> None:
     assert "from .packs import" not in source
 
 
-def test_the_guide_says_nothing_of_packs() -> None:
-    guide = (CORE / "docs" / "user-guide.md").read_text(encoding="utf-8")
-    history = re.compile(r"^\| \d+\.\d+ \| \d{4}-\d{2}-\d{2} \|")  # the version table keeps its history
-    said = [
+HISTORY = re.compile(r"^\| \d+\.\d+ \| \d{4}-\d{2}-\d{2} \|")  # a version table keeps its history
+REPORT_PACK_WORDS = re.compile(
+    r"\b(report packs?|Packs\b|a pack\b|a new pack\b|the pack\b|pack's|pack exports?|pack and feed exports?)"
+)
+
+#: Every place the repository's prose could still describe report packs as live: the guides, the README and the demo guide.
+SCANNED = [
+    "docs/user-guide.md",
+    "docs/administration-guide.md",
+    "docs/architecture-guide.md",
+    "docs/developer-guide.md",
+    "README.md",
+    "DEMO_GUIDE.md",
+]
+
+
+def _said_of_packs(text: str) -> list[str]:
+    return [
         line.strip()
-        for line in guide.splitlines()
-        if not history.match(line)
-        and re.search(r"\b(report packs?|Packs\b|a pack\b|the pack\b|pack's|pack exports?)", line)
-        and "domain pack" not in line
+        for line in text.splitlines()
+        if not HISTORY.match(line) and REPORT_PACK_WORDS.search(line) and "domain pack" not in line
     ]
-    assert said == []
+
+
+@pytest.mark.parametrize("name", SCANNED)
+def test_the_guides_say_nothing_of_packs(name: str) -> None:
+    assert _said_of_packs((CORE / name).read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("name", SCANNED)
+def test_the_check_fails_for_a_pack_sentence_in_each_scanned_file(name: str, tmp_path: Path) -> None:
+    """Rule 15: the real file with one sentence planted in it, as a prose line, is flagged."""
+    planted = tmp_path / Path(name).name
+    planted.write_text(
+        (CORE / name).read_text(encoding="utf-8") + "\nAlerts go into report packs.\n", encoding="utf-8"
+    )
+    assert "Alerts go into report packs." in _said_of_packs(planted.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "report, assessment, pack and feed exports go in a ledger.",
+        "- *Reports → Packs*: add R1 as an alert item.",
+        "Back in the pack, Refresh R1's item.",
+        "start a new pack before the next rehearsal.",
+    ],
+)
+def test_the_check_flags_each_wording_the_guides_used(sentence: str) -> None:
+    assert _said_of_packs(sentence) == [sentence]
+
+
+def test_the_check_leaves_domain_and_demo_packs_alone() -> None:
+    assert _said_of_packs("The demo packs load into cases of their own; every domain pack stays.") == []
