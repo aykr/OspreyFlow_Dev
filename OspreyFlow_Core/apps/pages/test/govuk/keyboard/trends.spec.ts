@@ -35,6 +35,7 @@ test.describe("Trends with scripts", () => {
   test("TK1: Enter on a saved trend's link opens its figures, the chart and the table", async ({ page }) => {
     await withService("trend-official", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}`);
       await page.getByRole("link", { name: "Ferry crossings" }).focus();
       await page.keyboard.press("Enter");
@@ -47,6 +48,7 @@ test.describe("Trends with scripts", () => {
   test("TK2: Enter on Delete asks first, and Enter on the answer deletes it and says so", async ({ page }) => {
     await withService("trend-deleter", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}&trend=trend-ferry`);
       await page.getByRole("link", { name: /^Delete/ }).focus();
       await page.keyboard.press("Enter");
@@ -61,6 +63,7 @@ test.describe("Trends with scripts", () => {
   test("TK3: a dossier chosen with Space, Against chosen, and Enter on Cite in the dossier cites the trend and opens the dossier (FC7)", async ({ page }) => {
     await withService("trend-citer", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}&trend=trend-ferry`);
       await page.getByLabel("Ferries carry the parcels").focus();
       await page.keyboard.press("Space");
@@ -80,6 +83,7 @@ test.describe("a trend built with scripts (GR4d2)", () => {
   test("TK4: the title typed, Events and two event types chosen by keyboard, and Enter on Next shows what every chosen type declares", async ({ page }) => {
     await withService("trend-builder", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}`);
       await page.getByRole("link", { name: "New trend" }).focus();
       await page.keyboard.press("Enter");
@@ -100,6 +104,7 @@ test.describe("a trend built with scripts (GR4d2)", () => {
   test("TK5: split by event type chosen with Space, and Enter on Preview draws the figures", async ({ page }) => {
     await withService("trend-builder", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}&new=1&next=1&title=Meetings+and+calls&source=events&types=MET&types=CALLED&weeks=8`);
       await page.getByLabel("Event type", { exact: true }).focus();
       await page.keyboard.press("Space");
@@ -113,6 +118,7 @@ test.describe("a trend built with scripts (GR4d2)", () => {
   test("TK6: Enter on Save trend saves it and opens it", async ({ page }) => {
     await withService("trend-saver", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
+      conduit.misses.splice(0); // Home's reads, where signing in lands (its case card's queue and counts), are not this page's
       await page.goto(`${s.base}${PAGE}&new=1&next=1&title=Meetings+by+week&source=events&types=MET&weeks=8`);
       await page.getByRole("button", { name: "Save trend" }).focus();
       await page.keyboard.press("Enter");
