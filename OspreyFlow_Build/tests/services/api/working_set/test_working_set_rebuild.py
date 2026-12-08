@@ -132,7 +132,7 @@ class _World:
         # Its own book: the Conduit's `REBUILDS` is the System screen's, never a test's.
         self.book = RebuildBook()
 
-        async def rebuild(case_id: str) -> None:
+        async def rebuild(case_id: str, token: str) -> None:
             await rebuild_case(
                 case_id,
                 record=self.record,
@@ -142,6 +142,7 @@ class _World:
                 units=units,
                 audit=self.audit,
                 book=self.book,
+                token=token,
             )
 
         self.store = RecordedWorkingSetStore(self.cache, self.record, rebuild)
@@ -508,10 +509,11 @@ async def test_a_remove_during_the_migration_stays_removed() -> None:
     await cache.add_edges(CASE, EDGES[:1])
     record = InMemoryWorkingSetRecord()
 
-    async def rebuild(case_id: str) -> None:
+    async def rebuild(case_id: str, token: str) -> None:
         await rebuild_case(
-            case_id, record=record, cache=cache, graph=_graph(), scheme=SCHEME, units=(), audit=None
-        )
+            case_id, record=record, cache=cache, graph=_graph(), scheme=SCHEME, units=(), audit=None,
+            token=token,
+        )  # fmt: skip
 
     store = RecordedWorkingSetStore(cache, record, rebuild)
 

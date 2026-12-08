@@ -15,14 +15,22 @@ The keys, in this order, for every script:
     6 sig_numbers (signature id -> key)               7 meta (one hash of the scalars)
     8 node_counts             9 edge_counts          10 adjacency (a sorted set)
    11 seq                    12 deltas               13 threshold
+   14 ready_pending (the check's pending mark: read, never written, here)
 
 `meta` holds `sig_counter`, `sigs_version`, `version`, `epoch` and `self_links`, as fields of one
 hash so that they are lost together and a reader's check sees it. Every key's expiry is removed
 here (`PERSIST`: a case's items stay until removed, R96; spec 03 §4 as amended on 6 December
 2026, when the 24-hour idle TTL emptied the Preview's demo graph), so that a write needs no second
 round trip and a key an older Conduit gave an expiry loses it on the case's next write. The
-arguments start with a placeholder where the idle TTL was (kept so the others keep their places)
-and a fresh epoch token (used only if the case has none), followed by what the script writes.
+arguments start with the check's token or `0` (in the place the idle TTL had, so the others keep
+their places) and a fresh epoch token (used only if the case has none), followed by what the script
+writes.
+
+**A check's write is made only while the check is still the case's** (ADR-007 Amendment 1, decision
+3; the C2 re-check's M2). A rebuild passes its check's token first. The script then writes nothing,
+and says `working set check superseded`, unless the case's pending mark (key 14) still holds that
+token: another Conduit's check, a clear, or a loss of Valkey's data since has taken it. Every other
+write passes `0` and is not asked.
 
 **A script that finds the index damaged stops and says so** (`access index damaged`): a signature
 number with no definition, a link in the adjacency with no entry. The store answers by rebuilding
@@ -52,6 +60,10 @@ local META = KEYS[7]
 
 local function damaged(what)
   error('access index damaged: ' .. what)
+end
+
+if ARGV[1] ~= '0' and redis.call('GET', KEYS[14]) ~= ARGV[1] then
+  return redis.error_reply('working set check superseded')
 end
 
 local function ensure_sig(id, def)

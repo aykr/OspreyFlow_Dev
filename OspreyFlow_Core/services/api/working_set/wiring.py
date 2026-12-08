@@ -47,7 +47,7 @@ def recorded_working_store(
 ) -> RecordedWorkingSetStore:
     """The record before the cache, and a cold cache rebuilt from the record, unit by unit."""
 
-    async def rebuild(case_id: str) -> None:
+    async def rebuild(case_id: str, token: str) -> None:
         await rebuild_case(
             case_id,
             record=record,
@@ -57,6 +57,7 @@ def recorded_working_store(
             units=await units(),
             audit=audit,
             book=book,
+            token=token,
         )
 
     return RecordedWorkingSetStore(cache, record, rebuild)

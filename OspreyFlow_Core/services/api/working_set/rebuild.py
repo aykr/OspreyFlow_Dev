@@ -10,9 +10,15 @@ items come from. No token can name it (`principal_auth`'s `_verified_parts` refu
 subject), no route makes it, and its reads are never handed to a person: they go into the cache
 alone.
 
-**What it reads.** `get_nodes` and `get_edges` of the recorded ids, and nothing else: no traversal,
-no expansion, no list. A link comes back only with both its ends readable, as `get_edges` answers
-it.
+**What it reads.** `get_nodes` and `get_edges` of the recorded ids the cache lacks, and nothing
+else: no traversal, no expansion, no list. A link comes back only with both its ends readable, as
+`get_edges` answers it. What the cache already holds is left as it is (a stamped copy, a link
+rewritten in place), so a rebuild cut short, or a write that landed after a flush, is finished by
+the next check without reading the rest again (the C2 re-check's M1).
+
+**Its write is its check's** (the re-check's M2). Given its check's token, the rebuild writes
+through `write_checked`: nothing is written once the case's pending mark is no longer that check's
+(another Conduit's check, a clear, a loss), and `CheckSuperseded` is raised, before any audit.
 
 **Restricted items, unit by unit (the conductor's C-1010).** A restricted item is readable only by a
 principal holding its code and of its owning unit or its originator (`principal_may_view`). The
@@ -48,9 +54,19 @@ SYSTEM_LINE = "Working sets rebuilt from their record"
 
 
 class _Cache(Protocol):
+    async def node_ids(self, investigation_id: str) -> set[str]: ...
+    async def edge_ids(self, investigation_id: str) -> set[str]: ...
     async def add_nodes(self, investigation_id: str, nodes: Sequence[Node]) -> None: ...
     async def add_edges(self, investigation_id: str, edges: Sequence[Edge]) -> None: ...
     async def set_threshold(self, investigation_id: str, tau: float) -> None: ...
+    async def write_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        nodes: Sequence[Node],
+        edges: Sequence[Edge],
+        tau: float | None,
+    ) -> None: ...
 
 
 class _Audit(Protocol):
@@ -136,9 +152,13 @@ async def rebuild_case(
     units: Sequence[str],
     audit: _Audit | None,
     book: RebuildBook | None = None,
+    token: str | None = None,
 ) -> RebuildOutcome:
-    """Writes into the cache the bodies of what the record holds for `case_id`, and its tau."""
-    node_ids, edge_ids = await record.ids(case_id)
+    """Writes into the cache the bodies of what the record holds for `case_id` and the cache
+    lacks, and its tau: under the check's `token` (`write_checked`) when a check runs it."""
+    recorded_nodes, recorded_edges = await record.ids(case_id)
+    node_ids = recorded_nodes - await cache.node_ids(case_id)
+    edge_ids = recorded_edges - await cache.edge_ids(case_id)
     nodes: list[Node] = []
     edges: list[Edge] = []
     unread_nodes, unread_edges = set(node_ids), set(edge_ids)
@@ -153,13 +173,16 @@ async def rebuild_case(
         unread_nodes -= {n.id for n in found_nodes}
         unread_edges -= {e.id for e in found_edges}
     principal = readers[0]
-    if nodes:
-        await cache.add_nodes(case_id, nodes)
-    if edges:
-        await cache.add_edges(case_id, edges)
     tau = await record.threshold(case_id)
-    if tau is not None:
-        await cache.set_threshold(case_id, tau)
+    if token is not None:
+        await cache.write_checked(case_id, token, nodes, edges, tau)
+    else:
+        if nodes:
+            await cache.add_nodes(case_id, nodes)
+        if edges:
+            await cache.add_edges(case_id, edges)
+        if tau is not None:
+            await cache.set_threshold(case_id, tau)
     read = len(nodes) + len(edges)
     outcome = RebuildOutcome(read=read, not_read=len(node_ids) + len(edge_ids) - read)
     (REBUILDS if book is None else book).note(outcome)

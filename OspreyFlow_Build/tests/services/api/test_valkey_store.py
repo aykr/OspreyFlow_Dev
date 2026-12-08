@@ -1519,6 +1519,42 @@ async def test_the_ready_mark_is_the_checks_own_and_goes_with_the_case(
     assert await working_store.is_ready(case) is False
 
 
+async def test_a_checks_write_is_made_only_while_the_mark_is_its_own(
+    store: tuple[ValkeyWorkingSetStore, str],
+) -> None:
+    """The C2 re-check's M2 on the real scripts: a rebuild's write (`write_checked`) asks the
+    pending mark in the same step as each write. Its own token writes; once a newer check, a clear
+    or a loss has taken the mark, the items, the links and the threshold are each refused with
+    `CheckSuperseded`, and nothing is written."""
+    from services.api.working_set.store import CheckSuperseded
+
+    working_store, case = store
+    a, b = index_node("a", "OFFICIAL"), index_node("b", "OFFICIAL")
+    link = index_edge("e-ab", "a", "b")
+    mine = await working_store.begin_ready(case)
+    await working_store.write_checked(case, mine, [a, b], [link], 0.7)
+    assert await working_store.node_ids(case) == {"a", "b"}
+    assert await working_store.edge_ids(case) == {"e-ab"}
+    assert await working_store.get_threshold(case) == 0.7
+    await working_store.clear(case)
+    stale = await working_store.begin_ready(case)
+    await working_store.begin_ready(case)  # another check takes the case
+    for nodes, edges, tau in (([a], [], None), ([], [link], None), ([], [], 0.5)):
+        with pytest.raises(CheckSuperseded):
+            await working_store.write_checked(case, stale, nodes, edges, tau)
+    assert await working_store.node_ids(case) == set()
+    assert await working_store.edge_ids(case) == set()
+    assert await working_store.get_threshold(case) is None
+    lost = await working_store.begin_ready(case)
+    await _lose_the_case(working_store, case)
+    with pytest.raises(CheckSuperseded):
+        await working_store.write_checked(case, lost, [a], [], None)
+    assert await working_store.node_ids(case) == set()
+    # A write that is no check's passes no token and is not asked.
+    await working_store.add_nodes(case, [a])
+    assert await working_store.node_ids(case) == {"a"}
+
+
 async def _lose_the_case(working_store: ValkeyWorkingSetStore, case: str) -> None:
     """Every key of the case gone, its marks with them, as a Valkey restarted without its snapshot
     leaves it (the shared Valkey is never flushed whole by a test)."""

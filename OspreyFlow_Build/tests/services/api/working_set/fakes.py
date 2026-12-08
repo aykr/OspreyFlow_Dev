@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 
@@ -24,7 +25,7 @@ from services.api.working_set.access_index import (
     signature_of,
 )
 from services.api.working_set.models import WorkingSetDelta, decode_delta, lacks_record
-from services.api.working_set.store import EdgeRewrite, _refuse_a_move
+from services.api.working_set.store import CheckSuperseded, EdgeRewrite, _refuse_a_move
 
 from adapters.graph_arcadedb.serialization import _refuse_withheld
 from ontology.handling import load_uk_le_scheme, readable_cited_documents, withhold_sources
@@ -284,9 +285,35 @@ class FakeWorkingSetStore:
         return investigation_id in self._ready
 
     async def begin_ready(self, investigation_id: str) -> str:
-        token = f"t{len(self._ready_pending)}-{id(self)}-{investigation_id}-{object().__hash__()}"
+        token = uuid.uuid4().hex
         self._ready_pending[investigation_id] = token
         return token
+
+    def _still_checking(self, investigation_id: str, token: str) -> bool:
+        """The scripts' guard (`access_scripts.py`): the pending mark is still this check's."""
+        return self._ready_pending.get(investigation_id) == token
+
+    async def write_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        nodes: Sequence[Node],
+        edges: Sequence[Edge],
+        tau: float | None,
+    ) -> None:
+        """As the store's: each step asks the mark first, and a refused one writes nothing."""
+        for step in ("nodes", "edges", "tau"):
+            if step == "tau" and tau is None:
+                return
+            if not self._still_checking(investigation_id, token):
+                raise CheckSuperseded(investigation_id)
+            if step == "nodes":
+                await self.add_nodes(investigation_id, nodes)
+            elif step == "edges":
+                await self.add_edges(investigation_id, edges)
+            else:
+                assert tau is not None
+                await self.set_threshold(investigation_id, tau)
 
     async def finish_ready(self, investigation_id: str, token: str) -> bool:
         if self._ready_pending.get(investigation_id) != token:

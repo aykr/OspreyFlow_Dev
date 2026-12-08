@@ -247,6 +247,20 @@ class WorkingSetStorage(Protocol):
         still this check's own; `False` when the cache lost it meanwhile (the check runs again)."""
         ...
 
+    async def write_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        nodes: Sequence[Node],
+        edges: Sequence[Edge],
+        tau: float | None,
+    ) -> None:
+        """A rebuild's write (the items, then the links, then the threshold), each step made only
+        while the case's pending mark is still the check's own `token`: raises `CheckSuperseded`,
+        having written nothing more, once another check, a clear or a loss has taken it (the C2
+        re-check's M2), so a check superseded mid-rebuild never writes what it read before."""
+        ...
+
 
 def _node_key(investigation_id: str) -> str:
     return f"ws:{investigation_id}:nodes"
@@ -320,9 +334,24 @@ end
 return 0
 """
 
+#: A rebuild's threshold, set only while the pending mark is still its check's own (one step).
+_SET_THRESHOLD_IF_CHECKING = """
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+  return 0
+end
+redis.call('SET', KEYS[2], ARGV[2])
+return 1
+"""
+
+_SUPERSEDED = "working set check superseded"
+
+
+class CheckSuperseded(Exception):  # noqa: N818 - says what happened, as `EdgeRewrite` does
+    """A check's write refused: the case's pending mark is no longer the check's own."""
+
 
 def _script_keys(investigation_id: str) -> list[str]:
-    """The thirteen keys every script takes, in the order `access_scripts.py` documents."""
+    """The fourteen keys every script takes, in the order `access_scripts.py` documents."""
     return [
         _node_key(investigation_id),
         _edge_key(investigation_id),
@@ -337,6 +366,7 @@ def _script_keys(investigation_id: str) -> list[str]:
         _seq_key(investigation_id),
         _deltas_key(investigation_id),
         _threshold_key(investigation_id),
+        _ready_pending_key(investigation_id),
     ]
 
 
@@ -420,7 +450,13 @@ class ValkeyWorkingSetStore:
         self._scripts: dict[str, Any] = {}
 
     async def _run_once(
-        self, name: str, source: str, investigation_id: str, args: list[Any], elements: int
+        self,
+        name: str,
+        source: str,
+        investigation_id: str,
+        args: list[Any],
+        elements: int,
+        token: str | None = None,
     ) -> Any:
         script = self._scripts.get(name)
         if script is None:
@@ -429,7 +465,7 @@ class ValkeyWorkingSetStore:
         reply = await _reply(
             script(
                 keys=_script_keys(investigation_id),
-                args=[_NO_TTL, uuid.uuid4().hex, *args],
+                args=[_NO_TTL if token is None else token, uuid.uuid4().hex, *args],
             )
         )
         self.script_runs.append((name, elements, time.monotonic() - started))
@@ -438,22 +474,37 @@ class ValkeyWorkingSetStore:
         return reply
 
     async def _run(
-        self, name: str, source: str, investigation_id: str, args: list[Any], elements: int
+        self,
+        name: str,
+        source: str,
+        investigation_id: str,
+        args: list[Any],
+        elements: int,
+        token: str | None = None,
     ) -> Any:
         """One write script (`access_scripts.py`): the bodies, the counts, the entries and the
         adjacency in one atomic step, the version counted up, every key kept (no expiry), so that
         nothing follows it. A script that finds the index damaged stops and says so: the index is
-        rebuilt from the bodies, and the chunk runs again (once: a second refusal is raised)."""
+        rebuilt from the bodies, and the chunk runs again (once: a second refusal is raised).
+        With a check's `token`, a script whose check was superseded writes nothing and
+        `CheckSuperseded` is raised."""
         try:
-            return await self._run_once(name, source, investigation_id, args, elements)
+            return await self._run_once(name, source, investigation_id, args, elements, token)
         except ResponseError as error:
+            if _SUPERSEDED in str(error):
+                raise CheckSuperseded(investigation_id) from error
             if "access index damaged" not in str(error):
                 raise
             _log.warning(
                 "a write to %s found the access index damaged (%s)", investigation_id, error
             )
             await self._rebuild_access_index(investigation_id)
-            return await self._run_once(name, source, investigation_id, args, elements)
+            try:
+                return await self._run_once(name, source, investigation_id, args, elements, token)
+            except ResponseError as again:
+                if _SUPERSEDED in str(again):
+                    raise CheckSuperseded(investigation_id) from again
+                raise
 
     async def _touch_ttl(self, investigation_id: str) -> None:
         """Every key of the case's set kept: any expiry removed (one an older Conduit set). A case's
@@ -905,6 +956,44 @@ class ValkeyWorkingSetStore:
         )
 
     async def add_nodes(self, investigation_id: str, nodes: Sequence[Node]) -> None:
+        await self._add_nodes(investigation_id, nodes, None)
+
+    async def add_edges(self, investigation_id: str, edges: Sequence[Edge]) -> None:
+        await self._add_edges(investigation_id, edges, None)
+
+    async def write_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        nodes: Sequence[Node],
+        edges: Sequence[Edge],
+        tau: float | None,
+    ) -> None:
+        """Each chunk's script asks the pending mark in the same step as its write
+        (`access_scripts.py`), and so does the threshold's: a chunk written before another check
+        took the mark was written before that check read the cache, so it is that check's to see."""
+        await self._add_nodes(investigation_id, nodes, token)
+        await self._add_edges(investigation_id, edges, token)
+        if tau is None:
+            return
+        script = self._scripts.get("set_threshold_if_checking")
+        if script is None:
+            script = self._scripts["set_threshold_if_checking"] = self._client.register_script(
+                _SET_THRESHOLD_IF_CHECKING
+            )
+        done = await _reply(
+            script(
+                keys=[_ready_pending_key(investigation_id), _threshold_key(investigation_id)],
+                args=[token, str(tau)],
+            )
+        )
+        if not done:
+            raise CheckSuperseded(investigation_id)
+        await self._touch_ttl(investigation_id)
+
+    async def _add_nodes(
+        self, investigation_id: str, nodes: Sequence[Node], token: str | None
+    ) -> None:
         for chunk in _chunks(nodes):
             args: list[Any] = []
             for node in chunk:
@@ -915,9 +1004,11 @@ class ValkeyWorkingSetStore:
                     signature_id(signature),
                     encode_signature(signature),
                 ]
-            await self._run("add_nodes", ADD_NODES, investigation_id, args, len(chunk))
+            await self._run("add_nodes", ADD_NODES, investigation_id, args, len(chunk), token)
 
-    async def add_edges(self, investigation_id: str, edges: Sequence[Edge]) -> None:
+    async def _add_edges(
+        self, investigation_id: str, edges: Sequence[Edge], token: str | None
+    ) -> None:
         for chunk in _chunks(edges):
             args: list[Any] = []
             for edge in chunk:
@@ -930,7 +1021,7 @@ class ValkeyWorkingSetStore:
                     edge.source,
                     edge.target,
                 ]
-            await self._run("add_edges", ADD_EDGES, investigation_id, args, len(chunk))
+            await self._run("add_edges", ADD_EDGES, investigation_id, args, len(chunk), token)
 
     async def remove_nodes(self, investigation_id: str, node_ids: Sequence[NodeId]) -> None:
         for chunk in _chunks(node_ids):
