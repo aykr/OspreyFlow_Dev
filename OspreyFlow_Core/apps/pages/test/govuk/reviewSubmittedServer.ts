@@ -24,7 +24,7 @@ const row = (over: Partial<QueueRow> & Pick<QueueRow, "item_id">): QueueRow => (
   verified_comment: "Number matches the seizure log.", content: `token-${over.item_id}`, verified_at: "2026-12-07T10:00:00Z", ...over,
 });  // prettier-ignore
 
-export const reviewPath = (query = ""): string => `/studio/review-submitted?case=${CASE_ID}${query}`;
+export const reviewPath = (query = ""): string => `/studio/review-submitted?dataset=${DATASET}${query}`;
 
 /** The service for one walk: `run` is given the address. */
 export async function withReview(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
