@@ -21,8 +21,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { MATCH_WORDS, STOPS } from "../../server/views/matchStrictnessWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
-import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
-import { LIVE_WORDS } from "../../server/views/liveGraphWords.js";
+import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { EXPLAIN_WORDS, explainCalls, groupOf, pairRows } from "../../modules/graph/liveExplain.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -219,10 +218,11 @@ describe("the Match strictness section the server draws", () => {
     }
     const noRight = await world({ reader: "no-right" });
     const said = await getAs(noRight);
-    // FC1 Q1 (R103): the page's own gate reads the rights first and, for a reader without investigate, draws the right needed (403) in the
-    // section's place, never the graph or the section; so no form, and the threshold is not read.
-    expect(said.status).toBe(403);
-    expect(mainText(said.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", LIVE_WORDS.rightDoing));
+    // R151 (superseding R103 here): the page's own gate reads the rights first and, for a reader without investigate, answers with the
+    // case's 404 page, never the graph or the section and no word of the right; so no form, and the threshold is not read.
+    expect(said.status).toBe(404);
+    expect(said.text).toContain(NOT_FOUND.message);
+    expect(mainText(said.text)).not.toMatch(/investigate|right_required/i);
     expect(sectionOf(said.text)).toBe("");
     expect(mainText(said.text)).not.toContain(MATCH_WORDS.heading);
     expect(noRight.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([]);

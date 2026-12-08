@@ -63,7 +63,6 @@ import { timelineAskOf } from "./views/graphTimelineWords.js";
 import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { markingsDrawn } from "./markingStrip.js";
-import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import {
   CONTACTS_FIRST,
   CONTACTS_MAX,
@@ -203,10 +202,6 @@ declare module "express-session" {
 const unreadable = (res: Response, caseId: string, status = 502): void =>
   void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", retry: graphHref(caseId) }));
 const ended = (res: Response): void => void res.status(401).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
-// R103 (REQ-044): the graph's reads ask the right to investigate (read first, from the person's rights); a reader without it is told the right,
-// which is true of them whatever the case (rule 3), with the way Home, never the graph again.
-const needsRight = (res: Response, right: string): void =>
-  void res.status(403).render("live-graph", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, LIVE_WORDS.rightDoing, { text: LIVE_WORDS.back, href: "/" }) }));
 
 async function conduitAs(req: Request): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
@@ -321,15 +316,16 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   if (refused(found)) return notFound(res);
   const name = found.status === 200 ? caseNameOf(caseId, found.json) : undefined;
   if (name === undefined) return unreadable(res, caseId);
-  // R103 (REQ-044) on the person's rights (FC1, C-0154 Q1: the saved views, which the graph read first, are gone): the graph's reads take
-  // the right to investigate (`CASE_GRAPH_READS`, a role right, `require_right(Right.INVESTIGATE)`), so a reader whose rights are read
-  // without it is told the right, with the way Home. Rights that cannot be read are never said as a missing right: the graph is drawn as
-  // before, its tools saying the rights are unread (R54's N1), and the stream and members routes refuse all the same (rule 4). Read once;
-  // the tools below use the same answer.
+  // R151 (the owner, 7 December 2026, superseding R103 here): the graph's reads take the right to investigate (`CASE_GRAPH_READS`, a role
+  // right, `require_right(Right.INVESTIGATE)`), and a reader whose rights are read without it (a Reports viewer among them) is answered
+  // with the case's own 404 page, the same page and status as a case they cannot see, and no word of the right (rule 3: no tell between
+  // "no right" and "no case"). Rights that cannot be read are never taken as a missing right: the graph is drawn as before, its tools
+  // saying the rights are unread (R54's N1), and the stream and members routes refuse all the same (rule 4). Read once; the tools below
+  // use the same answer.
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights?.status === 401) return ended(res);
   const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
-  if (Array.isArray(held) && !held.includes("investigate")) return needsRight(res, "investigate");
+  if (Array.isArray(held) && !held.includes("investigate")) return notFound(res);
   const asked = drawn.window;
   // GG3d1: the inspector's id reads, as the person, each once, nothing kept between renders or readers (rule 4). A 403 (no
   // `INVESTIGATE`) is the case's own 404 page, as every refusal of the case is; a link the reader may not see, or one not in the case's

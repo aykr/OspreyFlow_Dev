@@ -11,8 +11,6 @@ import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
 export const LIVE_WORDS = {
   title: (name: string): string => `Live graph: ${name}`,
-  // R103: the case's graph asks the right to investigate; a reader without it is told so (REQ-044), with the way Home.
-  rightDoing: "open the case's graph",
   // Batch 2 (0.7.5, REQ-052): what a person can do here, in place of where they are. The workspace is gone, so it is not named.
   lede: "See the people, things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change to the case appears here without reloading the page.",
   needsScripts: "The live graph needs scripts switched on.",

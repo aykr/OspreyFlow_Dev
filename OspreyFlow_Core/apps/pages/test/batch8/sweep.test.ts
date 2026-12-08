@@ -110,10 +110,10 @@ function members(empty: boolean): Answer {
   return { request: `GET /v1/investigations/${CASE}/working-set/members`, status: 200, body: empty || !view ? { nodes: [], edges: [] } : { nodes: view.nodes, edges: view.edges } };
 }
 
-async function world(empty = false): Promise<World> {
+async function world(empty = false, first: Answer[] = []): Promise<World> {
   const token = bearer();
   const gates = investigateGates(readFileSync(APP_PY, "utf8"));
-  const known = [NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
+  const known = [...first, NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
   const unrecorded = new Set<string>();
   const refused = new Set<string>();
   let current = "";
@@ -270,14 +270,14 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await walk(w);
   });
 
-  it("B8S6: the graph, a saved view and the case's own map tell a reader without the right to investigate the right (R103), with the way Home", async () => {
+  it("B8S6: a saved view and the case's own map tell a reader without the right to investigate the right (R103), with the way Home", async () => {
     w = await world(true);
     const text = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
     const hrefs = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     // The owner's R103: the case's saved views ask `investigate`, and each of these pages reads them first. The right is true of the
     // person whatever the case (REQ-044, rule 3), so it is said; the way on is Home, never the graph, which would say it again.
+    // The graph is no longer among them: R151 answers this reader there with the case's 404 page (B8S7).
     for (const [path, doing] of [
-      [`/cases/graph?case=${CASE}`, "open the case's graph"],
       // The case's own map (its working-set members read; C-0154, Q3: never a view's) and the saved view itself read closed routes
       // (R103): each says the right, never Page not found (the G4 map fix).
       [`/cases/map?case=${CASE}&graph=now`, "open the case's map"],
@@ -291,6 +291,23 @@ describe("the sweep: nothing a reader without the right to investigate is offere
       expect(hrefs(page.html).filter((href) => href.startsWith("/cases")), path).toEqual([]);
     }
     // The choose page's rights read (whether a view may be saved) went with the choice of a view (C-0154, Q3): the case alone is a 303.
+  });
+
+  it("B8S7: the graph's plain address answers a reader without the right to investigate with the case's 404 page, the same page and status as a case they cannot see (R151; rules 3 and 4)", async () => {
+    // R151 (the owner, 7 December 2026, superseding R103 on the graph): a Reports viewer, or any reader of the case without investigate,
+    // is told nothing of the right; the answer cannot be told apart from a case that is not there or not theirs (rule 3).
+    const unseen = "c-unseen";
+    w = await world(false, [{ request: `GET /v1/investigations/${unseen}`, status: 404, body: { error: "investigation_not_found" } }]);
+    const doc = (html: string): Document => new JSDOM(html).window.document;
+    const said = (html: string): string => `${doc(html).title} | ${(doc(html).querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim()}`;
+    const noRight = await w.get(`/cases/graph?case=${CASE}`);
+    const noCase = await w.get(`/cases/graph?case=${unseen}`);
+    expect(noCase.status).toBe(404);
+    expect(noRight.status).toBe(404);
+    expect(said(noRight.html)).toBe(said(noCase.html));
+    expect(said(noRight.html)).toContain("That page could not be found.");
+    expect(said(noRight.html)).not.toMatch(/investigate|right/i);
+    expect(w.unrecorded).toEqual(new Set());
   });
 
   it("B8S3: the graph that could not be read offers no way to About this case: its way on opens the graph again", async () => {
