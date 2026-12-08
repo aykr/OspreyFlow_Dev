@@ -17,6 +17,13 @@ What a mistake here would do, and the case that catches it (rule 12):
   `test_removal_clear_and_threshold_reach_the_record`;
 - a cold cache left empty, or rebuilt on every ask:
   `test_a_cold_cache_is_rebuilt_from_the_record_once`;
+- (the C2 clearing review's M1) a cache lost while the Conduit runs left empty, or made permanent
+  by the next write: `test_a_cache_lost_while_the_conduit_runs_is_rebuilt_on_the_next_read` and
+  `test_a_write_after_the_loss_keeps_what_the_record_held`;
+- (S3) a remove that lands while the start-up migration copies the cache into the record brought
+  back by it: `test_a_remove_during_the_migration_stays_removed`;
+- (S4) a link whose ends are two units' restricted items read back by any one unit, or not counted:
+  `test_a_link_across_two_units_restricted_items_is_counted_and_not_read`;
 - a reader shown more, or less, after a rebuild than before:
   `test_a_readers_projection_after_a_rebuild_equals_their_projection_before`;
 - the rebuild reading more than the recorded ids (a traversal, an expansion, every node), red with
@@ -188,6 +195,45 @@ async def test_a_cold_cache_is_rebuilt_from_the_record_once() -> None:
     assert len(w.graph.get_nodes_requests) == asked
 
 
+async def _written_and_read(w: _World) -> None:
+    await w.store.add_nodes(CASE, NODES)
+    await w.store.add_edges(CASE, EDGES)
+    await w.store.set_threshold(CASE, 0.9)
+    assert await w.store.node_ids(CASE) == {"n-open", "n-near", "n-secret", "n-restricted"}
+
+
+async def test_a_cache_lost_while_the_conduit_runs_is_rebuilt_on_the_next_read() -> None:
+    # One store, as one running Conduit holds it: written, read, then Valkey loses every key.
+    w = _World(units=("unit-1",))
+    await _written_and_read(w)
+    w.cache.lose_everything()
+    assert await w.store.node_ids(CASE) == {"n-open", "n-near", "n-secret", "n-restricted"}
+    assert await w.store.edge_ids(CASE) == {"e-near", "e-secret"}
+    assert await w.store.get_threshold(CASE) == 0.9
+    # Rebuilt once for the loss: the reads after it ask the graph nothing more.
+    asked = len(w.graph.get_nodes_requests)
+    await w.store.node_ids(CASE)
+    assert len(w.graph.get_nodes_requests) == asked
+    assert [r["action"] for r in w.audit.records] == ["working_set_rebuilt"]
+
+
+async def test_a_write_after_the_loss_keeps_what_the_record_held() -> None:
+    w = _World(units=("unit-1",))
+    await _written_and_read(w)
+    w.cache.lose_everything()
+    # The first thing after the loss is a write, not a read: the old ids come back beside the new.
+    added = node("n-after")
+    await w.store.add_nodes(CASE, [added])
+    held = {"n-open", "n-near", "n-secret", "n-restricted", "n-after"}
+    assert await w.cache.node_ids(CASE) == held
+    assert (await w.record.ids(CASE))[0] == held
+    # And a later Conduit on the same cache and record reads them all.
+    later = _World(w.record, units=("unit-1",))
+    later.cache = w.cache
+    later.store = RecordedWorkingSetStore(w.cache, w.record, later.store._rebuild)
+    assert await later.store.node_ids(CASE) == held
+
+
 async def test_a_readers_projection_after_a_rebuild_equals_their_projection_before() -> None:
     before = _World()
     await before.store.add_nodes(CASE, NODES)
@@ -310,6 +356,47 @@ async def test_the_migration_fills_the_record_from_the_cache_and_is_idempotent()
     assert await record.threshold(CASE) == 0.6
 
 
+class _RemovesDuringItsRead(FakeWorkingSetStore):
+    """An older Conduit's cache whose ids, once the migration has read them, lose one to a remove
+    a request makes through the running Conduit's store, before the migration writes the record."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.during: Any = None
+
+    async def node_ids(self, investigation_id: str) -> set[str]:
+        held = await super().node_ids(investigation_id)
+        during, self.during = self.during, None
+        if during is not None:
+            await during()
+        return held
+
+
+async def test_a_remove_during_the_migration_stays_removed() -> None:
+    cache = _RemovesDuringItsRead()
+    await cache.add_nodes(CASE, NODES[:2])
+    await cache.add_edges(CASE, EDGES[:1])
+    record = InMemoryWorkingSetRecord()
+
+    async def rebuild(case_id: str) -> None:
+        await rebuild_case(
+            case_id, record=record, cache=cache, graph=_graph(), scheme=SCHEME, units=(), audit=None
+        )
+
+    store = RecordedWorkingSetStore(cache, record, rebuild)
+
+    async def remove() -> None:
+        await store.remove_nodes(CASE, ["n-near"])
+        await store.remove_edges(CASE, ["e-near"])
+
+    cache.during = remove
+    await migrate_from_cache(cache, record)
+    assert await record.ids(CASE) == ({"n-open"}, set())
+    # A later cold rebuild from that record brings nothing removed back.
+    cold = _World(record)
+    assert await cold.store.node_ids(CASE) == {"n-open"}
+
+
 async def test_the_rebuilds_book_says_its_counts_to_administrators_alone() -> None:
     book = RebuildBook()
     assert book.health() == (True, None)
@@ -401,6 +488,43 @@ async def test_each_units_restricted_items_are_rebuilt_and_an_outside_units_are_
     for _, p in asked:
         if p.org_unit != REBUILD_PRINCIPAL_ID:
             assert p.org_unit in UNITS and sorted(p.receivable_handling_codes) == restricted
+
+
+async def test_a_link_across_two_units_restricted_items_is_counted_and_not_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # unit-1's restricted node and unit-2's, linked: no one unit's identity reads both ends.
+    nodes = [_restricted("n-r1", "unit-1"), _restricted("n-r2", "unit-2")]
+    edges = [edge("e-across", "n-r1", "n-r2")]
+
+    def graph() -> FakeGraphPort:
+        return FakeGraphPort(Subgraph(nodes=nodes, edges=edges), graph_nodes=nodes, graph_edges=edges)
+
+    async def rebuilt(g: FakeGraphPort) -> _World:
+        before = _World(graph=graph())
+        await before.store.add_nodes(CASE, nodes)
+        await before.store.add_edges(CASE, edges)
+        w = _World(before.record, units=UNITS, graph=g)
+        await w.store.node_ids(CASE)
+        return w
+
+    w = await rebuilt(graph())
+    assert await w.cache.node_ids(CASE) == {"n-r1", "n-r2"}
+    assert await w.cache.edge_ids(CASE) == set()
+    assert "e-across" in (await w.record.ids(CASE))[1]
+    (done,) = [r for r in w.audit.records if r["action"] == "working_set_rebuilt"]
+    assert done["resolved_query"] == {"not_read": 1}
+    assert "e-across" not in json.dumps(done["resolved_query"])
+    # The plant (rule 15): a read by id that checks one end alone hands the link to unit-1's read.
+    planted = graph()
+    real_readable = planted._node_readable
+
+    def far_end_waved_through(principal: Principal, end: Node) -> bool:
+        return end.id == "n-r2" or real_readable(principal, end)
+
+    monkeypatch.setattr(planted, "_node_readable", far_end_waved_through)
+    leaked = await rebuilt(planted)
+    assert await leaked.cache.edge_ids(CASE) != set()
 
 
 def _unit_reads(graph: FakeGraphPort) -> list[tuple[str, str, list[str]]]:

@@ -280,6 +280,14 @@ class FakeWorkingSetStore:
     async def set_threshold(self, investigation_id: str, tau: float) -> None:
         self._thresholds[investigation_id] = tau
 
+    def lose_everything(self) -> None:
+        """Only a test calls it: every key gone at once, as a Valkey restarted without its snapshot
+        (or FLUSHALL) leaves the real store, while the Conduit holding this store keeps running."""
+        fresh = FakeWorkingSetStore()
+        between = self._between_read_and_write
+        self.__dict__.update(fresh.__dict__)
+        self._between_read_and_write = between
+
 
 class FakeGraphPort:
     """`expand` plus the transaction/`upsert_edges` trio
