@@ -1213,6 +1213,32 @@ recorded miss.
 pinned model changes — the 0.15 figure is tied to this specific model's specific noise profile,
 not a universal constant.
 
+### Addendum — Release evidence: CI checks the pipeline on its own model; the conformance model and the deployment model are measured before each release (CO3g, 27 November 2026; the owner's R172, 8 December 2026)
+
+**Status.** Accepted (R172, option A).
+
+**CI.** The `conformance-model` job sets `OSPREY_CONFORMANCE_SETTING=ci`
+(`tests/conformance/model_port/model_setting.py`): its pipeline tests call the model catalogue's
+`ci_pipeline` model (`smollm2:360m`), and the golden set's recall test is skipped, saying why. So no
+CI job asks this ADR's pinned model, the catalogue's `conformance` model (`granite4:1b` since
+ADR-095 Amendment 4), anything. `tests/schemas/test_model_catalogue.py` holds the job's model step to
+the setting: with it, the `ci_pipeline` model and the embed model; without it, the `conformance`
+model and the embed model.
+
+**Before each release, two records, on the owner's word, never in `make ci`:**
+- the model port's conformance suite on the `conformance` model, at its pin, on the models runner
+  (`tests/conformance/model_port/port_release_evidence.py`, record `model-port-conformance-model`:
+  the commit measured, whether its tree was clean, the model and its pin, the outcome and each
+  case's);
+- the golden set on each deployment model (`tests/golden/release_evidence.py`, record
+  `golden-set-deployment-model`).
+
+Each is written only when it can be tied to the pin it names (the Ollama named serves it before the
+run and holds it loaded after), never over another record and never inside the checkout measured.
+The commands, and the folder the records are committed to, are in
+`process/lanes/v062/slices/RL2.md` ("Release evidence"). **No code holds a release to them**:
+`tools/release_local.py` does not read the records; the owner does.
+
 ---
 
 ## ADR-021 — Splink is pinned to 3.9.9, not the 4.x/5.x line, over a transitive GPL dependency

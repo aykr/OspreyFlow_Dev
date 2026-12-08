@@ -139,6 +139,22 @@ CI's `conformance-model` job runs a small model of its own to check the pipeline
 
 **It judges nothing.** `tests/golden/baseline.json` was measured on ADR-020's 0.5B pin, so it is no floor for a deployment's model, and the command compares with nothing. The figure goes to the owner in item 9's report, with the record's path; a record whose `tree_clean` is false does not count. **No floor for the deployment model is set:** whether to set one, from the first figure, is the owner's. The golden set today is one synthetic witness statement naming three people, so the figure is a narrow one and is reported as such. Ask to search has its own measured run (`tests/golden/test_golden_ask_to_search.py`, `OSPREY_GOLDEN_ASK_MODEL`) and is not part of this record.
 
+### The model port on the conformance model (the owner's R172, 8 December 2026)
+
+CI's `conformance-model` job checks the pipeline on its own small model, so **no CI job asks the catalogue's conformance model, `granite4:1b`, anything. It is proven here, before each release, as a second record.** The record goes to the owner with the golden set's, before the release; one whose `outcome` is `failed`, or whose `tree_clean` is false, does not count. No code holds a release to it (`tools/release_local.py` does not read the records): the owner does. It is never part of `make ci`.
+
+**What it needs on the models runner:** a checkout of the release commit, nothing uncommitted; an Ollama with `granite4:1b` pulled at its pin; and a gateway that routes `granite4:1b`, the embed model and the transcription model to the runner's engines (`deploy/compose/litellm_config.yaml` routes all three). The key is given in the environment only.
+
+**The command**, from `OspreyFlow_Core`:
+
+    LITELLM_HOST=<gateway host> LITELLM_PORT=<gateway port> LITELLM_API_KEY=<gateway key> \
+    PYTHONPATH=.:packages:../OspreyFlow_Build \
+    uv run --frozen python -m tests.conformance.model_port.port_release_evidence \
+      --ollama-url http://<that Ollama's host>:11434 \
+      --out ~/ospreyflow-release-evidence/model-port-granite4-1b.json
+
+It runs `tests/conformance/model_port/test_suite.py` as pytest runs it, with CO3g's setting taken out, so every extraction asks `granite4:1b`. The same checks as the golden set's record apply: the Ollama named must serve the pin before the run and hold it loaded after; the file must be new and outside the checkout. A run whose suite fails **is** recorded, with `outcome` `failed` and each case's outcome, and the command exits 1. The record (`model-port-conformance-model`, `schema` 1) holds `measured_at`, `commit`, `tree_clean`, `model`, `manifest`, `engine` (as the golden set's), `suite`, `outcome` and `cases`. It is copied into `OspreyFlow_Build/process/lanes/v062/release_evidence/` with the golden set's records.
+
 ## Never merge another part's unmerged tip (the owner, 23 November 2026)
 
 **Never merge another part's unmerged tip, or any branch but main, into your branch.** Take main in when the line tells you to, and nothing else.
