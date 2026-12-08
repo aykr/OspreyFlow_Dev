@@ -138,6 +138,33 @@ jobs:
       # Its proof that it can fail: plants at the real shapes of the Glass's strings.
       - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_ui_words_check.py
 
+  # ADR-095 Amendment 3 (landing M): no model named in the product's code outside the model catalogue. See
+  # OspreyFlow_Build/tools/model_names_check.py's own docstring.
+  model-names-check:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, gcp, light]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync
+      - run: PYTHONPATH=../OspreyFlow_Build uv run python -m tools.model_names_check
+      # Its proof that it can fail: plants at the code's old shapes.
+      - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_model_names_check.py
+
+  # ADR-154 (landing M step 3): the model allow list. See OspreyFlow_Build/tools/model_allow_check.py's own docstring.
+  model-allow-check:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, gcp, light]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync
+      - run: PYTHONPATH=../OspreyFlow_Build uv run python -m tools.model_allow_check
+      # Its proof that it can fail: each refusal planted in the catalogue's and the register's own shapes.
+      - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_model_allow_check.py
+
   # `07_BUILD_PLAN.md`'s Phase 8 documentation-refresh entry, same shape as demo-guide-check
   # above: an allowlist of current debt (OspreyFlow_Build/tests/fixtures/domain_model_coverage_allowlist.txt) so
   # new drift fails immediately while existing debt stays enumerated and countable. See

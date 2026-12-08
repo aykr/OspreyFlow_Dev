@@ -22,7 +22,7 @@ TOOLS := PYTHONPATH=$(BUILD)
 
 # Phase 0's exit criterion: CI green; a GPL dependency fails; a schema drift fails. Core's own
 # gates first (lint, type check, image scans, the harness's accessibility suite), then these.
-ci: core-check lint-tools licence-check design-check ui-words-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard confinement-check no-branches-check no-langchain-check client-name-check bundle
+ci: core-check lint-tools licence-check design-check ui-words-check model-names-check model-allow-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard confinement-check no-branches-check no-langchain-check client-name-check bundle
 
 # The owner's ruling of 29 November 2026: the build line's own tests (slice-line-check, lanes-check) test the line's
 # scripts, not the product, and the line is frozen; they leave the per-merge proof (`ci`) and run once, on the
@@ -129,6 +129,19 @@ demo-guide-check:
 ui-words-check:
 	$(IN_CORE) $(TOOLS) $(PY) -m tools.ui_words_check
 	$(IN_CORE) $(PYTEST) ../OspreyFlow_Build/tests/test_ui_words_check.py
+
+# ADR-095 Amendment 3 (landing M): no model named in the product's code outside the model catalogue.
+# tests/test_model_names_check.py holds the proof that it can fail, planted at the code's old shapes.
+model-names-check:
+	$(IN_CORE) $(TOOLS) $(PY) -m tools.model_names_check
+	$(IN_CORE) $(PYTEST) ../OspreyFlow_Build/tests/test_model_names_check.py
+
+# ADR-154 (landing M step 3): every model's publisher and origin in the US, the UK, the EU or EEA, or
+# Switzerland, its licence Apache-2.0 or MIT; an unread seat is said, and refused by `--release`.
+# tests/test_model_allow_check.py holds the proof that it can fail, each refusal planted in the files' shapes.
+model-allow-check:
+	$(IN_CORE) $(TOOLS) $(PY) -m tools.model_allow_check
+	$(IN_CORE) $(PYTEST) ../OspreyFlow_Build/tests/test_model_allow_check.py
 
 demo-manifest:
 	$(IN_CORE) $(PY) scripts/demo_registry.py
