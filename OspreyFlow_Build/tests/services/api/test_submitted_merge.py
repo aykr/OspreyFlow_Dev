@@ -443,6 +443,32 @@ def test_a_link_of_a_new_type_waits_for_its_type(
     assert not _in_src(pw, drawn["one"]["element_id"])
 
 
+def test_a_link_waiting_for_a_type_the_merger_may_not_view_does_not_name_it(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R154 (rule 3) on `type_waits`, as the queue does: a type proposal whose submission row is held above the merger is
+    not in their queue, so a merge of its link without it is refused whole, `type_waits`, in words that name neither the
+    type nor its proposal waiting "to be verified". Before the row is held, the same merge names the type."""
+    drawn = _new_type_drawn(pw, monkeypatch)
+    _olive_merges(pw, monkeypatch)
+    chosen = [drawn["link"], drawn["one"]["item_id"], drawn["two"]["item_id"]]
+    named = _merge(chosen, confirm=False, who="olive")
+    assert named.status_code == 422, named.text
+    assert named.json()["detail"]["error"] == "type_waits"
+    assert "MET_AT_NIGHT" in named.json()["detail"]["message"]
+    _held_above_olive(subs, _board(), drawn["proposal"])
+    assert drawn["proposal"] not in _queued("olive")
+    for confirm in (False, True):
+        refused = _merge(chosen, confirm=confirm, who="olive")
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["error"] == "type_waits"
+        assert "MET_AT_NIGHT" not in refused.text
+        assert "to be verified" not in refused.text
+        assert "new types come first" in refused.json()["detail"]["message"]
+    assert subs.items[drawn["link"]].state == "verified"
+    assert not _in_src(pw, drawn["one"]["element_id"])
+
+
 def test_a_new_types_merge_still_refuses_a_link_outside_the_model(
     pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
