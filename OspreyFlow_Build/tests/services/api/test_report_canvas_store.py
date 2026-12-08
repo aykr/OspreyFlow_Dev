@@ -13,7 +13,9 @@ Each invariant and the case that fails without it:
   the grid, a twenty-fifth block, a block not there, dates the wrong way round (`test_each_refusal_is_by_name`);
 - Tidy lays the blocks out in order, left to right, two to a row, nothing changed but their places (`test_tidy_lays_the_blocks_out`);
 - a version is published once and withdrawn once, both kept; cases do not share (`test_a_version_is_published_and_withdrawn_once`);
-- changes arriving together each get their own version (`test_changes_arriving_together_each_get_a_version`).
+- changes arriving together each get their own version (`test_changes_arriving_together_each_get_a_version`);
+- Move up and down on each store: one swap with the neighbour in reading order, in one version, the earlier kept; two moves arriving
+  together each applied to the newest version, no place lost or doubled (the F2/C4 review's S8: `test_a_move_is_a_version_on_each_store`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -44,6 +46,7 @@ from services.api.report_canvas import (
     with_block,
     with_block_changed,
     with_block_moved,
+    with_block_reordered,
     with_title,
     without_block,
 )
@@ -192,3 +195,28 @@ async def test_changes_arriving_together_each_get_a_version(store: ReportStorage
     await asyncio.gather(*(add(n) for n in range(10)))
     latest = await store.latest(case, report)
     assert latest is not None and latest.version == 11 and len(latest.content.blocks) == 10
+
+
+async def test_a_move_is_a_version_on_each_store(store: ReportStorage) -> None:
+    """The F2/C4 clearing review's S8: Move (`with_block_reordered`) through each store, Postgres's included."""
+    case, report = new_id(), new_id()
+    await store.create(case, report, PRIYA, NOW, started("Weeks"))
+    a, b, c = (_block(kind=k, x=0, y=y) for k, y in (("A", 0), ("B", 4), ("C", 8)))
+    await store.change(case, report, PRIYA, NOW, _plain(lambda content: with_block(with_block(with_block(content, a), b), c)))
+    moved = await store.change(case, report, ALEX, LATER, _plain(lambda content: with_block_reordered(content, a.id, "down")))
+    assert moved.version == 3 and moved.made_by == ALEX
+    assert {x.kind: x.y for x in moved.content.blocks} == {"A": 4, "B": 0, "C": 8}
+    before = await store.version(case, report, 2)
+    assert before is not None and {x.kind: x.y for x in before.content.blocks} == {"A": 0, "B": 4, "C": 8}
+
+    async def move(block_id: str, direction: str) -> None:
+        async def change(content: ReportContent) -> ReportContent:
+            await asyncio.sleep(0)
+            return with_block_reordered(content, block_id, direction)  # type: ignore[arg-type]
+
+        await store.change(case, report, PRIYA, LATER, change)
+
+    await asyncio.gather(move(a.id, "down"), move(b.id, "down"))
+    latest = await store.latest(case, report)
+    assert latest is not None and latest.version == 5
+    assert sorted(x.y for x in latest.content.blocks) == [0, 4, 8]
