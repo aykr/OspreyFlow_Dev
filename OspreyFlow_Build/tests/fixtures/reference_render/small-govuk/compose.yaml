@@ -302,10 +302,11 @@ services:
       $$actual\" != \"$$expected\" ]; then\n      echo \"FATAL: $$model resolved to\
       \ manifest $$actual, expected $$expected (spec/06_DECISIONS.md ADR-020) \u2014\
       \ the tag moved upstream; update the ADR deliberately, do not proceed silently.\"\
-      \ >&2\n      exit 1\n    fi\n  fi\n}\npull_and_verify qwen2.5:0.5b-instruct\
-      \ a8b0c5157701\npull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db\npull_and_verify\
-      \ moondream:1.8b-v2-q4_K_M c865c80afc38\npull_and_verify qwen2.5:7b-instruct\
-      \ 845dbda0ea48\nkill \"$$server\"\nwait \"$$server\" || true\nexec sleep infinity\n"
+      \ >&2\n      exit 1\n    fi\n  fi\n}\npull_and_verify granite4:1b 26e4cb132798\n\
+      pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db\npull_and_verify moondream:1.8b-v2-q4_K_M\
+      \ c865c80afc38\npull_and_verify granite4:tiny-h 566b725534ea\npull_and_verify\
+      \ granite4:micro 89962fcc7523\nkill \"$$server\"\nwait \"$$server\" || true\n\
+      exec sleep infinity\n"
     volumes:
     - ollama-models:/root/.ollama
     restart: 'no'

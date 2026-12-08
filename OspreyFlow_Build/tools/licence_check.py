@@ -531,7 +531,17 @@ def main() -> int:
             f"licence-check: the licence register (spec/LICENCE_REGISTER.yaml): {violation}",
             file=sys.stderr,
         )
-    unsettled = register_not_yet_settled()
+    said = register_not_yet_settled()
+    # ADR-154 (review2's S1): an allow-list refusal is against the rule, not unsettled. It is said as
+    # one, naming the gate that fails on it; only what is not read yet is "not yet settled".
+    refused = [line for line in said if line.strip().startswith("model allow list, refused")]
+    unsettled = [line for line in said if line not in refused]
+    for line in refused:
+        print(
+            "licence-check: MODEL ALLOW LIST REFUSES (ADR-154; the model-allow-check job fails on it, "
+            f"and a release refuses it): {line.strip()}",
+            file=sys.stderr,
+        )
     for line in unsettled:
         print(f"licence-check: NOT YET SETTLED (a release refuses it): {line.strip()}", file=sys.stderr)
 
@@ -543,7 +553,7 @@ def main() -> int:
         f"({len(REGISTRY)} demo data licence(s) checked, all allowed or undeclared); "
         "this project's own LICENSE/NOTICE present and correct; "
         f"the licence register agrees with the code ({len(unsettled)} row(s) or name(s) not yet settled, "
-        "named above)."
+        f"named above; {len(refused)} model(s) the allow list refuses, named above)."
     )
     return 0
 

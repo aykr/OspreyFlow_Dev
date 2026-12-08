@@ -43,6 +43,12 @@ def _settled(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in settled:
         if row["status"] == "unconfirmed":
             row.update(status="confirmed", licence="MIT", where_read="read", must_read=None)
+        # ADR-154: a settled register has every weight's publisher and origin read too.
+        for role in ("publisher", "origin"):
+            party = row.get(role)
+            if isinstance(party, dict) and party.get("country") is None:
+                party.update(country="US", read="read")
+                party.pop("must_read", None)
     return settled
 
 
@@ -80,7 +86,7 @@ def test_a_release_names_every_row_and_every_held_name_at_once() -> None:
     assert "'a/one'" in refusal and "'b/two'" in refusal
 
 
-def test_a_release_goes_on_when_nothing_is_unconfirmed_or_held() -> None:
+def test_a_release_goes_on_when_nothing_is_unconfirmed_or_held(settled_catalogue: Path) -> None:
     assert (
         release_local.register_refusal(
             rows=_settled(licence_register.load_register()), held=frozenset()
@@ -89,7 +95,7 @@ def test_a_release_goes_on_when_nothing_is_unconfirmed_or_held() -> None:
     )
 
 
-def test_a_conditional_row_does_not_stop_a_release() -> None:
+def test_a_conditional_row_does_not_stop_a_release(settled_catalogue: Path) -> None:
     """GDS Transport is conditional on the owner's ruling: it is settled, not owed."""
     rows = licence_register.load_register()
     assert any(r["status"] == "conditional" for r in rows)

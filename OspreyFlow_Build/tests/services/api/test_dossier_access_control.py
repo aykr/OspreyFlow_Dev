@@ -99,7 +99,7 @@ def _candidate(document_id: str, locator: str) -> ExtractionCandidate:
         entity_type="Person",
         properties={},
         confidence=0.9,
-        model="qwen2.5:0.5b-instruct",
+        model="granite4:1b",
         locator=locator,
         excerpt_hash="irrelevant-here",
         handling=_handling("OFFICIAL"),  # type: ignore[arg-type]
@@ -361,7 +361,7 @@ async def _held_text(world: _World, text: str = EXTRACT_TEXT, *, handling: Any =
 
 async def _extract(world: _World, document_id: str, principal: Principal = HOLDER,
                    **extra: Any) -> tuple[httpx.Response, list[Any]]:  # fmt: skip
-    body = {"document_id": document_id, "profile": PROFILE, "model": "qwen2.5:0.5b-instruct"}
+    body = {"document_id": document_id, "profile": PROFILE, "model": "granite4:1b"}
     return await _send(world, principal, "POST", "/ingest/extract", {**body, **extra})
 
 

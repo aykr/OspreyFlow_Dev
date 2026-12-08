@@ -12,13 +12,13 @@
     },
     {
       "path": "compose.yaml",
-      "sha256": "f0f8b7c66e394365c96829290f7176668b6dbebc1387f36a70dda570c19cdee3",
-      "size": 24689
+      "sha256": "7f66a3c4ed24c0668d77285793da3126962516466d9a56f0bcc4b76c3b85d16a",
+      "size": 24727
     },
     {
       "path": "deployment.env",
-      "sha256": "8574d8c0e6d075300e3557fb55cf3da67a8566110365b4e3e52d2649c887271e",
-      "size": 3042
+      "sha256": "1c7bcc071e899407b5a555560479e08f3cc1a3310daa06827b3cffb9cab63e20",
+      "size": 3121
     },
     {
       "path": "glass.json",
@@ -52,8 +52,8 @@
     },
     {
       "path": "litellm.yaml",
-      "sha256": "47fbd331aedea7e211f9df7d63b564f72db467a41e872d69fd51ed0a4f43abf8",
-      "size": 866
+      "sha256": "273ab151cdfd725ff3c02734cab98db902c8912fe818c474d8c075a6a21add18",
+      "size": 976
     },
     {
       "path": "realm.json",

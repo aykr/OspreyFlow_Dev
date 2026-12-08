@@ -89,7 +89,7 @@ def test_the_model_table_keeps_the_local_models_and_the_conduit_is_told_the_prov
     config = _config(tmp_path, WITH_PROVIDER)
     table = yaml.safe_load(render_litellm_config(config))
     routed = {m["model_name"] for m in table["model_list"]}
-    assert "qwen2.5:7b-instruct" in routed
+    assert "granite4:tiny-h" in routed
     assert not any(name.startswith("openai/") for name in routed)
     env = render(config, resolver=_fake_resolver).artefacts["deployment.env"]
     engines = json.loads(next(line.split("=", 1)[1] for line in env.splitlines()

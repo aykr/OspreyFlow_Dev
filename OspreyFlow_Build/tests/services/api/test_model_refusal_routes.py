@@ -58,13 +58,13 @@ DOCUMENT = "/v1/investigations/inv-1/documents/doc-1/extract"
 
 @pytest.mark.parametrize("path", [EMAIL, DOCUMENT])
 def test_a_model_not_yet_available_is_said_in_words(client: Any, path: str) -> None:
-    answer = client(ModelUnavailableError("model 'qwen2.5:7b-instruct' is not available")).post(
+    answer = client(ModelUnavailableError("model 'granite4:tiny-h' is not available")).post(
         path, json={}
     )
     assert answer.status_code == 503
     body = answer.json()
     assert body["error"] == "model_unavailable"
-    assert "qwen2.5:7b-instruct" in body["detail"] and "download" in body["detail"]
+    assert "granite4:tiny-h" in body["detail"] and "download" in body["detail"]
 
 
 @pytest.mark.parametrize("path", [EMAIL, DOCUMENT])

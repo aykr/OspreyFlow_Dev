@@ -112,10 +112,10 @@ def test_a_repeated_row_id_is_flagged(
 def test_a_status_outside_the_three_is_flagged(
     real_rows: list[dict[str, Any]], named: list[reg.Named], status: str | None
 ) -> None:
-    rows = _planted(real_rows, "W1", lambda r: r.update(status=status))
+    rows = _planted(real_rows, "W4", lambda r: r.update(status=status))
     found = _found(rows, named)
     assert any(
-        "W1" in v and "is not one of confirmed, unconfirmed, conditional" in v for v in found
+        "W4" in v and "is not one of confirmed, unconfirmed, conditional" in v for v in found
     )
 
 
@@ -123,10 +123,10 @@ def test_a_status_outside_the_three_is_flagged(
 def test_a_kind_outside_the_five_is_flagged(
     real_rows: list[dict[str, Any]], named: list[reg.Named], kind: str | None
 ) -> None:
-    rows = _planted(real_rows, "W1", lambda r: r.update(kind=kind))
+    rows = _planted(real_rows, "W4", lambda r: r.update(kind=kind))
     found = _found(rows, named)
     assert any(
-        "W1" in v and "is not one of weight, map-data, font, image, package" in v for v in found
+        "W4" in v and "is not one of weight, map-data, font, image, package" in v for v in found
     )
 
 
@@ -146,16 +146,16 @@ def test_a_conditional_row_that_says_nothing_of_where_it_was_read_is_flagged(
 def test_a_named_in_that_is_not_a_file_is_flagged(
     real_rows: list[dict[str, Any]], named: list[reg.Named]
 ) -> None:
-    rows = _planted(real_rows, "W1", lambda r: r["named_in"].append("harness/not_a_file.py"))
+    rows = _planted(real_rows, "W4", lambda r: r["named_in"].append("harness/not_a_file.py"))
     found = _found(rows, named)
-    assert any("W1" in v and "'harness/not_a_file.py' is not a file" in v for v in found), found
+    assert any("W4" in v and "'harness/not_a_file.py' is not a file" in v for v in found), found
 
 
 def test_a_row_that_lacks_a_column_is_flagged(
     real_rows: list[dict[str, Any]], named: list[reg.Named]
 ) -> None:
     for column in reg.COLUMNS:
-        rows = _planted(real_rows, "W1", lambda r, c=column: r.pop(c))
+        rows = _planted(real_rows, "W4", lambda r, c=column: r.pop(c))
         found = _found(rows, named)
         assert any(f"no {column} column" in v for v in found), (column, found)
 

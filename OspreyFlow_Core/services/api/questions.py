@@ -1049,8 +1049,9 @@ class QuestionsService:
         routes = routed.routes
         unusable = await self._unusable(investigation_id, principal, routes, material.handling)
         try:
+            # ADR-135 Amendment 16: Ask is routed under its own role.
             choice = routed.choose(
-                "extraction", self._default_model, material.handling, engine, datasets,
+                "ask", self._default_model, material.handling, engine, datasets,
                 await routed.held(datasets),
             )  # fmt: skip
         except EngineRefused as refused:
@@ -1177,6 +1178,8 @@ class QuestionsService:
                     text=f"{reading}{graph_section}Question: {question}",
                     json_schema=_schema(),
                     model=self._default_model,
+                    # ADR-135 Amendment 16: Ask's own role and model.
+                    role="ask",
                     handling=material.handling,
                     engine=engine,
                     # ADR-136: what is sent is read from the case, so it comes from the case's

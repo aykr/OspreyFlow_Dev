@@ -12,6 +12,7 @@ export type ReviewDate = string | null;
 export type LegalBasis = string | null;
 export type Engine = string | null;
 export type Datasets = string[] | null;
+export type Role = "extraction" | "ask";
 
 export interface ExtractionRequest {
   document_id: DocumentId;
@@ -21,6 +22,7 @@ export interface ExtractionRequest {
   handling?: Handling | null;
   engine?: Engine;
   datasets?: Datasets;
+  role?: Role;
   [k: string]: unknown;
 }
 export interface JsonSchema {

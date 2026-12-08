@@ -93,21 +93,29 @@ export type Region = string | null;
  */
 export type Providers = ModelProviderConfig[];
 /**
- * ADR-095: the local model that extracts entities from text. Default: qwen2.5:7b-instruct, the model the product ships with; with resources.gpu: nvidia and this not named, qwen2.5:14b-instruct (ADR-135 Amendment 1).
+ * The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask.
  */
-export type Extraction = "qwen2.5:7b-instruct" | "qwen2.5:14b-instruct";
+export type Ask = string;
 /**
- * ADR-095: the local model that describes an image and reads its text.
+ * More local models to install, each one the model catalogue gives Ask or extraction, pulled and routed; an administrator chooses which of them Ask uses, in the Admin area's Models section. Default: none beyond the extraction and Ask models, which are always installed.
  */
-export type Vision = "moondream:1.8b-v2-q4_K_M";
+export type Local = string[];
 /**
- * ADR-095: the local model that transcribes a video's speech.
+ * ADR-095: the local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default (ADR-135 Amendment 1).
  */
-export type Transcription = "Systran/faster-whisper-tiny.en";
+export type Extraction = string;
 /**
- * ADR-095: the local model that turns text into vectors.
+ * ADR-095: the local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's.
  */
-export type Embedding = "all-minilm:22m-l6-v2-fp16";
+export type Vision = string;
+/**
+ * ADR-095: the local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's.
+ */
+export type Transcription = string;
+/**
+ * ADR-095: the local model that turns text into vectors, one the model catalogue gives the job. Default: the catalogue's.
+ */
+export type Embedding = string;
 /**
  * ADR-135 Amendments 5 and 6: deep_read or, at profile: cloud-platform only, laurium (its own service, every call through the gateway). Left unset: laurium on cloud-platform (its preset), deep_read on every other profile.
  */
@@ -671,7 +679,7 @@ export type PostgresSharedBuffersGib = number | null;
  */
 export type PostgresMaxConnections = number | null;
 /**
- * Default: none — the local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install.
+ * Default: none — the local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is the model catalogue's GPU default unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install.
  */
 export type Gpu = "none" | "nvidia";
 
@@ -755,6 +763,8 @@ export interface ModelsConfig {
   provider?: ModelProviderConfig | null;
   providers?: Providers;
   defaults?: Defaults;
+  ask?: Ask;
+  local?: Local;
   extraction?: Extraction;
   vision?: Vision;
   transcription?: Transcription;

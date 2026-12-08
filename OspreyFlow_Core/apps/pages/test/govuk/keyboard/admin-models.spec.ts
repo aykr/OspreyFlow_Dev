@@ -64,8 +64,8 @@ test.describe("Admin › Models with scripts", () => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
-      await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      await expect(page.getByRole("table", { name: "Subscriptions", exact: true })).toHaveCount(1);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: local-extractor-synthetic", "a: local-asker-synthetic", "a: local-larger-synthetic", "a: local-transcriber-synthetic", "a: local-embedder-synthetic", "summary: How a model is installed or removed", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add a subscription", "a: Choose the default for Ask", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
       await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
       await page.keyboard.press("Enter");
@@ -107,7 +107,7 @@ test.describe("Admin › Models with scripts", () => {
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
-      await page.getByRole("link", { name: "Add an engine", exact: true }).focus();
+      await page.getByRole("link", { name: "Add a subscription", exact: true }).focus();
       await page.keyboard.press("Enter");
       await page.getByRole("link", { name: "Provider Epsilon", exact: true }).focus();
       await page.keyboard.press("Enter");
@@ -162,6 +162,61 @@ test.describe("Admin › Models with scripts", () => {
       await page.getByRole("button", { name: "Yes, remove the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Provider Alpha is removed.");
+    });
+  });
+  test("MO54: by keyboard alone the default for Ask is chosen and confirmed (ADR-135 Amendment 18; rule 13)", async ({ page }) => {
+    // Review2's S3 of 5c: each control reached by Tab, as a person reaches it, never by `.focus()`; the radio moved by an arrow key.
+    const tabTo = async (role: "link" | "button" | "radio", name: string): Promise<void> => {
+      const target = page.getByRole(role, { name, exact: true });
+      for (let stops = 0; stops < 80; stops += 1) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      }
+      throw new Error(`Tab never reached the ${role} "${name}"`);
+    };
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await tabTo("link", "Choose the default for Ask");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choose the default for Ask");
+      // Tab lands on the chosen radio, the model Ask runs on now; the arrow key moves the choice to the next.
+      await tabTo("radio", "local-asker-synthetic");
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "local-larger-synthetic", exact: true })).toBeChecked();
+      await tabTo("button", "Continue");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make local-larger-synthetic the default for Ask?");
+      await tabTo("button", "Make it the default");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
+      await expect(page.getByRole("main")).toContainText("local-larger-synthetic is now the default for Ask.");
+    });
+  });
+
+  test("MO54: by keyboard alone, from a model's own page, Make this the default for Ask leads to the confirm step and the default is made (landing M's S4; rule 13)", async ({ page }) => {
+    // The second way into the action: the model's name on the section page, then its own page's link, each reached by Tab, never by `.focus()`.
+    const tabTo = async (role: "link" | "button", name: string): Promise<void> => {
+      const target = page.getByRole(role, { name, exact: true });
+      for (let stops = 0; stops < 80; stops += 1) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      }
+      throw new Error(`Tab never reached the ${role} "${name}"`);
+    };
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await tabTo("link", "local-larger-synthetic");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("local-larger-synthetic");
+      await tabTo("button", "Make this the default for Ask");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make local-larger-synthetic the default for Ask?");
+      await tabTo("button", "Make it the default");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
+      await expect(page.getByRole("main")).toContainText("local-larger-synthetic is now the default for Ask.");
     });
   });
 });

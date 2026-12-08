@@ -33,6 +33,8 @@ from typing import Any
 
 import yaml
 
+from schemas.model_catalogue import load_catalogue
+
 #: The one-shot steps whose downloads a setting can change (`harness/render.py`, Amendment 7).
 MODEL_DOWNLOAD_STEPS = ("ollama-models",)
 
@@ -91,22 +93,20 @@ def wait_argvs(compose: list[str], steps: list[str]) -> list[list[str]]:
     return [[*compose, "exec", "-T", step, "sh", "-c", _UNTIL_IDLE] for step in steps]
 
 
-#: What each extraction model downloads, as Ollama's library lists it (the 14b measured on the first
-#: server, 4 November 2026: 9.0 GB), for the words an install says while it waits.
-EXTRACTION_MODEL_SIZES: dict[str, str] = {
-    "qwen2.5:7b-instruct": "4.7 GB",
-    "qwen2.5:14b-instruct": "9.0 GB",
-}
+def _download_size(model: str) -> str | None:
+    """What `model` downloads, in GB to one place: the model catalogue's `download_bytes`, read from
+    its manifest (ADR-095 Amendment 3), for the words an install says while it waits."""
+    entry = load_catalogue().get(model)
+    return f"{entry.download_bytes / 1e9:.1f} GB" if entry is not None else None
 
 
-def downloading_words(model: str) -> str:
-    """What an install says while the deployment's extraction model downloads (build order step 25
-    (a)): the model by name, with its size where it is known."""
-    size = EXTRACTION_MODEL_SIZES.get(model)
-    named = f"{model} ({size})" if size else model
+def downloading_models_words(models: list[str]) -> str:
+    """ADR-135 Amendment 17 decision 4: every local model the install downloads, each with its size
+    where it is known, in place of the extraction model alone."""
+    named = ", ".join(f"{m} ({size})" if (size := _download_size(m)) else m for m in models)
     return (
-        f"downloading the extraction model, {named}, with the smaller models beside it; a large "
-        "model takes minutes. OspreyFlow is not ready until it is in."
+        f"downloading the local models, {named}, with the smaller models beside them; a large "
+        "model takes minutes. OspreyFlow is not ready until they are in."
     )
 
 

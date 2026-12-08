@@ -34,7 +34,7 @@ class ExtractionRequest(BaseModel):
     #: guaranteed to validate against it, not merely asked to. Named `json_schema`, not `schema`,
     #: since the latter shadows `BaseModel`'s own method of that name.
     json_schema: dict[str, Any]
-    #: Which model to route to, e.g. `"qwen2.5:0.5b-instruct"` — the LiteLLM proxy resolves this
+    #: Which model to route to, e.g. `"granite4:1b"` — the LiteLLM proxy resolves this
     #: name to a backend (`06_DECISIONS.md` ADR-020 pins the one the conformance suite runs
     #: against; a deployment's own `osprey.yaml` may point extraction at a larger model instead).
     model: str
@@ -50,6 +50,10 @@ class ExtractionRequest(BaseModel):
     #: when every one of them allows that engine; `None` or empty is not known, and not known is
     #: `none` — nothing leaves by omission.
     datasets: list[str] | None = None
+    #: ADR-135 Amendment 16 (R129): the role the request is routed under. Ask the case and Ask to
+    #: search send `ask`, which has the deployment's Ask model and, on a hosted engine with no `ask`
+    #: model, its extraction model; everything else is `extraction`.
+    role: Literal["extraction", "ask"] = "extraction"
 
 
 class ExtractionResult(BaseModel):
@@ -66,7 +70,8 @@ class ExtractionResult(BaseModel):
     engine: str | None = None
 
 
-ModelRoleName = Literal["extraction", "vision", "transcription", "embedding"]
+#: The shown roles; Ask among them since ADR-135 Amendment 18.
+ModelRoleName = Literal["extraction", "ask", "vision", "transcription", "embedding"]
 
 
 class OfferedEngine(BaseModel):

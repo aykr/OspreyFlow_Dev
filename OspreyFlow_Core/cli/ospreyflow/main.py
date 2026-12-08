@@ -25,7 +25,7 @@ from typing import Any
 
 import yaml
 
-from . import conduit_client, demo, starters
+from . import conduit_client, demo, local_models, starters
 from . import deployments as named
 from . import grading as grading_verb
 from . import images as image_verbs
@@ -54,6 +54,7 @@ from .doctor import (
     gpu_checks,
     gpu_plan,
     joins_by_email,
+    retired_model_checks,
     run_doctor,
 )
 from .home import (
@@ -330,6 +331,21 @@ def _parser() -> argparse.ArgumentParser:
     set_key.add_argument("name", help="the provider, as osprey.yaml names it (gemini, openai, …)")
     remove = key_actions.add_parser("remove-key", help="remove a provider's key", parents=[common])
     remove.add_argument("name")
+    # ADR-114 Amendment 51: a local model installed or removed, through apply's own path.
+    add_local = key_actions.add_parser(
+        "add",
+        help="install a local model from the model catalogue for Ask (models.local), then apply",
+        parents=[common],
+    )
+    add_local.add_argument(
+        "name", help="the model, as the model catalogue names it"
+    )
+    remove_local = key_actions.add_parser(
+        "remove",
+        help="remove an installed local model (models.local), apply, and delete its weights",
+        parents=[common],
+    )
+    remove_local.add_argument("name")
 
     # ADR-147 decision 6: the basemap providers and the local basemap, for headless use.
     maps = verbs.add_parser(
@@ -464,6 +480,7 @@ def _doctor(args: argparse.Namespace, probes: Probes, product: Path, env: Mappin
             submissions_waiting=getattr(probes, "submissions_waiting", lambda: None)(),
         )
         + _backups_checks(probes, product, made, env)
+        + retired_model_checks(made)
     )  # fmt: skip
     return 0 if ok else 1
 
@@ -1116,18 +1133,22 @@ def _stores_named(ctx: _Context, directory: Path) -> None:
     )
 
 
-def _apply_settings(ctx: _Context) -> int:
+def _apply_settings(ctx: _Context, *, edited: str | None = None) -> int:
     """ADR-137 decision 1: the harness's own `--reapply` — the same rendering an install does, with
     every secret kept and only the services whose files changed started again. No install step is
     run. A newly enabled provider's key comes from `OSPREY_MODEL_KEY_<NAME>` in this terminal, which
     the harness inherits, or the harness asks for it at a hidden prompt.
 
     ADR-135 Amendment 1 decision 4: a GPU asked for is checked first, and nothing is changed if it
-    is not ready."""
+    is not ready. `edited` says what a command wrote to `osprey.yaml` before calling this (ADR-114
+    Amendment 51), so a refusal says that, never "Nothing was changed"."""
     directory = ctx.deployed()
     plan = gpu_plan(yaml.safe_load(ctx.config_path.read_text(encoding="utf-8")) or {})
     if plan is not None and not _print_checks(gpu_checks(ctx.probes, plan)):
-        print("Nothing was changed. Fix the above and run ospreyflow apply again.")
+        if edited is not None:
+            print(f"{edited}; the apply did not run. Fix the above and run ospreyflow apply again.")
+        else:
+            print("Nothing was changed. Fix the above and run ospreyflow apply again.")
         return 1
     ctx.step(
         "apply the changed settings",
@@ -1666,6 +1687,8 @@ def _models(args: argparse.Namespace, ctx: _Context) -> int:
     in_conduit = [*_compose_of(directory), "exec", "-T"]
     code, out = ctx.capture([*in_conduit, "api", *engine_keys.KEY_PATH, "status"])
     states = engine_keys.parse_status(out) if code == 0 else None
+    if args.action in ("add", "remove"):
+        return _models_local(args, ctx, directory, out if code == 0 else None)
     if args.action is None:
         defaults = engine_keys.parse_defaults(out) if code == 0 else None
         print("\n".join(engine_keys.list_engines(models, states, defaults)))
@@ -1715,6 +1738,81 @@ def _models(args: argparse.Namespace, ctx: _Context) -> int:
         [*in_conduit, "api", *engine_keys.KEY_PATH, "remove", args.name, "--by", who],
     )
     print(f"The key for {label} is removed; {label} is not offered to analysts until one is set.")
+    return 0
+
+
+def _models_local(
+    args: argparse.Namespace, ctx: _Context, directory: Path, status: str | None
+) -> int:
+    """ADR-114 Amendment 51: `models add` and `models remove`. `models.local` is edited in its one
+    line (`local_models.with_local`), then the deployment is applied through `apply`'s own path
+    (`_apply_settings`), which pulls and verifies a new model and names it with its size; a removed
+    model's weights are deleted from the model server afterwards. Every refusal is in words, with
+    nothing changed and nothing run."""
+    name = args.name
+    text = ctx.config_path.read_text(encoding="utf-8")
+    config = yaml.safe_load(text) or {}
+    installed = local_models.listed(config)
+    always = local_models.always_installed(config)
+
+    def refused(words: str) -> int:
+        print(f"{words}; {local_models.NOTHING_CHANGED}", file=sys.stderr)
+        return 1
+
+    if args.action == "add":
+        if (refusal := local_models.refusal_to_add(name)) is not None:
+            return refused(refusal)
+        if name in installed or name in always.values():
+            print(f"{name} is already installed; {local_models.NOTHING_CHANGED}")
+            return 0
+        names = [*installed, name]
+    else:
+        if name == always["extraction"]:
+            return refused(f"{name} is the extraction model, which is always installed")
+        if name == always["ask"]:
+            return refused(f"{name} is Ask's model in osprey.yaml, which is always installed")
+        if name not in installed:
+            return refused(f"{name} is not in models.local")
+        if status is None:
+            # Review2's M1 of step 5a: never fail open. Unread, the choice may name this model.
+            return refused(
+                "Which model Ask runs on could not be read from Admin › Models: the deployment "
+                "did not answer. Start it (ospreyflow start) and try again, or choose another "
+                "model for Ask in Admin › Models first"
+            )
+        if engine_keys.parse_ask_model(status) == name:
+            return refused(
+                f"Ask runs on {name}, chosen in Admin › Models: choose another model there first"
+            )
+        names = [n for n in installed if n != name]
+    try:
+        edited = local_models.with_local(text, names)
+    except local_models.ShapeNotEdited as shape:
+        print(str(shape), file=sys.stderr)
+        return 1
+    ctx.config_path.write_text(edited, encoding="utf-8")
+    state = "now lists" if args.action == "add" else "no longer lists"
+    if args.action == "add":
+        print(f"{local_models.size_words(name)} is added to models.local in {ctx.config_path}.")
+    else:
+        print(f"{name} is taken out of models.local in {ctx.config_path}.")
+    try:
+        applied = _apply_settings(ctx, edited=f"osprey.yaml {state} {name}")
+    except StepFailed:
+        # Review2's S2: the file is edited but not applied; say what is left and what to run.
+        print(
+            f"osprey.yaml {state} {name}; the apply failed, so run ospreyflow apply again."
+            + ("" if args.action == "add" else " Its weights are kept until then."),
+            file=sys.stderr,
+        )
+        raise
+    if applied != 0 or args.action == "add":
+        return applied
+    ctx.step(
+        f"delete {name}'s weights from the model server",
+        [*_compose_of(directory), "exec", "-T", "ollama", "ollama", "rm", name],
+    )
+    print(f"{name} is removed from this deployment.")
     return 0
 
 

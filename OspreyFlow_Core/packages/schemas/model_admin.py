@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from schemas.deployment import EngineKind, ModelProviderConfig
 
+from .model_catalogue import Party
+
 #: `iam_role`: the engine signs in by the gateway's own IAM role (ADR-135 Amendment 4), so it has no
 #: key to set, lose or remove.
 KeyState = Literal["set", "none", "lost", "iam_role"]
@@ -25,6 +27,7 @@ ModelAdminAction = Literal[
     "engine_edited",
     "engine_removed",
     "default_changed",
+    "ask_model_changed",
     "key_set",
     "key_rotated",
     "key_removed",
@@ -128,6 +131,53 @@ class HeldCheck(BaseModel):
     expires_at: datetime
 
 
+class LocalModelEntry(BaseModel):
+    """ADR-135 Amendment 18 decision 4: one model this deployment runs on its own server, its facts
+    read from the model catalogue and ADR-154's parties, never a sample."""
+
+    name: str
+    download_bytes: int
+    #: Its pin (ADR-020): an Ollama manifest's first 12 hex characters, or a Hugging Face commit.
+    digest: str
+    publisher: Party
+    origin: Party
+    licence: str
+    context_tokens: int | None = None
+    needs_gpu_gb: int | None = None
+    #: What the catalogue lets it do.
+    jobs: list[str]
+    #: What this deployment uses it for now: `ask`, `extraction`, `vision`, `embedding`,
+    #: `transcription` or `conformance`; empty for a model installed for Ask and not chosen.
+    used_for: list[str]
+    #: Installed, and one the catalogue gives Ask: offered by "Choose the default for Ask".
+    may_answer_ask: bool
+    #: The model Ask runs on now.
+    ask_runs_on: bool
+    #: `osprey.yaml`'s Ask model, which Ask runs on when nothing else is chosen.
+    ask_default: bool
+
+
+class AskLocalView(BaseModel):
+    """ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, and why."""
+
+    #: The installed local models (`OSPREY_LOCAL_MODELS`), among which Ask's is chosen.
+    installed: list[str]
+    #: The administrator's stored choice, or None. Kept while its model is not installed, unused.
+    chosen: str | None
+    #: The model Ask runs on: `chosen` where it is installed, else `default`.
+    runs_on: str
+    #: `osprey.yaml`'s (`OSPREY_ASK_MODEL`).
+    default: str
+
+
+class AskModelInput(BaseModel):
+    """`PUT /v1/admin/models/ask`: one installed model, or None for `osprey.yaml`'s."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str | None
+
+
 class ModelsAdminView(BaseModel):
     """`GET /v1/admin/models`."""
 
@@ -153,6 +203,16 @@ class ModelsAdminView(BaseModel):
     providers: list[CatalogueEntry] = Field(default_factory=list)
     #: ADR-135 Amendment 14: the passed checks not yet added, cancelled or 15 minutes old.
     checks: list[HeldCheck] = Field(default_factory=list)
+    #: ADR-135 Amendment 17: Ask's local model among the installed ones.
+    ask: AskLocalView | None = None
+    #: ADR-135 Amendment 18 decision 4: each model that runs on this deployment's own server.
+    on_this_service: list[LocalModelEntry] = Field(default_factory=list)
+    #: Review2's S2 of step 5b: each shown role's default engine as the router reads it, beside
+    #: `defaults`, the configured one: a configured engine with no key runs here (`local`).
+    effective_defaults: dict[str, str] = Field(default_factory=dict)
+    #: Decision 5: while the models file is not yet written, each engine whose key only
+    #: `deployment.env` declares, which a first change leaves needing its key entered again.
+    keys_to_enter_again: list[str] = Field(default_factory=list)
 
 
 class EngineInput(BaseModel):

@@ -129,7 +129,7 @@ def _routes() -> ModelRoutes:
         key_present=True,
     )
     return ModelRoutes(
-        locals={"extraction": "qwen2.5:7b-instruct", "vision": None, "transcription": None,
+        locals={"extraction": "granite4:tiny-h", "vision": None, "transcription": None,
                 "embedding": None},
         engines={"gemini": gemini},
         sendable=frozenset({"P"}),

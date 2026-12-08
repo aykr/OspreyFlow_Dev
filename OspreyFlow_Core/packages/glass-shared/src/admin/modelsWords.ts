@@ -10,8 +10,10 @@ export const KEY_WORDS: Record<AdminEngine["key_state"], string> = {
   iam_role: "IAM role: no key kept",
 };
 
+// ADR-135 Amendment 18: Ask a role of its own, so extraction is no longer "Extraction and Ask".
 export const JOB_WORDS: Record<string, string> = {
-  extraction: "Extraction and Ask",
+  extraction: "Extraction from documents",
+  ask: "Ask & Chat and Ask to search",
   vision: "Image description",
   transcription: "Transcription",
   embedding: "Embeddings",

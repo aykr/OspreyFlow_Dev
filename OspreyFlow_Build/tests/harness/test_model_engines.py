@@ -141,7 +141,7 @@ def test_hosted_engines_are_not_rendered_but_held_in_the_gateway_s_database(
     is read from its environment, minted per deployment."""
     table = yaml.safe_load(render_litellm_config(_config(tmp_path, TWO)))
     routed = {m["model_name"] for m in table["model_list"]}
-    assert "qwen2.5:7b-instruct" in routed  # the local engine stays
+    assert "granite4:tiny-h" in routed  # the local engine stays
     assert not any(name.startswith(("gemini/", "openai/")) for name in routed)
     assert table["general_settings"] == {
         "master_key": "os.environ/LITELLM_MASTER_KEY",

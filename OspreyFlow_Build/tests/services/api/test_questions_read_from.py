@@ -496,3 +496,22 @@ async def test_a_selected_hidden_id_is_the_same_as_one_that_is_not_there_in_will
         await service.ask("inv-1", "Who?", ANALYST, selected_node_ids=["no-such-node"])
     assert a.value.words == b.value.words == w.value.words
 
+
+
+async def test_will_read_names_asks_own_model_chosen_under_asks_role() -> None:
+    """ADR-135 Amendment 16 (review2's S2): *will read* chooses under Ask's role before the call, as
+    the call itself is routed, so the model it names is Ask's own where Ask has one, not extraction's."""
+    service, _, _, _, _ = await _case()
+    _routed(service, sendable=False)
+    routed = service._model
+    service._model = RoutedModel(
+        routed._inner,  # type: ignore[union-attr]
+        routes=ModelRoutes(
+            locals={"extraction": "local-model", "ask": "ask-model"},  # type: ignore[dict-item]
+            engines=dict(routed.routes.engines),  # type: ignore[union-attr]
+            sendable=frozenset(),
+        ),
+        egress=service._datasets,
+    )
+    will = await service.will_read("inv-1", ANALYST)
+    assert (will.engine, will.model) == ("local", "ask-model")

@@ -3,9 +3,10 @@
 runs, and scored by `harness.score_pattern`.
 
 **Skipped unless `OSPREY_GOLDEN_ASK_MODEL` names the model to measure.** It is the LiteLLM model
-name the deployment points extraction at (`OSPREY_EXTRACTION_MODEL`, for instance
-`qwen2.5:7b-instruct`), not the conformance suite's 0.5B pin: that model is chosen for speed, and
-what ADR-129 says a local 7B model will sometimes get wrong is the thing measured here. The calls go
+name the deployment points Ask at (`OSPREY_ASK_MODEL`; `granite4:micro` by default since R129,
+ADR-135 Amendment 16), not the conformance suite's pin: that model is chosen for speed, and what
+ADR-129 says a local model will sometimes get wrong is the thing measured here. The baseline was
+first recorded from `llama3.1:8b` and re-recorded from micro (ADR-129 Amendment 7). The calls go
 to the LiteLLM proxy `LITELLM_HOST`/`LITELLM_PORT` name (default `localhost:4000`), so it needs the
 dev stack. `OSPREY_GOLDEN_ASK_RUNS` (default 3) is how many times each question is asked.
 
@@ -13,7 +14,9 @@ dev stack. `OSPREY_GOLDEN_ASK_RUNS` (default 3) is how many times each question 
 measured run is recorded: with it, this test reports the measurement and does not fail, and says so.
 Once a recall is recorded the floor is that less `harness.PATTERN_RECALL_TOLERANCE`, and a
 measurement below it fails; so does one whose F1 is not above the best answer that ignores the
-question by `harness.PATTERN_CONSTANT_MARGIN` (`harness.pattern_gate`). The gate itself is shown red against a planted wrong pattern by
+question. One above it by less than `harness.PATTERN_CONSTANT_MARGIN` is `margin_short`, reported and
+not failed while `harness.PATTERN_MARGIN_FAILS` is off, as in 0.7.5 (ADR-129 Amendment 7;
+`harness.pattern_gate`). The gate itself is shown red against a planted wrong pattern by
 `tests/test_ask_to_search_golden_gate.py`, which runs in `make ci`.
 
 Run `-s` to see each question's mean recall: a low one is a question the model gets wrong.

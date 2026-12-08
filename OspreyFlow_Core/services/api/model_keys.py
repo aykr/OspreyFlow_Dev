@@ -118,6 +118,10 @@ async def _run(argv: Sequence[str]) -> int:
                 print(f"{engine.provider.name} {engine.key_state}")
             for role, engine_name in sorted(view.defaults.items()):
                 print(f"default:{role} {engine_name}")
+            # ADR-114 Amendment 51: the model chosen for Ask in Admin › Models, which `models
+            # remove` will not take away.
+            if view.ask is not None and view.ask.chosen:
+                print(f"ask:model {view.ask.chosen}")
         elif args.verb == "clear-orphans":
             cleared = await admin.clear_orphaned_tokens(by, args.engine)
             print(

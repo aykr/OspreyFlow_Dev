@@ -27,7 +27,7 @@ def test_a_high_confidence_locatable_candidate_is_kept() -> None:
     profile = ExtractionProfile(["Person"])
     result = ExtractionResult(
         document_id="doc-1",
-        model="qwen2.5:0.5b-instruct",
+        model="granite4:1b",
         data={"Person": [{"family_name": "MERCER", "given_names": "Dana", "confidence": 0.9}]},
     )
 
@@ -41,7 +41,7 @@ def test_a_high_confidence_locatable_candidate_is_kept() -> None:
     assert candidate.entity_type == "Person"
     assert candidate.properties == {"family_name": "MERCER", "given_names": "Dana"}
     assert candidate.confidence == 0.9
-    assert candidate.model == "qwen2.5:0.5b-instruct"
+    assert candidate.model == "granite4:1b"
     assert candidate.handling == _handling()
     # "Dana" (4 chars) is shorter than "MERCER" (6) — the longer, more specific value wins, and
     # both happen to appear verbatim in `SOURCE_TEXT` so this also proves the tie isn't accidental.

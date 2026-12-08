@@ -83,8 +83,8 @@ def test_the_code_names_what_the_scout_found_and_the_register_has_each(
 ) -> None:
     named = {(n.kind, n.name) for n in reg.named_by_code(reg.read_sources())}
     for expected in [
-        ("weight", "qwen2.5:7b-instruct"),
-        ("weight", "qwen2.5:0.5b-instruct"),
+        ("weight", "granite4:tiny-h"),
+        ("weight", "granite4:1b"),
         ("weight", "all-minilm:22m-l6-v2-fp16"),
         ("weight", "moondream:1.8b-v2-q4_K_M"),
         ("weight", "Systran/faster-whisper-tiny.en"),
@@ -198,11 +198,13 @@ def test_a_new_image_constant_in_the_harness_is_flagged(
 def test_a_new_pulled_model_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
+    # ADR-095 Amendment 3: the pull script is built from the catalogue; a model hand-written into it
+    # again, as a literal line in the shape the script had, is still read and flagged.
     text = sources["harness/render.py"]
-    line = next(ln for ln in text.splitlines() if "pull_and_verify moondream" in ln)
-    planted = line.replace("moondream:1.8b-v2-q4_K_M c865c80afc38", "newmodel:3b 0123456789ab")
-    assert planted != line
-    sources["harness/render.py"] = text.replace(line, line + "\n" + planted, 1)
+    anchor = "_pull_line(_VISION) + "
+    assert anchor in text, "the pull script's last catalogue line moved"
+    planted = anchor + '"pull_and_verify newmodel:3b 0123456789ab\\n" + '
+    sources["harness/render.py"] = text.replace(anchor, planted, 1)
     found = _violations(reg, rows, sources)
     assert any("newmodel:3b" in v and "not in the register" in v for v in found), found
 
@@ -210,12 +212,17 @@ def test_a_new_pulled_model_is_flagged(
 def test_a_new_model_in_a_closed_model_list_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
-    key = "packages/schemas/deployment.py"
+    # ADR-095 Amendment 3: the closed list is the model catalogue; a model added to it, in the shape
+    # the catalogue holds one, with no register row is flagged.
+    key = "packages/schemas/model_catalogue.yaml"
     sources[key] = sources[key].replace(
-        '"qwen2.5:14b-instruct": "7cdf5a0187d5",',
-        '"qwen2.5:14b-instruct": "7cdf5a0187d5",\n    "newmodel:72b": "feedfacecafe",',
+        "\nmodels:\n",
+        "\nmodels:\n  - name: newmodel:72b\n    source: ollama\n    digest: feedfacecafe\n"
+        "    download_bytes: 1\n    publisher: x\n    origin: x\n    licence: MIT\n"
+        "    jobs: [extraction]\n\n",
         1,
     )
+    assert "newmodel:72b" in sources[key], "the plant must land in the catalogue"
     found = _violations(reg, rows, sources)
     assert any("newmodel:72b" in v and "not in the register" in v for v in found), found
 
@@ -299,10 +306,13 @@ def test_a_changed_image_tag_in_the_render_is_a_pin_that_differs(
 def test_a_changed_manifest_id_in_the_pull_script_is_a_pin_that_differs(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
-    text = sources["harness/render.py"]
-    changed = text.replace("pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db", "pull_and_verify all-minilm:22m-l6-v2-fp16 ffffffffffff")
+    # ADR-095 Amendment 3: the pull script's pins are the catalogue's; a pin changed there is a pin
+    # that differs from the register's.
+    key = "packages/schemas/model_catalogue.yaml"
+    text = sources[key]
+    changed = text.replace("digest: 1b226e2802db", "digest: ffffffffffff")
     assert changed != text
-    sources["harness/render.py"] = changed
+    sources[key] = changed
     found = _violations(reg, rows, sources)
     assert any("all-minilm" in v and "pin differs" in v and "ffffffffffff" in v for v in found), found
 
@@ -330,9 +340,9 @@ def test_a_confirmed_row_with_no_where_read_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    _row(broken, "qwen2.5:0.5b-instruct")["where_read"] = " "
+    _row(broken, "granite4:1b")["where_read"] = " "
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:0.5b-instruct" in v and "where it was read" in v for v in found), found
+    assert any("granite4:1b" in v and "where it was read" in v for v in found), found
 
 
 def test_a_conditional_row_with_no_owner_ruling_is_flagged(
@@ -368,20 +378,20 @@ def test_a_test_that_is_not_one_of_the_four_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    _row(broken, "qwen2.5:7b-instruct")["test"] = "looks-fine"
+    _row(broken, "granite4:tiny-h")["test"] = "looks-fine"
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:7b-instruct" in v and "looks-fine" in v and "one of" in v for v in found)
+    assert any("granite4:tiny-h" in v and "looks-fine" in v and "one of" in v for v in found)
 
 
 def test_an_unconfirmed_row_may_not_state_a_licence_and_must_say_what_to_read(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    row = _row(broken, "qwen2.5:0.5b-instruct")
+    row = _row(broken, "granite4:1b")
     row["status"] = "unconfirmed"
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:0.5b-instruct" in v and "unconfirmed" in v and "licence" in v for v in found)
-    assert any("qwen2.5:0.5b-instruct" in v and "must_read" in v for v in found)
+    assert any("granite4:1b" in v and "unconfirmed" in v and "licence" in v for v in found)
+    assert any("granite4:1b" in v and "must_read" in v for v in found)
 
 
 def test_a_name_held_for_the_owner_that_is_also_registered_is_flagged(

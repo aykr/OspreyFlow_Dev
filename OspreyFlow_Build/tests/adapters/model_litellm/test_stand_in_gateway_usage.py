@@ -35,7 +35,7 @@ def _gateway(clock: Clock) -> StandInGateway:
         master_key=MASTER,
         salt_key="salt-one",
         providers={"gemini": StandInProvider(GOOD, frozenset({"gemini-2.5-flash"}), 17, 5)},
-        config_models=frozenset({"qwen2.5:7b-instruct"}),
+        config_models=frozenset({"granite4:tiny-h"}),
         clock=clock,
     )
     return gateway
@@ -76,7 +76,7 @@ async def test_each_call_is_recorded_under_its_tags_by_day_with_no_text() -> Non
     async with _client(gateway) as admin:
         await _entry(admin)
         assert (await _chat(admin)).status_code == 200
-        assert (await _chat(admin, "osprey:local/vision", "qwen2.5:7b-instruct")).status_code == 200
+        assert (await _chat(admin, "osprey:local/vision", "granite4:tiny-h")).status_code == 200
         assert (await _chat(admin, model="nope")).status_code == 400  # recorded as a failure
         resp = await admin.get(
             "/tag/daily/activity", params={"start_date": "2026-11-01", "end_date": "2026-11-30"}

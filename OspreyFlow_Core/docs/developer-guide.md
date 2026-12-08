@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.50** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.51** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.51 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): the extraction model is the model catalogue's default, `granite4:tiny-h`, with a GPU and without, and Ask has its own, `granite4:micro` (ADR-135 Amendment 16); an `osprey.yaml` naming a retired Qwen model reads as not naming it, and says so, rather than keeping it. |
 | 1.50 | 2026-12-06 | Held rows are the Data Engineer's alone (ADR-112 Amendment 13; the owner's ruling R128): §2's table says an Analyst holds neither right; §6 and §9.1's route table give each held-rows route its right and the dataset's own gate in place of Editor and Author on a case. |
 | 1.49 | 2026-12-06 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
 | 1.48 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
@@ -984,8 +985,10 @@ With `none`, the render is byte for byte what it was with no setting.
 
 **The extraction model.** `OspreyConfig.extraction_model` decides it. If `models.extraction` is in
 `osprey.yaml`, that model, always (the key being there counts, not its value: `model_fields_set`).
-Otherwise `qwen2.5:14b-instruct` with `resources.gpu: nvidia`, and `qwen2.5:7b-instruct` without.
-The extraction model also answers Ask & Chat and Ask to search on the local engine. The render's
+Otherwise the model catalogue's GPU default with `resources.gpu: nvidia`, and its default without
+(`packages/schemas/model_catalogue.yaml`; R129 makes both `granite4:tiny-h`). Ask & Chat and Ask to
+search have their own, `OspreyConfig.ask_model` (ADR-135 Amendment 16): `models.ask` where named; else a
+named extraction model; else the catalogue's Ask default, `granite4:micro`. The render's
 model pull, the gateway's routing table, the Conduit's `OSPREY_EXTRACTION_MODEL`, and the update
 `start --build` makes to them (`scripts/refresh.py`) all read this one property, so they cannot
 disagree.
@@ -1011,10 +1014,12 @@ agreeing, `start --build`, and `gpu: none` rendering as no setting);
 do, an install and an `apply` refused with nothing changed, and the real probe against stand-in
 programs on `PATH`); and `tests/cli/test_answers.py`'s `test_server_gpu_*`.
 
-**A saved `osprey.yaml` keeps the 7b.** An `osprey.yaml` saved by the setup harness or by the
-guided page of a release before 0.7.5 is the whole schema written out with its defaults, so it
-names `models.extraction: qwen2.5:7b-instruct`. On a GPU it then keeps the 7b until that line is
-removed.
+**A saved `osprey.yaml` names a retired model.** An `osprey.yaml` saved by the setup harness or by
+the guided page of a release before 0.7.5 is the whole schema written out with its defaults, so it
+names `models.extraction: qwen2.5:7b-instruct`. The catalogue's `retired:` map names each Qwen model's
+successor, and `ModelsConfig` reads a retired name as not named (ADR-095 Amendment 4): the job takes
+the catalogue's default, the file is never rewritten, and `ModelsConfig.retired_notices` gives the one
+line `apply`, `update`, `start --build` and `doctor` print until the line is removed.
 
 ### 9.5 Where the stores keep their data
 

@@ -545,6 +545,7 @@ ROUTE_RIGHTS = {
     "models_admin_edit_engine_route": "manage_models",
     "models_admin_remove_engine_route": "manage_models",
     "models_admin_defaults_route": "manage_models",
+    "models_admin_ask_route": "manage_models",
     "models_admin_set_key_route": "manage_models",
     "models_admin_remove_key_route": "manage_models",
     "models_admin_test_route": "manage_models",

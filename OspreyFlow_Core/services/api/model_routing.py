@@ -55,6 +55,7 @@ from schemas.model import (
     ExtractionRequest,
     ExtractionResult,
     ImageAnalysis,
+    ModelRoleName,
     OfferedEngine,
     TranscribeRequest,
     Transcript,
@@ -65,8 +66,43 @@ from . import model_calls
 from .config import DeploymentModels
 from .datasets import Dataset
 
-Role = Literal["extraction", "vision", "transcription", "embedding"]
-ROLES: tuple[Role, ...] = ("extraction", "vision", "transcription", "embedding")
+Role = Literal["extraction", "vision", "transcription", "embedding", "ask"]
+#: The roles shown and offered (Admin, the system status, the analyst's choice).
+ROLES: tuple[ModelRoleName, ...] = ("extraction", "vision", "transcription", "embedding")
+#: ADR-135 Amendment 16: Ask the case's and Ask to search's role. It has its own local model; a
+#: hosted engine with no `ask` model serves it with its `extraction` model; its default engine is
+#: extraction's unless `ask` names one. Read from what the renderer wrote with the shown roles.
+ASK: Role = "ask"
+_READ_ROLES: tuple[Role, ...] = (*ROLES, ASK)
+#: The roles a route serves: the shown roles and Ask (Amendment 16). Every routing path keeps these;
+#: a view may show `ROLES` alone (ADR-135 Amendment 17, review2's M1 of step 4).
+ROUTED_ROLES = _READ_ROLES
+#: ADR-135 Amendment 18: the roles shown and offered, Ask among them. `ROLES` stays the four jobs
+#: routing has always iterated.
+SHOWN_ROLES: tuple[ModelRoleName, ...] = (
+    "extraction",
+    "ask",
+    "vision",
+    "transcription",
+    "embedding",
+)
+
+
+def _default_shown(routes: ModelRoutes, role: Role) -> str:
+    """The engine a shown role's default names: as configured for the four jobs, as the status
+    always showed them; for Ask, where it really goes (its own default, else extraction's,
+    Amendment 16)."""
+    return routes.default_for(role) if role == ASK else routes.defaults.get(role, LOCAL)
+
+
+def hosted_model(engine: Engine, role: Role) -> str | None:
+    """The model `engine` serves `role` with: its own for the role, and for `ask` its extraction
+    model where it names none for Ask (Amendment 16)."""
+    named = engine.models.get(role)
+    if named is None and role == ASK:
+        return engine.models.get("extraction")
+    return named
+
 
 #: The deployment's own engine (ADR-135 decision 1).
 LOCAL = "local"
@@ -160,9 +196,14 @@ class ModelRoutes:
     def default_for(self, role: Role) -> str:
         """The engine a request for `role` that names none runs on: the named default, unless it
         has no key or no model for the role, then `local`."""
+        # Amendment 16: only an absent `ask` default follows extraction's. A named one, `local`
+        # included, is honoured; one that is missing, has no key or no model falls back to local,
+        # as every role's does, never to another engine (review2's M1, 7 December 2026).
+        if role == ASK and ASK not in self.defaults:
+            return self.default_for("extraction")
         named = self.defaults.get(role, LOCAL)
         engine = self.engines.get(named)
-        if engine is None or not engine.key_present or role not in engine.models:
+        if engine is None or not engine.key_present or hosted_model(engine, role) is None:
             return LOCAL
         return named
 
@@ -176,14 +217,14 @@ class ModelRoutes:
         case's datasets (ADR-136 decision 3), an engine the case's data may not reach is listed
         unavailable, with the reason in words; the local engine is always available."""
         out: list[OfferedEngine] = []
-        local_roles = [r for r in ROLES if self.locals.get(r)]
+        local_roles = [r for r in SHOWN_ROLES if self.locals.get(r)]
         if local_roles:
             out.append(
                 OfferedEngine(
                     name=LOCAL,
                     label=LOCAL_LABEL,
                     roles=local_roles,
-                    default_for=[r for r in ROLES if self.default_for(r) == LOCAL],
+                    default_for=[r for r in SHOWN_ROLES if self.default_for(r) == LOCAL],
                 )
             )
         for engine in self.engines.values():
@@ -197,8 +238,10 @@ class ModelRoutes:
                     OfferedEngine(
                         name=engine.name,
                         label=engine.label,
-                        roles=[r for r in ROLES if r in engine.models],
-                        default_for=[r for r in ROLES if self.default_for(r) == engine.name],
+                        # Ask as its own role (Amendment 18, review2's S2): where the engine
+                        # serves it, with its own Ask model or its extraction model.
+                        roles=[r for r in SHOWN_ROLES if hosted_model(engine, r) is not None],
+                        default_for=[r for r in SHOWN_ROLES if self.default_for(r) == engine.name],
                         privacy_contract=engine.privacy_contract,
                         available=reason is None,
                         reason=reason,
@@ -277,6 +320,12 @@ class RoutedModel:
         deployment's local model for the role is not known. `datasets` are those the material comes
         from, and `held` their egress as `held()` read it (ADR-136)."""
         routes = self.routes
+        # The role as the words say it: Ask's refusals name the extraction model while Ask runs on
+        # it, as they always have, and "Ask" once Ask has a model of its own (Amendment 16).
+        said: str = role
+        if role == ASK:
+            own = routes.locals.get(ASK) if ASK in routes.locals else None
+            said = "Ask" if own and own != routes.locals.get("extraction") else "extraction"
         if engine is not None and engine != LOCAL:
             named = routes.engines.get(engine)
             if named is None:
@@ -290,25 +339,31 @@ class RoutedModel:
                     f"{named.label} has no key on this deployment, so it is not offered. An "
                     "administrator sets one with ospreyflow models key."
                 )
-            if role not in named.models:
-                raise EngineRefused(f"{named.label} has no {role} model on this deployment.")
+            if hosted_model(named, role) is None:
+                raise EngineRefused(f"{named.label} has no {said} model on this deployment.")
         target = engine if engine is not None else routes.default_for(role)
-        local = routes.locals[role] if role in routes.locals else asked
+        if role == ASK:
+            # Ask's own local model where one is known, else extraction's; a role known to have
+            # no local model (`None`) stays without one, as for extraction.
+            known = ASK if ASK in routes.locals else "extraction"
+            local = routes.locals[known] if known in routes.locals else asked
+        else:
+            local = routes.locals[role] if role in routes.locals else asked
         sendable = handling is not None and handling.handling_code in routes.sendable
         refused_by_dataset: str | None = None
         if target != LOCAL and sendable:
             hosted = routes.engines[target]
             refused_by_dataset = dataset_refusal(hosted, datasets, held or {})
             if refused_by_dataset is None:
-                return Choice(target, hosted.models[role])
+                return Choice(target, hosted_model(hosted, role) or "")
         if local:
             return Choice(LOCAL, local)
         if target == LOCAL:
-            raise EngineRefused(f"This deployment has no local {role} model.")
+            raise EngineRefused(f"This deployment has no local {said} model.")
         if refused_by_dataset is not None:
             raise ModelEgressRefused(
-                f"The {role} model is {routes.engines[target].label}, and {refused_by_dataset}; "
-                f"this deployment has no local {role} model to use instead."
+                f"The {said} model is {routes.engines[target].label}, and {refused_by_dataset}; "
+                f"this deployment has no local {said} model to use instead."
             )
         code = handling.handling_code if handling is not None else "not given"
         what = (
@@ -317,8 +372,8 @@ class RoutedModel:
             else "material whose handling is not given"
         )
         raise ModelEgressRefused(
-            f"The {role} model is a hosted provider, and {what} may not be sent to it; "
-            f"this deployment has no local {role} model to use instead."
+            f"The {said} model is a hosted provider, and {what} may not be sent to it; "
+            f"this deployment has no local {said} model to use instead."
         )
 
     async def decide(
@@ -384,7 +439,7 @@ class RoutedModel:
 
     async def extract(self, req: ExtractionRequest) -> ExtractionResult:
         choice = await self._decided(
-            model_calls.EXTRACT, "extraction", req.model, req.handling, req.engine, req.datasets
+            model_calls.EXTRACT, req.role, req.model, req.handling, req.engine, req.datasets
         )
         with self._noted(model_calls.EXTRACT, choice.engine, choice.model):
             try:
@@ -447,6 +502,8 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
         "vision": local.vision,
         "transcription": local.transcription,
         "embedding": local.embedding,
+        # Amendment 16: Ask's own model; where none was written, the extraction model.
+        "ask": local.ask or local.extraction,
     }
     engines: dict[str, Engine] = {}
     for raw in cast(list[dict[str, object]], _json(environ, "OSPREY_MODEL_ENGINES", [])):
@@ -456,7 +513,7 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
         engines[name] = Engine(
             name=name,
             label=str(raw.get("label") or name),
-            models={r: m for r, m in models.items() if r in ROLES},
+            models={r: m for r, m in models.items() if r in _READ_ROLES},
             # ADR-135 Amendment 4: an engine signed in by the gateway's own IAM role has no key.
             key_present=raw.get("auth") == "iam_role"
             or environ.get(f"OSPREY_MODEL_KEY_PRESENT_{name.upper()}", "") == "yes",
@@ -465,11 +522,30 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
             contract_reference=str(reference) if reference else None,
         )
     named = cast(dict[str, str], _json(environ, "OSPREY_MODEL_DEFAULTS", {}))
-    defaults: dict[Role, str] = {r: e for r, e in named.items() if r in ROLES}
+    defaults: dict[Role, str] = {r: e for r, e in named.items() if r in _READ_ROLES}
     codes = frozenset(
         c.strip() for c in environ.get("OSPREY_SENDABLE_HANDLING_CODES", "").split(",") if c.strip()
     )
     return ModelRoutes(locals=locals_, engines=engines, defaults=defaults, sendable=codes)
+
+
+def what_leaves(routes: ModelRoutes) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """What may leave (ADR-135 decision 5, Amendment 18): each engine with a key, for the shown
+    roles it serves (embeddings never leave): "is sent" where it is the role's default as the router
+    reads it (`default_for`), "may be sent" where an analyst may name it.
+    `test_model_admin_catalogue.py` holds both to `RoutedModel.choose` (review2's S1 of step 5b)."""
+    sent: dict[str, list[str]] = {}
+    may: dict[str, list[str]] = {}
+    for e in routes.engines.values():
+        if not e.key_present:
+            continue
+        # Ask's material is named wherever it goes (Amendment 18, review2's S1).
+        for role in SHOWN_ROLES:
+            if role == "embedding" or hosted_model(e, role) is None:
+                continue
+            target = sent if routes.default_for(role) == e.name else may
+            target.setdefault(e.name, []).append(role)
+    return sent, may
 
 
 def model_status(
@@ -479,10 +555,14 @@ def model_status(
     present, and the notice the Admin area shows when case content leaves the deployment (ADR-114
     decision 11, ADR-135 decision 5). Built from names only — no key reaches it."""
     statuses: list[ModelRoleStatus] = []
-    for role, local in routes.locals.items():
+    for role in SHOWN_ROLES:
+        if role not in routes.locals:
+            continue
+        local = routes.locals[role]
         engine = routes.default_for(role)
         if engine != LOCAL:
-            model = routes.engines[engine].models[role]
+            # Ask's own model at its engine, or the extraction model it serves Ask with.
+            model = hosted_model(routes.engines[engine], role) or "none"
             statuses.append(
                 ModelRoleStatus(role=role, model=model, runs_at=engine, local_model=local)
             )
@@ -496,16 +576,17 @@ def model_status(
         EngineStatus(
             name=LOCAL,
             label=LOCAL_LABEL,
-            models={r: m for r, m in routes.locals.items() if m},
-            default_for=[r for r in ROLES if routes.defaults.get(r, LOCAL) == LOCAL],
+            models={r: m for r in SHOWN_ROLES if (m := routes.locals.get(r))},
+            default_for=[r for r in SHOWN_ROLES if _default_shown(routes, r) == LOCAL],
             key_present=True,
         ),
         *(
             EngineStatus(
                 name=e.name,
                 label=e.label,
-                models={str(r): m for r, m in e.models.items()},
-                default_for=[r for r in ROLES if routes.defaults.get(r) == e.name],
+                # The shown roles, Ask's the model the engine serves it with (Amendment 18).
+                models={r: m for r in SHOWN_ROLES if (m := hosted_model(e, r))},
+                default_for=[r for r in SHOWN_ROLES if _default_shown(routes, r) == e.name],
                 key_present=e.key_present,
                 privacy_contract=e.privacy_contract,
                 contract_reference=e.contract_reference,
@@ -513,18 +594,7 @@ def model_status(
             for e in routes.engines.values()
         ),
     ]
-    # What may leave: each engine with a key, for the roles it has a model for (embeddings never
-    # leave) — "is sent" where it is the role's default, "may be sent" where an analyst may name it.
-    sent: dict[str, list[str]] = {}
-    may: dict[str, list[str]] = {}
-    for e in routes.engines.values():
-        if not e.key_present:
-            continue
-        for role in ROLES:
-            if role == "embedding" or role not in e.models:
-                continue
-            target = sent if routes.default_for(role) == e.name else may
-            target.setdefault(e.name, []).append(role)
+    sent, may = what_leaves(routes)
     if not sent and not may:
         return statuses, engines, None
     codes = ", ".join(sorted(routes.sendable)) or "none"

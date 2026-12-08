@@ -65,6 +65,25 @@ export type By = string;
 export type At = string;
 export type ExpiresAt = string;
 export type Checks = HeldCheck[];
+export type Installed = string[];
+export type Chosen = string | null;
+export type RunsOn = string;
+export type Default = string;
+export type Name1 = string;
+export type DownloadBytes = number;
+export type Digest = string;
+export type Name2 = string;
+export type Country = string | null;
+export type Licence = string;
+export type ContextTokens = number | null;
+export type NeedsGpuGb = number | null;
+export type Jobs1 = string[];
+export type UsedFor = string[];
+export type MayAnswerAsk = boolean;
+export type AskRunsOn = boolean;
+export type AskDefault = boolean;
+export type OnThisService = LocalModelEntry[];
+export type KeysToEnterAgain = string[];
 
 /**
  * `GET /v1/admin/models`.
@@ -80,6 +99,10 @@ export interface ModelsAdminView {
   extraction_engine?: ExtractionEngine;
   providers?: Providers;
   checks?: Checks;
+  ask?: AskLocalView | null;
+  on_this_service?: OnThisService;
+  effective_defaults?: EffectiveDefaults;
+  keys_to_enter_again?: KeysToEnterAgain;
   [k: string]: unknown;
 }
 /**
@@ -169,4 +192,45 @@ export interface HeldCheck {
   at: At;
   expires_at: ExpiresAt;
   [k: string]: unknown;
+}
+/**
+ * ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, and why.
+ */
+export interface AskLocalView {
+  installed: Installed;
+  chosen: Chosen;
+  runs_on: RunsOn;
+  default: Default;
+  [k: string]: unknown;
+}
+/**
+ * ADR-135 Amendment 18 decision 4: one model this deployment runs on its own server, its facts
+ * read from the model catalogue and ADR-154's parties, never a sample.
+ */
+export interface LocalModelEntry {
+  name: Name1;
+  download_bytes: DownloadBytes;
+  digest: Digest;
+  publisher: Party;
+  origin: Party;
+  licence: Licence;
+  context_tokens?: ContextTokens;
+  needs_gpu_gb?: NeedsGpuGb;
+  jobs: Jobs1;
+  used_for: UsedFor;
+  may_answer_ask: MayAnswerAsk;
+  ask_runs_on: AskRunsOn;
+  ask_default: AskDefault;
+  [k: string]: unknown;
+}
+/**
+ * A model's publisher or origin (ADR-154 decision 3): who, and the country they are seated
+ * in, an ISO 3166-1 alpha-2 code; null until it is read (the register says what to read).
+ */
+export interface Party {
+  name: Name2;
+  country: Country;
+}
+export interface EffectiveDefaults {
+  [k: string]: string;
 }

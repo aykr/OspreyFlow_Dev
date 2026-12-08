@@ -78,7 +78,7 @@ class World:
             master_key=MASTER,
             salt_key="salt-one",
             providers={"gemini": StandInProvider(GOOD, frozenset({"gemini-2.5-flash"}), 17, 5)},
-            config_models=frozenset({"qwen2.5:7b-instruct"}),
+            config_models=frozenset({"granite4:tiny-h"}),
             clock=self.clock,
             answer=json.dumps({"note": ANSWER}),
         )
@@ -93,7 +93,7 @@ class World:
                 local_only=local_only,
                 sendable=["O"],
                 locals={
-                    "extraction": "qwen2.5:7b-instruct",
+                    "extraction": "granite4:tiny-h",
                     "vision": None,
                     "transcription": None,
                     "embedding": None,
@@ -116,7 +116,7 @@ class World:
             document_id=SOURCE_ID,
             text=f"{PROMPT}: what does {SOURCE_ID} say?",
             json_schema={"type": "object"},
-            model="qwen2.5:7b-instruct",
+            model="granite4:tiny-h",
             handling=Handling(
                 classification="OFFICIAL",
                 handling_code="O",
@@ -454,7 +454,7 @@ def _extract_as_analyst(client: TestClient) -> httpx.Response:
     # A12 (5 December 2026): the held Document `SOURCE_ID` (`analyst_route`), its text the file.
     return client.post("/v1/investigations/inv-1/ingest/extract", json={
         "document_id": SOURCE_ID, "profile": {"entity_types": ["Person"]},
-        "model": "qwen2.5:7b-instruct",
+        "model": "granite4:tiny-h",
     })  # fmt: skip
 
 

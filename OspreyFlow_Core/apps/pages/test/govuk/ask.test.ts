@@ -285,7 +285,7 @@ const EXPECTED: Record<string, string[]> = {
     ASKED("2026-09-02T09:30:00Z"),
     "The ledger names berth four [1].",
     "It does not say who used it [2].",
-    "Answered by this deployment's own model (qwen2.5-test)",
+    "Answered by this deployment's own model (granite4-test)",
     "Read: 2 documents, 0 items and 0 links; 1 document has no text to read.",
     "Draws on",
     "Quay ledger, March",
@@ -313,7 +313,7 @@ const EXPECTED: Record<string, string[]> = {
     "What did the debrief say?",
     ASKED("2026-10-03T07:10:00Z"),
     "The debrief names the night shift [1].",
-    "Answered by this deployment's own model (qwen2.5-test)",
+    "Answered by this deployment's own model (granite4-test)",
     "Read: 1 document, 0 items and 0 links.",
     "Draws on",
     "Harbour master's debrief",
@@ -325,7 +325,7 @@ const EXPECTED: Record<string, string[]> = {
     "Sources found in the case",
     "[S-1] VANCE, Callum",
     "Person · Sounds like 'Kestrel'",
-    "Answered by this deployment's own model (qwen2.5-case-test)",
+    "Answered by this deployment's own model (granite4-case-test)",
     "Read from the whole case: 3 matches found in the case: 1 document whole, 1 document by the passage found and 1 other record. Whole case finds things by their names and words, not by what they mean.",
   ],
 };
@@ -834,7 +834,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     it("AC18: the conversation's check fails for the engine left out, an answer skipped or out of order, what was read left out", async () => {
       const html = await real();
       const sent = WORLD.sent.senior;
-      expect(conversationProblems(planted(html, "Answered by this deployment&#39;s own model (qwen2.5-test)", ""), sent)).not.toEqual([]);
+      expect(conversationProblems(planted(html, "Answered by this deployment&#39;s own model (granite4-test)", ""), sent)).not.toEqual([]);
       expect(conversationProblems(planted(html, "Read: 1 document, 0 items and 0 links.", ""), sent)).not.toEqual([]);
       const entries = entriesOf(html);
       expect(conversationProblems(planted(html, `<li>${entries[0] as string}`, ""), sent)).not.toEqual([]);

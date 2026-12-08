@@ -223,7 +223,7 @@ class Scene:
                 local_only=False,
                 sendable=["O"],
                 locals={
-                    "extraction": "qwen2.5:7b-instruct",
+                    "extraction": "granite4:tiny-h",
                     "vision": None,
                     "transcription": None,
                     "embedding": None,

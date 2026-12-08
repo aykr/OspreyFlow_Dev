@@ -42,11 +42,21 @@ def _tagged(name: str) -> str:
 
 
 def ollama_roles(models: DeploymentModels) -> list[tuple[str, str]]:
-    return [
+    """Each model Ollama must hold, once: the shown roles', Ask's own (R129), and every other
+    installed local model (ADR-135 Amendment 17 decision 4)."""
+    roles = [
         ("extraction", models.extraction),
         ("vision", models.vision),
         ("embedding", models.embedding),
     ]
+    if models.ask:
+        roles.append(("ask", models.ask))
+    roles.extend(("installed", name) for name in models.installed)
+    checked: list[tuple[str, str]] = []
+    for role, name in roles:
+        if name not in {n for _, n in checked}:
+            checked.append((role, name))
+    return checked
 
 
 async def check_models(models: DeploymentModels, http: httpx.AsyncClient) -> Readiness:

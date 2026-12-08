@@ -30,7 +30,7 @@ from adapters.model_litellm.stand_in import StandInGateway
 from schemas.model import ExtractionRequest, ExtractionResult
 
 MASTER = "sk-planted-master-start"
-MODEL = "qwen2.5:7b-instruct"
+MODEL = "granite4:tiny-h"
 LAURIUM_ENV = {"OSPREY_EXTRACTION_ENGINE": "laurium", "OSPREY_LAURIUM_URL": "http://laurium:8000"}
 
 

@@ -494,7 +494,7 @@ def test_the_system_screen_shows_each_roles_model_and_where_it_runs(
     then leaves the deployment — and the provider's key is in no answer."""
     key = "sk-client-NEVER-IN-A-RESPONSE"
     monkeypatch.setenv("OSPREY_MODEL_PROVIDER_KEY", key)
-    monkeypatch.setenv("OSPREY_EXTRACTION_MODEL", "qwen2.5:7b-instruct")
+    monkeypatch.setenv("OSPREY_EXTRACTION_MODEL", "granite4:tiny-h")
     # ADR-135: what the renderer and Compose tell the Conduit of the single provider.
     monkeypatch.setenv("OSPREY_MODEL_ENGINES", '[{"name":"openai","label":"OpenAI",'
                        '"roles":{"extraction":"openai/gpt-4o-mini"}}]')  # fmt: skip
@@ -507,11 +507,14 @@ def test_the_system_screen_shows_each_roles_model_and_where_it_runs(
     roles = {m["role"]: m for m in body["models"]}
     assert roles["extraction"] == {
         "role": "extraction", "model": "openai/gpt-4o-mini", "runs_at": "openai",
-        "local_model": "qwen2.5:7b-instruct",
+        "local_model": "granite4:tiny-h",
     }  # fmt: skip
     assert roles["vision"]["runs_at"] == "this deployment"
+    # No default named for Ask, so Ask follows extraction to openai (ADR-135 Amendment 16), and the
+    # notice says Ask's material goes there too (Amendment 18; FIX_M_PROBE cause 4).
+    assert roles["ask"]["runs_at"] == "openai"
     assert body["model_notice"] == (
-        "Case content with handling code P is sent to openai for extraction, but only from a "
+        "Case content with handling code P is sent to openai for extraction and ask, but only from a "
         "dataset whose egress allows it (Admin, Datasets; every dataset is none until an "
         "administrator changes it). Anything else runs on this deployment's own models."
     )
