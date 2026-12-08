@@ -24,9 +24,15 @@ What a mistake here would do, and the case that catches it (rule 12):
   one, after a rebuild cut between its two writes or a write in flight across a flush:
   `test_a_rebuild_interrupted_between_its_two_writes_is_finished_by_the_next_check` and
   `test_a_write_in_flight_across_a_flush_leaves_the_rest_to_the_next_check`;
-- (the re-check's M2) a second Conduit's rebuild, superseded by another's check, writing what it
-  read before that one's remove or clear, red with the plant beside it:
-  `test_a_superseded_rebuild_writes_nothing_so_another_conduits_remove_stands`;
+- (the re-check's M2 and, round 2, S8) a second Conduit's remove or clear, made while the first
+  rebuilds, brought back by the first's late write, through the wiring's own store (red with the
+  wiring's token dropped), with the plant beside it:
+  `test_a_change_made_while_another_conduit_rebuilds_stands`;
+- (round 2's M3) two checks after a loss taking the case from each other in turn, one serving an
+  empty set, with the plant (the overwriting take) beside it:
+  `test_two_conduits_checking_one_case_at_once_both_answer_in_full`; and a check that cannot finish
+  answering from the unrebuilt cache instead of refusing:
+  `test_a_check_that_cannot_finish_raises_and_never_serves_the_unrebuilt_cache`;
 - (S3) a remove that lands while the start-up migration copies the cache into the record brought
   back by it: `test_a_remove_during_the_migration_stays_removed`;
 - (S4) a link whose ends are two units' restricted items read back by any one unit, or not counted:
@@ -60,7 +66,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +84,7 @@ from services.api.working_set.rebuild import (
 from services.api.working_set.record import InMemoryWorkingSetRecord
 from services.api.working_set.recorded import RecordedWorkingSetStore, migrate_from_cache
 from services.api.working_set.service import WorkingSetService
+from services.api.working_set.wiring import recorded_working_store
 
 from principal_auth import ClaimMapping, PrincipalResolutionError, principal_from_claims
 from schemas.domain import Node, Principal, Subgraph
@@ -296,73 +305,156 @@ async def test_a_write_in_flight_across_a_flush_leaves_the_rest_to_the_next_chec
     assert await w.store.edge_ids(CASE) == {"e-near", "e-secret"}
 
 
-class _HeldGraph(FakeGraphPort):
-    """Holds the rebuild's first read until released: one Conduit's check caught mid-rebuild."""
+class _SlowGraph(FakeGraphPort):
+    """The graph a Conduit's rebuild reads, each read taking `delay` seconds (plus up to `jitter`), the first of them held until
+    released when `hold` is set: a check caught mid-rebuild. `during` runs once, at the first held read."""
 
-    def __init__(self) -> None:
+    def __init__(self, delay: float = 0.0, jitter: float = 0.0) -> None:
         super().__init__(Subgraph(nodes=NODES, edges=EDGES), graph_nodes=NODES, graph_edges=EDGES)
+        self.delay, self.jitter = delay, jitter
         self.hold: asyncio.Event | None = None
         self.reached = asyncio.Event()
+        self.rng = random.Random(7)
 
     async def get_nodes(self, node_ids: Any, principal: Principal) -> list[Node]:
-        if self.hold is not None and principal.id == REBUILD_PRINCIPAL_ID:
-            hold, self.hold = self.hold, None
-            self.reached.set()
-            await hold.wait()
+        if principal.id == REBUILD_PRINCIPAL_ID:
+            if self.hold is not None:
+                hold, self.hold = self.hold, None
+                self.reached.set()
+                await hold.wait()
+            await asyncio.sleep(self.delay + self.rng.random() * self.jitter)
         return await super().get_nodes(node_ids, principal)
 
 
-async def _while_the_other_rebuilds(change: Any) -> _World:
-    """Two Conduits (the cluster profile's two replicas, or a script beside the Conduit) on one
-    cache and one record. After a loss, the first is held inside its rebuild's read while the
-    second checks the case itself and then changes it; then the first is let go."""
-    graph = _HeldGraph()
-    one = _World(units=("unit-1",), graph=graph)
-    two = _World(one.record, units=("unit-1",), graph=graph)
-    two.cache = one.cache  # the second's rebuild reads `self.cache`, so it writes the shared one
-    two.store = RecordedWorkingSetStore(one.cache, one.record, two.store._rebuild)
-    await _written_and_read(one)
-    one.cache.lose_everything()
+async def _no_units() -> list[str]:
+    return ["unit-1"]
+
+
+def _two_conduits(graph: _SlowGraph) -> tuple[Any, Any, FakeWorkingSetStore, InMemoryWorkingSetRecord]:
+    """Two Conduits (the cluster profile's two replicas, or a script beside the Conduit), each its own store as production
+    builds it (`recorded_working_store`, the wiring's own closure and token), on one cache and one record."""
+    cache, record = FakeWorkingSetStore(), InMemoryWorkingSetRecord()
+
+    def built() -> Any:
+        return recorded_working_store(cache, record, graph=graph, scheme=SCHEME, units=_no_units, audit=_Audit())
+
+    return built(), built(), cache, record
+
+
+FULL = {"n-open", "n-near", "n-secret", "n-restricted"}
+
+
+async def _race(delay: float, jitter: float, offset: float) -> list[Any]:
+    """After a loss, both Conduits read the case at once (the second `offset` seconds later); each answer, or the error raised."""
+    one, two, cache, _ = _two_conduits(_SlowGraph(delay, jitter))
+    await one.add_nodes(CASE, NODES)
+    await one.add_edges(CASE, EDGES)
+    cache.lose_everything()
+
+    async def later() -> set[str]:
+        await asyncio.sleep(offset)
+        return set(await two.node_ids(CASE))
+
+    return list(await asyncio.gather(one.node_ids(CASE), later(), return_exceptions=True))
+
+
+async def test_two_conduits_checking_one_case_at_once_both_answer_in_full(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The C2 re-check's M3 (round 2; rule 2): two checks of one case after a loss, with equal read times and with jitter, never
+    take the case from each other in turn; the second waits for the first's mark, and both readers are answered in full, with
+    nothing logged. Red before: one gave up after three rounds and served an empty set ([[], [full]])."""
+    for delay, jitter, offset in [(0.05, 0.0, 0.0), (0.05, 0.0, 0.01), (0.05, 0.0, 0.02)] + [(0.02, 0.012, 0.005 * n) for n in range(8)]:
+        assert await _race(delay, jitter, offset) == [FULL, FULL], (delay, jitter, offset)
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+    # The plant (rule 15): a check that takes the pending mark whether or not another holds it, as it did.
+
+    async def overwrites(self: FakeWorkingSetStore, investigation_id: str, *_: Any) -> str:
+        token = uuid.uuid4().hex
+        self._ready_pending[investigation_id] = token
+        return token
+
+    monkeypatch.setattr(FakeWorkingSetStore, "begin_ready", overwrites)
+    assert await _race(0.05, 0.0, 0.0) != [FULL, FULL]
+
+
+class _LosesEveryCheck(_SlowGraph):
+    """Valkey loses the case during every check: each rebuild's read empties the cache."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cache: FakeWorkingSetStore | None = None
+
+    async def get_nodes(self, node_ids: Any, principal: Principal) -> list[Node]:
+        if principal.id == REBUILD_PRINCIPAL_ID and self.cache is not None:
+            self.cache.lose_everything()
+        return await super().get_nodes(node_ids, principal)
+
+
+async def test_a_check_that_cannot_finish_raises_and_never_serves_the_unrebuilt_cache() -> None:
+    """The C2 re-check's M3, its second half (rule 2): when a case cannot be checked (its keys lost during every check), the call
+    is refused with a typed, retryable error, never answered from a cache that was not rebuilt. Red before: an empty answer, and
+    a warning in the log."""
+    graph = _LosesEveryCheck()
+    one, _, cache, _ = _two_conduits(graph)
+    await one.add_nodes(CASE, NODES)
+    graph.cache = cache
+    cache.lose_everything()
+    with pytest.raises(Exception) as refused:
+        await one.node_ids(CASE)
+    assert type(refused.value).__name__ == "WorkingSetNotReady"
+
+
+async def _during_a_rebuild(change: Any, *, lost: bool) -> tuple[FakeWorkingSetStore, InMemoryWorkingSetRecord]:
+    """The first Conduit is held inside its rebuild's read after a loss; meanwhile (after a second loss, when `lost`) the second
+    changes the case; then the first is let go."""
+    graph = _SlowGraph()
+    one, two, cache, record = _two_conduits(graph)
+    await one.add_nodes(CASE, NODES)
+    await one.add_edges(CASE, EDGES)
+    await one.node_ids(CASE)
+    cache.lose_everything()
     release = asyncio.Event()
     graph.hold, graph.reached = release, asyncio.Event()
     reached = graph.reached
-    first = asyncio.create_task(one.store.node_ids(CASE))
+    first = asyncio.create_task(one.node_ids(CASE))
     await reached.wait()
-    await change(two.store)
+    if lost:
+        cache.lose_everything()
+    second = asyncio.create_task(change(two))
+    await asyncio.sleep(0.05)
     release.set()
-    await first
-    return one
+    await asyncio.gather(first, second)
+    return cache, record
 
 
-async def _remove_near(store: RecordedWorkingSetStore) -> None:
+async def _remove_near(store: Any) -> None:
     await store.remove_edges(CASE, ["e-near"])
     await store.remove_nodes(CASE, ["n-near"])
 
 
-async def _clear(store: RecordedWorkingSetStore) -> None:
+async def _clear(store: Any) -> None:
     await store.clear(CASE)
 
 
-async def test_a_superseded_rebuild_writes_nothing_so_another_conduits_remove_stands(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The C2 re-check's M2: a check's rebuild writes only while the case's pending mark is still
-    its own. Another Conduit's check takes the mark, so the first's late write of the bodies it read
-    before the remove (or the clear) is refused, and the cache never holds what the record does not."""
-    one = await _while_the_other_rebuilds(_remove_near)
+async def test_a_change_made_while_another_conduit_rebuilds_stands(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The C2 re-check's M2 and S8 (round 2), through the wiring's own store: a remove or a clear made by a second Conduit while
+    the first rebuilds stands, the cache holding nothing the record does not. With no second loss the second waits for the
+    first's check; after one, the second's check takes the case and the first's late write of what it read before is refused
+    (its token, which `recorded_working_store` passes, no longer the mark's). Red with `token=token` dropped from the wiring."""
     kept = {"n-open", "n-secret", "n-restricted"}
-    assert await one.record.ids(CASE) == (kept, {"e-secret"})
-    assert await one.cache.node_ids(CASE) == kept
-    assert await one.cache.edge_ids(CASE) == {"e-secret"}
-    cleared = await _while_the_other_rebuilds(_clear)
-    assert await cleared.record.ids(CASE) == (set(), set())
-    assert await cleared.cache.node_ids(CASE) == set()
-    assert await cleared.store.node_ids(CASE) == set()
-    # The plant (rule 15): the rebuild's write made whatever the mark says, as it was before.
+    for lost in (False, True):
+        cache, record = await _during_a_rebuild(_remove_near, lost=lost)
+        assert await record.ids(CASE) == (kept, {"e-secret"}), lost
+        assert (await cache.node_ids(CASE), await cache.edge_ids(CASE)) == (kept, {"e-secret"}), lost
+        cache, record = await _during_a_rebuild(_clear, lost=lost)
+        assert await record.ids(CASE) == (set(), set()), lost
+        assert await cache.node_ids(CASE) == set(), lost
+    # The plant (rule 15): the rebuild's write made whatever the mark says, as before the M2 fix.
     monkeypatch.setattr(FakeWorkingSetStore, "_still_checking", lambda self, case, token: True)
-    planted = await _while_the_other_rebuilds(_remove_near)
-    assert "n-near" in await planted.cache.node_ids(CASE)
-    assert "n-near" not in (await planted.record.ids(CASE))[0]
+    cache, record = await _during_a_rebuild(_remove_near, lost=True)
+    assert "n-near" in await cache.node_ids(CASE)
+    assert "n-near" not in (await record.ids(CASE))[0]
 
 
 async def test_a_readers_projection_after_a_rebuild_equals_their_projection_before() -> None:
