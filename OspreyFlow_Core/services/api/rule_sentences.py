@@ -29,6 +29,7 @@ typed `limit_exceeded`, counted as the author, never counted in part.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -38,7 +39,13 @@ from typing import Any, Literal
 from ontology.handling import HandlingScheme
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
-from schemas.analytics import EventFilter, EventRecord, FrequencyRequest, NodeFrequency
+from schemas.analytics import (
+    FREQUENCY_NODES_MAX,
+    EventFilter,
+    EventRecord,
+    FrequencyRequest,
+    NodeFrequency,
+)
 from schemas.domain import (
     CompiledSentence,
     EdgeTypeDef,
@@ -779,6 +786,11 @@ async def _meets_strength(
     return f"shared-attribute rarity {value:.2f}{with_whom}"
 
 
+#: The most frequency pages read at once (S1): enough to overlap a large dataset's pages, few
+#: enough not to crowd the analytics store's connections.
+_FREQUENCY_PAGES_AT_ONCE = 4
+
+
 async def _frequencies(
     subjects: Sequence[Node],
     sentence: RuleSentence,
@@ -793,20 +805,37 @@ async def _frequencies(
         raise RuntimeError("this run has no analytics store to count the subjects' events in")
     span = getattr(frequency, "within_days", 1)
     amount = frequency.amount_property if frequency.kind == "amount" else None
-    result = await ctx.analytics.event_frequency(
-        FrequencyRequest(
-            filter=EventFilter(
-                investigation_scope=ctx.investigation_scope,
-                window=window,
-                node_ids=sorted({n.id for n in subjects}),
-                edge_types=[frequency.link_type],
-            ),
-            span_days=span,
-            amount_property=amount,
-        ),
-        author,
-    )
-    return result.nodes
+    # One read counts at most FREQUENCY_NODES_MAX subjects (rule 2: a dataset's worth was a 500 on
+    # Test, the Preview's demo seed, 6 December 2026). Each subject's answer is its own events'
+    # alone, so the pages' answers together are exact.
+    # The pages are independent reads, so they are asked concurrently, at most
+    # _FREQUENCY_PAGES_AT_ONCE at a time (the review of be4bf19a5, S1): the ClickHouse adapter's
+    # one HTTP client pools its connections; DuckDB's runs each query in turn on its connection.
+    ids = sorted({n.id for n in subjects})
+    analytics = ctx.analytics
+    gate = asyncio.Semaphore(_FREQUENCY_PAGES_AT_ONCE)
+
+    async def page(start: int) -> dict[str, NodeFrequency]:
+        async with gate:
+            result = await analytics.event_frequency(
+                FrequencyRequest(
+                    filter=EventFilter(
+                        investigation_scope=ctx.investigation_scope,
+                        window=window,
+                        node_ids=ids[start : start + FREQUENCY_NODES_MAX],
+                        edge_types=[frequency.link_type],
+                    ),
+                    span_days=span,
+                    amount_property=amount,
+                ),
+                author,
+            )
+        return dict(result.nodes)
+
+    counted: dict[str, NodeFrequency] = {}
+    for answer in await asyncio.gather(*(page(i) for i in range(0, len(ids), FREQUENCY_NODES_MAX))):
+        counted.update(answer)
+    return counted
 
 
 def _meets_frequency(

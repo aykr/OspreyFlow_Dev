@@ -10,6 +10,8 @@ export type OnHit = "alert" | "hold";
 export interface Rule {
   rule_id: string;
   name: string;
+  /** Which kind of rule; absent from a Conduit before it was said, read as not a pattern. */
+  kind?: string;
   words: string;
   scope: string;
   trigger: string;
@@ -71,7 +73,8 @@ export const LOAD_RULES_WORDS = {
 } as const;
 
 const RUNS_WORDS: Record<string, string> = { pre_commit: "before each load commits", post_commit: "after each load commits" };
-export const runsWords = (trigger: string): string => RUNS_WORDS[trigger] ?? trigger;
+/** When a rule runs, in words; a pattern rule after each load is saved (R117, ADR-146 Amendment 9; the S4 review's S1). */
+export const runsWords = (trigger: string, kind?: string): string => (kind === "pattern" ? "after each load is saved" : (RUNS_WORDS[trigger] ?? trigger));
 
 /** The rule's scope, severity and status in words, as the screen says them under its name. */
 export function aboutRule(rule: Rule): string {

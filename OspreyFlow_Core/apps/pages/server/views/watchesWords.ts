@@ -33,6 +33,8 @@ export type Match = (typeof MATCHES)[number]["value"];
 export const ANY_KIND = "any";
 
 export const WATCHES_WORDS = {
+  /** RULE-ED part 5 (R113): a saved pattern saved as a rule of the case, through the rule editor. */
+  ruleFromPattern: "Save a pattern as a rule",
   // Batch 9 (R52): the page is two leaves of the Alert rules tree, each with its own heading and one line saying what it is (REQ-057
   // is said once, at the place's first page; the tree is part T's).
   titles: { hotlists: "Hotlists", several: "Alert rules over several items" } as Record<WatchPart, string>,

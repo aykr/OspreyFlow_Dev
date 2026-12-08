@@ -1,0 +1,446 @@
+{
+  "about": "B6 RULE-ED (R113): a rule with conditions and a count, saved, previewed, tested and deployed by another holder. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-writer",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "rule_author",
+          "right:deploy_rules",
+          "right:investigate"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "author_rules",
+          "deploy_rules",
+          "triage_alerts",
+          "read_alert_queue",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-b4",
+          "name": "Harbour calls",
+          "kind": "source",
+          "second_person": false,
+          "ontology": {
+            "version": 1,
+            "entity_types": [
+              {
+                "name": "Person",
+                "properties": [
+                  {
+                    "name": "family_name",
+                    "type": "string",
+                    "indexed": true
+                  },
+                  {
+                    "name": "date_of_birth",
+                    "type": "date"
+                  },
+                  {
+                    "name": "height_cm",
+                    "type": "integer"
+                  },
+                  {
+                    "name": "wing",
+                    "type": "enum",
+                    "values": [
+                      "A",
+                      "B",
+                      "F"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "Phone",
+                "properties": [
+                  {
+                    "name": "number",
+                    "type": "string",
+                    "indexed": true
+                  }
+                ]
+              },
+              {
+                "name": "Location",
+                "properties": [
+                  {
+                    "name": "name",
+                    "type": "string",
+                    "indexed": true
+                  },
+                  {
+                    "name": "geometry_ref",
+                    "type": "string"
+                  }
+                ]
+              }
+            ],
+            "edge_types": [
+              {
+                "name": "called",
+                "label": "Called",
+                "from": [
+                  "Person"
+                ],
+                "to": [
+                  "Phone"
+                ],
+                "temporal": true
+              },
+              {
+                "name": "owns",
+                "label": "Owns",
+                "from": [
+                  "Person"
+                ],
+                "to": [
+                  "Phone"
+                ],
+                "temporal": false
+              },
+              {
+                "name": "present_at",
+                "label": "Present at",
+                "from": [
+                  "Person"
+                ],
+                "to": [
+                  "Location"
+                ],
+                "temporal": true
+              }
+            ]
+          },
+          "lists": [
+            {
+              "id": "list-watch",
+              "name": "Harbour watch list",
+              "kind": "screening",
+              "version": 3,
+              "deployment_wide": false
+            },
+            {
+              "id": "list-ports",
+              "name": "Port codes",
+              "kind": "reference",
+              "version": 1,
+              "deployment_wide": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-teams",
+      "status": 200,
+      "body": [
+        {
+          "role_id": "team-wing",
+          "display_name": "Wing team",
+          "member_count": 3
+        }
+      ]
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/drafts",
+      "status": 201,
+      "body": {
+        "id": "rule-ed-1"
+      }
+    },
+    {
+      "request": "PUT /v1/investigations/case-b4/rules/rule-ed-1/draft",
+      "status": 200,
+      "body": {
+        "id": "rule-ed-1"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules",
+      "status": 200,
+      "body": [
+        {
+          "name": "Okafor's calls",
+          "params": {
+            "typology": "sentence",
+            "pattern_id": "pat-ed-1",
+            "sentence": {
+              "subject": "Person",
+              "conditions": [
+                {
+                  "op": "equals",
+                  "property": "family_name",
+                  "value": "Okafor"
+                },
+                {
+                  "op": "within_time",
+                  "property": "date_of_birth",
+                  "start": "1980-01-01T00:00:00Z",
+                  "end": "1990-12-31T23:59:59Z"
+                }
+              ],
+              "frequency": {
+                "kind": "count",
+                "link_type": "called",
+                "at_least": 3,
+                "within_days": 14
+              },
+              "severity": "high",
+              "team": "case",
+              "runs": "post_commit",
+              "on_hit": "load",
+              "scope": "this_case"
+            },
+            "max_matches": 200
+          },
+          "trigger": "post_commit",
+          "budget_ms": 5000,
+          "just_me": false,
+          "id": "rule-ed-1",
+          "investigation_id": "case-b4",
+          "owner_id": "sub-writer",
+          "status": "draft",
+          "created_at": "2026-12-06T09:00:00Z",
+          "retired_at": null,
+          "dataset_id": "ds-b4",
+          "version": 2,
+          "pending_action": null,
+          "pending_by": null,
+          "pending_version": null,
+          "pending_make_live": false,
+          "pending_asked_by": null,
+          "pending_by_name": null
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/rule-ed-1/draft",
+      "status": 200,
+      "body": {
+        "rule_id": "rule-ed-1",
+        "version": 2,
+        "action": "deploy",
+        "name": "Okafor's calls",
+        "params": {
+          "typology": "sentence",
+          "sentence": {
+            "subject": "Person",
+            "conditions": [
+              {
+                "op": "equals",
+                "property": "family_name",
+                "value": "Okafor"
+              },
+              {
+                "op": "within_time",
+                "property": "date_of_birth",
+                "start": "1980-01-01T00:00:00Z",
+                "end": "1990-12-31T23:59:59Z"
+              }
+            ],
+            "frequency": {
+              "kind": "count",
+              "link_type": "called",
+              "at_least": 3,
+              "within_days": 14
+            },
+            "severity": "high",
+            "team": "case",
+            "runs": "post_commit",
+            "on_hit": "load",
+            "scope": "this_case"
+          },
+          "pattern_id": "pat-ed-1"
+        },
+        "trigger": "post_commit",
+        "budget_ms": 5000,
+        "proposed_by": "sub-writer",
+        "proposed_at": "2026-12-06T09:00:00Z",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "would_raise": null
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/preview",
+      "status": 200,
+      "body": {
+        "days": 90,
+        "would_raise": 3,
+        "examples": [],
+        "words": "When a Person whose family name is Okafor calls a Phone 3 or more times in 14 days"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/rule-ed-1/test",
+      "status": 200,
+      "body": {
+        "rule_id": "rule-ed-1",
+        "version": 2,
+        "days": 30,
+        "would_raise": 1,
+        "words": "When a Person …"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/rule-ed-1/make-live",
+      "status": 200,
+      "body": {
+        "id": "rule-ed-1",
+        "status": "active"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/explore/counts",
+      "status": 200,
+      "body": {
+        "nodes": {}
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/rule-ed-1/versions",
+      "status": 200,
+      "body": [
+        {
+          "rule_id": "rule-ed-1",
+          "version": 2,
+          "action": "deploy",
+          "name": "Okafor's calls",
+          "params": {
+            "typology": "sentence",
+            "sentence": {
+              "subject": "Person",
+              "conditions": [
+                {
+                  "op": "equals",
+                  "property": "family_name",
+                  "value": "Okafor"
+                },
+                {
+                  "op": "within_time",
+                  "property": "date_of_birth",
+                  "start": "1980-01-01T00:00:00Z",
+                  "end": "1990-12-31T23:59:59Z"
+                }
+              ],
+              "frequency": {
+                "kind": "count",
+                "link_type": "called",
+                "at_least": 3,
+                "within_days": 14
+              },
+              "severity": "high",
+              "team": "case",
+              "runs": "post_commit",
+              "on_hit": "load",
+              "scope": "this_case"
+            }
+          },
+          "trigger": "post_commit",
+          "budget_ms": 5000,
+          "proposed_by": "sub-writer",
+          "proposed_at": "2026-12-06T09:00:00Z",
+          "status": "draft",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "would_raise": null,
+          "decided_by": null,
+          "decided_at": null,
+          "words": null,
+          "proposed_by_name": null,
+          "decided_by_name": null
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/map/providers",
+      "status": 200,
+      "body": {
+        "default": "local",
+        "providers": [
+          {
+            "id": "local",
+            "kind": "vector",
+            "source": "/v1/map/local-source/local"
+          }
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/sentence/compile",
+      "status": 200,
+      "body": {
+        "pattern": {
+          "nodes": [
+            {
+              "var": "subject",
+              "entity_type": "Person",
+              "node_id": null,
+              "where": {
+                "family_name": "Okafor"
+              }
+            }
+          ],
+          "edges": [],
+          "limit": 50000
+        },
+        "words": "When a Person whose date of birth is between 1980-01-01 and 1990-12-31 and family name is Okafor, 3 or more times by “Called” within 14 day(s), raise a high-severity alert for the case team, after each load commits."
+      }
+    }
+  ]
+}

@@ -233,9 +233,10 @@ describe("the map module's bundle alone may carry MapLibre", () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
     const mapKeys = Object.keys(manifest).filter((key) => key.startsWith("modules/map/")).sort();
     // GG5e1 added the site plan's page entry.
-    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
+    // RULE-ED part 4 (R113): a rule's area drawn on the map is the map module's third page entry.
+    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/rule-area.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
     expect(manifest["modules/map/index.ts"]).toBeUndefined();
-    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
+    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/rule-area.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(allowed.size);
     for (const name of written) {

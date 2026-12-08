@@ -42,6 +42,11 @@
       "request": "GET /v1/investigations/case-b9/alert-teams",
       "status": 200,
       "body": []
+    },
+    {
+      "request": "POST /v1/investigations/case-b9/rules/sentence/compile",
+      "status": 200,
+      "body": {"pattern": {"nodes": [{"var": "subject", "entity_type": "Vehicle", "node_id": null, "where": {}}], "edges": [], "limit": 50000}, "words": "When a Vehicle, raise a medium-severity alert for the case team, after each load commits."}
     }
   ]
 }

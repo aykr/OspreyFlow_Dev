@@ -2,7 +2,7 @@
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type RuleId = string;
 export type Version = number;
-export type Days = number;
+export type Days = number | null;
 export type WouldRaise = number;
 export type Words = string;
 
@@ -13,7 +13,7 @@ export type Words = string;
 export interface RuleTestResult {
   rule_id: RuleId;
   version: Version;
-  days: Days;
+  days?: Days;
   would_raise: WouldRaise;
   words: Words;
   [k: string]: unknown;

@@ -68,7 +68,7 @@ async def test_a_drawn_pattern_raises_when_a_load_completes_it(stores: dict[str,
                                                       phone="447700900999")])  # fmt: skip
             (alert,) = await _alerts(stores, case)
             assert alert.typology == "pattern" and alert.trigger == "post_commit"
-            assert "The drawn pattern “Company with a phone” matched 2 node(s)" in (alert.words or "")
+            assert "The drawn pattern “Company with a phone” matched 2 items" in (alert.words or "")
             assert len(alert.referent_node_ids) == 2 and alert.alert_node_id is not None
     finally:
         await patterns.close()
@@ -101,7 +101,7 @@ async def test_a_match_past_its_bound_is_refused_in_words_not_alerted_in_part(st
             report = await _onboard(graph, gate, [_application("Halcyon Marine Ltd", owner_company="",
                                                                phone="447700900999")])  # fmt: skip
             assert await _alerts(stores, case) == []
-            assert any("more than 1 nodes match" in n and "not alerted on in part" in n
+            assert any("more than 1 items match" in n and "not alerted on in part" in n
                        for n in report.rule_notes)  # fmt: skip
     finally:
         await patterns.close()

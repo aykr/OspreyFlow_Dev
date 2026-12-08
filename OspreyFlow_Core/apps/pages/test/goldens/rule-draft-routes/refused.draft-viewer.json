@@ -35,6 +35,36 @@
     },
     {
       "body": {
+        "pattern": {
+          "edges": [],
+          "limit": 50000,
+          "nodes": [
+            {
+              "entity_type": "Person",
+              "node_id": null,
+              "var": "subject",
+              "where": {}
+            }
+          ]
+        },
+        "words": "When a Person, raise a medium-severity alert for the case team, after each load commits."
+      },
+      "json": {
+        "conditions": [],
+        "on_hit": "load",
+        "runs": "post_commit",
+        "scope": "this_case",
+        "severity": "medium",
+        "subject": "Person",
+        "team": "case"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/sentence/compile",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
         "detail": "author access is needed on this case; this account has viewer"
       },
       "json": {
@@ -71,6 +101,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-seeded",
+          "pattern_version": null,
           "sentence": {
             "conditions": [],
             "frequency": null,

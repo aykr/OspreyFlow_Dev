@@ -253,9 +253,13 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/rules/datasets"): A,
     ("POST", P + "/rules/drafts"): A,
     ("PUT", P + "/rules/{rule_id}/draft"): A,
+    # ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items drafted from a saved pattern.
+    ("POST", P + "/rules/drafts/pattern"): A,
+    ("PUT", P + "/rules/{rule_id}/draft/pattern"): A,
     ("GET", P + "/rules/{rule_id}/draft"): V,
     ("POST", P + "/rules/{rule_id}/test"): A,
-    ("POST", P + "/rules/{rule_id}/make-live"): A,
+    # R113 meeting R90 (ADR-146 Amendment 9): Deploy at Editor, never by the draft's writer.
+    ("POST", P + "/rules/{rule_id}/make-live"): E,
     ("POST", P + "/rules/{rule_id}/reject"): A,
     ("POST", P + "/rules/{rule_id}/change"): E,
     ("GET", P + "/rules/{rule_id}/versions"): V,

@@ -48,7 +48,7 @@ export const RULES_WORDS = {
   rule: "Rule",
   watch: "Watch",
   // The final prototype's state tags: a live rule is Deployed.
-  states: { live: "Deployed", draft: "Draft", stopped: "Stopped" } as Record<string, string>,
+  states: { live: "Deployed", draft: "Draft: never runs", stopped: "Stopped" } as Record<string, string>,
   stateTag: { live: "govuk-tag--green", draft: "govuk-tag--grey", stopped: "govuk-tag--red" } as Record<string, string>,
   severities: { high: "High", medium: "Medium", low: "Low" } as Record<string, string>,
   changesLink: "Changes to rules",

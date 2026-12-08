@@ -240,9 +240,11 @@ export type Scope1 = "just_me" | "this_case" | "deployment";
 export type Every = "daily" | "weekly";
 export type Hour = number;
 export type Weekday = number | null;
+export type DatasetId = string | null;
 
 export interface RulePreviewRequest {
   sentence: RuleSentence;
+  dataset_id?: DatasetId;
   [k: string]: unknown;
 }
 /**

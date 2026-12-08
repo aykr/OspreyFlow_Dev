@@ -103,7 +103,8 @@
 <label class="govuk-label" for="influencer-values">{{ form.valuesTyped }}</label>
 <textarea class="govuk-textarea" id="influencer-values" name="values" rows="4">{{ view.typedValues }}</textarea>
 </div>
-{% endif %}{% endif %}{% if view.dataset %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.datasets }}</legend>
+{% endif %}{% endif %}{% if view.dataset and view.onlyDataset %}<input type="hidden" name="datasets" value="{{ view.onlyDataset.id }}"><p class="govuk-body">{{ form.onlyDataset(view.onlyDataset.name) }}</p>
+{% elif view.dataset %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.datasets }}</legend>
 {% for d in view.datasets %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="dataset-{{ loop.index }}" name="datasets" type="checkbox" value="{{ d.value }}"{% if d.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="dataset-{{ loop.index }}">{{ d.label }}</label></div>
 {% endfor %}</fieldset>
 {% endif %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.linkTypes }}</legend>

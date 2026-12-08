@@ -155,7 +155,7 @@ class Runner:
 
 
 def _seed_call(runner: Runner) -> list[str]:
-    (call,) = [c for c in runner.calls if "run" in c]
+    (call,) = [c for c in runner.calls if "run" in c and "scripts.seed_demo_rules" not in c]
     return call
 
 
@@ -185,6 +185,15 @@ def test_each_synthetic_pack_loads_with_the_first_administrator_as_its_author(
     assert _values(call, "--org-unit") == ["administration"], "the first administrator's own unit"
     spec = seed_internal.DATASETS[SYNTHETIC_PACKS[pack]]
     assert _values(call, "--run-as") == ([ADMIN_SUBJECT] if spec.rehearsal else [])
+
+
+def test_the_prison_pack_without_demo_accounts_seeds_no_alert_rules_and_says_why(repo: Path) -> None:
+    """WP-DEMO's alert rules (ADR-146 Amendment 9; the re-check of 14:43, S-c): deployed only by someone who did not
+    write them, so with the first administrator alone none is seeded, and the run says why."""
+    runner = Runner()
+    said = _seed(repo, "prison-intelligence", runner)
+    assert not [c for c in runner.calls if "scripts.seed_demo_rules" in c]
+    assert "No demo alert rules: they need a second person to deploy them." in said
 
 
 def test_a_mid_demo_check_reads_the_case_in_the_first_administrators_unit(repo: Path) -> None:

@@ -236,7 +236,7 @@
             "type_packs": {},
             "version": 1
           },
-          "second_person": true
+          "second_person": false
         }
       ],
       "method": "GET",
@@ -270,6 +270,36 @@
     },
     {
       "body": {
+        "pattern": {
+          "edges": [],
+          "limit": 50000,
+          "nodes": [
+            {
+              "entity_type": "Person",
+              "node_id": null,
+              "var": "subject",
+              "where": {}
+            }
+          ]
+        },
+        "words": "When a Person, raise a medium-severity alert for the case team, after each load commits."
+      },
+      "json": {
+        "conditions": [],
+        "on_hit": "load",
+        "runs": "post_commit",
+        "scope": "this_case",
+        "severity": "medium",
+        "subject": "Person",
+        "team": "case"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/sentence/compile",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
         "budget_ms": 5000,
         "created_at": "2026-11-23T08:01:00Z",
         "dataset_id": "ds-harbour",
@@ -281,6 +311,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -349,6 +380,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-new",
+            "pattern_version": 1,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -392,6 +424,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-seeded",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -436,6 +469,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -710,7 +744,7 @@
             "type_packs": {},
             "version": 1
           },
-          "second_person": true
+          "second_person": false
         }
       ],
       "method": "GET",
@@ -744,6 +778,45 @@
     },
     {
       "body": {
+        "pattern": {
+          "edges": [],
+          "limit": 50000,
+          "nodes": [
+            {
+              "entity_type": "Person",
+              "node_id": null,
+              "var": "subject",
+              "where": {}
+            }
+          ]
+        },
+        "words": "When a Person, raise a medium-severity alert for its team alone, on a schedule, every day at 07:00 (Europe/London)."
+      },
+      "json": {
+        "conditions": [],
+        "frequency": null,
+        "on_hit": "load",
+        "relationship": null,
+        "runs": "schedule",
+        "schedule": {
+          "every": "daily",
+          "hour": 7,
+          "weekday": null
+        },
+        "scope": "this_case",
+        "severity": "medium",
+        "strength": null,
+        "subject": "Person",
+        "team": "team",
+        "team_id": "team-wing"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/sentence/compile",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
         "budget_ms": 5000,
         "created_at": "2026-11-23T08:01:00Z",
         "dataset_id": "ds-harbour",
@@ -755,6 +828,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -823,6 +897,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-new",
+            "pattern_version": 1,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -866,6 +941,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-seeded",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -910,6 +986,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -1184,7 +1261,7 @@
             "type_packs": {},
             "version": 1
           },
-          "second_person": true
+          "second_person": false
         }
       ],
       "method": "GET",
@@ -1213,6 +1290,45 @@
       ],
       "method": "GET",
       "path": "/v1/investigations/case-drafting/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "pattern": {
+          "edges": [],
+          "limit": 50000,
+          "nodes": [
+            {
+              "entity_type": "Person",
+              "node_id": null,
+              "var": "subject",
+              "where": {}
+            }
+          ]
+        },
+        "words": "When a Person, raise a high-severity alert for its team alone, on a schedule, every day at 07:00 (Europe/London)."
+      },
+      "json": {
+        "conditions": [],
+        "frequency": null,
+        "on_hit": "load",
+        "relationship": null,
+        "runs": "schedule",
+        "schedule": {
+          "every": "daily",
+          "hour": 7,
+          "weekday": null
+        },
+        "scope": "this_case",
+        "severity": "high",
+        "strength": null,
+        "subject": "Person",
+        "team": "team",
+        "team_id": "team-wing"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/sentence/compile",
       "query": {},
       "status": 200
     }

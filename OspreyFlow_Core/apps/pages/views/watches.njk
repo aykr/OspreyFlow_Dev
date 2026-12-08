@@ -38,6 +38,7 @@
 {% endif %}
 {% if view.part == "several" %}
 {% if view.builder %}<p><a href="{{ view.builder }}">{{ words.builder }}</a></p>
+{% endif %}{% if view.ruleFromPattern %}<p><a href="{{ view.ruleFromPattern }}">{{ words.ruleFromPattern }}</a></p>
 {% endif %}
 <h2>{{ words.tableTitle }}</h2>
 {% if view.watches.length == 0 %}{{ emptyState({ text: words.noWatches, next: { text: words.watchTitle, href: "#pattern" } if view.patterns.length > 0 else none }) }}

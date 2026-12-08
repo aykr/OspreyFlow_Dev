@@ -460,7 +460,8 @@ ROUTE_RIGHTS = {
     # draft is written, by a rule author (ADR-112 Amendment 5).
     "export_rule_standard_file": "read_alert_queue",
     "import_rule_standard_files": "author_rules",
-    "compile_rule_sentence": "investigate",
+    # ADR-146 Amendment 9 (the S4 review's M2): the draft's own parts in words, at the draft's right.
+    "compile_rule_sentence": "read_alert_queue",
     "read_rule_sentence": "investigate",
     "preview_rule_sentence": "investigate",
     "deploy_rule_sentence": "deploy_rules",
@@ -469,6 +470,9 @@ ROUTE_RIGHTS = {
     "list_rule_datasets": "author_rules",
     "save_new_rule_draft": "author_rules",
     "save_rule_draft": "author_rules",
+    # ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items drafted from a saved pattern.
+    "save_new_pattern_rule_draft": "author_rules",
+    "save_pattern_rule_draft": "author_rules",
     "read_rule_draft": "read_alert_queue",
     "test_rule_draft": "author_rules",
     "make_rule_live": "deploy_rules",

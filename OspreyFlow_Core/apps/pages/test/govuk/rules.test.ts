@@ -193,7 +193,7 @@ describe("what raises alerts (the govuk tree)", () => {
     // The final prototype's columns (gap row 15): About, State (Deployed for live), Severity (the route's), Raised (the last 30 days').
     // Batch 9 (R52): a typology rule's types are not known; a hotlist made before Look in looks in any identifier.
     expect(structuring?.slice(1)).toEqual(["Not known", "Deployed", "Medium", "2"]);
-    expect(draft?.slice(1)).toEqual(["Not known", "Draft", "Medium", "0"]);
+    expect(draft?.slice(1)).toEqual(["Not known", "Draft: never runs", "Medium", "0"]);
     expect(hotlist?.slice(1)).toEqual(["Any identifier", "Deployed", "High", "1"]);
     // The routed rule is a sentence on a Person; the stopped watch's pattern is gone, so it is "Several items".
     expect(rowsOf(res.text).map((r) => r[1])).toEqual(["Not known", "Not known", "Person", "Any identifier", "Several items"]);

@@ -106,8 +106,9 @@ class _Patterns:
     def __init__(self, pattern: PatternQuery, owner: str = AUTHOR.id) -> None:
         self.pattern, self.owner = pattern, owner
 
-    async def get_authorized(self, pattern_id: str, principal: Principal) -> SavedPattern:
-        if principal.id != self.owner:
+    async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> SavedPattern:
+        # The store holds this one version: any other asked for is not found, as the real store answers (M-R1).
+        if principal.id != self.owner or version not in (None, 1):
             raise PatternNotFoundError(pattern_id)
         return SavedPattern(id="s1", pattern_id=pattern_id, version=1, name="Rule", owner_id=self.owner,
                             created_at=NOW, definition=self.pattern)  # fmt: skip

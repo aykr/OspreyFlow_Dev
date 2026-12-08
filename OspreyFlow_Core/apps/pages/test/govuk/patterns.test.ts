@@ -719,6 +719,28 @@ describe("saved patterns", () => {
     expect(rowsOf(loaded.text)).toEqual(["a: the Endpoint “Northgate depot desk”, pinned", "b: an Endpoint you cannot see now, pinned", "c: an Endpoint"]);
     expect(idProblems(loaded.text)).toEqual([]);
   });
+
+  it("PQ20 (the M-R1 review's M1): a load names the version a rule pinned, and opens that one; a version not held, or not a version, is the 404 page", async () => {
+    // Version 2 of the analyst's pattern, saved over the version a rule's draft pinned (1).
+    const e = await world({ change: (w) => void w.saved.push({ id: "sp-common-2", pattern_id: "pat-common", version: 2, name: "Common contacts", owner: "analyst", created_at: "2026-11-22T09:00:00Z", definition: "pin-a" }) });
+    const unknown = await getAs(e, NOWHERE);
+    const latest = await getAs(e, loadOf("pat-common"));
+    expect(latest.status).toBe(200);
+    expect(stateOf(latest.text)).not.toEqual(b19());
+    e.conduit.calls.splice(0);
+    const pinned = await getAs(e, `${loadOf("pat-common")}&version=1`);
+    expect(pinned.status).toBe(200);
+    expect(stateOf(pinned.text)).toEqual(b19());
+    expect(e.conduit.calls.map((c) => c.url)).toContain(`${R()}/patterns/pat-common?version=1`);
+    // Not held: the route's own 404 (`get_authorized` reads that version alone, the owner's), the page of a path nothing serves.
+    expect(refusalProblems(await getAs(e, `${loadOf("pat-common")}&version=7`), unknown)).toEqual([]);
+    // Not a version: refused before anything is asked.
+    for (const bad of ["", "0", "x", "1.5", "-1", "01"]) {
+      e.conduit.calls.splice(0);
+      expect(refusalProblems(await getAs(e, `${loadOf("pat-common")}&version=${bad}`), unknown), bad).toEqual([]);
+      expect(e.conduit.calls.map((c) => c.url).filter((u) => u.includes("/patterns/pat-common")), bad).toEqual([]);
+    }
+  });
 });
 
 describe("refusals", () => {

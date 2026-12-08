@@ -34581,11 +34581,172 @@ except where this says so.
    whose rights open Load data; anyone else reads "A data engineer loads data for this case in Load data." Data feeds itself
    stays a read-only Reports page, as the final prototype draws it. Three further screens were put to the adviser rather than
    changed (`~/v075-reports/2026-12-06_1225_adviser-question.md`): Case settings' "Change the dataset" (R90), connection
-   strength's "Dataset it is in", and search's "Datasets" filter (FE5's).
+   strength's "Dataset it is in", and search's "Datasets" filter (FE5's). **The adviser's answer (6 December, 13:05):**
+   Case settings' "Change the dataset" comes off the page (the route stays, for Load data and administrators; it lands with
+   FE11); connection strength's "Dataset it is in", for the case's own influencers, offers only the case's own datasets and,
+   with one, asks nothing (said, and carried), the installation's set unchanged (`test/govuk/strength-case-datasets.test.ts`,
+   SD1 and SD2); search's filter is FE5's, the prototype's "Where from" governing.
 6. **Tests** (red first, `apps/pages`): the walks `test/govuk/keyboard/case-flow.spec.ts` and
    `test/govuk/scripts-off/case-flow.spec.ts` (CF1 into Rules and alerts, CF2 open and closed with Change case, CF3 a rule from
    the case, CF4 search), and `test/govuk/case-flow.test.ts` (CFU1 to CFU9). The route's "only the case's own" is held by the
    Conduit's `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite` (`tests/services/api/test_rule_editor.py`).
+
+### ADR-146, Amendment 9 (6 December 2026) — the rule editor's pages: conditions, a count, Preview within the rule's dataset, Test, and Deploy by a holder never the writer
+
+Status: accepted 6 December 2026, the owner's ruling R113 (~13:10, relayed by the adviser; it reverses R80's deferral of
+"the rule editor's conditions, preview, test and deploy" to 0.7.6), with the conductor's rulings of 12:57 on Deploy and the
+preview; reserved by the conductor at 12:55. Built by B6 in `away/v075-b6-rule-ed` (landing RE, stacked on C2). Decision 3 and
+Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started from a case asks no dataset) stands.
+
+1. **Deploy by a holder of Deploy alert rules, never the writer** (R113's words; the conductor's reading (a), 12:57). *Make
+   live* (`POST …/rules/{id}/make-live`) is refused to the draft's writer (the version's `proposed_by`) with 409
+   `rule_writer_cannot_deploy`, in words, whatever rights they hold, checked under the draft's own lock so a save racing a
+   Deploy cannot make the deployer its writer. Another holder of `deploy_rules` (at Editor: see below) deploys, and the
+   rule goes live **at once**: that deployer is the second person, so a dataset's second-person policy (Amendment 6 decision
+   4, ADR-145 A3) is met by them, with no third. The audit row is `rule_made_live` by the deployer. *Test* before Deploy (409
+   `rule_untested`) is unchanged. A make-live waiting for a second person is therefore no longer reached from the editor;
+   approve and reject keep their own-change checks for a whole-deployment change (ADR-133 decision 7).
+   **R113 meeting R90** (the conductor's ruling of 13:24, option 1): since R90 (ADR-052 Amendment 13) a case has one Author,
+   who writes the rule, so *Make live* asks the case's **Editor** level with `deploy_rules`: any analyst of the case's unit
+   who holds Deploy alert rules, and did not write the draft, deploys it. Writing, saving and *Test* stay at Author. Writing
+   at Editor too was put to the adviser (it would widen who writes rules) and is not built.
+   (`test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule`, one Author as under R90: red with make-live at
+   Author, when only the writer held the level.)
+   **After the review of 13:40** (`~/v075-reports/2026-12-06_1340_review-rule-ed-conduit.md`): nothing waits any more, so
+   the store's second-person branch of *Make live* is removed, with the route's `rule_make_live_proposed` audit, the
+   tested-draft branches of approve and reject, and `waits_to_go_live`; approve and reject now ask the administrator, for a
+   whole-deployment change alone. A make-live **left waiting by the flow before this amendment** (any deployment that used a
+   `second_person_reviews` dataset since L2.11 can hold one; the Preview had no demo rules before WP-DEMO's) is sent back
+   to its draft, its test kept, by the rule store's bootstrap at every start, for another holder to deploy; an untested
+   pending change (a whole-deployment rule's) is not moved (S6, and the re-check's S-B). The offer's `second_person` is
+   always false, and the pages no longer say a rule waits (M2). `needs_second_person` is removed (the re-check's S-D).
+   **Kept, on purpose:** `RuleDatasetOffer.second_person` (always false) and `TypologyRule.pending_make_live` /
+   `pending_asked_by` (always false and empty now) stay in the response contract for this landing: they are in the
+   routes' page goldens, in scenario RU's census of the fields a rule's page leaves out (`test_govuk_rules_scenario.py`,
+   `rule.test.ts`), and in the TypeScript the build generates. Removing them is a contract change to make with those
+   goldens regenerated, not inside the rule editor's landing.
+2. **Preview within the rule's one dataset** (the conductor, 12:57). `POST …/rules/preview` takes `dataset_id`, one of the
+   case's own sources or composites (any other is refused exactly as one that does not exist, 404, rule 3), and then runs as
+   *Test* does: the reader narrowed to the dataset's reach (`rule_reach`) and the sentence checked against the dataset's live
+   model. A match in another dataset of the same case is not counted. Left out, the preview runs over the reader's reach in the
+   case, as before (the React builder's call). After the review: the reach is the rule's dataset **intersected** with the
+   reader's own, never replaced (S4), in Preview and in Test alike; a named screening list is read within the rule's dataset
+   as Test reads it, another dataset's refused as a missing list (M1).
+3. **The pages (GOV.UK).** On a draft (`/rules?case=…&draft=…`): its conditions and its count said in words, each changed on
+   a page of its own (`&condition=new`, `&count=1`; closed choices as radios, REQ-006) and removed by its own button; every
+   save is the draft's own route with the frame and everything else as saved. The page's own checks say a test that does not
+   fit its property, a missing or malformed value, or a count out of range at its field before anything is sent; the route's
+   refusal of a blank (`sentence_refused`) is said at its field. Then *Preview on the last 90 days* (the saved draft, with its
+   dataset), *Test over the last 30 days*, and *Deploy the rule*, drawn only for a holder of `deploy_rules` who did not write
+   the draft, once it is tested; the writer reads who deploys it. A rule's page links to a waiting draft; a draft is said to
+   never run, on its page and on All alert rules ("Draft: never runs"). Drawing is never the gate: the routes refuse.
+4. **The rest of RULE-ED.** Built since: part 2, the one link (linked, within steps, on a hotlist, on a screening list),
+   each kind on its own page; part 4, present at a place inside a drawn area, its corners typed with scripts off, and drawn on the
+   map with scripts on (the case map's own drawing, writing the same corners box on the deployment's local basemap; by
+   keyboard as on the case map); part 5's routes, `POST …/rules/drafts/pattern` and `PUT …/rules/{id}/draft/pattern`
+   (Author, `author_rules`): a rule over several items names one of its writer's own saved patterns (any other 404
+   `pattern_not_found`) on the case's own dataset, keeps no `.bpmn` or `.dmn` (Amendment 5's codec writes a sentence), and
+   is tested by matching it as the tester within the dataset (`judge_pattern`), now, claiming no period (`days` empty), then
+   deployed as any draft. As first planned: part 5 needs the
+   editor's draft routes to take a saved pattern as well as a sentence (check 2 of B1's sizing: today a case's pattern rule is
+   refused, 409 `use_the_rule_editor`): conformance and route tests first, recorded here when built.
+   **When a pattern rule runs** (the owner's R117, ~15:00 on 6 December 2026): a rule over several items runs *After each
+   load is saved*, said in those words on its new page and its draft's page ("It runs: After each load is saved"), and has
+   **no schedule**: no schedule field is offered and none is built. This is what the evaluator already does (a drawn pattern
+   is judged after a load commits and never holds a row, `rule_evaluation.py`); the prototype is not redrawn for it. A
+   pattern's match and its cap are said in items, never nodes (the re-check's S-a and the conductor's S-R1).
+   **A pattern rule's severity** (the pages review's S4, the prototype's "Name, Severity"): `PatternRuleParams.severity` and
+   `PatternDraftInput.severity` (low, medium or high; medium when unsaid, so a rule saved before keeps the medium its alerts
+   were raised at), chosen on the new page (Medium already, the rule frame's three) and said on the draft's page; its alerts
+   are raised at it (`sentence_alert_fields`) and All alert rules says it (`severity_of`). Changing it after the first save
+   is the draft route's (`PUT …/draft/pattern`); no page of its own is built for that in this landing.
+   **The rule, as a sentence, and *Show the drawn pattern*** (the pages review's S4, the prototype's steps 2 and 3). A sentence
+   rule's draft says the whole rule in one sentence, in the compile route's own words (`POST …/rules/sentence/compile`,
+   "When a …, raise a … alert …"; the prototype's "Raise a … alert … when …" word order is a named difference: the route's
+   words are the one source). **The compile read takes the draft's own right** (the S4 review's M2; the conductor's decision,
+   15:27 on 6 December 2026, Option 1): it reads no store and says only the draft's own parts, so it asks what reading the
+   draft asks, `read_alert_queue` and the Rules and alerts gate at Viewer, not `investigate`. A Rule author by role alone
+   gets the sentence; a reader the draft refuses gets the draft's own refusal. A refusal the page does meet is said as the
+   right it needs, never as a passing fault. *Show the drawn pattern* opens the draft's saved pattern in the query builder,
+   which is its writer's own (the pattern store filters by owner) and asks `investigate`, so it is offered only to the
+   draft's writer holding `investigate` (the S4 review's M3), never to the deployer who reads the draft.
+   **A rule runs the drawn pattern's version its draft pinned** (the S4 re-check's M-R1; the conductor's decision (a),
+   16:19 on 6 December 2026). Once *Show the drawn pattern* opened a rule's pattern in the query builder, its Save made a new
+   version that a live rule read at its next run, with no draft, Test or second person. So every rule that rests on a drawn
+   pattern, a sentence rule's and a pattern rule's alike, carries `pattern_version`: pinned when its draft is saved (the
+   sentence's drawn pattern at the version just saved; a pattern rule's at its pattern's version then), deployed with the
+   draft and run at it (`judge_pattern`, `sentence_rules._context`). A new version saved in the builder changes nothing live
+   until it is saved into a draft, tested and deployed by another person. A rule (or a draft or pending change) saved before
+   pinning takes its pattern's current version once, at the start that first finds it, each pin recorded in
+   `rule_pattern_pins`; a pinned rule is never pinned again. The draft's page describes the version it pinned, the one Test
+   and Deploy run, never a later one (the M-R1 review's M1): a pattern rule's draft names and draws that version
+   (`GET …/patterns/{id}?version=N`, the same owner filter) and says it ("Matches your saved pattern “Keepers”, version 1"),
+   and is told no name or drawing where that read is refused; *Show the drawn pattern* opens that version
+   (`/cases/patterns?…&pattern=…&version=N`, which the query builder reads, a version not held being the page of a path
+   nothing serves). Saving there makes a new version as ever, which no rule runs until it is drafted, tested and deployed.
+   **A frequency is counted in pages** (the Preview's demo seed, 6 December 2026; rule 2): Test, a preview and a run ask
+   the frequency read for at most 1,000 subjects at once (`FREQUENCY_NODES_MAX`), up to four pages at a time, and merge the
+   answers, each subject's count being its own events' alone. On DuckDB (local-lite) the pages run in turn: at N subjects
+   Test makes N/1,000 reads in sequence.
+   **The prototype's parts, built** (the S4 review's S3): *Write a new rule* says the rule as one sentence before any save,
+   from the form's choices as they stand (the first type, Medium, the case team, after each load), with a hint that saving
+   the draft says it with the writer's own; a pattern rule's severity is listed High, Medium, Low; and its drawn pattern is
+   said in words on its new page (each pattern's hint) and its draft ("The drawn pattern: Person ─ called → Phone ← uses ─
+   Person"). A pattern rule on the Studio's *Checks on load* says "Matches of the drawn pattern, up to N items, after each
+   load is saved" and its Runs column "after each load is saved" (`LoadCheckRule.kind`; S1), and its own page says its
+   severity (S2). Its severity is changed after the first save only through the route, which is on the next landing's list
+   (S4).
+5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
+   `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
+   `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
+   `test_a_preview_counts_only_the_rules_one_dataset` (a case reading two datasets; the graph read through the adapters'
+   dataset predicate). Pages: `test/govuk/rule-editor.test.ts` (RE1 to RE9) and the walks `keyboard/rule-editor.spec.ts`,
+   `scripts-off/rule-editor.spec.ts` (RW1 to RW4), red at `ebf3678d8` before the pages were built. That a saved draft never
+   runs is `test_a_saved_draft_keeps_its_rule_files_and_never_runs`.
+   **Every test since** (the pages review's S7), each red first or by a plant on record in `~/v075-reports/proofs/b6-rule-ed/`:
+   - *Deploy and Preview, after the reviews:* `test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule` (R90's one
+     Author); `test_rule_editor_review.py`: `test_a_preview_reads_the_rules_datasets_own_screening_list_as_test_does` (M1),
+     `test_the_offer_no_longer_says_a_rule_waits_for_a_second_person` (M2), `test_preview_and_test_never_read_a_dataset_the_reader_does_not`
+     (S4), `test_test_reads_a_composite_only_within_the_readers_own_members` (S-A),
+     `test_a_narrowed_preview_counts_only_what_the_reader_may_see_is_audited_and_writes_nothing` (S5),
+     `test_the_bootstrap_moves_no_untested_pending_change` (S-B), `test_a_make_live_left_waiting_goes_back_to_its_draft_and_another_deploys_it`
+     (S6); `test_drawn_datasets.py`'s `test_no_rule_is_made_in_its_case` with make-live at Editor (S3, S-C);
+     `test_rule_drafts_store.py`'s `test_the_writer_never_makes_their_own_draft_live`; `test_route_rights.py` and
+     `test_investigation_levels.py`, both pattern routes.
+   - *Part 2, the link:* RL1 to RL4 (`rule-editor.test.ts`); walks RW5 and RW10 to RW13.
+   - *Part 3, the count, and the removals:* RE1 to RE4; walks RW2, RW8, RW9.
+   - *Part 4, the area:* RA1 to RA4 and RV3 (the map's own words); walks RW6 (typed, and the no-map words with scripts on),
+     `keyboard/rule-area-map.spec.ts` RAM1 (drawn, finishing sends nothing: red with the form sent on finishing) and RAM2 (Esc).
+   - *Part 5, the pattern:* `test_rule_editor_pattern_routes.py`: `test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dataset`
+     (the POST and the PUT refused each way; a missing pattern refused as a hidden one), `test_a_pattern_draft_never_runs_and_keeps_its_dataset`,
+     `test_a_pattern_test_counts_nothing_outside_the_rules_dataset`, `test_a_pattern_test_reads_a_composite_only_within_the_readers_own_members`,
+     `test_a_pattern_test_says_it_matches_now_and_records_no_period`, `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`,
+     `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`; pages RP1 to RP4, RV1, RV2; walks RW7, RW14, RW15.
+     R117: RP5 (both pattern pages say "It runs: After each load is saved" and carry no schedule field; red before the words).
+     S-R1: `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words` asserts items, never nodes (red with "nodes").
+     Severity: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts` (red before; each of the route, the alert's
+     fields and `severity_of` planted out alone, red, `s4-severity-plants.txt`); pages RP6; walk RW7's saved body.
+   - *The sentence:* `test_rule_sentence_routes.py`'s `test_the_compile_read_takes_the_drafts_own_right` (a Rule author
+     gets the words; a reader without `read_alert_queue` gets the draft's own refusal; red at `investigate`) and
+     `test_the_compile_read_touches_no_store` (every store refusing; red with a graph read planted in the route);
+     `test_route_rights.py`'s row; `test_recordings_match_conduit.py` holds each recording's compile answer to the route's
+     check (red on a hand-written 200 for a reader the route refused; the answer is now recorded from a run of the route,
+     `~/v075-scripts/b6/record_compile.py`). Pages RS1 to RS4 (the sentence; a sentence unsaid; a refusal said as the
+     right; the link only for the writer holding `investigate`, red with it offered to the deployer); RS5 (the sentence on
+     Write a new rule, before any save), RP8 (a pattern rule's page says its severity), RP9 (High, Medium, Low), RP10 (the
+     drawing in words), CH9 (the Studio's Runs column) and `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`,
+     each red before. Walks (the S4 review's M4): RW7 chooses High by keyboard, sees it sent and said (red with the severity
+     planted out of the POST, `~/v075-reports/proofs/b6-rw7-plant.txt`); RW16 follows *Show the drawn pattern* by Tab and
+     Enter to the writer's pattern in the query builder, which reads a part named in words (`subject`, `other`) by letter
+     (red: such a pattern was unreadable); PW1 and PW2 pin the list's and a proposal's reading of such parts (red with the
+     old check planted back).
+   - *The pinned version (M-R1):* `test_rule_editor_pattern_routes.py`'s `test_a_live_pattern_rule_runs_the_version_its_draft_pinned`,
+     `test_a_live_sentence_rule_runs_the_version_its_draft_pinned` (each saves a new version over the live rule's pattern
+     through the builder's route; red, the live rule matched it) and
+     `test_a_rule_deployed_before_pinning_takes_its_patterns_current_version_once_at_start_recorded` (red: no pin).
+   - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
+   - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
+     refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.
 
 ### ADR-142, Amendment 7 (10 November 2026) — a second merge session prepares merges; the orchestrator alone lands them
 

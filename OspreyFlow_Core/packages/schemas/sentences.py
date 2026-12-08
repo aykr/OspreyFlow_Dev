@@ -374,6 +374,12 @@ class SentenceRuleParams(BaseModel):
     pattern_id: str = Field(min_length=1)
     sentence: RuleSentence
     max_matches: int = Field(default=200, ge=1, le=1000)
+    #: ADR-146 Amendment 9 (the S4 re-check's M-R1; the conductor's decision (a)): the drawn
+    #: pattern's version this rule runs, pinned when its draft is saved and deployed with it, so a
+    #: new version saved in the query builder changes nothing live until it is saved into a draft,
+    #: tested and deployed by another person. `None` only on a rule saved before pinning, which the
+    #: next start pins at its pattern's current version (`typology_rules.py`, `rule_pattern_pins`).
+    pattern_version: int | None = Field(default=None, ge=1)
 
 
 class SentenceRuleInput(BaseModel):
@@ -422,6 +428,9 @@ class RulePreview(BaseModel):
 
 class RulePreviewRequest(BaseModel):
     sentence: RuleSentence
+    #: ADR-146 Amendment 9: the rule's one dataset, one of the case's own; the preview then runs
+    #: within it alone, as *Test* does. Left out, it runs over the reader's reach in the case.
+    dataset_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 ALL_MODELS = (

@@ -201,7 +201,8 @@ async function drawForm(res: Response, conduit: Conduit, fields: NewCaseFields, 
   if (datasets.status === 401) return ended(res, CASES_WORDS.newCase, datasets.json);
   const offered = datasets.status === 200 ? datasetsOf(datasets.json) : undefined;
   if (offered === undefined) return unreadable();
-  res.status(problem !== undefined ? 422 : 200).render("cases", context(title, newCaseView(offered, fields, problem)));
+  // Where you are ends with the page's own name (the final prototype: "Analyse networks › New case").
+  res.status(problem !== undefined ? 422 : 200).render("cases", context(title, newCaseView(offered, fields, problem), { whereHere: CASES_WORDS.newCase }));
 }
 
 async function newCaseGet(req: Request, res: Response): Promise<void> {
@@ -413,6 +414,8 @@ async function drawSettings(req: Request, res: Response, conduit: Conduit, caseI
     "cases",
     context(over === undefined ? title : `${SETTINGS_WORDS.errorPrefix} ${title}`, edit === undefined ? view : { ...view, kind: `settings-${edit}` }, {
       caseId,
+      // Where you are ends with the page's own name (the final prototype: "Analyse networks › ‹case› › Case settings").
+      whereHere: SETTINGS_WORDS.title,
       change,
       mayChange,
       renameHref: renameHref(caseId),

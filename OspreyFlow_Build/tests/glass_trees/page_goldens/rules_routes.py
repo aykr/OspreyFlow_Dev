@@ -170,7 +170,7 @@ class Watches:
 class Patterns:
     """`PatternStore.get_authorized`: the stopped watch's pattern is gone (so the row is "Watched pattern", the route's own words)."""
 
-    async def get_authorized(self, pattern_id: str, principal: Any) -> Any:
+    async def get_authorized(self, pattern_id: str, principal: Any, *, version: int | None = None) -> Any:
         from services.api.pattern_store import PatternNotFoundError
 
         raise PatternNotFoundError(pattern_id)

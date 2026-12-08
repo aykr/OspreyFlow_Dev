@@ -80,7 +80,7 @@ def _go(
 
 
 def _seed_call(runner: Runner) -> list[str]:
-    (call,) = [c for c in runner.calls if "run" in c]
+    (call,) = [c for c in runner.calls if "run" in c and "scripts.seed_demo_rules" not in c]
     return call
 
 
@@ -935,6 +935,32 @@ def test_a_prison_intelligence_seed_passes_the_case_and_grants_and_no_other_data
         assert absent not in call, absent
 
 
+def test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped(
+    repo: Path,
+) -> None:
+    """The rule editor's review, S6 (WP-DEMO; R113; ADR-146 Amendment 9): the Prison Intelligence pack's seed is
+    followed, in the same stopped window, by its alert rules: written by the demo admin (the case's Author by the
+    pack's grants), deployed by the demo analyst (never the writer), in the pack's case and unit. Another pack
+    seeds none. An install without the demo accounts seeds none and says why
+    (`test_seed_without_demo_accounts.py`, `test_the_prison_pack_without_demo_accounts_seeds_no_alert_rules_and_says_why`)."""
+    runner = Runner()
+    lines = seed_internal.seed_internal(
+        "prison-intelligence", repo, run=runner, lookup_subs=lambda d: SUBS,
+        api_running=lambda c: True, stop_api=True,
+    )  # fmt: skip
+    verbs = [next(a for a in c if a in {"stop", "run", "up"}) for c in runner.calls]
+    assert verbs == ["stop", "run", "run", "up"]
+    rules = runner.calls[2]
+    assert rules[rules.index("-m") + 1] == "scripts.seed_demo_rules"
+    assert rules[rules.index("--case-name") + 1] == PID_CASE
+    assert (rules[rules.index("--writer") + 1], rules[rules.index("--deployer") + 1]) == ("sub-admin-111", "sub-analyst-222")
+    assert rules[rules.index("--unit") + 1] == "verify"
+    assert any("alert rules" in line for line in lines)
+    other = Runner()
+    _go(repo, other)
+    assert not [c for c in other.calls if "scripts.seed_demo_rules" in c]
+
+
 def test_reset_live_is_passed_to_the_seed_with_the_conduit_stopped_and_started_again(
     repo: Path,
 ) -> None:
@@ -944,7 +970,7 @@ def test_reset_live_is_passed_to_the_seed_with_the_conduit_stopped_and_started_a
         api_running=lambda c: True, stop_api=True, reset_live=True,
     )  # fmt: skip
     verbs = [next(a for a in c if a in {"stop", "run", "up"}) for c in runner.calls]
-    assert verbs == ["stop", "run", "up"]
+    assert verbs == ["stop", "run", "run", "up"]  # the pack's data, then its alert rules (S6)
     call = _seed_call(runner)
     assert "--reset-live" in call and call[call.index("--case-name") + 1] == PID_CASE
     assert call[call.index("-m") + 1] == "scripts.seed_pid"

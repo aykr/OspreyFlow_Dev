@@ -33,6 +33,7 @@ import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { aboutOf } from "./rulesAbout.js";
 import type { LeafId } from "./views/rulesAndAlertsNav.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
+import { conditionPage, countPage, editorAct, linkPage, patternNewPage } from "./ruleEditor.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -89,6 +90,16 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   showRulesAndAlerts(req, res, caseId, currentLeaf(req));
   // Held rows left Rules and alerts for Load data > the dataset > Runs (WP-DS item 3, Q1): the old view is a path nothing serves.
   if (req.query["held"] !== undefined) return notFound(res);
+  // RULE-ED (R113): a draft's condition and count pages, and its actions (remove, Preview, Test, Deploy).
+  if (req.query["draft"] !== undefined && (req.query["condition"] !== undefined || req.query["count"] !== undefined || req.query["link"] !== undefined)) {
+    if (req.query["link"] !== undefined) return linkPage(req, res, caseId);
+    return req.query["condition"] !== undefined ? conditionPage(req, res, caseId) : countPage(req, res, caseId);
+  }
+  if (req.query["draft"] !== undefined && req.method === "POST" && typeof (req.body as Record<string, unknown> | undefined)?.["act"] === "string") {
+    return editorAct(req, res, caseId);
+  }
+  // RULE-ED part 5: a rule over several items, from one of the writer's own saved patterns.
+  if (req.query["new"] === "pattern") return patternNewPage(req, res, caseId);
   // RM2b1: a new rule's frame, and its draft, each of which saves.
   if (req.query["new"] !== undefined || req.query["draft"] !== undefined) {
     if (req.query["new"] !== undefined && req.query["new"] !== "1") return notFound(res);

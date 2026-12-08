@@ -339,6 +339,73 @@ async def test_a_rules_frequency_count_leaves_out_a_node_its_author_may_not_see(
     assert {e.node_id for e in cleared.examples} == {"p1", "hidden", "hidden-subject"}
 
 
+async def test_a_frequency_over_more_subjects_than_one_read_counts_is_counted_in_pages_exactly(analytics: Any) -> None:
+    """The Preview's demo seed (the conductor, 19:49 on 6 December 2026): a rule's Test over a real-sized dataset handed the
+    frequency read more subjects than `FREQUENCY_NODES_MAX` and failed with a 500 (rule 2). The subjects are counted in pages under
+    the cap; each subject's count is its own events', so the pages' answers together are exact. 1,201 subjects, a pair meeting the
+    frequency in each page of ids and a pair short of it. Red: `FrequencyRequest` refused 1,201 nodes."""
+    from schemas.analytics import FREQUENCY_NODES_MAX
+
+    phones = [_node(f"e{i:04d}", "Endpoint", value_normalised=f"+4477009{i:05d}") for i in range(FREQUENCY_NODES_MAX + 201)]
+    await analytics.load_events([*_calls("e0000", "e0001", [0, 1, 2]), *_calls("e1100", "e1101", [0, 1, 2]),
+                                 *_calls("e0500", "e0501", [0, 1])])  # fmt: skip
+    sentence = RuleSentence(subject="Endpoint", frequency={"kind": "count", "link_type": "COMMUNICATED_WITH", "at_least": 3, "within_days": 7})  # type: ignore[arg-type]
+    counted = await preview_sentence(sentence, AUTHOR, _ctx(_Graph(phones), analytics), now=NOW)
+    assert counted.would_raise == 4
+    assert {e.node_id for e in counted.examples} == {"e0000", "e0001", "e1100", "e1101"}
+
+
+async def test_an_event_joining_subjects_in_two_pages_is_counted_once_for_each(analytics: Any) -> None:
+    """The review of be4bf19a5 (S2): an event whose two ends fall in different pages of ids is counted once for each subject, never
+    lost between the pages and never twice. Three calls join e0999 (the first page's last) and e1000 (the second's first): at three
+    or more both raise; at four or more neither does, as each counted three."""
+    from schemas.analytics import FREQUENCY_NODES_MAX
+
+    phones = [_node(f"e{i:04d}", "Endpoint", value_normalised=f"+4477009{i:05d}") for i in range(FREQUENCY_NODES_MAX + 201)]
+    await analytics.load_events(_calls("e0999", "e1000", [0, 1, 2]))
+    three = RuleSentence(subject="Endpoint", frequency={"kind": "count", "link_type": "COMMUNICATED_WITH", "at_least": 3, "within_days": 7})  # type: ignore[arg-type]
+    four = RuleSentence(subject="Endpoint", frequency={"kind": "count", "link_type": "COMMUNICATED_WITH", "at_least": 4, "within_days": 7})  # type: ignore[arg-type]
+    at_three = await preview_sentence(three, AUTHOR, _ctx(_Graph(phones), analytics), now=NOW)
+    at_four = await preview_sentence(four, AUTHOR, _ctx(_Graph(phones), analytics), now=NOW)
+    assert {e.node_id for e in at_three.examples} == {"e0999", "e1000"} and at_three.would_raise == 2
+    assert at_four.would_raise == 0
+
+
+async def test_the_frequency_pages_are_read_concurrently_at_most_four_at_once(analytics: Any) -> None:
+    """The review of be4bf19a5 (S1): the pages are independent reads, asked concurrently and bounded. Five pages (4,001 subjects)
+    through the real store, wrapped to note how many are in flight (each yields before it asks, as a store over the network
+    does): more than one at once, never more than four, and the count still exact."""
+    import asyncio
+
+    from schemas.analytics import FREQUENCY_NODES_MAX
+
+    class _Watched:
+        def __init__(self, inner: Any) -> None:
+            self.inner, self.now, self.most, self.pages = inner, 0, 0, 0
+
+        async def event_frequency(self, req: Any, principal: Any) -> Any:
+            self.now += 1
+            self.most = max(self.most, self.now)
+            self.pages += 1
+            try:
+                await asyncio.sleep(0.01)
+                return await self.inner.event_frequency(req, principal)
+            finally:
+                self.now -= 1
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.inner, name)
+
+    phones = [_node(f"e{i:04d}", "Endpoint", value_normalised=f"+4477009{i:05d}") for i in range(4 * FREQUENCY_NODES_MAX + 1)]
+    await analytics.load_events(_calls("e4000", "e0000", [0, 1, 2]))
+    watched = _Watched(analytics)
+    sentence = RuleSentence(subject="Endpoint", frequency={"kind": "count", "link_type": "COMMUNICATED_WITH", "at_least": 3, "within_days": 7})  # type: ignore[arg-type]
+    counted = await preview_sentence(sentence, AUTHOR, _ctx(_Graph(phones), watched), now=NOW)
+    assert watched.pages == 5
+    assert 1 < watched.most <= 4, watched.most
+    assert {e.node_id for e in counted.examples} == {"e0000", "e4000"}
+
+
 async def test_a_preview_returns_no_count_or_example_that_reveals_a_filtered_node(analytics: Any) -> None:
     """The same preview over a store holding a hidden match and over one without it answers alike."""
     visible = [_node("v1", "Person", family_name="Okafor", listing="pep")]

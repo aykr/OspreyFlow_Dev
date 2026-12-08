@@ -66,7 +66,7 @@ class World:
                                        edges=[SimpleNamespace(id=e) for e in edges])  # fmt: skip
 
         class Patterns:
-            async def get_authorized(self, pattern_id: str, principal: Any) -> Any:
+            async def get_authorized(self, pattern_id: str, principal: Any, *, version: int | None = None) -> Any:
                 return SimpleNamespace(definition={}, name="watched")
 
         class Monitors:

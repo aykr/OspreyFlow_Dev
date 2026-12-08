@@ -378,7 +378,7 @@ class _ScopedGraph:
 
 
 class _Saved:
-    async def get_authorized(self, pattern_id: str, principal: Principal) -> SavedPattern:
+    async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> SavedPattern:
         return SavedPattern(id="s", pattern_id=pattern_id, version=1, name="Common contacts", owner_id=principal.id,
                             created_at=NOW, definition=PatternQuery(nodes=[], edges=[]))  # fmt: skip
 

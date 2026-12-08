@@ -128,6 +128,8 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
       ...common,
       said: done,
       builder: served.has(PATTERNS_PATH) ? `${PATTERNS_PATH}?case=${encodeURIComponent(caseId)}` : undefined,
+      // RULE-ED part 5 (R113): a saved pattern saved as a rule of the case, through the rule editor.
+      ruleFromPattern: `/rules?case=${encodeURIComponent(caseId)}&new=pattern`,
       watches: watches.map((w) => ({
         ...w,
         every: EVERY.map((e) => ({ ...e, checked: e.value === w.every })),

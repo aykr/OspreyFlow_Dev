@@ -28,7 +28,7 @@ from datetime import date
 from services.ingest.staging_catalogue import readable_lists
 
 from schemas.dataset_model import ReferenceList
-from schemas.domain import OntologySchema, TypologyRule
+from schemas.domain import OntologySchema, Principal, TypologyRule
 from schemas.list_connector import OfferedList
 from schemas.rule_editor import RuleDatasetOffer
 
@@ -73,15 +73,6 @@ async def _members(dataset: Dataset, datasets: DatasetStore) -> list[Dataset]:
         return [dataset]
     found = await datasets.egress_of(dataset.members)
     return [found[m] for m in dataset.members if m in found]
-
-
-async def needs_second_person(dataset: Dataset, datasets: DatasetStore) -> bool:
-    """Whether *Make live* waits for another person: the dataset's own policy, or for a composite
-    any member's."""
-    members = await _members(dataset, datasets)
-    if dataset.kind == COMPOSITE and len(members) < len(dataset.members):
-        return True  # a member it can no longer read is asked about as strictly as it could be
-    return any(d.promotion_policy == "second_person_reviews" for d in members)
 
 
 async def _packs(
@@ -184,7 +175,9 @@ async def offered_datasets(
                 id=dataset.id,
                 name=dataset.name,
                 kind="composite" if dataset.kind == COMPOSITE else "source",
-                second_person=await needs_second_person(dataset, datasets),
+                # ADR-146 Amendment 9 decision 1 (the review's M2): the deployer, never the writer,
+                # is the second person, so making a rule live never waits.
+                second_person=False,
                 ontology=await dataset_ontology(
                     dataset, ontology, datasets=datasets, models=models
                 ),
@@ -287,6 +280,12 @@ def rule_list_reader(
         )  # fmt: skip
 
     return read
+
+
+def narrowed_reach(dataset: Dataset, principal: Principal) -> list[str]:
+    """The review's S4: what a Preview or a Test on `dataset` reads as `principal`, the rule's reach
+    intersected with the reader's own, never widened past it."""
+    return [d for d in rule_reach(dataset) if d in (principal.datasets or [])]
 
 
 def rule_reach(dataset: Dataset) -> list[str]:

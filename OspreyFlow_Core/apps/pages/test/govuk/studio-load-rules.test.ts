@@ -12,6 +12,7 @@
  *  - a rule shown to someone the Conduit refused, two refusals told apart                         -> CH6
  *  - the registry shown unfiltered                                                                 -> CH7
  *  - a save not checked for its anti-forgery token                                                 -> CH8
+ *  - a pattern rule said to run "after each load commits", not R117's "after each load is saved"           -> CH9
  * The fake Conduit refuses as the routes do, in their order (`./loadRulesConduit.ts`, rule 15).
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -112,6 +113,16 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     const afterRows = rowsOf(after);
     expect(afterRows.map((r) => box(r).includes(" checked"))).toEqual([true, false, true]);
     expect(radio(afterRows[0] as Row, "hold")).toContain(" checked");
+  });
+
+  it("CH9 (R117; the S4 review's S1): a pattern rule runs after each load is saved, in R117's words, never 'after each load commits'", async () => {
+    const pattern: FakeRule = { rule_id: "rule-ring", name: "The ring", words: "Matches of the drawn pattern, up to 200 items, after each load is saved.", scope: "this_case", trigger: "post_commit", severity: "high", status: "active", can_hold: false, always_applies: false, authors_on_hit: "alert", kind: "pattern" };
+    const w = await make({}, [...RULES(), pattern]);
+    const rows = rowsOf(placeOf((await w.get(PAGE)).text));
+    const ring = rows.find((r) => r.name === "The ring");
+    expect(ring?.cells[2]).toBe("after each load is saved");
+    // Every other rule after commit keeps its words.
+    expect(rows.find((r) => r.name === "Late-night calls")?.cells[2]).toBe("after each load commits");
   });
 
   it("CH2: saving sends exactly the ticked rules and their hits, an after-commit rule as an alert, and the banner says how many", async () => {

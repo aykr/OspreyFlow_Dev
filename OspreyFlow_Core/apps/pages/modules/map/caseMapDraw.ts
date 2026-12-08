@@ -70,7 +70,18 @@ export function drawLayers(token: (name: string) => string): { id: string; type:
   ];
 }
 
-export function wireDraw(context: CaseMapContext): void {
+/** Where a drawing is written (RULE-ED part 4: a rule's area page writes its own corners box, and is sent by the person, not at once). The
+ * case map's, by default. */
+export interface DrawTarget {
+  formId: string;
+  fieldId: string;
+  /** Whether finishing sends the form at once (the case map's boundary), or leaves it for the person to send (a rule's area). */
+  submit: boolean;
+}
+
+const CASE_MAP_TARGET: DrawTarget = { formId: "case-map-boundary-form", fieldId: "case-map-boundary", submit: true };
+
+export function wireDraw(context: CaseMapContext, target: DrawTarget = CASE_MAP_TARGET): void {
   const { map, data, region, container, said: line, token } = context;
   // A drawn boundary's light fill, under its line (batch 6 draws only the line).
   const fill = boundaryFillStyle(data.boundary, token);
@@ -81,11 +92,12 @@ export function wireDraw(context: CaseMapContext): void {
   }
   const part = data["draw"] as { words?: Record<string, string> } | undefined;
   const words = part?.words;
-  // In the map's side panel since PV-MAP item 5, beside the map rather than inside its region.
+  // In the map's side panel since PV-MAP item 5, beside the map rather than inside its region (B4); the form and field are the drawing's
+  // target's, the case map's boundary or the rule editor's area (RULE-ED part 4).
   const group = document.getElementById("case-map-draw");
   const controls = document.getElementById("case-map-draw-controls");
-  const form = document.getElementById("case-map-boundary-form");
-  const field = document.getElementById("case-map-boundary");
+  const form = document.getElementById(target.formId);
+  const field = document.getElementById(target.fieldId);
   if (!words || !group || !controls || !(form instanceof HTMLFormElement) || !(field instanceof HTMLTextAreaElement)) return;
   const button = (name: string): HTMLButtonElement | null => group.querySelector<HTMLButtonElement>(`button[data-draw="${name}"]`);
   const start = button("start");
@@ -124,7 +136,8 @@ export function wireDraw(context: CaseMapContext): void {
     field.value = cornersText(corners);
     say(said(words["finished"] ?? "", corners.length));
     setDrawing(false);
-    form.requestSubmit();
+    if (target.submit) form.requestSubmit();
+    else field.focus();
   };
   const cancel = (): void => {
     corners = [];

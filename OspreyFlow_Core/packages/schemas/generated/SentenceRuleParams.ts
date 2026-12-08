@@ -243,6 +243,7 @@ export type Every = "daily" | "weekly";
 export type Hour = number;
 export type Weekday = number | null;
 export type MaxMatches = number;
+export type PatternVersion = number | null;
 
 /**
  * ADR-133 decision 1: the typology a sentence deploys as. `pattern_id` is its drawn pattern
@@ -257,6 +258,7 @@ export interface SentenceRuleParams {
   pattern_id: PatternId;
   sentence: RuleSentence;
   max_matches?: MaxMatches;
+  pattern_version?: PatternVersion;
   [k: string]: unknown;
 }
 /**

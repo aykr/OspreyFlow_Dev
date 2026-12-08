@@ -46,7 +46,8 @@
 {% else %}<p>{{ words.noFiles }}</p>
 {% endif %}
 <ul>
-<li><a href="{{ view.alertsHref }}">{{ words.showAlerts }}</a></li>
+{% if view.draftHref %}<li><a href="{{ view.draftHref }}">{{ words.openDraft }}</a></li>
+{% endif %}<li><a href="{{ view.alertsHref }}">{{ words.showAlerts }}</a></li>
 {% if view.changesHref %}<li><a href="{{ view.changesHref }}">{{ words.changesLink }}</a></li>
 {% endif %}<li><a href="{{ view.rulesHref }}">{{ words.backToRules }}</a></li>
 </ul>

@@ -341,6 +341,7 @@ from schemas.domain import (
     OntologySchema,
     PathRequest,
     PatternQuery,
+    PatternRuleParams,
     Principal,
     Provenance,
     ProvenanceState,
@@ -524,7 +525,7 @@ from schemas.rights import (
     rights_for,
     rights_listed,
 )
-from schemas.rule_editor import RuleDatasetOffer, RuleTestResult
+from schemas.rule_editor import PatternDraftInput, RuleDatasetOffer, RuleTestResult
 from schemas.rule_standards import ImportedRule
 from schemas.run_order import RunOrderSave, RunOrderView
 from schemas.screening import (
@@ -1017,6 +1018,7 @@ from .pattern_ask import (
     PatternAskService,
     PatternProposal,
 )
+from .pattern_rules import judge_pattern
 from .pattern_store import PatternNotFoundError, PatternStore
 from .patterns import (
     PatternPreview,
@@ -1133,7 +1135,7 @@ from .scheduler import (
     schedule_notice,
     validate_schedule,
 )
-from .screening import ListClearance, ScreeningListStore
+from .screening import ListClearance, ScreeningEntry, ScreeningListStore
 from .screening_refresh import (
     ListNotSubscribed,
     ListRefused,
@@ -1325,6 +1327,7 @@ from .typology_rules import (
     RuleDatasetFixed,
     RuleFiles,
     RuleUntested,
+    RuleWriterCannotDeploy,
     TypologyRuleNotFoundError,
     TypologyRuleStore,
 )
@@ -3680,6 +3683,7 @@ async def _rule_change_refused_handler(request: Request, exc: RuleChangeRefused)
     error = (
         "rule_dataset_fixed" if isinstance(exc, RuleDatasetFixed)
         else "rule_untested" if isinstance(exc, RuleUntested)
+        else "rule_writer_cannot_deploy" if isinstance(exc, RuleWriterCannotDeploy)
         else "rule_change_refused"
     )  # fmt: skip
     return JSONResponse(
@@ -18921,9 +18925,14 @@ async def deploy_typology_rule(
         raise UseTheRuleEditor()
     if body.params.typology == "pattern":
         try:
-            await patterns_store.get_authorized(body.params.pattern_id, principal)
+            mine = await patterns_store.get_authorized(body.params.pattern_id, principal)
         except PatternNotFoundError:
             raise ReleaseRefused("only a pattern you saved can be deployed as a rule") from None
+        if body.params.pattern_version is None:
+            # M-R1 (a): pinned at the version deployed, as a draft's is.
+            body = body.model_copy(
+                update={"params": body.params.model_copy(update={"pattern_version": mine.version})}
+            )
     rule = await typology_rules.create(principal, investigation.id, body)
     await audit.record(
         principal=principal,
@@ -19004,12 +19013,10 @@ async def approve_rule_change(
 ) -> TypologyRule:
     """ADR-133 decision 7, stage (d): a second person with the right approves the change waiting
     on a whole-deployment rule — its deployment, a new version, or its retirement. The person who
-    proposed it cannot. ADR-146 decision 3: a tested draft waiting to go live under its dataset's
-    second-person policy is approved by a holder of `deploy_rules` at the case's Author level,
-    never by its author or whoever asked; only a whole-deployment rule's change needs the
-    administrator."""
-    if not await typology_rules.waits_to_go_live(rule_id, investigation.id, principal):
-        _require_administrator(principal)
+    proposed it cannot. (Since ADR-146 Amendment 9 a tested draft never waits: it is deployed by
+    another holder of Deploy alert rules.)"""
+    # ADR-146 Amendment 9: a tested draft never waits; only a whole-deployment rule's change does.
+    _require_administrator(principal)
     try:
         rule = await typology_rules.approve(rule_id, investigation.id, principal)
     except OwnChangeRefused as refused:
@@ -19047,11 +19054,10 @@ async def reject_rule_change(
     audit: AuditDep,
 ) -> TypologyRule:
     """The change waiting on a whole-deployment rule turned down, with the reason — or withdrawn
-    by the person who proposed it. The rule stays as it was; a rejected deployment never runs. A
-    tested draft waiting to go live (ADR-146 decision 3) is sent back to its draft by the same
-    people who may approve it."""
-    if not await typology_rules.waits_to_go_live(rule_id, investigation.id, principal):
-        _require_administrator(principal)
+    by the person who proposed it. The rule stays as it was; a rejected deployment never runs.
+    (Since ADR-146 Amendment 9 a tested draft never waits.)"""
+    # ADR-146 Amendment 9: a tested draft never waits; only a whole-deployment rule's change does.
+    _require_administrator(principal)
     try:
         rule = await typology_rules.reject(rule_id, investigation.id, principal, body.reason)
     except OwnChangeRefused as refused:
@@ -19258,8 +19264,10 @@ async def import_rule_standard_files(
 
 @app.post(
     "/v1/investigations/{investigation_id}/rules/sentence/compile",
+    # ADR-146 Amendment 9 (the S4 review's M2; the conductor's Option 1): the draft's own parts said
+    # in words, reading no store, so it asks what reading the draft asks (`read_rule_draft`).
     dependencies=[
-        Depends(require_right(Right.INVESTIGATE)),
+        Depends(require_right(Right.READ_ALERT_QUEUE)),
         Depends(require_rules_place),
     ],
 )
@@ -19301,6 +19309,7 @@ async def read_rule_sentence(
     ],
 )
 async def preview_rule_sentence(
+    request: Request,
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     graph: GraphDep,
@@ -19311,27 +19320,55 @@ async def preview_rule_sentence(
     audit: AuditDep,
     body: RulePreviewRequest,
     handling_scheme: HandlingSchemeDep,
+    datasets: DatasetsDep,
+    models: TargetModelsDep,
     influencers_store: OptionalStrengthInfluencersDep = None,
 ) -> RulePreview:
     """Decision 3: "Preview on the last 90 days" — the rule run as the caller over the case's stored
     data, counted only over what they may see (rules 3 and 7). It raises no alert and writes no
     rule, pattern or graph element; the read is audited as every read is. Past the working-set
-    limit it is refused with `limit_exceeded` (rule 2)."""
+    limit it is refused with `limit_exceeded` (rule 2). ADR-146 Amendment 9: a preview naming the
+    rule's dataset (`dataset_id`, one of the case's own, else 404 as one that does not exist) runs
+    within that dataset alone, against its model, as *Test* does, so a match in another dataset
+    of the case is not counted."""
     sentence = body.sentence
-    check_sentence(sentence, ontology)
+    reader, model = principal, ontology
+    named_list = None
+    if body.dataset_id is not None:
+        dataset = await rule_editor.declared_dataset(investigation.id, body.dataset_id, datasets)
+        reader = principal.model_copy(
+            update={"datasets": rule_editor.narrowed_reach(dataset, principal)}
+        )
+        model = await rule_editor.dataset_ontology(
+            dataset, ontology, datasets=datasets, models=models
+        )
+        # The review's M1: a named list read within the rule's dataset, as Test reads it.
+        state = request.app.state
+
+        async def named_list(list_id: str, subject: str) -> list[ScreeningEntry]:
+            return await rule_editor.list_entries(
+                dataset, list_id, subject, datasets=datasets, models=models,
+                lists=getattr(state, "list_store", None),
+                rows_kept=getattr(state, "list_rows", None),
+            )  # fmt: skip
+
+    check_sentence(sentence, model)
     preview = await preview_sentence(
-        sentence, principal,
+        sentence, reader,
         await _sentence_context(
-            sentence, principal, investigation.id, graph=graph, analytics=analytics,
-            ontology=ontology, hotlists_store=hotlists_store, screening_lists=screening_lists,
-            influencers_store=influencers_store, scheme=handling_scheme,
+            sentence, reader, investigation.id, graph=graph, analytics=analytics,
+            ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
+            influencers_store=influencers_store, scheme=handling_scheme, named_list=named_list,
         ),
     )  # fmt: skip
     await audit.record(
         principal=principal,
         action="rule_previewed",
         investigation_id=investigation.id,
-        resolved_query={"sentence": sentence.model_dump(mode="json")},
+        resolved_query={
+            "sentence": sentence.model_dump(mode="json"),
+            "dataset_id": body.dataset_id,
+        },
         result_cardinality=preview.would_raise,
     )
     return preview
@@ -19636,6 +19673,101 @@ async def save_rule_draft(
     )  # fmt: skip
 
 
+async def _save_pattern_draft(
+    investigation_id: str,
+    principal: Principal,
+    body: PatternDraftInput,
+    *,
+    rule_id: str | None,
+    typology_rules: TypologyRuleStore,
+    patterns_store: PatternStore,
+    datasets: DatasetStore,
+    audit: AuditWriter,
+) -> TypologyRule:
+    """ADR-146 Amendment 9 decision 4: a pattern rule's draft, on the case's own dataset, naming a
+    pattern its writer saved (any other is refused exactly as a missing one, rule 3)."""
+    dataset = await rule_editor.declared_dataset(investigation_id, body.dataset_id, datasets)
+    pattern = await patterns_store.get_authorized(body.pattern_id, principal)
+    if rule_id is not None:
+        current = await typology_rules.get_listed(rule_id, investigation_id, principal)
+        if current.dataset_id != dataset.id:
+            raise RuleDatasetFixed("a rule's dataset is chosen first and never changed")
+        if current.status == "retired":
+            raise RuleChangeRefused("a retired rule cannot be changed")
+    spec = TypologyRuleInput(
+        name=body.name,
+        params=PatternRuleParams(
+            pattern_id=body.pattern_id,
+            # M-R1 (a): the version saved now is the one the rule is tested at and runs.
+            pattern_version=pattern.version,
+            max_matches=body.max_matches,
+            severity=body.severity,
+        ),
+        trigger="post_commit",
+    )
+    rule = await typology_rules.save_draft(
+        principal, investigation_id, spec, dataset_id=dataset.id, files=None, rule_id=rule_id
+    )
+    await audit.record(
+        principal=principal, action="rule_draft_saved", investigation_id=investigation_id,
+        resolved_query={"rule_id": rule.id, "dataset_id": dataset.id,
+                        "rule": body.model_dump(mode="json")},
+        result_cardinality=1,
+    )  # fmt: skip
+    return rule
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/rules/drafts/pattern",
+    status_code=201,
+    dependencies=[
+        Depends(require_right(Right.AUTHOR_RULES)),
+        Depends(require_rules_place),
+        Depends(refuse_rules_in_a_drawn_case_as_author),
+    ],
+)
+async def save_new_pattern_rule_draft(
+    investigation: InvestigationAuthorDep,
+    principal: PrincipalDep,
+    typology_rules: TypologyRulesDep,
+    patterns_store: PatternsStoreDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+    body: PatternDraftInput,
+) -> TypologyRule:
+    """ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items drafted from the
+    writer's own saved pattern. A draft never runs."""
+    return await _save_pattern_draft(
+        investigation.id, principal, body, rule_id=None, typology_rules=typology_rules,
+        patterns_store=patterns_store, datasets=datasets, audit=audit,
+    )  # fmt: skip
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/rules/{rule_id}/draft/pattern",
+    dependencies=[
+        Depends(require_right(Right.AUTHOR_RULES)),
+        Depends(require_rules_place),
+        Depends(refuse_rules_in_a_drawn_case_as_author),
+    ],
+)
+async def save_pattern_rule_draft(
+    rule_id: str,
+    investigation: InvestigationAuthorDep,
+    principal: PrincipalDep,
+    typology_rules: TypologyRulesDep,
+    patterns_store: PatternsStoreDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+    body: PatternDraftInput,
+) -> TypologyRule:
+    """A pattern rule's one draft saved again; its dataset never changes (409)."""
+    return await _save_pattern_draft(
+        investigation.id, principal, body, rule_id=rule_id, typology_rules=typology_rules,
+        patterns_store=patterns_store, datasets=datasets, audit=audit,
+    )  # fmt: skip
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/rules/{rule_id}/draft",
     dependencies=[Depends(require_right(Right.READ_ALERT_QUEUE)), Depends(require_rules_place)],
@@ -19664,6 +19796,7 @@ async def test_rule_draft(
     investigation: InvestigationAuthorDep,
     principal: PrincipalDep,
     typology_rules: TypologyRulesDep,
+    patterns_store: PatternsStoreDep,
     datasets: DatasetsDep,
     models: TargetModelsDep,
     graph: GraphDep,
@@ -19682,10 +19815,44 @@ async def test_rule_draft(
     writes no rule, pattern or graph element."""
     rule = await typology_rules.get_listed(rule_id, investigation.id, principal)
     draft = await typology_rules.draft(rule_id, investigation.id, principal)
+    is_pattern = draft is not None and isinstance(draft.params, PatternRuleParams)
+    if draft is not None and is_pattern and rule.dataset_id is not None:
+        # ADR-146 Amendment 9 decision 4: a drawn pattern is matched as the tester within the rule's
+        # dataset, over what is stored now, as a deployed one is after a load: one finding, or none.
+        pattern_dataset = await rule_editor.declared_dataset(
+            investigation.id, rule.dataset_id, datasets
+        )
+        pattern_tester = principal.model_copy(
+            update={"datasets": rule_editor.narrowed_reach(pattern_dataset, principal)}
+        )
+        try:
+            findings = await judge_pattern(
+                rule.model_copy(update={"params": draft.params}), pattern_tester, [],
+                graph=graph, patterns=patterns_store,
+            )  # fmt: skip
+        except RuntimeError as refused:
+            raise RuleChangeRefused(str(refused)) from refused
+        await typology_rules.record_test(
+            rule_id, investigation.id, principal, version=draft.version,
+            saved_at=draft.proposed_at, days=None, would_raise=len(findings),
+        )  # fmt: skip
+        await audit.record(
+            principal=principal, action="rule_tested", investigation_id=investigation.id,
+            resolved_query={"rule_id": rule_id, "version": draft.version, "now": True},
+            result_cardinality=0,
+        )  # fmt: skip
+        # The pages review's M3: matched against what is stored now, so no period is claimed.
+        return RuleTestResult(
+            rule_id=rule_id, version=draft.version, days=None,
+            would_raise=len(findings),
+            words=findings[0].words if findings else "The drawn pattern matched nothing.",
+        )  # fmt: skip
     if draft is None or not isinstance(draft.params, SentenceRuleParams) or rule.dataset_id is None:
         raise RuleChangeRefused("this rule has no draft written as a sentence to test")
     dataset = await rule_editor.declared_dataset(investigation.id, rule.dataset_id, datasets)
-    tester = principal.model_copy(update={"datasets": rule_editor.rule_reach(dataset)})
+    tester = principal.model_copy(
+        update={"datasets": rule_editor.narrowed_reach(dataset, principal)}
+    )
     model = await rule_editor.dataset_ontology(dataset, ontology, datasets=datasets, models=models)
     sentence = draft.params.sentence
     check_sentence(sentence, model)
@@ -19720,33 +19887,36 @@ async def test_rule_draft(
     dependencies=[
         Depends(require_right(Right.DEPLOY_RULES)),
         Depends(require_rules_place),
-        Depends(refuse_rules_in_a_drawn_case_as_author),
+        Depends(refuse_rules_in_a_drawn_case_as_editor),
     ],
 )
 async def make_rule_live(
     rule_id: str,
-    investigation: InvestigationAuthorDep,
+    # R113 meeting R90 (ADR-146 Amendment 9): a case has one Author, who writes and never deploys;
+    # any analyst of its unit at Editor holding `deploy_rules` deploys.
+    investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     typology_rules: TypologyRulesDep,
     datasets: DatasetsDep,
     audit: AuditDep,
 ) -> TypologyRule:
-    """ADR-146 decision 3: the tested draft goes live (409 `rule_untested` before its test), at
-    once, or where the dataset's policy asks for a second person (ADR-145 A3, Amendment 6), on the
-    approval of someone who neither wrote it nor asked."""
+    """ADR-146 decision 3: the tested draft goes live (409 `rule_untested` before its test).
+    R113 (Amendment 9): deployed by a holder of `deploy_rules` at the case's Editor level (R90: one
+    Author, who writes), never by the draft's writer (409 `rule_writer_cannot_deploy`, whatever
+    they hold), and at once: the
+    deployer is the second person, so a dataset's second-person policy (ADR-145 A3) is met by them,
+    with no third."""
     rule = await typology_rules.get_listed(rule_id, investigation.id, principal)
     if rule.dataset_id is None:
         raise RuleChangeRefused("this rule names no dataset; it is converted before it changes")
     dataset = await rule_editor.declared_dataset(investigation.id, rule.dataset_id, datasets)
-    second = await rule_editor.needs_second_person(dataset, datasets)
-    made = await typology_rules.make_live(
-        rule_id, investigation.id, principal, second_person=second
-    )
+    # Amendment 9: the deployer, never the writer, is the second person, so nothing waits.
+    made = await typology_rules.make_live(rule_id, investigation.id, principal)
     await audit.record(
         principal=principal,
-        action="rule_make_live_proposed" if second else "rule_made_live",
+        action="rule_made_live",
         investigation_id=investigation.id,
-        resolved_query={"rule_id": rule_id, "version": made.pending_version or made.version,
+        resolved_query={"rule_id": rule_id, "version": made.version,
                         "dataset_id": dataset.id},
         result_cardinality=1,
     )  # fmt: skip
@@ -19839,7 +20009,10 @@ async def _compiled_rule(
     return TypologyRuleInput(
         name=body.name,
         params=SentenceRuleParams(
-            pattern_id=saved.pattern_id, sentence=sentence, max_matches=body.max_matches
+            pattern_id=saved.pattern_id,
+            pattern_version=saved.version,
+            sentence=sentence,
+            max_matches=body.max_matches,
         ),
         trigger=sentence.runs,
         budget_ms=body.budget_ms,

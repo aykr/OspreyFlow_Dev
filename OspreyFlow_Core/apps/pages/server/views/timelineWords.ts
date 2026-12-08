@@ -81,6 +81,8 @@ const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")
 
 export const TIMELINE_WORDS = {
   title: "The case's timeline",
+  /** The page's own leaf in Where you are, after the case (the final prototype: "Analyse networks › ‹case› › Timeline"). */
+  whereHere: "Timeline",
   views: "Show the timeline",
   overTime: "Over time",
   byWeek: "By weekday and hour",

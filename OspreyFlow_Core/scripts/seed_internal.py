@@ -114,6 +114,10 @@ class Dataset:
     #: The seed's own mid-demo file steps, run as the PID's `--release-batch-2` is, leaving the
     #: Conduit running (Operation Ledger's monitoring week, ADR-108 Amendment 5).
     mid_demo_steps: tuple[str, ...] = ()
+    #: WP-DEMO (R113; ADR-146 Amendment 9): a seed run after the pack's own, in the same stopped
+    #: window, for the pack's case: its alert rules, written by the demo admin and deployed by the
+    #: demo analyst (`scripts.seed_demo_rules`).
+    after_seed: str | None = None
 
     @property
     def needs_checkout(self) -> bool:
@@ -168,6 +172,8 @@ DATASETS: dict[str, Dataset] = {
         rehearsal=True,
         # Chapter 12's files (R38), listed as `--release-batch-2` lists chapter 9's.
         mid_demo_steps=("--release-chapter-12",),
+        # The pages review's S6 (WP-DEMO): one alert rule deployed and one draft, in the demo case.
+        after_seed="scripts.seed_demo_rules",
     ),
     # ADR-127 Amendment 40: the scale cohort, written straight from the plan (no Studio recipes, no
     # load record), so not a rehearsal; its edges go in bulk.
@@ -765,14 +771,37 @@ def seed_internal(
         sample = DEFAULT_GRAPH_SAMPLE if graph_fraud_rows is None else graph_fraud_rows
         if sample > 0:
             argv += ["--graph-fraud-rows", str(sample)]
+    # WP-DEMO's alert rules (the pages review's S6): written by the demo admin, deployed by the demo
+    # analyst, never the writer (ADR-146 Amendment 9); without the demo accounts, none, and said.
+    after: list[str] | None = None
+    after_said: str | None = None
+    if spec.after_seed is not None:
+        if DEMO_ADMIN_SUBJECT not in subs or DEMO_ANALYST_SUBJECT not in subs:
+            # The re-check's S-c: an install without the demo accounts (the first admin alone).
+            after_said = "No demo alert rules: they need a second person to deploy them."
+        else:
+            after = [
+                *compose, "run", "--rm", "--no-deps", "--entrypoint", "python", *mounts,
+                *_switch_args(directory), "api", "-m", spec.after_seed,
+                "--case-name", spec.case_name,
+                "--writer", subs[DEMO_ADMIN_SUBJECT], "--deployer", subs[DEMO_ANALYST_SUBJECT],
+                "--unit", sharing.unit,
+            ]  # fmt: skip
     if running:
         run([*compose, "stop", "api"])
     try:
         output = run(argv)
+        if after is not None:
+            output += "\n" + run(after)
     finally:
         if running:
             run([*compose, "up", "-d", "--wait", "api"])
     lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if after is not None:
+        lines.append("The demo's alert rules: one deployed by the demo analyst, one draft.")
+    if after_said is not None:
+        print(after_said, flush=True)
+        lines.append(after_said)
     if sharing.note is not None:
         print(sharing.note, flush=True)
         lines.append(sharing.note)

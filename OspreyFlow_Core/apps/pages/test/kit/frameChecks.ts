@@ -259,8 +259,10 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
           if (named !== a.place) say("L", `the service navigation marks ${named === null ? "no place" : `"${named}"`} current, not ${a.place === null ? "none" : `"${a.place}"`}`);
           const crumb = text(document.querySelector(".app-context-bar__where"));
           if (a.place !== null && !crumb.startsWith(`Where you are: ${a.place}`)) say("L", `"Where you are" says "${crumb}", not the place "${a.place}"`);
-          // On a case's page the case's name is the last crumb, after the place (review S2), whatever the page's own view holds.
-          if (a.caseName !== undefined && !crumb.endsWith(a.caseName)) say("L", `"Where you are" says "${crumb}", not ending with the case "${a.caseName}"`);
+          // On a case's page the case's name is the crumb after the place (review S2), whatever the page's own view holds, and the last
+          // but for the page's own name where the page has one (the final prototype: "Analyse networks › ‹case› › Timeline"; B7's S4).
+          const crumbs = crumb.replace(/^Where you are:\s*/, "").split("›").map((c) => c.replace(/^\s*,\s*/, "").trim());
+          if (a.caseName !== undefined && (crumbs[1] !== a.caseName || crumbs.length > 3)) say("L", `"Where you are" says "${crumb}", not the case "${a.caseName}" after the place, then at most the page's own name`);
         }
         if (current !== null) {
           const link = current.querySelector("a") ?? current;

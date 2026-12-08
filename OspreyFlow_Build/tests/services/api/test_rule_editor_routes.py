@@ -1,8 +1,8 @@
 """The rule editor's routes (`spec/06_DECISIONS.md` ADR-146 decision 3 and Amendment 6, L2.11), with
 the real rule store on Postgres, connected inside the app's own event loop: a rule is saved as a
 draft on one of the case's own datasets, never moved; it is tested over its dataset's last 30 days as
-the person testing; it goes live only once tested and, under a second-person policy, only on another
-Author's approval. Rule 4: every new route is refused without its right, outside the case and below
+the person testing; it goes live only once tested, deployed at once by a holder of Deploy alert rules
+at Editor who did not write it (ADR-146 Amendment 9: R113 and R90). Rule 4: every new route is refused without its right, outside the case and below
 its level. The codec is a stand-in on `app.state.rule_files` (rules-b's own is ADR-146 Amendment 5).
 
 What a mistake would do, and the case that catches it:
@@ -13,9 +13,12 @@ What a mistake would do, and the case that catches it:
 - a draft saved without its files, or running: `test_a_saved_draft_keeps_its_rule_files_and_never_runs`;
 - a rule live untested, a test counting what the tester may not see, or its count told to anyone
   else (rule 7): `test_a_rule_goes_live_only_once_tested_and_its_count_is_the_testers_alone`;
-- a second-person policy ignored, or the author approving their own:
-  `test_with_a_second_person_policy_it_goes_live_only_on_another_authors_approval`;
-- whoever asked for a make-live approving it: `test_whoever_asked_for_a_make_live_cannot_approve_it`.
+- the writer deploying their own rule, even holding `deploy_rules`, under either policy (R113, ADR-146
+  Amendment 9): `test_the_writer_never_deploys_their_own_rule`;
+- another holder's Deploy waiting for a third person under a second-person policy (the deployer is the
+  second person): `test_another_holders_deploy_goes_live_at_once_under_either_policy`;
+- a preview counting a match in a dataset of the case the rule will not watch, or previewing on a
+  dataset not the case's own (Amendment 9): `test_a_preview_counts_only_the_rules_one_dataset`.
 """
 
 from __future__ import annotations
@@ -112,7 +115,9 @@ class _World:
                              roles=list(roles), datasets=["ds-1"])  # fmt: skip
 
         self.author = who("author", "analyst", "rule_author")
+        # R90 (ADR-052 Amendment 13): one Author; every other analyst of the unit holds the case at Editor.
         self.checker = who("checker", "analyst", "rule_author")
+        self.no_deploy = who("no-deploy", "rule_author")  # an Editor without Deploy alert rules
         self.viewer = who("viewer", "analyst", "rule_author")
         self.no_right = who("no-right", "analyst")
         self.outsider = who("outsider", "analyst", "rule_author")
@@ -120,7 +125,8 @@ class _World:
         # An Author of another case reading the same dataset: never this case's rules.
         self.elsewhere = who("elsewhere", "analyst", "rule_author")
         self.investigations = _Cases(self.case, {
-            self.author.id: AccessLevel.AUTHOR, self.checker.id: AccessLevel.AUTHOR,
+            self.author.id: AccessLevel.AUTHOR, self.checker.id: AccessLevel.EDITOR,
+            self.no_deploy.id: AccessLevel.EDITOR,
             self.viewer.id: AccessLevel.VIEWER, self.no_right.id: AccessLevel.AUTHOR,
         }, self.other_case, {self.elsewhere.id: AccessLevel.AUTHOR})  # fmt: skip
         self.datasets = InMemoryDatasetStore()
@@ -145,6 +151,17 @@ class _World:
         if self.rules is None:
             self.rules = await TypologyRuleStore.connect(PostgresConfig.from_env().dsn)
         return self.rules
+
+
+class _DatasetGraph(_Graph):
+    """The graph read through the adapters' dataset predicate as well (ADR-099; `graph_arcadedb`'s access
+    filter): a reader with `datasets` set reads only a node of one of them."""
+
+    def _visible(self, principal: Principal) -> dict[str, Any]:
+        seen = super()._visible(principal)
+        if principal.datasets is None:
+            return seen
+        return {i: n for i, n in seen.items() if set(n.datasets) & set(principal.datasets)}
 
 
 class _NoNames:
@@ -280,8 +297,10 @@ def test_a_rule_goes_live_only_once_tested_and_its_count_is_the_testers_alone(
 ) -> None:
     w, client = world
     rule_id = _made(w, client)
+    w.as_ = w.checker  # R113: the deployer is never the writer
     untested = client.post(f"{_base(w)}/{rule_id}/make-live")
     assert (untested.status_code, untested.json()["error"]) == (409, "rule_untested")
+    w.as_ = w.author
     tested = client.post(f"{_base(w)}/{rule_id}/test")
     assert tested.status_code == 200, tested.text
     assert (tested.json()["would_raise"], tested.json()["days"]) == (1, 30)  # h1 is SECRET
@@ -292,25 +311,97 @@ def test_a_rule_goes_live_only_once_tested_and_its_count_is_the_testers_alone(
     assert {v["would_raise"] for v in client.get(f"{_base(w)}/{rule_id}/versions").json()} == {None}
     (entry,) = [e for e in w.audit.entries if e["action"] == "rule_tested"]
     assert entry["result_cardinality"] == 0 and "would_raise" not in str(entry["resolved_query"])
-    w.as_ = w.author
+    # R113 (ADR-146 Amendment 9): deployed by another holder of `deploy_rules`, never the writer.
+    w.as_ = w.checker
     live = client.post(f"{_base(w)}/{rule_id}/make-live")
     assert (live.status_code, live.json()["status"]) == (200, "active")
 
 
-def test_with_a_second_person_policy_it_goes_live_only_on_another_authors_approval(
-    strict: tuple[_World, TestClient],
-) -> None:
-    w, client = strict
-    rule_id = _made(w, client)
-    assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
-    waiting = client.post(f"{_base(w)}/{rule_id}/make-live")
-    assert (waiting.json()["status"], waiting.json()["pending_action"]) == ("draft", "deploy")
-    assert "rule_make_live_proposed" in [e["action"] for e in w.audit.entries]
-    own = client.post(f"{_base(w)}/{rule_id}/approve")
-    assert (own.status_code, own.json()["detail"]["error"]) == (403, "own_change")
-    w.as_ = w.checker  # an Author with deploy_rules, not an administrator
-    approved = client.post(f"{_base(w)}/{rule_id}/approve")
-    assert (approved.status_code, approved.json()["status"]) == (200, "active")
+@pytest.mark.parametrize("policy", ["author_promotes", "second_person_reviews"])
+def test_the_writer_never_deploys_their_own_rule(policy: str) -> None:
+    """R113 (ADR-146 Amendment 9): "Deploy by a holder of Deploy alert rules, never the writer". The
+    draft's writer is refused in words though they hold `deploy_rules` and the case's Author level,
+    under either dataset policy; nothing changes, and no change waits. Red with today's make-live,
+    which takes the writer's Deploy (at once, or as a request for a second person)."""
+    for w, client in _world(policy):
+        rule_id = _made(w, client)
+        assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+        refused = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["error"] == "rule_writer_cannot_deploy", refused.text
+        assert "never" in refused.json()["message"]
+        assert client.get(f"{_base(w)}/{rule_id}/draft").json()["status"] == "draft"
+        assert "pending" not in {v["status"] for v in client.get(f"{_base(w)}/{rule_id}/versions").json()}
+        assert not {"rule_made_live", "rule_make_live_proposed"} & {e["action"] for e in w.audit.entries}
+
+
+@pytest.mark.parametrize("policy", ["author_promotes", "second_person_reviews"])
+def test_another_holders_deploy_goes_live_at_once_under_either_policy(policy: str) -> None:
+    """R113 (ADR-146 Amendment 9): another holder of `deploy_rules` (at Editor, R90) deploys,
+    and the rule goes live at once: that deployer is the second person, so a dataset's second-person
+    policy is met with no third. Red with the policy still sending the deployer's Deploy to wait."""
+    for w, client in _world(policy):
+        rule_id = _made(w, client)
+        assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+        w.as_ = w.checker
+        live = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert live.status_code == 200, live.text  # the status said first: a refusal shows its own words
+        assert (live.json()["status"], live.json()["pending_action"]) == ("active", None), live.text
+        (entry,) = [e for e in w.audit.entries if e["action"] == "rule_made_live"]
+        assert entry["principal"].id == w.checker.id
+
+
+@pytest.mark.parametrize("policy", ["author_promotes", "second_person_reviews"])
+def test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule(policy: str) -> None:
+    """R113 meeting R90 (ADR-146 Amendment 9; the conductor's ruling of 13:24): a case has one Author, who
+    writes the rule and never deploys it; any analyst of the case's unit, at Editor, who holds
+    `deploy_rules`, deploys it at once; an Editor without the right is refused for it. Red with
+    make-live asking the Author's level, when no one but the writer could deploy."""
+    for w, client in _world(policy):
+        levels = {**w.investigations.levels}
+        # One Author who may write rules (the world's `no_right` is an Author holding no rule right at all, for rule 4's test).
+        authors = [who for who, level in levels.items() if level == AccessLevel.AUTHOR and who != w.no_right.id]
+        assert authors == [w.author.id]
+        rule_id = _made(w, client)
+        assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+        w.as_ = w.no_deploy
+        refused = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["detail"]["right"] == "deploy_rules"
+        w.as_ = w.author
+        assert client.post(f"{_base(w)}/{rule_id}/make-live").json()["error"] == "rule_writer_cannot_deploy"
+        w.as_ = w.checker
+        live = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert live.status_code == 200, live.text  # the status said first: a refusal shows its own words
+        assert live.json()["status"] == "active", live.text
+
+
+def test_a_preview_counts_only_the_rules_one_dataset(world: tuple[_World, TestClient]) -> None:
+    """ADR-146 Amendment 9 (the conductor's ruling of 12:57): *Preview on the last 90 days* runs within the
+    rule's one dataset, as *Test* does, so a match in another dataset of the same case is not counted;
+    a dataset that is not the case's own is refused as one that does not exist (rule 3). The graph
+    reads through the adapters' dataset predicate (a node outside the reader's datasets is not read),
+    so the fake refuses what the store refuses (rule 15). Red with the preview over the case's data."""
+    w, client = world
+    w.datasets.add(Dataset(id="ds-2", name="Visits", owning_unit="unit-1", created_at=T0, created_by="eng"))
+    w.datasets.cases[w.case] = ["ds-1", "ds-2", "ds-drawn"]
+    w.author = w.as_ = w.author.model_copy(update={"datasets": ["ds-1", "ds-2"]})
+    w.graph = _DatasetGraph([_node("v1", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-1"]}),
+                             _node("v2", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-2"]})])  # fmt: skip
+    url = f"/v1/investigations/{w.case}/rules/preview"
+    both = client.post(url, json={"sentence": LISTED})
+    assert both.status_code == 200, both.text
+    assert both.json()["would_raise"] == 2  # the reader's own reach, unnarrowed: both datasets
+    for dataset in ("ds-1", "ds-2"):
+        one = client.post(url, json={"sentence": LISTED, "dataset_id": dataset})
+        assert one.status_code == 200, one.text
+        assert one.json()["would_raise"] == 1, dataset
+    for elsewhere in ("ds-other", "ds-drawn", "ds-missing"):
+        refused = client.post(url, json={"sentence": LISTED, "dataset_id": elsewhere})
+        assert refused.status_code == 404, (elsewhere, refused.text)
+        assert refused.json()["error"] == "dataset_not_found", elsewhere
+    w.as_ = w.outsider  # rule 4: no case of theirs, no preview on its dataset
+    assert client.post(url, json={"sentence": LISTED, "dataset_id": "ds-1"}).status_code == 404
 
 
 def test_the_stored_files_are_the_codecs_at_every_saved_version(world: tuple[_World, TestClient]) -> None:
@@ -339,35 +430,6 @@ def test_the_stored_files_are_the_codecs_at_every_saved_version(world: tuple[_Wo
 
 
 
-def test_neither_the_author_nor_the_asker_sends_a_make_live_back(strict: tuple[_World, TestClient]) -> None:
-    """ADR-146 Amendment 6 point 4: another Author decides a waiting make-live, either way (the
-    lane-reviewer's item 11). Red with send-back's own check removed."""
-    w, client = strict
-    rule_id = _made(w, client)
-    assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
-    w.as_ = w.checker  # the checker asks; the author wrote it
-    assert client.post(f"{_base(w)}/{rule_id}/make-live").status_code == 200
-    for who in (w.author, w.checker):
-        w.as_ = who
-        refused = client.post(f"{_base(w)}/{rule_id}/reject", json={"reason": "mine"})
-        assert (refused.status_code, refused.json()["detail"]["error"]) == (403, "own_change"), who.id
-    assert client.get(f"{_base(w)}/{rule_id}/draft").json() is None  # still waiting, not sent back
-
-
-def test_whoever_asked_for_a_make_live_cannot_approve_it(strict: tuple[_World, TestClient]) -> None:
-    """ADR-146 Amendment 6 point 4, rule 12 (the orchestrator's review, item 4): the second person
-    is neither the author nor whoever asked. Red with approve's `asked_by` clause removed: the
-    checker who asked made the rule live on their own say."""
-    w, client = strict
-    rule_id = _made(w, client)
-    assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
-    w.as_ = w.checker  # the checker asks; the author wrote it
-    assert client.post(f"{_base(w)}/{rule_id}/make-live").status_code == 200
-    refused = client.post(f"{_base(w)}/{rule_id}/approve")
-    assert (refused.status_code, refused.json()["detail"]["error"]) == (403, "own_change")
-    assert client.get(f"{_base(w)}/{rule_id}/versions").json()[-1]["status"] == "pending"
-
-
 def test_another_cases_author_reaches_none_of_this_cases_rule(world: tuple[_World, TestClient]) -> None:
     """Rule 4 at the store's own filter (the lane-reviewer's item 12): an Author of another case,
     reading the same dataset, asking through their own case for this case's rule, finds nothing,
@@ -381,6 +443,11 @@ def test_another_cases_author_reaches_none_of_this_cases_rule(world: tuple[_Worl
                                ("POST", "reject", {"reason": "no"}),
                                ("PUT", "draft", {"name": "n", "dataset_id": "ds-1", "sentence": LISTED})):  # fmt: skip
         answer = client.request(method, f"{there}/{path}", json=body)
+        if path in ("approve", "reject"):
+            # ADR-146 Amendment 9: only a whole-deployment change waits, so these ask the administrator
+            # first, for every rule alike: a refusal that says nothing of this one.
+            assert answer.status_code == 403, path
+            continue
         assert (answer.status_code, answer.json().get("error")) == (404, "rule_not_found"), path
     w.as_ = w.author
     assert client.get(f"{_base(w)}/{rule_id}/draft").json()["name"] == "Okafor"

@@ -40,7 +40,10 @@ async def judge_pattern(
     if patterns is None:
         raise RuntimeError("this run has no pattern store to read the drawn pattern from")
     try:
-        saved = await patterns.get_authorized(params.pattern_id, deployer)
+        # M-R1 (a): the version its draft pinned, never a later one saved over it.
+        saved = await patterns.get_authorized(
+            params.pattern_id, deployer, version=params.pattern_version
+        )
     except PatternNotFoundError:
         raise RuntimeError(
             "the drawn pattern is no longer its deployer's to read; the rule cannot run"
@@ -48,7 +51,7 @@ async def judge_pattern(
     counted = await graph.match_count(saved.definition, deployer, ceiling=params.max_matches + 1)
     if counted > params.max_matches:
         raise RuntimeError(
-            f"more than {params.max_matches} nodes match “{saved.name}”; not alerted on in part"
+            f"more than {params.max_matches} items match “{saved.name}”; not alerted on in part"
         )
     if counted == 0:
         return []
@@ -65,7 +68,11 @@ async def judge_pattern(
             typology="pattern",
             subject=params.pattern_id,
             refs=(*node_ids, *edge_ids),
-            words=f"The drawn pattern “{saved.name}” matched {len(node_ids)} node(s): {shown}",
+            # Said as items, as a person reads them (the rule editor's re-check, S-a).
+            words=(
+                f"The drawn pattern “{saved.name}” matched {len(node_ids)} "
+                f"{'item' if len(node_ids) == 1 else 'items'}: {shown}"
+            ),
             node_ids=node_ids,
             edge_ids=edge_ids,
         )
