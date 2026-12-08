@@ -41,8 +41,8 @@ decides; a release is refused while any is left, as it is while a live test is o
 and any other folder count, `node_modules` and `.venv` left out); `harness/**/*.py` (the `ServiceImage`
 list, every `*_IMAGE` constant); `harness/`, `cli/**` and `scripts/*.py` for each `docker run` list
 that names an image literal (the disk probe's `alpine`); `providers/*.yaml`; and the named files
-(`NAMED_FILES`). Also read: the Ollama pull script in `harness/render.py`, the closed model
-lists in `packages/schemas/deployment.py`, CI's pipeline model in
+(`NAMED_FILES`). Also read: the Ollama pull script in `harness/render.py`, the model catalogue
+`packages/schemas/model_catalogue.yaml` (ADR-095 Amendment 3), CI's pipeline model in
 `packages/adapters/model_litellm/__init__.py`, the recogniser adapters' default models, the Stanza
 models' pin file, `packages/design/fonts.json`, the basemap build's regions and pinned planetiler,
 `osprey.yaml`'s map providers and `providers/*.yaml`. **Not read**, said here so it is not mistaken
@@ -235,7 +235,7 @@ def licence_passes(licence: str | None, test: str) -> bool:
 #: Named files, relative to the product folder. A missing one is an error, never an empty answer.
 NAMED_FILES = (
     "osprey.yaml",
-    "packages/schemas/deployment.py",
+    "packages/schemas/model_catalogue.yaml",
     "packages/adapters/model_litellm/__init__.py",
     "packages/design/fonts.json",
     "apps/pages/package.json",
@@ -421,25 +421,23 @@ def _strings_of(tree: ast.AST, name: str) -> list[str]:
 def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     """`(name, pin, file)` for each model weight."""
     found: list[tuple[str, str, str]] = []
-    # CI's own pipeline model (slice CO3g): no deployment pulls it, and CI's job does.
-    adapter_package = "packages/adapters/model_litellm/__init__.py"
-    constants = _module_constants(ast.parse(sources[adapter_package]))
-    ci_model = _string(constants.get("CI_PIPELINE_MODEL"))
-    if ci_model is not None:
-        manifest = _string(constants.get("CI_PIPELINE_MODEL_MANIFEST"))
-        found.append((ci_model, manifest or "none", adapter_package))
+    # CI's own pipeline model (slice CO3g) is the catalogue's `ci_pipeline` job's, read with the
+    # catalogue below (ADR-095 Amendment 3): no deployment pulls it, and CI's job does.
     render = sources["harness/render.py"]
     for model, manifest in re.findall(
         r"pull_and_verify ([A-Za-z0-9_.:/-]+) ([0-9a-f]{12})\b", render
     ):
         found.append((model, manifest, "harness/render.py"))
-    deployment = "packages/schemas/deployment.py"
-    tree = ast.parse(sources[deployment])
-    for table in ("EXTRACTION_MODELS", "VISION_MODELS", "EMBEDDING_MODELS"):
-        found += [(m, i, deployment) for m, i in _dict_of_strings(tree, table).items()]
-    revisions = _dict_of_strings(tree, "TRANSCRIPTION_MODEL_REVISIONS")
-    for model in _strings_of(tree, "TRANSCRIPTION_MODELS"):
-        found.append((model, revisions.get(model, "none"), deployment))
+    # ADR-095 Amendment 3: every model a deployment may use, and the conformance and CI models, at
+    # its pin, from the one catalogue; read as plain YAML, so a malformed entry still names what it
+    # can (the schema's own reader refuses it elsewhere).
+    catalogue = "packages/schemas/model_catalogue.yaml"
+    document = yaml.safe_load(sources[catalogue]) or {}
+    for entry in document.get("models") or []:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if isinstance(name, str):
+            pin = entry.get("digest")
+            found.append((name, pin if isinstance(pin, str) else "none", catalogue))
     # Stanza: the language the image's build downloads, pinned by the hash file it checks against.
     ner = sources["services/ner/Dockerfile"]
     for language in re.findall(r"stanza\.download\(\s*'(\w+)'", ner):
@@ -720,7 +718,10 @@ def find_register_violations(
 
 
 def release_refusal(
-    rows: list[dict[str, Any]] | None = None, held: frozenset[str] = HELD_FOR_OWNER
+    rows: list[dict[str, Any]] | None = None,
+    held: frozenset[str] = HELD_FOR_OWNER,
+    *,
+    catalogue: Path | None = None,
 ) -> str | None:
     """Why a release must wait for the register, in words that name each row and each held name, or
     None when nothing is unconfirmed or held (the way a release waits for an owed live test)."""
@@ -733,6 +734,14 @@ def release_refusal(
             )
     for name in sorted(held):
         lines.append(f"  held for the owner: {name!r} — its licence does not pass the definition")
+    # ADR-154 decision 5 (review2's M1): the model allow list's whole check holds a release, a refused
+    # line as well as an unread seat, whether or not CI's own allow-list job ran.
+    from tools import model_allow_check
+
+    allow = model_allow_check.release_lines(
+        rows, model_allow_check.CATALOGUE if catalogue is None else catalogue
+    )
+    lines.extend(f"  model allow list, {line}" for line in allow)
     if not lines:
         return None
     return "the licence register (spec/LICENCE_REGISTER.yaml) is not settled:\n" + "\n".join(lines)

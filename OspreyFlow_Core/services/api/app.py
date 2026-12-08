@@ -436,6 +436,7 @@ from schemas.mapconfig import (
 )
 from schemas.model import OfferedEngines
 from schemas.model_admin import (
+    AskModelInput,
     ConnectionTestResult,
     DefaultsInput,
     EngineCheckInput,
@@ -1688,7 +1689,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ontology,
         extraction_candidates,
         questions_store,
-        default_model=models.extraction,
+        default_model=models.ask or models.extraction,
         analytics=analytics,
         datasets=datasets_store,
         investigations=investigations,
@@ -1696,7 +1697,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-129 decision 2: ask to search, a question turned into a pattern that nothing runs. ADR-135
     # Amendment 1: it carries the case's handling and datasets, so the engine choice applies.
     app.state.pattern_ask = PatternAskService(
-        app.state.working_set, graph, model, default_model=models.extraction,
+        app.state.working_set, graph, model, default_model=models.ask or models.extraction,
         datasets=datasets_store,
     )  # fmt: skip
     app.state.suppression_marks = suppression_marks
@@ -24180,6 +24181,20 @@ async def models_admin_defaults_route(
     body = await _model_admin_body(request, DefaultsInput)
     try:
         await admin.set_defaults(principal.id, body.defaults)
+    except model_admin_module.ModelAdminRefused as refused:
+        raise _model_admin_refused(refused) from None
+    return admin.view()
+
+
+@app.put("/v1/admin/models/ask", dependencies=_MANAGE_MODELS)
+async def models_admin_ask_route(
+    request: Request, principal: PrincipalDep, admin: ModelAdminDep
+) -> ModelsAdminView:
+    """ADR-135 Amendment 17 decision 3: which installed local model Ask runs on, or None for
+    `osprey.yaml`'s; audited. The engine stays `local`, and egress is decided as before."""
+    body = await _model_admin_body(request, AskModelInput)
+    try:
+        await admin.set_ask_model(principal.id, body.model)
     except model_admin_module.ModelAdminRefused as refused:
         raise _model_admin_refused(refused) from None
     return admin.view()

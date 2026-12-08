@@ -140,7 +140,7 @@ def _candidate(
         entity_type="Person",
         properties={"given_names": given_names, "family_name": family_name},
         confidence=0.9,
-        model="qwen2.5:0.5b-instruct",
+        model="granite4:1b",
         locator=_locator(name),
         excerpt_hash="irrelevant-here",
         handling=_handling(),  # type: ignore[arg-type]

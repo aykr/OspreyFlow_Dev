@@ -227,7 +227,7 @@ services:
     volumes:
       - ollama-models:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
-    # Three models, all pinned and verified the same way: `qwen2.5:0.5b-instruct` for `extract()`,
+    # Three models, all pinned and verified the same way: `granite4:1b` for `extract()`,
     # `all-minilm:22m-l6-v2-fp16` for `embed()` — a separate, much smaller model, since embedding
     # and extraction are different tasks even where both happen to run on Ollama locally
     # (`06_DECISIONS.md` ADR-020's embed() addendum: Splink's own comparisons, per the ontology's
@@ -256,7 +256,7 @@ services:
             fi
           fi
         }
-        pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701
+        pull_and_verify granite4:1b 26e4cb132798
         pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db
         pull_and_verify moondream:1.8b-v2-q4_K_M c865c80afc38
         wait
@@ -264,7 +264,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "ollama list | grep -q qwen2.5:0.5b-instruct && ollama list | grep -q all-minilm:22m-l6-v2-fp16 && ollama list | grep -q moondream:1.8b-v2-q4_K_M",
+          "ollama list | grep -q granite4:1b && ollama list | grep -q all-minilm:22m-l6-v2-fp16 && ollama list | grep -q moondream:1.8b-v2-q4_K_M",
         ]
       interval: 5s
       timeout: 5s

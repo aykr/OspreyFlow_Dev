@@ -38,7 +38,7 @@ from adapters.model_litellm.stand_in import StandInGateway
 from .stand_in_http import resolve_litellm_here, serve
 
 MASTER = "sk-planted-laurium-master"
-MODEL = "qwen2.5:0.5b-instruct"
+MODEL = "granite4:1b"
 #: The base Laurium's service is given in the tests: the OpenAI-compatible `/v1` the gateway serves.
 #: Settings accept it bare too; `test_laurium_service.py` asks both.
 BASE = "/v1"

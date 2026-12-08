@@ -43,7 +43,7 @@ def _candidate() -> ExtractionCandidate:
         entity_type="Person",
         properties={"family_name": "MERCER", "given_names": "Dana"},
         confidence=0.9,
-        model="qwen2.5:0.5b-instruct",
+        model="granite4:1b",
         locator="char span 0-6",
         excerpt_hash="abc123",
         handling=_handling(),
@@ -110,7 +110,7 @@ async def test_write_candidate_writes_an_inferred_node_not_asserted() -> None:
     assert written.properties == {"family_name": "MERCER", "given_names": "Dana"}
     assert written.provenance.state == ProvenanceState.INFERRED
     assert written.provenance.extraction_confidence == 0.9
-    assert written.provenance.extracted_by == "model:qwen2.5:0.5b-instruct"
+    assert written.provenance.extracted_by == "model:granite4:1b"
     assert written.provenance.sources[0].document_id == "doc-1"
     assert written.provenance.sources[0].locator == "char span 0-6"
     assert written.handling == _handling()

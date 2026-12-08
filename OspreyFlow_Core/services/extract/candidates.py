@@ -30,7 +30,8 @@ is not queued with its raw, unnormalised text standing in for the real thing.
 
 **`confidence` is normalised to 0..1 here, defensively, not trusted from the model as-is** — found
 live, not assumed: `profile.build_schema`'s own docstring has the full finding
-(`qwen2.5:0.5b-instruct` reporting `97` for a value it was confident about, a 0–100 scale rather
+(`qwen2.5:0.5b-instruct`, the CI pin before 0.7.5, reporting `97` for a value it was confident
+about, a 0–100 scale rather
 than the 0..1 `01_DOMAIN_MODEL.md` §2.1 declares). A value greater than `1.0` is treated as a
 percentage and divided by 100; the result is then clamped to `[0.0, 1.0]` as a hard floor against
 whatever else a small model might emit. This is normalisation of the model's own self-reported

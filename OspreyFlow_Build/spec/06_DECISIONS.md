@@ -43610,3 +43610,513 @@ judged for being less restrictive: the scheme orders classifications, not handli
   ones and the kept one, and a restricted code sent by hand refused in the route's words; the registration tests and walks, whose
   registrants receive no code, against fakes that judge a code as the route does (rule 15).
 
+### ADR-095, Amendment 3 (6 December 2026) — One model catalogue, config-driven: every permitted model in one file shipped with the release, each job's default there, and nothing else naming a model — ACCEPTED (the owner's R112 and R129; landing M, step 1)
+
+*Reserved by the conductor, 6 December 2026, 17:39. The owner (R112, about 13:10): "swapping a model should be
+completely config driven"; R129 (about 16:05): "one catalogue, a default per job, set in the settings file".*
+
+**Why.** Decision 1 and Amendment 1 made a deployment's models a closed list in code (`EXTRACTION_MODELS` and its
+kind in `schemas/deployment.py`, each a `Literal`), and the render, the pull script, the gateway list, doctor, the
+download sizes, the adapter's conformance models and the licence gate each named the same models again. Adding or
+changing a model meant editing all of them and this ADR's table.
+
+**Decisions.**
+1. **One catalogue.** `OspreyFlow_Core/packages/schemas/model_catalogue.yaml`, beside its reader
+   (`schemas/model_catalogue.py`) in the package every image copies whole, holds each permitted model: its name (an
+   Ollama tag or a Hugging Face id), its source, its pin (an Ollama manifest's first 12 hex characters or a Hugging
+   Face commit, ADR-020), its download in bytes (read from its manifest or commit), its publisher, origin and licence,
+   the context it is served with where the deployment sets one, the GPU memory it needs where it has a GPU default,
+   and the jobs it may do: `ask` (Ask the case and Ask to search), `extraction`, `vision`, `embedding`,
+   `transcription`, `conformance` (the model port's proof, always pulled) and `ci_pipeline` (CI's pipeline check,
+   never pulled by a deployment). It also holds each job's default, and the defaults on an NVIDIA GPU.
+2. **A strict reader.** A key nobody reads, an entry without its pin, size, publisher, origin or licence, a model
+   named twice, a job with no model or no default, or a default naming a model that is not catalogued or cannot do
+   that job is refused at the first read, so a mistake in the file fails before any deployment.
+3. **Everything reads it.** The settings check each `models.<job>` against it in words ("… is not in the model
+   catalogue", "… cannot do <job>"), so a model is a name, not a `Literal`, and a catalogue change needs no code
+   change; the render's pull script, readiness check and gateway list; the downloads step's sizes; the adapter's
+   conformance and CI models; doctor's GPU check (read with PyYAML from beside its editable checkout, ADR-114
+   decision 3); and the licence gate, for every model at its pin. The licence register's rows name the catalogue
+   where they named `deployment.py`.
+4. **Nothing else names a model.** `tools/model_names_check.py` finds a catalogued name or any known family's Ollama
+   tag in the product's code (Python strings, docstrings and comments left out; TypeScript strings; YAML, JSON,
+   shell, TOML, Nunjucks and Dockerfile lines) outside the catalogue, the tests, the docs and the generated types.
+   The developer stack's two hand-written files (`deploy/compose/dev.yaml`, `deploy/compose/litellm_config.yaml`)
+   are held pin for pin to the catalogue by a test instead. Changing a model is a catalogue entry and a setting.
+5. **Step 1 changes no behaviour.** The catalogue holds the models shipped until now at their pins, Ask runs on the
+   extraction model as before (`ask`'s defaults are the extraction model's), and the render writes the same files
+   byte for byte. `models.ask` comes with Ask's own route (landing M step 4); the swap to Granite (step 2) is
+   catalogue entries and defaults; the allow list (step 3) reads `publisher`, `origin` and `licence`, which say "not
+   yet confirmed" until the register's rows are filled for the owner.
+
+**Tests.** `tests/schemas/test_model_catalogue.py` (the reader's refusals, each pin the register's, the shipped
+defaults, a setting off the catalogue or for a job it cannot do refused, the old tables the catalogue's, doctor, the
+download sizes, the developer stack), red first; `tests/test_model_names_check.py`, each part of the gate shown red
+by its own plant; `tests/licence_check/`, its plants moved to the catalogue's and the literal pull line's shapes;
+`tests/harness/test_deployment_models.py`, `test_gpu_render.py` and the render's own tests, unchanged in what they
+hold.
+
+### ADR-135, Amendment 16 (6 December 2026) — Ask's own role: Ask the case and Ask to search on the deployment's Ask model, every hosted engine as before — ACCEPTED (the owner's R129; landing M step 2)
+
+*Reserved by the conductor, 6 December 2026, 23:37. The owner's R129: "Ask (and Ask to search) defaults to
+`granite4:micro`; extraction defaults to `granite4:tiny-h`. One catalogue, a default per job, set in the settings
+file." The design was approved by the conductor at 23:36.*
+
+**Why.** Ask the case and Ask to search call `ModelPort.extract`, which the router sent under the `extraction` role,
+whose local model it takes ahead of the model a caller names. So Ask could only ever run on the extraction model, and
+R129's two defaults could not both hold.
+
+**Decisions.**
+1. **A role of its own.** `ExtractionRequest.role` is `extraction` or `ask`; Ask the case and Ask to search send `ask`.
+   `models.ask` (in `osprey.yaml`, checked against the model catalogue, ADR-095 Amendment 3) names Ask's local model;
+   unnamed, it is the extraction model where `models.extraction` is named (so a file written before Ask had a model of
+   its own routes as it did), else the catalogue's default for Ask, or its GPU default on an NVIDIA GPU. The render
+   tells the Conduit (`OSPREY_ASK_MODEL`) and pulls and routes the model, once, where it is not the extraction model.
+   While Ask's model is the extraction model, a rendered deployment differs from before by that one environment line
+   alone; the reference renders (`tests/fixtures/reference_render/`) are regenerated once at landing M, on top of
+   landing A, since they are already stale on M's base for other lanes' reasons (review2's S1).
+2. **Hosted engines are as they were (decisions 1 to 5; ADR-136).** A hosted engine serves Ask with its `ask` model
+   where `models.providers[].roles` names one, else with its `extraction` model. Ask's default engine is
+   `models.defaults.ask` where it is named: `local` keeps Ask on this deployment, and a named engine that is missing,
+   has no key or has no model for Ask falls back to local, as every role's does, never to another engine. Only where
+   `models.defaults.ask` is absent does Ask follow extraction's default (review2's M1, 7 December 2026: an earlier
+   build sent an Ask whose named default was unusable, `local` included, to extraction's hosted engine). Egress is
+   decided exactly as for extraction: the handling code and the datasets, never the role.
+3. **Nothing an analyst or an administrator sees changes yet.** `ask` is not a shown role: the system status, the
+   engines offered and Admin › Models list the four roles as before, and Ask's refusals name the extraction model
+   while Ask runs on it, and "Ask" once Ask has a model of its own; step 5 decides the words once Ask is a shown role,
+   including where `models.ask` names the extraction model (review2's S4). Admin › Models shows Ask's model of its
+   own in landing M step 5.
+
+**Tests.** `tests/services/api/test_model_routing_ask.py` (Ask on the extraction model routes as extraction does; with
+a model of its own Ask reaches it and extraction does not; a hosted engine with no `ask` model serves Ask with its
+extraction model, one with an `ask` model with that, and egress is decided as now; the Conduit reads Ask's model and
+an engine's `ask` route), `test_questions.py` and `test_pattern_ask.py` (each sends the role; red with the callers
+planted back to none), and `tests/harness/test_deployment_models.py` (the setting, the render, the Conduit's
+environment, the refresh), each red first.
+
+### ADR-095, Amendment 4 (7 December 2026) — The swap to Granite, and retired models: a model this release no longer ships, named in `osprey.yaml`, runs its successor and is said once; no operator's file is rewritten — ACCEPTED (the owner's R129; the conductor's C-0320; landing M step 2)
+
+*Reserved by the conductor, 7 December 2026, 03:20 (C-0320). The owner's R129: Ask and Ask to search on
+`granite4:micro`, extraction on `granite4:tiny-h` with a GPU and without one, the small conformance slot on
+`granite4:1b`; `granite4:small-h` catalogued but never a default, since it needs a 24 GB GPU; no 350m.*
+
+**Why.** Amendment 3 made a model swap a catalogue change. But every install before this one wrote each model out in
+full in its `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Once Qwen left the catalogue, the
+settings check (Amendment 3, decision 3) would refuse every one of those files, and an upgrade would stop at its first
+read of the operator's own settings. Rewriting the operator's file would quietly change a file they own, and keeping
+Qwen catalogued would keep shipping a model the owner has dropped.
+
+**Decisions.**
+1. **The swap is catalogue entries and defaults.** `model_catalogue.yaml` holds `granite4:micro` and `granite4:tiny-h`
+   (each may do `ask` and `extraction`, served at 32,768 tokens of context), `granite4:small-h` (the same two jobs,
+   `needs_gpu_gb: 24`, a default nowhere) and `granite4:1b` (`conformance`), each at its Ollama manifest's pin and
+   download. The defaults: Ask `granite4:micro`, extraction `granite4:tiny-h`, conformance `granite4:1b`, both
+   unchanged on an NVIDIA GPU. The Qwen entries are gone, and the developer stack's two files pull and route
+   `granite4:1b` where they held the 0.5b. Publisher and origin say "not yet confirmed" until the register's rows are
+   filled for the owner (Amendment 3, decision 5).
+2. **A `retired:` map.** The catalogue maps each name this release no longer ships to its successor:
+   `qwen2.5:7b-instruct` and `qwen2.5:14b-instruct` to `granite4:tiny-h`, and `qwen2.5:0.5b-instruct` to
+   `granite4:1b`. A retired name has no pin and is never pulled or routed. The reader refuses a retired name that is
+   still a model, and a successor that is not catalogued.
+3. **A retired name reads as not named.** Where `osprey.yaml` names a retired model for a job, the setting reads as
+   though the line were absent, so the job takes the catalogue's default (or, for Ask, follows a named extraction
+   model, ADR-135 Amendment 16). An old v0.4.12 file, naming the 7b for extraction, therefore runs extraction on
+   tiny-h and Ask on micro. A name that was never catalogued is still refused in words, as before. No file is
+   rewritten: the line stays until the operator removes it.
+4. **It is said once at each step that reads the file.** `ospreyflow apply`, `ospreyflow update` (from the files step,
+   which `update` echoes), `ospreyflow start --build` (the model files' refresh) and `ospreyflow doctor` (a warning,
+   never a failure) each print one line per retired name: "models.<job> names <name>, which this release no longer
+   ships; it runs <successor>. Remove the line from osprey.yaml to stop this notice."
+5. **Doctor's GPU check compares in GB.** The catalogue's `needs_gpu_gb` is in decimal gigabytes, as a card is sold,
+   and a 24 GB card reports 23.99 GiB. So the check converts what the card reports, and says the need in GB.
+
+**What this changes in ADR-135 Amendment 16.** Ask's shipped model (micro) is no longer the extraction model
+(tiny-h). The shipped render now pulls and routes both, and tells the Conduit both. Amendment 16's "differs from
+before by one environment line alone" holds only for a file naming its extraction model. Ask's refusals already say
+"Ask" when Ask has a model of its own (decision 3 there). The words step 5 decides are unchanged by this.
+
+**Known limit.** `ospreyflow update` *from* a release before this one runs that release's own `update`, which reads
+only the last line of the files step and drops the notice. The notice then appears at the next `apply`, `start` or
+`doctor`. Nothing is lost: the file still reads as decision 3 says.
+
+**Tests.** `tests/schemas/test_model_catalogue.py`:
+- R129's models and defaults, with no Qwen and no 350m;
+- the retired map and both of its refusals;
+- a retired name read as not named, with its notice;
+- the v0.4.12 file on micro;
+- an unknown name refused.
+
+Red first: `M-step2-swap-red.txt`, `M-step2-retired-red.txt`. Elsewhere:
+- `tests/cli/test_refusal_words_reach_the_operator.py`: the three upgrade cases, each with the notice.
+- `tests/cli/test_doctor.py`: the warning. Red: `M-step2-doctor-red.txt`.
+- `tests/cli/test_gpu.py`: 24 GB in GB.
+- `tests/harness/test_apply_changed_settings.py` and `test_update_apply.py`: apply's notice, and update's echo.
+- `tests/harness/test_deployment_models.py` and `test_gpu_render.py`: the render rewritten to R129's models, with
+  step 1's S1 pin moved to R129's render on purpose.
+- `tests/conformance/model_port/gateway_cap_capture.json`: re-measured for `granite4:1b`.
+
+### ADR-129, Amendment 7 (7 December 2026) — Ask to search's baseline and floor re-recorded from `granite4:micro`; the 0.05 margin above an answer that ignores the question is reported, not failed, in 0.7.5 — ACCEPTED (the owner's R129 Q4; landing M step 2)
+
+*Reserved by the conductor, 6 December 2026, 17:39. The owner's R129 Q4: Ask to search's baseline and floor are
+re-recorded from micro, and Amendment 3's 0.05 margin is reported and does not fail the build in 0.7.5; it is set
+again with 0.7.6's baseline. The measurement's place and limits were approved by the conductor, 7 December 2026,
+04:15 (C-0415).*
+
+**Why.** The baseline (recall 0.568, precision 0.884) was measured on `llama3.1:8b` (27 October 2026), which the
+product has never shipped (R129 Q4). Ask to search now runs on `granite4:micro` (ADR-135 Amendment 16). Measured on
+micro, the old floor (0.568 less 0.15) fails, and micro's F1 is above the best constant answer's, but by less than the
+margin.
+
+**The measurement.** `tests/golden/test_golden_ask_to_search.py` was run twice, independently, each time with
+`OSPREY_GOLDEN_ASK_RUNS=3` (20 questions × 3 = 60 asks a run). Run 1 was 04:22:29 to 04:25:19 UTC, and run 2 was
+04:25:33 to 04:28:15 UTC, both on 7 December 2026.
+
+| Run | Recall | Precision | F1 | Best constant answer's F1 |
+| --- | --- | --- | --- | --- |
+| 1 | 0.3495 | 0.9203 | 0.51 | 0.50 |
+| 2 | 0.3898 | 0.9333 | 0.55 | 0.50 |
+
+The conditions:
+- **The GPU:** an NVIDIA GeForce RTX 5060 Ti, 16 GB (Ollama saw 15.9 GiB, CUDA compute 12.0, driver 13.2), on the
+  build machine.
+- **Ollama:** `ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3` (0.18.2), the
+  release's pin. It ran with the environment the render gives a GPU deployment: `OLLAMA_NOPRUNE=1`,
+  `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` and `OLLAMA_KEEP_ALIVE=-1`.
+- **micro:** at its catalogue pin `89962fcc7523`, loaded 100% on the GPU at 32,768 tokens of context.
+- **The gateway:** LiteLLM 1.101.3, built from this branch's `deploy/litellm/Dockerfile`. It carried micro's route
+  exactly as the render writes it, with no database.
+
+The pair was B7's own and throwaway: two containers named `b7-golden-*` in the build account's rootless Docker, on a
+private network. Only the gateway was published, on loopback, at a port outside the runner's. **No shared stack and
+no lane stack was used**, and no other container was touched or reached. **The GPU had no other tenant**
+(review2's S3): before the pair started, `nvidia-smi` showed 2 MiB in use and no compute process; and the Preview's
+own Ollama (`osprey-v075-preview-ollama-1`, up throughout) had no GPU device request (`docker inspect`:
+`DeviceRequests []`), so it ran on the processors and could not contend for the GPU. The pair, its volume, network and image were
+removed at 04:28:31 UTC, and `docker ps -a` showed no `b7-golden-*`. The two runs' full output, with each question's
+recall, is in the reports folder (`screens/M-step2-am7-micro-golden-run.txt`, `…-run2.txt`).
+
+**Decisions.**
+1. **The baseline is the two runs' mean:** recall 0.370 and precision 0.927 (F1 0.53). The tolerance stays 0.15, so
+   the floor is 0.22.
+2. **The margin is reported, not failed, in 0.7.5.** `harness.PATTERN_MARGIN_FAILS` is off. A measurement above both
+   floors, but less than `PATTERN_CONSTANT_MARGIN` (0.05) above the best constant answer's F1, gets a status of its
+   own, `margin_short`. Its message names the margin and the floor. It is never read as a plain pass. 0.7.6 turns the
+   switch back on with its own baseline.
+3. **An F1 no higher than the best constant answer's always fails**, whatever the margin and the switch say. The
+   relaxed margin must not let through an answer that ignores the question. Until now only the margin stood between
+   the two: with a margin of 0, an F1 exactly equal to the best constant's passed. R129 Q4 did not say this in words.
+   It is B7's reading of "the margin is reported": the margin is relaxed, the constant answer is not.
+
+**What this leaves weaker, said plainly.**
+- **The recall floor (0.22) is barely above refusing everything (0.20).** At micro's level, the F1 floor of decision 3
+  is what fails an answer that ignores the question, and it does fail the plants in
+  `tests/test_ask_to_search_golden_gate.py`.
+- **micro is close to that floor.** Its F1 is 0.01 to 0.05 above the best constant's. Its two runs gave F1 0.51
+  and 0.55 against a hard floor of 0.50, so a third run could fail the gate by chance (review2's S3). The live
+  test is not in `make ci`, but whoever runs it should expect that. The best constant is found over
+  a finite family, so a wider constant could score more; that gap is what the margin was for.
+- **micro gets many questions wrong.** It had zero recall on 7 of the 16 answerable questions in run 1. Ask to search
+  says it proposes and the analyst checks, but the owner should know how often it will propose the wrong pattern or
+  none.
+
+**Tests.** `tests/test_ask_to_search_golden_gate.py`, red first (`screens/M-step2-am7-gate-red.txt`):
+- the committed baseline's model is `margin_short`, never `failed` or a plain pass;
+- within the margin is `margin_short`;
+- an F1 at or below the best constant's fails, with a margin of 0 or 0.05 (red before: at 0 it passed);
+- with the switch on, within the margin fails;
+- 0.7.5's margin and switch are 0.05 and off.
+
+The plants (the wrong pattern, the best constant answer, refusing everything) still fail over the new baseline.
+
+## ADR-154 — The model allow list: a model's publisher and origin in the US, the UK, the EU or EEA, or Switzerland, and its licence Apache-2.0 or MIT, checked at build — ACCEPTED (the owner's decision of 6 December 2026, landing M step 3; the number reserved by the conductor, C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 3): "The allow list and its check: publishers
+US/UK/European, licences Apache 2.0 and MIT; `tools/model_allow_check.py` red first on a planted model, as
+`no_langchain_check.py`. First fill the licence register's missing rows (all-minilm, moondream, faster-whisper
+tiny.en, Stanza) for the owner to confirm." The conductor's rulings, 7 December 2026 (C-0433): what "European"
+means; that publisher and origin must both pass; the scope; and that the register's rows and the CI job go to the
+owner as diffs.*
+
+**Why.** ADR-095 Amendments 3 and 4 made the models a catalogue and moved them from Qwen (Alibaba, China) to
+Granite (IBM, United States). Nothing yet says which models may be catalogued. So nothing would stop the next
+model, or a recogniser's weights, from coming from a publisher outside the places the owner named, or under a
+licence other than the two the owner named.
+
+**Decisions.**
+1. **The list.** A model's publisher and its origin must each be seated in one of these places, by ISO 3166-1
+   alpha-2 code:
+   - the United States (`US`);
+   - the United Kingdom (`GB`);
+   - a member of the European Union or the European Economic Area (the 27 EU states, plus `IS`, `LI` and `NO`);
+   - Switzerland (`CH`).
+
+   Its licence must be `Apache-2.0` or `MIT`, written as the SPDX identifier. "European" as the EU and EEA plus
+   Switzerland is **the conductor's reading of the owner's "US/UK/European"** (C-0433), for the owner to confirm.
+2. **Two parties, both checked.**
+   - The **publisher** is who released the weights the deployment fetches: IBM for Granite, SYSTRAN for
+     faster-whisper.
+   - The **origin** is who made the model they were made from, one step back, as the model's own card names it
+     (its `base_model`, "a conversion of", "fine-tuned from"). Where the publisher trained the weights itself, the
+     origin is the publisher.
+
+   Both must be on the list (C-0433), so a European conversion of a model from elsewhere does not pass on its
+   converter's seat.
+3. **Where they are held.** Each party is a name and a country.
+   - **In the catalogue** (`packages/schemas/model_catalogue.yaml`), every model's `publisher` and `origin` is
+     `{name, country}`. These replace the strings Amendment 3 left as "not yet confirmed". The reader refuses a
+     country that is not two capital letters.
+   - **In the licence register** (`spec/LICENCE_REGISTER.yaml`, the owner's), every `weight` row carries the same
+     two parties. Each carries `read`, where its seat was read and when, or `country: null` and `must_read`, what to
+     read and where.
+   - **A catalogued model's parties and licence are its register row's.** The check holds the two files to each
+     other, as `tests/schemas/test_model_catalogue.py` holds their pins.
+4. **The scope** (C-0433): every catalogued model, and every `weight` row of the register, Stanza and the other
+   recognisers' weights included, whether catalogued or not. A retired name (ADR-095 Amendment 4) is not a model and
+   is not checked.
+5. **The check, `tools/model_allow_check.py`.** It fails, naming each, on:
+   - a licence not on the list;
+   - a party seated off the list;
+   - a party with no country and nothing to read;
+   - a catalogued model with no register row, or whose parties or licence differ from its row's.
+
+   **Unread is not a pass.** A party whose country has not been read (`country: null`, with `must_read`) is said as
+   unconfirmed. The gate allows it and `--release` refuses it, as the register gate already treats an unconfirmed
+   licence (PL11, the owner's rulings of 21 November 2026, `00_ARCHITECTURE.md` §7; `tools/licence_register.py`'s
+   `release_refusal`). An allow list never passes what it has
+   not read: it says so, and a release waits for it. **A release waits for the whole check** (review2's M1, 7 December): the register's own
+   `release_refusal` names every line of it, refused and unread alike (`model_allow_check.release_lines`), so both
+   release paths (`python -m tools.licence_register release-check`, which the publish script runs, and
+   `tools/release_local.py`) wait for any allow-list problem with no step of their own, whether or not CI's own
+   allow-list job ran. That includes the register as it stands before the owner's diff, whose weight rows have
+   no publisher or origin at all. Tests: `test_a_release_waits_for_a_party_seated_off_the_list`,
+   `…_for_a_licence_off_the_list`, `…_for_a_register_with_no_parties_as_it_stands_before_the_owners_diff`.
+6. **Shown red before it is trusted** (rule 15). `tests/test_model_allow_check.py` plants each violation in the
+   shape the check reads:
+   - a catalogue entry and its register row;
+   - a register-only row, as Stanza's is;
+   - a publisher on the list with an origin off it, which a check of the publisher alone would pass;
+   - a licence off the list;
+   - a European country outside the EU and EEA;
+   - a party with no country and no `must_read`;
+   - a catalogue party that differs from its row's.
+
+   Each is asserted to be named. Clean copies of the same files are asserted to pass.
+7. **Wiring.** These go to the owner as diffs, with M's one combined diff:
+   - a `model-allow-check` target in `OspreyFlow_Build/Makefile`, in `ci`;
+   - a `model-allow-check` job in `ci.yml`, beside `no-langchain-check`;
+   - the register's party columns.
+
+**The parties as read, 7 December 2026.** The register's rows carry each source.
+
+| Weights | Publisher | Origin | Licence |
+| --- | --- | --- | --- |
+| `granite4:micro`, `:tiny-h`, `:small-h`, `:1b` | IBM, `US` (ibm.com contact: Armonk, New York) | IBM, `US` | Apache-2.0 |
+| `smollm2:360m` | Hugging Face, `US` (its terms: a Delaware corporation, New York) | Hugging Face, `US` | Apache-2.0 |
+| `all-minilm:22m-l6-v2-fp16` | sentence-transformers, maintained by Hugging Face, `US` | Microsoft (MiniLM), **not read** | Apache-2.0 |
+| `moondream:1.8b-v2-q4_K_M` | M87 Labs, `US` (moondream.ai terms: Seattle, WA) | M87 Labs, `US` | Apache-2.0 |
+| `Systran/faster-whisper-tiny.en` | SYSTRAN, `FR` (its privacy policy: registered office Suresnes, France) | OpenAI, `US` (its terms: San Francisco, CA) | MIT |
+| `stanza:en` | Stanford NLP Group, **not read** | Stanford NLP Group, **not read** | Apache-2.0 |
+| `en_core_web_sm` | Explosion, `DE` (explosion.ai legal: Berlin, Germany) | Explosion, `DE` | MIT |
+| `dslim/bert-base-NER` | dslim, an individual, **not read** | Google (BERT), **not read** | MIT |
+
+**Unread, for the owner.** No page read today stated these seats: Microsoft's, Stanford's, Google's, and `dslim`'s,
+an individual whose profile gives none. They are carried as unconfirmed, so a release waits for each to be read or
+ruled on. `dslim/bert-base-NER` is the one whose publisher may never be readable (review2's S2). Since an unread seat
+holds every release, 0.7.5 cannot ship until the owner chooses one of three:
+- **read it**, from a statement of dslim's own;
+- **rule an exception** for this model, recorded in its register row as a ruling;
+- **drop it**, removing the Transformers NER recogniser's weights from the product.
+
+Microsoft's and Google's seats can likely be read from their own public filings (review2's S1); that is for the
+owner's register.
+
+**Tests.** `tests/test_model_allow_check.py` (decision 6, red first), and `tests/schemas/test_model_catalogue.py`
+(the parties' shape, and the shipped catalogue's parties).
+
+### ADR-135, Amendment 17 (7 December 2026) — Several local models: `models.local` lists those installed, and the administrator chooses which of them Ask uses, stored and audited — ACCEPTED (the owner's decision of 6 December, landing M step 4; C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 4): "Several permitted local models: keep the single
+`local` engine in `model_routing.py`; the administrator chooses which installed model it uses for Ask (ADR-135/136
+behaviour unchanged)." The conductor's rulings, 7 December 2026 (C-0433): `models.local` in `osprey.yaml` lists the
+installed models, as the owner's "a list, with the default for Ask" says, and the pull step pulls each; Ask's
+choice is stored in the Conduit among the installed ones, overrides `osprey.yaml`'s default, and is audited;
+hosted-engine routing and egress are unchanged; C-0320's rule for absent and retired names still holds.*
+
+**Why.** Amendment 16 gave Ask a model of its own, but only from `osprey.yaml`. Changing it meant editing the
+file and running `apply`, and the deployment held exactly one model fit for Ask. The owner wants several models
+installed, and the administrator choosing between them for Ask without a restart.
+
+**A defect this amendment found, and fixes first.** Amendment 16's route for Ask (decision 1 there) never reached
+a running Conduit. Every deployment builds *Admin › Models* (`ModelAdmin`) at start, and requests follow its
+routes. But those routes' local models came from `Installed.from_env`, which named extraction, vision,
+transcription and embedding, and not Ask. So `RoutedModel.choose` found no Ask model, and Ask ran on the
+extraction model: on `granite4:tiny-h`, not `granite4:micro`. Amendment 16's tests built the routes through
+`routes_from_env`, which a running Conduit stops using once *Admin › Models* starts. That is the pattern rule 12
+names: a double that proves the logic, not the path its real caller takes. `Installed` now carries Ask's model,
+and the tests go through `ModelAdmin`.
+
+**And its twin, which review2 found (7 December, M1 of step 4).** `ModelAdmin.routes()` kept only the shown roles
+in each engine's models and in the defaults. So `models.defaults.ask` and an engine's own `ask` model never reached
+a running Conduit either, and Ask followed extraction's engine wherever that was hosted: with extraction on a
+provider and `defaults.ask: local`, Ask's sendable material went to the provider under the extraction model. **Egress
+was decided as for extraction, not as Ask's setting said.** None of this was on `main`, so no deployment ran it.
+The routes now keep every routed role (`ROUTED_ROLES`: the shown roles and Ask), as `routes_from_env` does; the
+view keeps the four shown roles until step 5. A change of Ask's default engine is audited as every other role's
+is: until now `set_defaults` audited the shown roles alone. Tests through `Installed.from_env`, `ModelAdmin` and
+`RoutedModel.extract`: `defaults.ask: local` with extraction on a provider stays local; an engine's own `ask` model
+serves Ask; a `defaults.ask` naming a keyless engine falls back to local; the change of Ask's default is audited.
+
+**Decisions.**
+1. **The installed models.** `models.local` in `osprey.yaml` is a list of catalogued models that may do `ask` or
+   `extraction`. Absent, it is the extraction model and Ask's model, as before. Those two are installed whether
+   listed or not.
+   - Each installed model is pulled at its pin and routed with its context, once.
+   - A retired name in the list is dropped and said, as ADR-095 Amendment 4 says.
+   - A name never catalogued, or one that cannot do `ask` or `extraction`, is refused in words.
+2. **The Conduit is told the list.** The render writes `OSPREY_LOCAL_MODELS` (the names, comma-separated), and the
+   refresh `start --build` makes rewrites it, as it rewrites the other model lines.
+3. **Ask's choice.** *Admin › Models* holds one more setting, `ask_model`, in the models file with the engines and
+   defaults (Amendment 2): one of the installed models, or none.
+   - `PUT /v1/admin/models/ask` sets it, under `manage_models`, as every *Admin › Models* change does. A model not
+     installed, or one the catalogue does not give `ask`, is refused in words, with nothing changed.
+   - The change is audited as `ask_model_changed`, with who, when, and the model it changed from and to. A refused
+     one is audited with its refusal, as every refused change is.
+   - **Ask's local model** is the stored choice where it is installed; else `osprey.yaml`'s (`OSPREY_ASK_MODEL`,
+     Amendment 16).
+   - **A stored choice that is no longer installed** (removed with the server command, ADR-114 Amendment 51, or
+     retired) reads as not chosen, C-0320's rule. *Admin › Models* says which model Ask runs on and why.
+   - **The engine is still `local`.** Hosted engines, each role's default engine and egress are decided as before
+     (decisions 1 to 5; ADR-136). The choice picks which local model `local` runs for Ask, and nothing else.
+4. **Readiness and the install name every installed model.** `GET /v1/readiness` checks Ask's model and every
+   installed one, as it checks extraction's. The install says each model it is downloading, with its size: until
+   now it named only the extraction model, while Ask's came down in the same step.
+
+**Tests.** Each red first:
+- `tests/services/api/test_model_admin_ask.py`: the defect through `ModelAdmin`, the stored choice, its refusal,
+  its audit, its access control (rule 4), a choice no longer installed, and a hosted default unchanged;
+- `tests/harness/test_deployment_models.py`: `models.local`, its pulls and routes, and `OSPREY_LOCAL_MODELS`;
+- `tests/services/api/test_readiness.py`;
+- the install's words.
+
+### ADR-114, Amendment 51 (7 December 2026) — `ospreyflow models add` and `ospreyflow models remove`: a local model installed or removed by the server command, through `apply`'s own path, the operator's `osprey.yaml` edited in its one line — ACCEPTED (the owner's landing M step 5; C-0433)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 5): models are "installed and removed only by the server
+command". The conductor's ruling, 7 December 2026 (C-0433): `ospreyflow models add <name>` and `ospreyflow models
+remove <name>`, each editing `models.local` and pulling or pruning, through `apply`'s own path; a name not in the
+catalogue, or retired, refused in words.*
+
+**Why.** ADR-135 Amendment 17 lets `models.local` list more installed models, and lets *Admin › Models* choose
+Ask's among them. But installing one meant editing `osprey.yaml` by hand and running `apply`, and nothing ever
+removed a model's weights: the model server never prunes (`OLLAMA_NOPRUNE`, ADR-114 Amendment 7), so a model
+taken out of the file stayed on the disk.
+
+**Decisions.**
+1. **`ospreyflow models add <name>`.**
+   - It refuses in words, with nothing changed, a name that is:
+     - not in the model catalogue;
+     - retired (naming its successor, ADR-095 Amendment 4);
+     - not one the catalogue gives `ask` or `extraction` (ADR-135 Amendment 17 decision 1).
+   - A model already installed (in `models.local`, or the extraction or Ask model, which are always installed) is
+     said, and nothing is changed.
+   - Otherwise it adds the name to `models.local` and re-applies through `apply`'s own path (`harness.apply
+     --reapply`). That pulls the model at its pin, verifies its digest, and names it with its size while it downloads.
+2. **`ospreyflow models remove <name>`.**
+   - It refuses in words, with nothing changed:
+     - a name not in `models.local`;
+     - the extraction model or `osprey.yaml`'s Ask model, which are always installed;
+     - the model *Admin › Models* has chosen for Ask (ADR-135 Amendment 17 decision 3), read from the Conduit's own
+       models file through the key path it already uses (`services.api.model_keys status`, its `ask:model <name>`
+       line, prefixed as `default:<role>` is so that no engine's own line is read as it), as the prototype says:
+       "make another model the default first";
+     - **a choice that cannot be read**, with the deployment not answering (review2's M1, 7 December): never failing
+       open, so the model Ask may run on is never deleted unread. No flag overrides it: the administrator starts
+       the deployment, or chooses another model for Ask in *Admin › Models*.
+   - Otherwise it takes the name out of `models.local`, re-applies, then removes the model's weights from the model
+     server (`ollama rm`), which nothing did before.
+3. **The operator's file is edited in its one line.** No writer before this kept an operator's `osprey.yaml` as it
+   was: the install's dump the whole file and drop its comments.
+   - These commands change only the `models.local` line: a flow list (`local: [a, b]`), added under `models:` where
+     there is none, and taken away when the list empties.
+   - The result is read back and must be the old document with `models.local` changed, and nothing else.
+   - A file whose shape cannot be edited so (a block list under `local:`, an inline `models:` mapping, `{}`
+     included) is refused in words, naming what to write by hand, with nothing changed.
+   - The file is edited before the apply runs. Where the apply then fails, the command says so: "osprey.yaml now
+     lists … (no longer lists …); the apply failed, so run ospreyflow apply again". A removed model's weights are
+     kept until it succeeds.
+4. **Where.** These are server commands on a deployment `ospreyflow` installed (Lite, Small), as `ospreyflow models
+   key` is. They run nowhere else.
+
+**Tests.** `tests/cli/test_models_local_verb.py`, red first:
+- the line edit, with the rest of the file byte for byte, comments included;
+- `apply`'s re-apply run, and `ollama rm` after a removal;
+- each refusal's own words, with nothing changed and nothing run: uncatalogued, retired, not for Ask or extraction,
+  already installed, not in `models.local`, always installed, Ask's choice, a shape not edited.
+
+### ADR-135, Amendment 18 (7 December 2026) — Ask a shown role, its egress disclosed and offered as its own; *Admin › Models* a catalogue of what runs here and what is subscribed to, with a warning before a first change that would lose a key — ACCEPTED (the owner's landing M step 5; the number reserved by the conductor, 7 December, 09:13)
+
+*The owner, 6 December 2026, about 13:10 (landing M, step 5): "Admin › Models as a catalogue, to the prototype's
+`admin` screen › Models: two shelves (On this service, Subscriptions), a record page per model, 'Default for Ask'
+with a confirm step, keys write-only (the owner's key rules), installed and removed only by the server command. No
+'Offered to analysts' and no analyst model choice: those stay in 0.7.6." Review2 of step 4 (7 December): the
+status page must disclose Ask's own engine (S1), and the offer must list Ask as its own role (S2). The conductor's
+ruling, 7 December, 09:08: the page warns, in words, before the first change, that any engine whose key is only in
+`deployment.env` will need its key entered there; how a key's presence is recorded is unchanged while the owner is
+asked.*
+
+**Why.** Amendments 16 and 17 gave Ask its own model and its own default engine, so Ask's material may now go
+somewhere extraction's does not. Amendment 16 decision 3 kept Ask out of everything shown until this step, and it
+left three gaps:
+- the status page's "what may leave" named only the four roles, so it could not say Ask's material leaves;
+- the analyst's engine choice for Ask showed extraction's;
+- *Admin › Models* listed engines and four roles, with no catalogue, no installed models, and no Ask.
+
+**Decisions.**
+1. **Ask is a shown role.** The shown roles are extraction, Ask, vision, transcription and embedding
+   (`SHOWN_ROLES`; `ModelRoleName` gains `ask`). Ask's role is "Ask & Chat and Ask to search", and extraction's,
+   until now "Extraction and Ask", is "Extraction from documents". `ROLES` stays the four jobs routing has always
+   iterated, and `ROUTED_ROLES` the five (Amendment 17).
+2. **The status page discloses Ask's engine (S1).**
+   - It shows a row for Ask: its model, and where it runs.
+   - Each engine's models include Ask's where the engine serves Ask: its `ask` model, or the extraction model a
+     hosted engine serves Ask with (decision 2 of Amendment 16).
+   - "What may leave" names Ask wherever its material is sent, or may be sent when an analyst chooses an engine.
+     Egress is still decided by the handling code and the datasets, never by the role.
+3. **The analyst's engine choice lists Ask as its own role (S2).**
+   - The local engine offers Ask where Ask has a local model.
+   - A hosted engine with a key offers Ask where it serves it (`hosted_model`).
+   - Each engine's "default for" says Ask where Ask's default engine is that one.
+   - Analysts still choose an engine, never a model: "Analysts don't choose a model in this release".
+4. ***Admin › Models* is told what runs here.** `ModelsAdminView.on_this_service` lists each model this deployment
+   runs on its own server: the installed models for Ask and extraction (Amendment 17), and the vision, embedding,
+   transcription and conformance models.
+   - **Each entry is read from the catalogue and ADR-154's parties, never a sample:** its name, download size and
+     pin, its publisher and origin with their countries, its licence, its context, the GPU memory it asks for, and
+     the jobs this deployment uses it for.
+   - Ask's own entry says which model Ask runs on and which is `osprey.yaml`'s.
+   - `local_models` shows the five roles.
+5. **A warning before a first change that would lose a key.** While the models file has not been written,
+   `ModelsAdminView.keys_to_enter_again` names each engine whose key only `deployment.env` declares. The page says,
+   in words, before its first change, that each such engine will need its key entered again in *Admin › Models*
+   once a change is saved. This is review2's option 2, and it holds whatever the owner decides about recording such
+   a key. How a key's presence is recorded is not changed here.
+6. **The page, to the prototype** (landing M step 5c):
+   - **two shelves**, "On this service" and "Subscriptions";
+   - **a record page** per model, its facts from decision 4;
+   - **"Each job's model"**;
+   - **"Choose the default for Ask"**, with its confirm step, through Amendment 17's `PUT /v1/admin/models/ask`.
+     Only a model the catalogue gives `ask` is offered; a helper model is not;
+   - **keys write-only**, as today;
+   - **"How a model is installed or removed"**, naming `ospreyflow models add` and `ospreyflow models remove` (ADR-114
+     Amendment 51);
+   - **nothing installed or removed from the screen;**
+   - **no "Offered to analysts" and no analyst model choice.**
+
+**Tests.**
+- `tests/services/api/test_model_status_ask.py` (S1), and the offer's case for Ask (S2), through `ModelAdmin`'s
+  routes;
+- `tests/services/api/test_model_admin_catalogue.py`: decision 4's facts, read from the catalogue, and the warning's
+  engines;
+- for the page, scenario MO's new rows with their vitest cases, the keyboard walk (rule 13) and the scripts-off
+  spec;
+- each red first.

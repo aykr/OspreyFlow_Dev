@@ -202,7 +202,7 @@ class World:
         self.installed = Installed(
             providers=declared or [], defaults={}, key_present=key_present or {},
             local_only=False, sendable=["O"], made=RoutesMade.from_env(environment),
-            locals={"extraction": "qwen2.5:7b-instruct", "vision": None, "transcription": None,
+            locals={"extraction": "granite4:tiny-h", "vision": None, "transcription": None,
                     "embedding": "all-minilm:22m-l6-v2-fp16"},
         )  # fmt: skip
         http = httpx.AsyncClient(base_url="http://litellm:4000", transport=self.gateway.transport(),
@@ -540,8 +540,9 @@ def test_every_models_route_refuses_a_principal_without_manage_models_for_each_k
         )
         for r in _models_routes()
     }  # fmt: skip
-    # With Amendment 14's check, its Add and its Cancel; no add without a check (ruling 18).
-    assert len(answers) == 13
+    # With Amendment 14's check, its Add and its Cancel, and Amendment 17's choice of Ask's model;
+    # no add without a check (ruling 18).
+    assert len(answers) == 14
     assert {k: v.status_code for k, v in answers.items() if v.status_code != 403} == {}
     assert all(v.json()["detail"]["right"] == "manage_models" for v in answers.values())
     # Nothing reached the gateway or the audit for the refused principal.
@@ -971,7 +972,7 @@ def test_each_kind_s_limits_are_its_own_gateway_key_s(
 # --- an engine declared in osprey.yaml: the render, the install, the Conduit --------------------
 
 
-LOCALS = DeploymentModels("qwen2.5:7b-instruct", None, None, None)
+LOCALS = DeploymentModels("granite4:tiny-h", None, None, None)
 
 
 def _declared() -> OspreyConfig:

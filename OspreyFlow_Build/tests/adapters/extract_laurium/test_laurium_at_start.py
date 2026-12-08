@@ -35,7 +35,7 @@ from schemas.model import ExtractionRequest, ExtractionResult
 
 MASTER = "sk-planted-master-now"
 OLD_MASTER = "sk-planted-master-before"
-MODEL = "qwen2.5:7b-instruct"
+MODEL = "granite4:tiny-h"
 
 
 class _Inner:

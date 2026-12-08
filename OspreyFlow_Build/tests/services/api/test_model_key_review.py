@@ -92,7 +92,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
     assert typed not in json.dumps(answer)
     refused = next(m for m in answer["models"] if not m["ok"])
     assert refused["roles"] == ["extraction"] and "model" not in refused
-    assert refused["words"].startswith("Extraction and Ask:"), refused["words"]
+    assert refused["words"].startswith("Extraction from documents:"), refused["words"]
     checked = next(e for e in world.audit.entries if e.action == "engine_checked")
     assert typed not in json.dumps(checked.model_dump(mode="json"))
     assert "extraction: model_not_offered" in checked.outcome
@@ -101,7 +101,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
         f"{ENGINES}/gemini", json={"provider": {**ENGINE, "roles": {"extraction": typed}}}
     )
     assert edited.status_code == 422 and typed not in edited.text
-    assert "Extraction and Ask:" in edited.json()["detail"]["detail"]
+    assert "Extraction from documents:" in edited.json()["detail"]["detail"]
     assert typed not in json.dumps([e.model_dump(mode="json") for e in world.audit.entries])
 
 
@@ -110,7 +110,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
 REAL_NAMES = [
     "gemini-3.8-flash", "gemini-2.5-flash", "gpt-6.1-sol", "gpt-4o-mini", "gpt-4o-mini-2024-07-18",
     "claude-sonnet-5-5", "amazon.nova-pro-v1:0", "anthropic.claude-3-haiku-20240307-v1:0",
-    "my-deployment-2024-08-06", "acme-chat", "acme_chat", "qwen2.5:7b-instruct",
+    "my-deployment-2024-08-06", "acme-chat", "acme_chat", "granite4:tiny-h",
     "Systran/faster-whisper-tiny.en", "models/gemini-pro", "publishers/google/models/gemini@001",
     "moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16", "g-flash",
 ]  # fmt: skip

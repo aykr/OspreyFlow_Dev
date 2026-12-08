@@ -83,11 +83,49 @@ const engine = (name: string, label: string, key_state: string, over: Record<str
   ...over,
 });
 
+export const EXTRACTOR = "local-extractor-synthetic";
+export const ASKER = "local-asker-synthetic";
+export const LARGER = "local-larger-synthetic";
+export const TRANSCRIBER = "local-transcriber-synthetic";
+const party = (name: string, country: string | null): Record<string, unknown> => ({ name, country });
+const local = (name: string, jobs: string[], over: Record<string, unknown>): Record<string, unknown> => ({
+  name,
+  download_bytes: 4_200_000_000,
+  digest: "0123456789ab",
+  publisher: party("Synthetic Labs", "GB"),
+  origin: party("Synthetic Labs", "GB"),
+  licence: "Apache-2.0",
+  context_tokens: jobs.includes("ask") ? 32768 : null,
+  needs_gpu_gb: null,
+  jobs,
+  used_for: [],
+  may_answer_ask: jobs.includes("ask"),
+  ask_runs_on: false,
+  ask_default: false,
+  ...over,
+});
+/** `ModelsAdminView.on_this_service` (Amendment 18 decision 4), with Ask running on `runsOn`. Synthetic facts, never a catalogue's. */
+export function onThisService(runsOn: string): Record<string, unknown>[] {
+  return [
+    local(EXTRACTOR, ["ask", "extraction"], { used_for: ["extraction", ...(runsOn === EXTRACTOR ? ["ask"] : [])], ask_runs_on: runsOn === EXTRACTOR }),
+    local(ASKER, ["ask", "extraction"], { used_for: runsOn === ASKER ? ["ask"] : [], ask_runs_on: runsOn === ASKER, ask_default: true, download_bytes: 2_100_000_000 }),
+    local(LARGER, ["ask", "extraction"], { used_for: runsOn === LARGER ? ["ask"] : [], ask_runs_on: runsOn === LARGER, download_bytes: 19_500_000_000, needs_gpu_gb: 24, origin: party("Synthetic Research", "US") }),
+    local(TRANSCRIBER, ["transcription"], { used_for: ["transcription"], licence: "MIT", digest: "0123456789abcdef0123456789abcdef01234567" }),
+    local("local-embedder-synthetic", ["embedding"], { used_for: ["embedding"], download_bytes: 46_000_000, origin: party("Synthetic Origin", null) }),
+  ];
+}
+
 export function viewBody(over: Partial<Record<string, unknown>> = {}): Record<string, unknown> {
   return {
     engines: [engine("pr-alpha", "Provider Alpha", "set"), engine("pr-beta", "Provider Beta", "none"), engine("pr-gamma", "Provider Gamma", "lost"), engine("pr-bedrock", "Bedrock London", "iam_role")],
     defaults: { extraction: "pr-alpha" },
-    local_models: { extraction: "local-extractor-synthetic", vision: null, transcription: "local-transcriber-synthetic", embedding: "local-embedder-synthetic" },
+    local_models: { extraction: "local-extractor-synthetic", ask: "local-asker-synthetic", vision: null, transcription: "local-transcriber-synthetic", embedding: "local-embedder-synthetic" },
+    // ADR-135 Amendments 17 and 18: Ask's model among the installed ones, what runs here, the router's own defaults, and the
+    // engines whose key only deployment.env declares (none here; a case sets them).
+    ask: { installed: [EXTRACTOR, ASKER, LARGER], chosen: null, runs_on: ASKER, default: ASKER },
+    on_this_service: onThisService(ASKER),
+    effective_defaults: { extraction: "pr-alpha", ask: "pr-alpha", vision: "local", transcription: "local", embedding: "local" },
+    keys_to_enter_again: [],
     local_only: false,
     sendable_handling_codes: ["OPEN"],
     source: "models file",
@@ -252,6 +290,44 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
     const limitsPath = LIMITS_PATH.exec(path);
     const testPath = TEST_PATH.exec(path);
     const removePath = req.method === "DELETE" ? ENGINE_PATH.exec(path) : null;
+    if (path === "/v1/admin/models/ask") {
+      // ADR-135 Amendment 17's route, refusing as it refuses (rule 15): a body that is not `{"model": name | null}` (422), a model not
+      // installed, or one the catalogue does not give Ask (409), each with nothing changed.
+      if (req.method !== "PUT") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_MODELS)) return send(403, { detail: { error: "right_required", right: MANAGE_MODELS } });
+      const canned = settingsAnswer;
+      settingsAnswer = undefined;
+      if (canned) return send(canned.status, canned.body);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        parsed = undefined;
+      }
+      const top = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+      if (!top || Object.keys(top).some((k) => k !== "model") || !(typeof top["model"] === "string" || top["model"] === null)) {
+        return send(422, { detail: { error: "model_admin_refused", detail: "model: Field required" } });
+      }
+      const ask = view["ask"] as Record<string, unknown>;
+      const model = top["model"] as string | null;
+      const installed = ask["installed"] as string[];
+      if (model !== null && !installed.includes(model)) {
+        return send(409, refusedBy(409, model + " is not installed on this deployment, so Ask cannot run on it. Nothing was changed.").body);
+      }
+      const entries = view["on_this_service"] as Record<string, unknown>[];
+      if (model !== null && entries.find((e) => e["name"] === model)?.["may_answer_ask"] !== true) {
+        return send(409, refusedBy(409, model + " cannot do ask, so Ask cannot run on it. Nothing was changed.").body);
+      }
+      const runsOn = model ?? (ask["default"] as string);
+      view["ask"] = { ...ask, chosen: model, runs_on: runsOn };
+      view["on_this_service"] = onThisService(runsOn);
+      (view["local_models"] as Record<string, unknown>)["ask"] = runsOn;
+      return send(200, view);
+    }
     if (path === "/v1/admin/models/defaults" || limitsPath || testPath || removePath) {
       const allowed = path === "/v1/admin/models/defaults" || limitsPath ? "PUT" : testPath ? "POST" : "DELETE";
       if (req.method !== allowed) return send(405, { detail: "Method Not Allowed" });
@@ -285,6 +361,17 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
         }
         if (canned) return refuse(canned);
         view["defaults"] = chosen;
+        // The router's own defaults after the save (`ModelRoutes.default_for`): an engine with no key set, and not signing in by an IAM
+        // role, runs the job here; Ask, with no default of its own, follows extraction's (Amendment 16).
+        const runs = (engine: unknown): string => {
+          const keyed = ["set", "iam_role"].includes(String(typeof engine === "string" ? (named(engine)?.["key_state"] ?? "") : ""));
+          return typeof engine === "string" && engine !== "local" && keyed ? engine : "local";
+        };
+        const saved = chosen as Record<string, unknown>;
+        const effective: Record<string, string> = {};
+        for (const role of ROLES) effective[role] = runs(saved[role]);
+        effective["ask"] = "ask" in saved ? runs(saved["ask"]) : (effective["extraction"] ?? "local");
+        view["effective_defaults"] = effective;
         for (const e of engines) e["default_for"] = Object.entries(chosen as Record<string, string>).filter(([, n]) => n === (e["provider"] as Record<string, unknown>)["name"]).map(([r]) => r);
         return send(200, view);
       }

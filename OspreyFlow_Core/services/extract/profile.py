@@ -116,7 +116,8 @@ def build_schema(profile: ExtractionProfile, ontology: OntologySchema) -> dict[s
 
     `confidence` deliberately has no `minimum`/`maximum` bound in the schema, found live against
     the real CI-pinned model, not assumed: the small model this ships against reports confidence
-    on a 0–100 scale as often as 0–1 (`qwen2.5:0.5b-instruct` returned `97` for a person it was
+    on a 0–100 scale as often as 0–1 (`qwen2.5:0.5b-instruct`, the CI pin before 0.7.5, returned
+    `97` for a person it was
     confident about). `adapters/model_litellm/client.py`'s constrained-decoding validator rejects
     and *retries the whole call* against a schema bound that value fails — three failed attempts
     raise `ExtractionFailedError` and the run produces nothing at all, which is a strictly worse

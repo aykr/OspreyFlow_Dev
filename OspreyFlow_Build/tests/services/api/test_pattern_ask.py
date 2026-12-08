@@ -201,6 +201,8 @@ async def test_the_engine_named_reaches_the_routing_and_the_proposal_names_what_
     )
     (request,) = model.requests
     assert request.engine == "gemini" and request.model == "local-model"
+    # ADR-135 Amendment 16: Ask to search is routed under Ask's own role.
+    assert request.role == "ask"
     assert (proposal.engine, proposal.model) == ("local", "local-model")
 
 

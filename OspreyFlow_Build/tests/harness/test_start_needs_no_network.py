@@ -557,10 +557,10 @@ def test_the_stubs_refuse_what_the_real_tools_refuse(machine: _Machine) -> None:
         NW_HF_REACHABLE="0",
     )
     (machine.ollama_volume / "models").mkdir(parents=True)
-    machine.hold_ollama_model("qwen2.5:0.5b-instruct", "a8b0c5157701")
+    machine.hold_ollama_model("granite4:1b", "26e4cb132798")
     # A present model is still refused: `ollama pull` is not an offline check.
     pull = subprocess.run(
-        ["ollama", "pull", "qwen2.5:0.5b-instruct"], env=env, capture_output=True, text=True
+        ["ollama", "pull", "granite4:1b"], env=env, capture_output=True, text=True
     )
     assert pull.returncode == 1 and "registry.ollama.ai" in pull.stderr
     # Offline, an absent snapshot is a failure; online with no network and none held, too.

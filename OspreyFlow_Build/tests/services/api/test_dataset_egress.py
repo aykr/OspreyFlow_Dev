@@ -69,7 +69,7 @@ from schemas.model import ExtractionRequest
 from tests.harness.test_render import FIXTURE_CONFIG
 from tests.services.api.test_model_engines import GatewayRefused, StandInGateway, gateway_table
 
-LOCAL = "qwen2.5:7b-instruct"
+LOCAL = "granite4:tiny-h"
 GEMINI = "gemini/gemini-2.5-flash"
 CLAUDE = "anthropic/claude-sonnet-4"
 GEMINI_KEY = "AIza-gemini-NEVER-IN-AN-ANSWER"

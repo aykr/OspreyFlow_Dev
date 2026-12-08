@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.91** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.92** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.92 | 2026-12-07 | §6: the deployment's own model is IBM's Granite (the owner's R129): an answer's line reads "(granite4:micro)", with a GPU or without, unless your administrator chose another. |
 | 1.91 | 2026-12-07 | §7's stopped reason for a watch whose owner is not held on Entra ID reads "Its owner is not held in Admin › People.", the section being called *People* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame; ADR-148 Amendment 19). PDF made again. |
 | 1.90 | 2026-12-07 | §9: the Figures count held rows for a data engineer who is the case's Editor or Author, not for every Editor; an Analyst sees none (ADR-112 Amendment 13; the owner's ruling R128; the conductor's C-0137a). |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
@@ -1181,7 +1182,7 @@ changes yours, every question is answered by the deployment's own model.
 
 **"Answered by …".** Under each answer, a small line says which engine and model produced it, for
 example "Answered by Gemini (gemini/gemini-2.5-flash)" or "Answered by this deployment's own model
-(qwen2.5:7b-instruct)". It is what the deployment says it used, not what you chose. An answer kept
+(granite4:micro)". It is what the deployment says it used, not what you chose. An answer kept
 before engines were named has no such line. **Ask to search** shows the same choice and line, and the
 choice applies there too: your question is about the case, so it goes under the case's handling and
 from the case's datasets, through the same two checks as Ask & Chat. It reaches the engine you chose
@@ -1189,9 +1190,9 @@ only when the case's material, as you see it, may leave the deployment and every
 allows that engine; otherwise the deployment's own model answers, and its line says so.
 
 **On a deployment with a GPU.** Where your administrator has given the deployment's own model an
-NVIDIA graphics card (GPU), that model answers much faster than on a computer's processors alone,
-and it is a larger one: its line then reads "(qwen2.5:14b-instruct)" instead of
-"(qwen2.5:7b-instruct)", unless your administrator chose the smaller model. Nothing else changes:
+NVIDIA graphics card (GPU), that model answers much faster than on a computer's processors alone.
+It is the same model, so its line reads "(granite4:micro)" as before, unless your administrator chose
+another. Nothing else changes:
 the same material stays in the deployment, and the same checks decide which engine answers.
 
 To ask in words for a pattern rather than an answer, use **Ask to search** in the query builder (section

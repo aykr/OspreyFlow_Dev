@@ -1195,7 +1195,7 @@ def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
     steps = list(model_downloads.commands(compose_file))
     if not steps:
         return "no local model to download"
-    print(f"apply: {model_downloads.downloading_words(config.extraction_model)}", flush=True)
+    print(f"apply: {model_downloads.downloading_models_words(config.installed_models)}", flush=True)
     try:
         for argv in model_downloads.wait_argvs(_compose(compose_file), steps):
             _run(argv, stage="models", timeout=model_downloads.FETCH_TIMEOUT_SECONDS)
@@ -1205,7 +1205,7 @@ def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
             f"{model_downloads.failed_words(steps)}. Everything else is installed; run the install "
             "again once it can be fetched.",
         ) from failed
-    return f"{config.extraction_model} downloaded and verified"
+    return f"{', '.join(config.installed_models)} downloaded and verified"
 
 
 def reapply(
@@ -1665,6 +1665,15 @@ def main(
 ) -> int:
     args = _parse_args(argv if argv is not None else sys.argv[1:])
     environ = os.environ if environ is None else environ
+    # ADR-095 Amendment 4: a model this release no longer ships, named in osprey.yaml (an earlier
+    # install wrote every model out), is said once, on a first apply and a reapply alike.
+    # A file that does not load says nothing here: its refusal is the apply's own, below.
+    try:
+        notices = load_config(args.config).models.retired_notices if args.config.is_file() else []
+    except Exception:  # noqa: BLE001
+        notices = []
+    for notice in notices:
+        print(f"apply: {notice}", flush=True)
     if args.reapply:
         if ask_secret is None and sys.stdin.isatty():
             ask_secret = getpass.getpass

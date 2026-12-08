@@ -9,6 +9,10 @@
  *   GET   /admin?section=models&engine=<name>&action=remove-key    the question before a key is removed
  *   POST  /admin?section=models&engine=<name>&action=key           PUT /v1/admin/models/engines/{name}/key, the body {"key": …} alone
  *   POST  /admin?section=models&engine=<name>&action=remove-key    DELETE /v1/admin/models/engines/{name}/key, with confirm=yes
+ *   GET   /admin?section=models&model=<name>                       a local model's own page (ADR-135 Amendment 18 decision 6)
+ *   GET   /admin?section=models&ask=1                              Choose the default for Ask: the installed models that may answer
+ *   GET   /admin?section=models&ask=1&model=<name>                 its confirm step; the model Ask runs on already is said, and a 303
+ *   POST  /admin?section=models&ask=1&model=<name>                 PUT /v1/admin/models/ask {"model": name}, with confirm=yes
  *
  * It reads as the person: `GET /v1/admin/models`, then `GET /v1/admin/models/usage` (the route's own period, the last 30 days), then
  * `GET /v1/admin/models/history`, each behind the right to manage models. A refusal of any is the page of a path nothing serves, with
@@ -31,12 +35,15 @@ import type { Call, Conduit, Reply } from "../conduit.js";
 import {
   ADMIN_MODELS_WORDS,
   FORM_JOBS,
+  askRunsOn,
   catalogueView,
   checkResultView,
   defaultChoices,
   engineView,
   heldChecksView,
   historyView,
+  localModelPage,
+  localModelsOf,
   modelsView,
   testResultView,
   usageView,
@@ -78,6 +85,12 @@ function subTitle(view: Record<string, unknown>): string | undefined {
       return W.checkPassedTitle;
     case "defaults":
       return W.defaults;
+    case "local-model":
+      return String(((view["page"] ?? {}) as Record<string, unknown> & { model?: { name?: string } }).model?.name ?? "");
+    case "ask-pick":
+      return W.pickTitle;
+    case "ask-confirm":
+      return W.confirmTitle(String(view["after"] ?? ""));
     default:
       return undefined;
   }
@@ -112,6 +125,8 @@ async function modelsGet(req: Request, access: Access): Promise<SectionOutcome> 
   if (query === undefined || query.kind === "check") return { kind: "not-found" };
   if (query.kind === "engine") return engineGet(req, access, query);
   if (query.kind === "new") return newGet(access, query.provider);
+  if (query.kind === "model") return localModelGet(access, query.name);
+  if (query.kind === "ask") return askGet(req, access, query.model);
   if (query.kind === "defaults") {
     if ("failed" in access) return unreadable(access.failed);
     const view = await readView(access.conduit);
@@ -136,7 +151,76 @@ async function modelsGet(req: Request, access: Access): Promise<SectionOutcome> 
   const said = req.session.modelsSaid;
   if (said !== undefined) delete req.session.modelsSaid;
   const addable = (view.json as Record<string, unknown>)["local_only"] === false;
-  return page(200, { kind: "models", ...drawn, usage: used, history: changes, said, addable, newHref: NEW_HREF, defaultsHref: DEFAULTS_HREF }, true);
+  return page(200, { kind: "models", ...drawn, usage: used, history: changes, said, addable, newHref: NEW_HREF, defaultsHref: DEFAULTS_HREF, askHref: ASK_HREF, modelHref: MODEL_HREF }, true);
+}
+
+// ------------------------------------------- a local model's page, and the default for Ask (ADR-135 Amendment 18 decision 6)
+
+async function localModelGet(access: Access, name: string): Promise<SectionOutcome> {
+  if ("failed" in access) return unreadable(access.failed);
+  const view = await readView(access.conduit);
+  if (viewStops(view)) return view;
+  const found = localModelPage(view.body, name);
+  if (found === undefined) return unreadable();
+  if (found === null) return { kind: "not-found" };
+  return page(200, { kind: "local-model", page: found, confirmHref: confirmHref(name), sectionHref: SECTION_HREF }, true);
+}
+
+const confirmHref = (name: string): string => ASK_HREF + "&model=" + encodeURIComponent(name);
+
+/** The view, and the models Ask may run on, as the person: the outcome that stops the page, or both. */
+async function askChoices(conduit: Conduit): Promise<SectionOutcome | { body: unknown; offered: ReturnType<typeof localModelsOf> & object; runsOn: string }> {
+  const view = await readView(conduit);
+  if (viewStops(view)) return view;
+  const models = localModelsOf(view.body);
+  const runsOn = askRunsOn(view.body);
+  if (models === undefined || runsOn === undefined) return unreadable();
+  return { body: view.body, offered: models.filter((m) => m.mayAnswerAsk), runsOn };
+}
+
+function confirmPage(status: number, offered: NonNullable<ReturnType<typeof localModelsOf>>, runsOn: string, name: string, error?: string): SectionOutcome {
+  const after = offered.find((m) => m.name === name);
+  const view = { kind: "ask-confirm", now: runsOn, after: name, gpu: after?.gpu ?? null, action: confirmHref(name), sectionHref: SECTION_HREF, error };
+  return page(status, view, true, error === undefined ? {} : { errorTitle: true });
+}
+
+async function askGet(req: Request, access: Access, model: string | null): Promise<SectionOutcome> {
+  if ("failed" in access) return unreadable(access.failed);
+  const choices = await askChoices(access.conduit);
+  if ("kind" in choices) return choices;
+  if (model === null) {
+    const items = choices.offered.map((m) => ({ value: m.name, text: m.name, hint: `${m.size}`, checked: m.name === choices.runsOn }));
+    return page(200, { kind: "ask-pick", items, action: SECTION_HREF, sectionHref: SECTION_HREF }, true);
+  }
+  if (!choices.offered.some((m) => m.name === model)) return { kind: "not-found" };
+  if (model === choices.runsOn) {
+    // Choosing the model Ask runs on already sends nothing (the prototype).
+    req.session.modelsSaid = ADMIN_MODELS_WORDS.alreadyDefault(model);
+    return { kind: "see-other", location: SECTION_HREF };
+  }
+  return confirmPage(200, choices.offered, choices.runsOn, model);
+}
+
+/** Make it the default: the view first, as the person; then `PUT /v1/admin/models/ask`, the model alone, once (Amendment 17). */
+async function askDefault(req: Request, conduit: Conduit, model: string | null): Promise<SectionOutcome> {
+  if (model === null || field(req.body, "confirm") !== "yes") return { kind: "not-found" };
+  const choices = await askChoices(conduit);
+  if ("kind" in choices) return choices;
+  if (!choices.offered.some((m) => m.name === model)) return { kind: "not-found" };
+  if (model === choices.runsOn) {
+    // As the GET answers it: the model Ask runs on already is said, and nothing is sent or audited (review2's S2 of 5c).
+    req.session.modelsSaid = ADMIN_MODELS_WORDS.alreadyDefault(model);
+    return { kind: "see-other", location: SECTION_HREF };
+  }
+  const reply = await write(conduit, { method: "PUT", path: v1("admin", "models", "ask"), json: { model } });
+  if (reply === undefined) return confirmPage(502, choices.offered, choices.runsOn, model, ADMIN_MODELS_WORDS.askNotKnown);
+  if (reply.status === 401) return ended();
+  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  if (reply.status === 200) {
+    req.session.modelsSaid = ADMIN_MODELS_WORDS.askDone(model);
+    return { kind: "see-other", location: SECTION_HREF };
+  }
+  return confirmPage(statusOf(reply.status), choices.offered, choices.runsOn, model, refusalWords(reply, undefined, ADMIN_MODELS_WORDS.askRefused));
 }
 
 // ------------------------------------------------------------------------------------------- an engine and its key (slice AD3p1)
@@ -150,6 +234,12 @@ const ENGINE_KEYS = new Set(["section", "engine", "action", "edit", "limits"]);
 const NEW_KEYS = new Set(["section", "new", "provider"]);
 const CHECK_KEYS = new Set(["section", "action"]);
 const DEFAULTS_KEYS = new Set(["section", "defaults"]);
+const MODEL_KEYS = new Set(["section", "model"]);
+const ASK_KEYS = new Set(["section", "ask", "model"]);
+/** A local model's name as the query may give it: an Ollama tag or a Hugging Face id; the view decides whether it is one. */
+const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+const ASK_HREF = SECTION_HREF + "&ask=1";
+const MODEL_HREF = SECTION_HREF + "&model=";
 const DEFAULTS_HREF = SECTION_HREF + "&defaults=1";
 const NEW_HREF = SECTION_HREF + "&new=1";
 
@@ -158,7 +248,14 @@ interface EngineQuery {
   name: string;
   action: "page" | "key" | "remove-key" | "edit" | "limits" | "remove-engine" | "test";
 }
-type Query = { kind: "section" } | { kind: "defaults" } | EngineQuery | { kind: "new"; provider: string | null } | { kind: "check"; action: "add-check" | "cancel-check" };
+type Query =
+  | { kind: "section" }
+  | { kind: "defaults" }
+  | EngineQuery
+  | { kind: "new"; provider: string | null }
+  | { kind: "check"; action: "add-check" | "cancel-check" }
+  | { kind: "model"; name: string }
+  | { kind: "ask"; model: string | null };
 
 /** The page the query names, or `undefined` for one that is no page of this section (a value given twice is never one). */
 function queryOf(req: Request): Query | undefined {
@@ -167,6 +264,16 @@ function queryOf(req: Request): Query | undefined {
   if (keys.every((k) => k === "section")) return { kind: "section" };
   const action = req.query["action"];
   if (keys.includes("defaults")) return within(DEFAULTS_KEYS) && req.query["defaults"] === "1" ? { kind: "defaults" } : undefined;
+  if (keys.includes("ask")) {
+    const model = req.query["model"];
+    if (!within(ASK_KEYS) || req.query["ask"] !== "1") return undefined;
+    if (model === undefined) return { kind: "ask", model: null };
+    return typeof model === "string" && MODEL_NAME.test(model) ? { kind: "ask", model } : undefined;
+  }
+  if (keys.includes("model")) {
+    const model = req.query["model"];
+    return within(MODEL_KEYS) && typeof model === "string" && MODEL_NAME.test(model) ? { kind: "model", name: model } : undefined;
+  }
   if (keys.includes("engine")) {
     const name = req.query["engine"];
     const edit = req.query["edit"];
@@ -610,6 +717,8 @@ async function modelsPost(req: Request, access: Access): Promise<SectionOutcome>
   if ("failed" in access) return unreadable(access.failed);
   if (query.kind === "defaults") return saveDefaults(req, access.conduit);
   if (query.kind === "check") return checkWrite(req, access.conduit, query.action);
+  if (query.kind === "model") return { kind: "not-found" };
+  if (query.kind === "ask") return askDefault(req, access.conduit, query.model);
   if (query.kind === "new") {
     // The view first, as the person: a refusal, or a provider it does not offer, is the unknown path's page, and nothing is sent.
     const entry = await readEntry(access.conduit, query.provider as string);

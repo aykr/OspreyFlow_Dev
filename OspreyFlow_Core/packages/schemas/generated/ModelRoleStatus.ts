@@ -1,6 +1,6 @@
 // AUTO-GENERATED — do not edit by hand.
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
-export type Role = "extraction" | "vision" | "transcription" | "embedding";
+export type Role = "extraction" | "ask" | "vision" | "transcription" | "embedding";
 export type Model = string;
 export type RunsAt = string;
 export type LocalModel = string | null;

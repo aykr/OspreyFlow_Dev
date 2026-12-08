@@ -150,7 +150,7 @@ export const EXTRACT_LIBRARIES: Record<string, string> = {
   transformers: "Transformers NER (fast recogniser)",
   model: "The deployment's language model (deep)",
   whisper: "faster-whisper (audio transcription)",
-  vision: "Qwen2-VL (image and video)",
+  vision: "The deployment's vision model (image and video)",
 };
 export const EXTRACT_MEDIA: Record<string, string> = { text: "Document (text)", image: "Image", audio: "Audio" };
 export const EXTRACT_OUTPUT: Record<string, string> = {

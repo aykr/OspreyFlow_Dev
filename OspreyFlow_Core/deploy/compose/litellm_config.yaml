@@ -6,9 +6,9 @@
 # startup); this file only wires names to a backend, so the pin lives in
 # exactly one place rather than being duplicated here.
 model_list:
-  - model_name: qwen2.5:0.5b-instruct
+  - model_name: granite4:1b
     litellm_params:
-      model: ollama_chat/qwen2.5:0.5b-instruct
+      model: ollama_chat/granite4:1b
       api_base: http://ollama:11434
   # CI's `conformance-model` job alone (`adapters.model_litellm.CI_PIPELINE_MODEL`, pulled and
   # checked by that job; the developer stack pulls no copy, so here it is only unreachable).

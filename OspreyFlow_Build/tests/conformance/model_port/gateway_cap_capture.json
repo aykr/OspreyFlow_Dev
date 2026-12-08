@@ -1,5 +1,5 @@
 {
-  "_captured": "2026-11-28, tests/conformance/model_port/measure_gateway_cap.py on Darwin arm64: PyPI's litellm 1.101.0, its source files byte for byte the image's, run as a proxy on CI's config (api_base alone changed to a stand-in engine) and asked by the product's client. No container, no Ollama.",
+  "_captured": "2026-12-07, tests/conformance/model_port/measure_gateway_cap.py on Linux x86_64: PyPI's litellm 1.101.0, its source files byte for byte the image's, run as a proxy on CI's config (api_base alone changed to a stand-in engine) and asked by the product's client. No container, no Ollama.",
   "gateway_image": "ghcr.io/berriai/litellm@sha256:d295634e09c648dcdb72c4cc2dd226f5fb87823a73e88cbbed6f205e4deb044b",
   "litellm_version": "1.101.0",
   "source_sha256": {
@@ -10,8 +10,8 @@
     "utils.py": "83601d64e2a795648e440b0a3f96f0d0edb6130adabad7526c0177e3b7f3691e"
   },
   "routes": {
-    "qwen2.5:0.5b-instruct": {
-      "model": "ollama_chat/qwen2.5:0.5b-instruct",
+    "granite4:1b": {
+      "model": "ollama_chat/granite4:1b",
       "api_base": "http://ollama:11434"
     },
     "smollm2:360m": {
@@ -81,9 +81,9 @@
         }
       }
     },
-    "qwen2.5:0.5b-instruct": {
+    "granite4:1b": {
       "client_sent": {
-        "model": "qwen2.5:0.5b-instruct",
+        "model": "granite4:1b",
         "messages": [
           {
             "role": "user",
@@ -113,7 +113,7 @@
         }
       },
       "engine_received": {
-        "model": "qwen2.5:0.5b-instruct",
+        "model": "granite4:1b",
         "messages": [
           {
             "role": "user",

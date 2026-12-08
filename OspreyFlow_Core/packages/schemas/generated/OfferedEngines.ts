@@ -2,8 +2,8 @@
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type Name = string;
 export type Label = string;
-export type Roles = ("extraction" | "vision" | "transcription" | "embedding")[];
-export type DefaultFor = ("extraction" | "vision" | "transcription" | "embedding")[];
+export type Roles = ("extraction" | "ask" | "vision" | "transcription" | "embedding")[];
+export type DefaultFor = ("extraction" | "ask" | "vision" | "transcription" | "embedding")[];
 export type PrivacyContract = boolean;
 export type Available = boolean;
 export type Reason = string | null;

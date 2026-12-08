@@ -2725,7 +2725,7 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
             json={
                 "document_id": document_id,
                 "profile": {"entity_types": ["Endpoint"]},
-                "model": "qwen2.5:0.5b-instruct",
+                "model": "granite4:1b",
             },
         )
         assert extracted.status_code == 200, (

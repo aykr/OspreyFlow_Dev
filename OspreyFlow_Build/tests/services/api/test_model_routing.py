@@ -27,7 +27,7 @@ from schemas.model import (
     VisionRequest,
 )
 
-LOCAL, PROVIDER = "qwen2.5:7b-instruct", "openai/gpt-4o-mini"
+LOCAL, PROVIDER = "granite4:tiny-h", "openai/gpt-4o-mini"
 #: ADR-136: the material comes from a dataset set to `any`, so only the handling codes decide here.
 OPEN = InMemoryDatasetStore()
 OPEN.add(Dataset(id="open", name="Open", owning_unit="u", created_by="seed", egress="any",

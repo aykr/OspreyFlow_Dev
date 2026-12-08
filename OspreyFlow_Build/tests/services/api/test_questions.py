@@ -113,6 +113,8 @@ async def test_the_model_reads_the_cases_documents_and_answers_with_what_it_cite
     (request,) = model.requests
     assert TEXT in request.text and "Who wrote about Dabhol?" in request.text
     assert request.model == "local-model"
+    # ADR-135 Amendment 16: Ask the case is routed under Ask's own role.
+    assert request.role == "ask"
     assert answered.answer.startswith("Dana MERCER wrote")
     assert [c.document_id for c in answered.citations] == [email_document_id("ev-1")]
     assert answered.citations[0].title == "Dabhol"

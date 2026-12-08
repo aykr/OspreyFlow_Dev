@@ -38,7 +38,7 @@ from services.api import review
 from services.api.review import ExtractionCandidateRecord, ExtractionCandidateStore, run_extraction
 from services.extract.profile import ExtractionProfile
 
-MODEL = "qwen2.5:0.5b-instruct"
+MODEL = "granite4:1b"
 DOCUMENT = "doc-laurium-1"
 TEXT = "Statement taken on 3 March. Ada Lovelace met the witness outside the bank."
 #: What the model answers: one finding the document states, one it does not (never queued).

@@ -370,8 +370,9 @@ basemap, which demo packs — then (`--starter <theme>-<domain>` fills these in 
 2. on a release (the checkout sits on a `vX.Y.Z` tag): checks the release's signatures and runs
    exactly its images, pinned by digest; otherwise builds the images from the checkout;
 3. starts the deployment and waits until every service is healthy and the extraction model has
-   downloaded (it says which, and its size: `qwen2.5:7b-instruct`, about 4.7 GB, or the 14b on a GPU,
-   about 9 GB), so Ask works as soon as the install says it is done;
+   downloaded (it names the extraction model and its size: `granite4:tiny-h`, about 4.2 GB; Ask's,
+   `granite4:micro`, about 2.1 GB, comes down in the same step), so Ask works as soon as the install
+   says it is done;
 4. makes the demo accounts (unless `--no-demo-accounts`);
 5. where the deployment searches with OpenSearch (`components.search: opensearch`, the default),
    rebuilds the search index from the graph, so search answers from the index at once; a rebuild that
@@ -556,11 +557,39 @@ accounts. At their first sign-in they choose their own password, then invite eve
 Admin area (section 9). The answers' `demo_packs` are loaded after the administrator is made, each
 into its own case with `admin` as its Author (section 1a says what that means for opening it).
 
-**The extraction model.** Once every service is healthy, the install waits for the deployment's
-extraction model (`models.extraction`; on a GPU, the 14b) to finish downloading and pass its digest
-check, and says so on screen, with its size: about 4.7 GB for `qwen2.5:7b-instruct`, about 9 GB for
-`qwen2.5:14b-instruct` (one to two minutes on the first server). Only then does it go on and say it is
-installed, so Ask works from the start. A download that is refused stops the install at stage
+**The local models.** Once every service is healthy, the install waits for the deployment's own
+models to finish downloading and pass their digest checks, and says so on screen, naming the
+extraction model (`models.extraction`) and its size: about 4.2 GB for `granite4:tiny-h`, the default
+with a GPU and without one. Ask & Chat and Ask to search run on `models.ask`, `granite4:micro` by
+default (about 2.1 GB), fetched in the same step. Only then does it go on and say it is installed, so
+Ask works from the start. Every model a deployment may use, with its pinned digest, size, publisher,
+origin and licence, is listed in one file shipped with the release, the model catalogue
+(`packages/schemas/model_catalogue.yaml`); a model named in `osprey.yaml` must be one of them, for a
+job the catalogue gives it, or `apply` refuses it in words.
+
+**More than one model for Ask.** `models.local` in `osprey.yaml` lists more models to install beside the
+extraction and Ask models, each one the catalogue gives Ask or extraction, for example
+`models.local: [granite4:small-h]` on a GPU of 24 GB or more; `ospreyflow models add granite4:small-h` writes that line
+and applies, and `ospreyflow models remove` takes one away. `apply` downloads and verifies each one, and
+the install names every model it downloads, with its size. An administrator holding the *Models* right (`manage_models`) then
+chooses which installed model Ask & Chat and Ask to search run on, in *Admin › Models*, with no restart. The
+choice is kept with the other model settings and audited (who, when, from which model to which). Until one is
+chosen, and whenever the chosen model is no longer installed, Ask runs on `models.ask`. The engine is still the
+deployment's own: which material may go to a hosted engine is decided as before.
+
+**A model this release no longer ships.** The guided page of earlier releases wrote every model out
+in `osprey.yaml`, `models.extraction: qwen2.5:7b-instruct` among them. Those Qwen models are no longer
+shipped (0.7.5 moved to IBM's Granite models). A name the catalogue lists as retired is read as though
+the line were not there, so the job runs the catalogue's model, and `apply`, `update`, `start --build`
+and `doctor` each say so in one line, for example:
+
+```
+apply: models.extraction names qwen2.5:7b-instruct, which this release no longer ships; it runs granite4:tiny-h. Remove the line from osprey.yaml to stop this notice.
+```
+
+Your file is never rewritten: remove the line yourself when you are ready. A name that was never in
+the catalogue is still refused. An `update` from a release before 0.7.5 runs that release's own update
+command, which does not show the notice; it appears at the next `apply`, `start` or `doctor`. A download that is refused stops the install at stage
 `models`, naming `ospreyflow logs ollama-models`; run the install again once it can be fetched.
 `ospreyflow update`, `start --build` and `apply` fetch a model whose choice has changed before
 anything that uses it starts again (section 5a.4).
@@ -727,19 +756,18 @@ gives a container no NVIDIA GPU.
 
 **What changes.** The model server alone reserves every NVIDIA GPU on the server; its image, the
 models' pinned weights and the gateway are the same. Image descriptions and embeddings run in the
-same model server, so they use the GPU too; transcription stays on the processors. The extraction
-model, which also answers Ask & Chat and Ask to search on the local engine, becomes
-`qwen2.5:14b-instruct` (about 9 GB, downloaded once) instead of `qwen2.5:7b-instruct`, unless
-`osprey.yaml` names one under `models.extraction`, which always wins. `ospreyflow apply` fetches
-a newly chosen model, and waits for it, before the services that use it start again. An `osprey.yaml` that
-names every model, `models.extraction: qwen2.5:7b-instruct` among them (as the guided page of earlier
-releases saved it), keeps the 7b on the GPU until that line is removed. On the GPU the model server also keeps its
-working memory for a question at reduced precision (`OLLAMA_FLASH_ATTENTION=1` and
-`OLLAMA_KV_CACHE_TYPE=q8_0`), which is what fits the 14b, with the long context it is given, wholly
-on a 16 GB card. On the GPU the model also stays loaded (`OLLAMA_KEEP_ALIVE=-1`): left to Ollama's default, an idle model was unloaded after five minutes and the next question waited 56 s for it to load again, against 3.3 s once loaded. Without a GPU nothing changes.
+same model server, so they use the GPU too; transcription stays on the processors. The
+models are the same as without one: `granite4:tiny-h` extracts and `granite4:micro` answers Ask & Chat and Ask to search, unless `osprey.yaml` names others under `models.extraction` and `models.ask`,
+which always win. `granite4:small-h` (about 19.5 GB, downloaded once) is in the catalogue for a GPU of
+24 GB or more and is never chosen by default; name it under `models.extraction` to use it (Ask follows
+a named extraction model unless `models.ask` names its own). `ospreyflow apply` fetches a newly chosen
+model, and waits for it, before the services that use it start again. On the GPU the model server also
+keeps its working memory for a question at reduced precision (`OLLAMA_FLASH_ATTENTION=1` and
+`OLLAMA_KV_CACHE_TYPE=q8_0`), which is what fitted the larger model of earlier releases, with the long
+context it is given, wholly on a 16 GB card. On the GPU the model also stays loaded (`OLLAMA_KEEP_ALIVE=-1`): left to Ollama's default, an idle model was unloaded after five minutes and the next question waited 56 s for it to load again, against 3.3 s once loaded. Without a GPU nothing changes.
 
 **As measured, 4 November 2026**, on the first server (an RTX 5060 Ti, 16 GB), the same question
-through the product's own route: the 14b on the GPU without those two settings used 18 GB, ran 15%
+through the product's own route, with the models of the releases before 0.7.5: the 14b on the GPU without those two settings used 18 GB, ran 15%
 on the processors and 85% on the GPU, and took 9–11 s an answer of about 120 tokens; with them it
 used 14 GB, ran wholly on the GPU (12.0 GiB, per `nvidia-smi`), and took 3.3–3.6 s. The 7b on the
 processors took 17.3 s.
@@ -748,14 +776,15 @@ processors took 17.3 s.
 with nothing changed: a computer that is not Linux; `nvidia-smi` not installed, or not answering
 ("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver": install the
 driver, or restart after installing it); and Docker listing neither the toolkit's `nvidia` runtime
-nor an NVIDIA CDI device (`docker info`). With the 14b model, less than 14 GiB of GPU memory is a
-warning naming the 7b: set `models.extraction: qwen2.5:7b-instruct` in `osprey.yaml` and run
-`ospreyflow apply`. The doctor names the GPU, its memory and its driver, for example:
+nor an NVIDIA CDI device (`docker info`). With a model the catalogue gives a GPU size
+(`granite4:small-h`, 24 GB, counted as a card is sold), less GPU memory is a warning naming the
+default: set `models.extraction: granite4:tiny-h` in `osprey.yaml` and run `ospreyflow apply`. The
+doctor names the GPU, its memory and its driver, for example, with small-h named on a 16 GB card:
 
 ```
 ✔ The NVIDIA GPU is NVIDIA GeForce RTX 5060 Ti, 15.9 GiB (driver 595.99.02).
 ✔ Docker can run a container on the GPU (the nvidia runtime of the NVIDIA Container Toolkit).
-✔ The GPU has 15.9 GiB of memory; qwen2.5:14b-instruct asks for at least 14 GiB.
+⚠ The GPU has 15.9 GiB of memory; granite4:small-h asks for at least 24 GB, so it would run partly on the CPU. — Name the smaller model, which runs on this GPU: models.extraction: granite4:tiny-h in osprey.yaml (then ospreyflow apply).
 ```
 
 To turn it off, set `resources.gpu: none` in `osprey.yaml` and run `ospreyflow apply`.
@@ -2075,6 +2104,8 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow models` | Lists the model engines, each role's default engine, and whether each provider's key is present (yes, no, lost after a restore, or unknown when the Conduit does not answer — never the key) |
 | `ospreyflow models key <name>` | Sets or replaces a provider's key, from `OSPREY_MODEL_KEY_<NAME>` in the terminal or a hidden prompt, through the Conduit's own key path inside its container, as Admin › Models does: the key is kept by the model gateway alone, and nothing is restarted. Refused for an engine that signs in by the gateway's own IAM role |
 | `ospreyflow models remove-key <name>` | Removes a provider's key; the provider stays enabled but shows "no key" and is not offered to analysts |
+| `ospreyflow models add <name>` | Installs a local model from the model catalogue for Ask: adds it to `models.local` in `osprey.yaml`, changing that one line and nothing else, then applies, which downloads it, checks its digest and names it with its size. An administrator can then choose it for Ask in *Admin › Models*. Refused in words, with nothing changed, for a model not in the catalogue, one this release no longer ships, or one that cannot answer questions |
+| `ospreyflow models remove <name>` | Takes a local model out of `models.local`, applies, then deletes its weights from the model server. Refused in words, with nothing changed, for the extraction model and `osprey.yaml`'s Ask model (always installed), and for the model Ask has been set to in *Admin › Models*: choose another there first |
 | `ospreyflow grading change --to <scheme> --mapping <file> --dry-run` | Says how many drawn items each line of the mapping (every grade of the old scheme to one of the new) would move, writes nothing, and gives the token the change needs. `--to` is `5x5x5`, `3x5x2` or a scheme file: a YAML file with `scheme` (a name of its own), `source`, `intelligence` and `handling`, each its list of grades. Runs beside a running deployment |
 | `ospreyflow grading change --to <scheme> --mapping <file> --confirm <token> [--stop-api]` | Changes every live drawn item's grade, each keeping the grade it had before beside the new one; refused unless the token is the dry run's for the items as they are now, and while the Conduit runs unless `--stop-api` says to stop it. After the change it sets `grading.scheme` (a scheme file kept beside `osprey.yaml`), applies the settings and starts the Conduit. A refusal names the items it concerns and changes nothing; a run stopped part way leaves the Conduit stopped: run the dry run and the change again |
 | `ospreyflow appearance show` | Says which appearance is in force, and whether *Admin › Themes* set it (ADR-152 Amendment 6 point 10). Runs the Conduit's own Themes code inside its container, so it needs the Conduit running |
@@ -2734,18 +2765,36 @@ beside each provider ("privacy contract: yes (DPA 2026/07)" or "privacy contract
 ### 10.1 Models in Admin
 
 Admin → **Models** (`manage_models`) does on screen what `ospreyflow models` does from the command
-line, which stays for headless use and recovery. **What the installer declared** says whether the
-deployment is local-only (`local_only` in `osprey.yaml`). **Engines** lists each engine, its jobs and
-models, whether it is under a privacy contract, its key, its limits and **Edit**, **Set limits**,
-**Enter key** or **Rotate key**, **Remove key**, **Test the connection** and **Remove**; **Add an
-engine** adds one, and is described below. A key is **write-only**: its field says "not shown, never sent back", and the
-screen says only *Key set*, *No key*, or *Key lost: enter it again*. **Each job's default engine**
-sets the engine for extraction and Ask, image description, transcription and embeddings. **Limits**
+line, which stays for headless use and recovery (ADR-135 Amendment 18). **What the installer declared** says
+whether the deployment is local-only (`local_only` in `osprey.yaml`).
+
+**On this service** lists each model that runs on this server, so nothing leaves it: its publisher with its country,
+its licence, what it is used for here, and which one Ask & Chat and Ask to search run on (*Default for Ask*). Each is
+on the permitted list (ADR-154). A model's name opens its own page: its publisher and origin, licence, size and pin,
+how much it reads at once, the GPU it needs, and what it does. A model is installed or removed only from the server,
+with `ospreyflow models add <name>` and `ospreyflow models remove <name>` (section 8): nothing is installed from the
+screen.
+
+**Choose the default for Ask** offers the installed models that may answer questions (a helper model, which does one
+job, is not offered), then asks you to confirm, saying the model Ask runs on now and the one it will run on. The
+change is kept with the other model settings, takes effect with no restart, and is audited. Analysts don't choose a
+model in this release.
+
+**Subscriptions** lists the engines outside this service, each with its jobs and models, whether it is under a privacy
+contract, its key, its limits and **Edit**, **Set limits**, **Enter key** or **Rotate key**, **Remove key**, **Test
+the connection** and **Remove**; **Add a subscription** adds one, and is described below. A key is **write-only**: its
+field says "not shown, never sent back", and the screen says only *Key set*, *No key*, or *Key lost: enter it again*.
+**Each job's model** gives each job (Ask & Chat and Ask to search, extraction from documents, image description,
+transcription and embeddings) at the engine it really runs on; where that differs from the engine set for it, because
+the engine set has no key, it says both. **Change each job's default engine** sets them.
+
+**Before your first change here,** if a provider's key was given only in `deployment.env` at install, the page names
+it: once the first change is saved in *Admin › Models*, that key must be entered again here. **Limits**
 are requests a minute, tokens a minute and a token budget for a period, applied by the gateway on
 the engine's own key. **Usage** gives each engine's calls, failures and tokens by job, from the
 gateway's own records, never by person. Every change is in **History** and the audit log.
 
-**Adding an engine** (ADR-135 Amendment 14). Choose the **Provider** from the list: Google Gemini,
+**Adding a subscription** (ADR-135 Amendment 14). Choose the **Provider** from the list: Google Gemini,
 OpenAI, Anthropic, Azure OpenAI, Amazon Bedrock (on a cloud platform only), or *Another provider or
 your own gateway*. The form then knows the provider:
 
@@ -3142,7 +3191,7 @@ Admin → Operations lists every one.
 | `doctor`, `install` or `apply` refuses the GPU | Each reason is named, and nothing was changed: install the NVIDIA driver and restart until `nvidia-smi` lists the GPU; install the NVIDIA Container Toolkit and run `sudo nvidia-ctk runtime configure --runtime=docker` and `sudo systemctl restart docker`; on macOS or Windows, set the GPU to `none` (section 5a.4) |
 | `ospreyflow update --from` says "this bundle carries the images for linux/arm64, and this machine is linux/amd64", or "the bundle's cosign image is not the one pinned for linux/amd64" | The bundle was made for another platform: the second words are a bundle made with v0.4.10 or earlier, before `--platform`, which carried the platform of the machine that made it (an Apple-silicon Mac's is arm64). Nothing was verified or loaded. Make it again with `ospreyflow update --make-bundle <file> --platform linux/amd64` (the default) on any machine that reaches the release (section 14) |
 | `ospreyflow demo add` or an upload fails with "Permission denied: '/var/lib/osprey/ingest/uploaded/…'", or `install`, `apply`, `start` or `update` says "the Conduit (uid 10001) cannot write …/uploaded" | Linux only: the Conduit's upload folder in `server.ingest` (Lite: `components.storage.ingest`) is not its own. A deployment installed or updated with v0.4.8 or earlier has it so: run `ospreyflow apply` or `ospreyflow start` once with a later version, which gives the folder over (section 5a). When giving it over fails, the command names Docker's reason; or give it over yourself, `sudo chown 10001:10001 <server.ingest>/uploaded`, and run the command again |
-| Ask on the local engine fails after the extraction model was changed (the GPU switched on, or `models.extraction`) | `ospreyflow apply` fetches the newly chosen model, and waits for it, before anything that uses it starts again; if the download fails it stops with nothing changed, saying "the model download (ollama-models) did not finish": `ospreyflow logs ollama-models` says why, then run `ospreyflow apply` again. With v0.4.8 or earlier, `apply` never fetched it: `docker compose --env-file <deployment>/deployment.env -f <deployment>/compose.yaml up -d --force-recreate --no-deps ollama-models` fetches it (the 14b is about 9 GB) |
+| Ask on the local engine fails after its model was changed (`models.extraction` or `models.ask`) | `ospreyflow apply` fetches the newly chosen model, and waits for it, before anything that uses it starts again; if the download fails it stops with nothing changed, saying "the model download (ollama-models) did not finish": `ospreyflow logs ollama-models` says why, then run `ospreyflow apply` again. With v0.4.8 or earlier, `apply` never fetched it: `docker compose --env-file <deployment>/deployment.env -f <deployment>/compose.yaml up -d --force-recreate --no-deps ollama-models` fetches it (`granite4:small-h` is about 19.5 GB) |
 | A Small server never answered | Its log, `/var/log/ospreyflow-first-boot.log` (Session Manager on AWS) |
 | An update rolled back | Its own words say why, and where its backup is |
 | The model download stopped with `rename …-partial …: no such file or directory` | A model server restarted mid-download and removed the half-fetched file (fixed from the release after 15 October 2026). Run `ospreyflow start` while the deployment is up: it starts the download again and the server keeps running, so it completes |
@@ -3194,10 +3243,12 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `models.providers.auth` | `key` \| `iam_role` or none | none | ADR-135 Amendments 4 and 7: key (entered in Admin › Models, kept by the model gateway alone), or at profile: cloud-platform only, iam_role (the gateway's own IAM role: no key is stored). Default: iam_role for bedrock, else key. |
 | `models.providers.region` | str or none | none | Bedrock's region (profile: cloud-platform): eu-west-2 (London) only, and the default for bedrock. |
 | `models.defaults` | mapping | — | Each role's default engine, `local` or an enabled provider's name. A role not named runs on `local` (for the single `provider`, on it). |
-| `models.extraction` | `qwen2.5:7b-instruct` \| `qwen2.5:14b-instruct` | `qwen2.5:7b-instruct` | The local model that extracts entities from text. Default: qwen2.5:7b-instruct, the model the product ships with; with resources.gpu: nvidia and this not named, qwen2.5:14b-instruct. |
-| `models.vision` | `moondream:1.8b-v2-q4_K_M` | `moondream:1.8b-v2-q4_K_M` | The local model that describes an image and reads its text. |
-| `models.transcription` | `Systran/faster-whisper-tiny.en` | `Systran/faster-whisper-tiny.en` | The local model that transcribes a video's speech. |
-| `models.embedding` | `all-minilm:22m-l6-v2-fp16` | `all-minilm:22m-l6-v2-fp16` | The local model that turns text into vectors. |
+| `models.ask` | str | `granite4:micro` | The local model that answers Ask & Chat and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask. |
+| `models.local` | list of str | — | More local models to install, each one the model catalogue gives Ask or extraction, pulled and routed; an administrator chooses which of them Ask uses, in the Admin area's Models section. Default: none beyond the extraction and Ask models, which are always installed. |
+| `models.extraction` | str | `granite4:tiny-h` | The local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default. |
+| `models.vision` | str | `moondream:1.8b-v2-q4_K_M` | The local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's. |
+| `models.transcription` | str | `Systran/faster-whisper-tiny.en` | The local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's. |
+| `models.embedding` | str | `all-minilm:22m-l6-v2-fp16` | The local model that turns text into vectors, one the model catalogue gives the job. Default: the catalogue's. |
 | `models.extraction_engine` | `deep_read` \| `laurium` or none | none | ADR-135 Amendments 5 and 6: deep_read or, at profile: cloud-platform only, laurium (its own service, every call through the gateway). Left unset: laurium on cloud-platform (its preset), deep_read on every other profile. |
 | `governance` | section | — | Identity, handling, ontology and the marking shown on screen. |
 | `governance.identity_provider` | str | `keycloak` | The identity provider people sign in through. |
@@ -3399,5 +3450,5 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `resources.search_heap_gib` | float or none | none | Overrides OpenSearch's heap (-Xms and -Xmx), in GiB. |
 | `resources.postgres_shared_buffers_gib` | float or none | none | Overrides PostgreSQL's shared_buffers, in GiB. |
 | `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
-| `resources.gpu` | `none` \| `nvidia` | `none` | The local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install. |
+| `resources.gpu` | `none` \| `nvidia` | `none` | The local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is the model catalogue's GPU default unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install. |
 <!-- options:end -->

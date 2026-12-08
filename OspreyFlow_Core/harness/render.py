@@ -96,6 +96,25 @@ from schemas.deployment import (
     host_folder_source,
     load_osprey_yaml,
 )
+from schemas.model_catalogue import load_catalogue
+
+#: ADR-095 Amendment 3: every model the render pulls or routes is the model catalogue's, by job:
+#: the model port's proof (conformance), the embeddings model and the vision model are pulled by
+#: every deployment whatever it chooses, each the catalogue's default for its job.
+_CATALOGUE = load_catalogue()
+_CONFORMANCE = _CATALOGUE.defaults["conformance"]
+_EMBEDDING = _CATALOGUE.defaults["embedding"]
+_VISION = _CATALOGUE.defaults["vision"]
+_TRANSCRIPTION = _CATALOGUE.defaults["transcription"]
+
+
+def _pull_line(name: str) -> str:
+    """`pull_and_verify <name> <pin>`, the pin the catalogue's."""
+    model = _CATALOGUE.get(name)
+    if model is None:  # the catalogue's reader holds every default to an entry
+        raise KeyError(name)
+    return f"pull_and_verify {name} {model.digest}\n"
+
 
 #: The search page's own words when search answers without an index, as the Conduit says them
 #: (`services/api/search_service.py`'s `LIMITED_REASONS`; the harness does not import the Conduit,
@@ -163,12 +182,19 @@ _OLLAMA_PULL_SCRIPT = (
     "      exit 1\n"
     "    fi\n"
     "  fi\n"
-    "}\n"
-    "pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701\n"
-    "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db\n"
-    "pull_and_verify moondream:1.8b-v2-q4_K_M c865c80afc38\n"
-    "wait\n"
+    "}\n" + _pull_line(_CONFORMANCE) + _pull_line(_EMBEDDING) + _pull_line(_VISION) + "wait\n"
 )
+
+
+def _chosen_pulls(config: OspreyConfig) -> str:
+    """The pull script with the embeddings and vision models the settings choose (`models.<job>`,
+    each checked against the catalogue) in place of the catalogue's defaults, which the developer
+    stack's script above keeps (the review of M step 1, S5)."""
+    return _OLLAMA_PULL_SCRIPT.replace(
+        _pull_line(_EMBEDDING) + _pull_line(_VISION),
+        _pull_line(config.models.embedding) + _pull_line(config.models.vision),
+        1,
+    )
 
 
 #: ADR-135 Amendment 13: how long a model call is waited for, in seconds, the deployment's own
@@ -189,7 +215,12 @@ def render_ollama_pull_script(config: OspreyConfig) -> str:
     rendered script to exactly that."""
     model = config.extraction_model
     line = f"pull_and_verify {model} {EXTRACTION_MODELS[model]}\n"
-    return _OLLAMA_PULL_SCRIPT.replace("wait\n", line + "wait\n")
+    # R129 and ADR-135 Amendment 17: Ask's own model and every other installed model, pulled
+    # beside the extraction model, each once.
+    for other in config.installed_models:
+        if other != model:
+            line += _pull_line(other)
+    return _chosen_pulls(config).replace("wait\n", line + "wait\n")
 
 
 def render_ollama_download_script(config: OspreyConfig) -> str:
@@ -221,8 +252,7 @@ def render_ollama_download_script(config: OspreyConfig) -> str:
 #: choice.
 _OLLAMA_HEALTHCHECK = [
     "CMD-SHELL",
-    "ollama list | grep -q qwen2.5:0.5b-instruct "
-    "&& ollama list | grep -q all-minilm:22m-l6-v2-fp16",
+    f"ollama list | grep -q {_CONFORMANCE} && ollama list | grep -q {_EMBEDDING}",
 ]
 
 #: **One statement of the model proxy's key — round 13cda.**
@@ -502,6 +532,13 @@ def _connection_secrets_for_the_conduit_alone(
         service["environment"] = environment
 
 
+def _context_of(name: str) -> int:
+    """The context the catalogue serves `name` with, else the extraction context (ADR-095
+    decision 2)."""
+    model = _CATALOGUE.get(name)
+    return model.context_tokens if model and model.context_tokens else EXTRACTION_CONTEXT_TOKENS
+
+
 def _local_model_table(config: OspreyConfig, extraction: str) -> str:
     return yaml.safe_dump(
         {
@@ -514,36 +551,50 @@ def _local_model_table(config: OspreyConfig, extraction: str) -> str:
                     "litellm_params": {
                         "model": f"ollama_chat/{extraction}",
                         "api_base": "http://ollama:11434",
-                        "num_ctx": EXTRACTION_CONTEXT_TOKENS,
+                        "num_ctx": _context_of(extraction),
                     },
                 },
+                # R129 and ADR-135 Amendment 17: Ask's own model and every other installed
+                # model, each with its context, each routed once.
+                *(
+                    {
+                        "model_name": other,
+                        "litellm_params": {
+                            "model": f"ollama_chat/{other}",
+                            "api_base": "http://ollama:11434",
+                            "num_ctx": _context_of(other),
+                        },
+                    }
+                    for other in config.installed_models
+                    if other != extraction
+                ),
                 {
-                    "model_name": "qwen2.5:0.5b-instruct",
+                    "model_name": _CONFORMANCE,
                     "litellm_params": {
-                        "model": "ollama_chat/qwen2.5:0.5b-instruct",
+                        "model": f"ollama_chat/{_CONFORMANCE}",
                         "api_base": "http://ollama:11434",
                     },
                 },
                 {
                     # `ollama/`, not `ollama_chat/`: an embeddings call is not a chat completion
                     # and LiteLLM routes the two prefixes to different Ollama endpoints.
-                    "model_name": "all-minilm:22m-l6-v2-fp16",
+                    "model_name": config.models.embedding,
                     "litellm_params": {
-                        "model": "ollama/all-minilm:22m-l6-v2-fp16",
+                        "model": f"ollama/{config.models.embedding}",
                         "api_base": "http://ollama:11434",
                     },
                 },
                 {
-                    "model_name": "moondream:1.8b-v2-q4_K_M",
+                    "model_name": config.models.vision,
                     "litellm_params": {
-                        "model": "ollama_chat/moondream:1.8b-v2-q4_K_M",
+                        "model": f"ollama_chat/{config.models.vision}",
                         "api_base": "http://ollama:11434",
                     },
                 },
                 {
-                    "model_name": "Systran/faster-whisper-tiny.en",
+                    "model_name": config.models.transcription,
                     "litellm_params": {
-                        "model": "openai/Systran/faster-whisper-tiny.en",
+                        "model": f"openai/{config.models.transcription}",
                         # `whisper`, this deployment's own name for it — see the docstring.
                         "api_base": "http://whisper:8000/v1",
                         "api_key": "not-needed",
@@ -2150,6 +2201,12 @@ def _render_env(config: OspreyConfig) -> str:
         f"OSPREY_MODELS_LOCAL_ONLY={'true' if config.models.local_only else 'false'}",
         # ADR-095: the models the Conduit uses for analysts' work, chosen on the Models screen.
         f"OSPREY_EXTRACTION_MODEL={config.extraction_model}",
+        # R129: Ask's own model (landing M step 2), the extraction model's until the catalogue
+        # moves.
+        f"OSPREY_ASK_MODEL={config.ask_model}",
+        # ADR-135 Amendment 17: the installed local models, among which Admin > Models chooses
+        # Ask's.
+        f"OSPREY_LOCAL_MODELS={','.join(config.installed_models)}",
         f"OSPREY_VISION_MODEL={config.models.vision}",
         f"OSPREY_TRANSCRIPTION_MODEL={config.models.transcription}",
         f"OSPREY_EMBEDDING_MODEL={config.models.embedding}",

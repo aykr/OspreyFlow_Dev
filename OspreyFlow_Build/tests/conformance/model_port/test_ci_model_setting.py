@@ -360,8 +360,9 @@ def test_the_ci_model_is_pinned_and_its_licence_passes_the_registers_weight_test
 def test_the_model_weights_leg_flags_a_moved_pin_and_a_missing_row_for_the_ci_model() -> None:
     name, manifest = _ci_model()
     sources = dict(reg.read_sources())
-    path = "packages/adapters/model_litellm/__init__.py"
-    moved = sources[path].replace(manifest, "f" * 12)
+    # ADR-095 Amendment 3: the CI model's pin is the model catalogue's.
+    path = "packages/schemas/model_catalogue.yaml"
+    moved = sources[path].replace(f"digest: {manifest}", "digest: " + "f" * 12)
     assert moved != sources[path]
     found = reg.find_register_violations(
         reg.load_register(), reg.named_by_code({**sources, path: moved})
@@ -669,7 +670,7 @@ def _ollama(says: OllamaSays, model: str) -> Any:
     return httpx.MockTransport(handle)
 
 
-RELEASE_MODEL = "qwen2.5:7b-instruct"
+RELEASE_MODEL = "granite4:tiny-h"
 
 
 def _full(manifest: str) -> str:

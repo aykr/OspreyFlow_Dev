@@ -260,6 +260,8 @@ def _theme_changed(directory: Path, repo_root: Path) -> bool:
 #: just before them.
 _MODEL_LINES = (
     "OSPREY_EXTRACTION_MODEL",
+    "OSPREY_ASK_MODEL",
+    "OSPREY_LOCAL_MODELS",
     "OSPREY_VISION_MODEL",
     "OSPREY_TRANSCRIPTION_MODEL",
     "OSPREY_EMBEDDING_MODEL",
@@ -308,6 +310,9 @@ def _models_up_to_date(directory: Path) -> bool:
     models = config.models
     wanted = [
         f"OSPREY_EXTRACTION_MODEL={config.extraction_model}",
+        f"OSPREY_ASK_MODEL={config.ask_model}",
+        # ADR-135 Amendment 17: written back with the others, as the render writes it.
+        f"OSPREY_LOCAL_MODELS={','.join(config.installed_models)}",
         f"OSPREY_VISION_MODEL={models.vision}",
         f"OSPREY_TRANSCRIPTION_MODEL={models.transcription}",
         f"OSPREY_EMBEDDING_MODEL={models.embedding}",
@@ -1171,6 +1176,8 @@ def _refresh(
     docker: store_volumes.Run | None,
 ) -> None:
     compose = _compose(directory / "compose.yaml")
+    for notice in retired_notices(directory):
+        print(notice, flush=True)
     pulls_before = model_downloads.commands(directory / "compose.yaml")
     held = store_volumes.FilesHeld(directory)
     owed_before = _pending(directory)  # what an earlier run that died still owes
@@ -1261,11 +1268,24 @@ def _search_index_rebuilt(
         ) from failed
 
 
+def retired_notices(directory: Path) -> list[str]:
+    """ADR-095 Amendment 4 (C-0320): one line for each model the deployment's osprey.yaml names
+    (an earlier install wrote every model out) that this release no longer ships. Nothing is
+    rewritten. Each starts `refresh: models.`, which `update` echoes from its files step."""
+    path = directory / "osprey.yaml"
+    if not path.is_file():
+        return []
+    return [f"refresh: {notice}" for notice in load_config(path).models.retired_notices]
+
+
 def main(argv: Sequence[str] | None = None, *, repo_root: Path = REPO_ROOT) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args == ["--files-only"]:
         try:
             _for_an_update(repo_root)
+            # On stdout before the one JSON line `update` reads last (Amendment 4).
+            for notice in retired_notices(_deployment_dir(repo_root)):
+                print(notice, flush=True)
             changed = files_up_to_date(repo_root)
             # Handed to `update`, which restarts what it names. The record stays until a restart
             # is known done: an `update` killed before its restarts leaves them owed to the next

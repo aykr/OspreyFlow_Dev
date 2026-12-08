@@ -51,6 +51,14 @@ class Registrar:
         return 0 if self.ok else 1
 
 
+def _a_model_line(line: str) -> bool:
+    """A `deployment.env` line naming the deployment's models, by the refresh's own list
+    (`scripts/refresh.py`'s `_MODEL_LINES`), which ADR-135 Amendment 17's `OSPREY_LOCAL_MODELS` joined."""
+    from scripts import refresh
+
+    return line.split("=", 1)[0] in refresh._MODEL_LINES
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     out = tmp_path / "deploy" / "generated" / "local-lite"
@@ -185,7 +193,7 @@ def test_with_no_rendered_deployment_it_says_what_to_run_instead_of_guessing(
 # --- ADR-095: the deployment's own models brought up to date, nothing else re-rendered ---------
 
 
-def _rendered(repo: Path, extraction: str = "qwen2.5:7b-instruct") -> Path:
+def _rendered(repo: Path, extraction: str = "granite4:tiny-h") -> Path:
     """A deployment rendered before ADR-095: the developer stack's pull script, no route for the
     chosen model, no model lines in `deployment.env`, and secrets that must survive."""
     import yaml
@@ -207,7 +215,7 @@ def _rendered(repo: Path, extraction: str = "qwen2.5:7b-instruct") -> Path:
     assert old != compose  # the old file really lacks the line
     (out / "compose.yaml").write_text(old, encoding="utf-8")
     env = "\n".join(
-        line for line in artefacts["deployment.env"].splitlines() if "_MODEL=" not in line
+        line for line in artefacts["deployment.env"].splitlines() if not _a_model_line(line)
     )
     # Every secret the compose file requires, held as an applied deployment holds them (`render`
     # alone writes none, `harness.apply` mints them): refresh refuses a compose file Compose could
@@ -219,8 +227,13 @@ def _rendered(repo: Path, extraction: str = "qwen2.5:7b-instruct") -> Path:
     (out / "litellm.yaml").write_text("model_list: []\n", encoding="utf-8")
     # Every rendered deployment has its routing table; it is not what these cases are about.
     (out / "Caddyfile").write_text(artefacts["Caddyfile"], encoding="utf-8")
+    # A file written before Ask had a model of its own (R129) holds no `models.ask`; dumped whole it
+    # would name today's default, which an old file never did.
     (out / "osprey.yaml").write_text(
-        yaml.safe_dump(config.model_dump(mode="json"), sort_keys=False), encoding="utf-8"
+        yaml.safe_dump(
+            config.model_dump(mode="json", exclude={"models": {"ask"}}), sort_keys=False
+        ),
+        encoding="utf-8",
     )
     return out
 
@@ -234,29 +247,45 @@ def test_the_chosen_models_are_brought_up_to_date_and_no_secret_changes(repo: Pa
 
     from schemas.deployment import ModelsConfig, OspreyConfig
 
-    out = _rendered(repo, "qwen2.5:14b-instruct")
+    out = _rendered(repo, "granite4:micro")
     secrets_before = [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
     ]
     run = Recorder()
     refresh.refresh(repo, run=run, register=Registrar())
 
-    config = OspreyConfig(models=ModelsConfig(extraction="qwen2.5:14b-instruct"))
+    config = OspreyConfig(models=ModelsConfig(extraction="granite4:micro"))
     assert (out / "compose.yaml").read_text() == render(config, allow_unpinned=True).artefacts[
         "compose.yaml"
     ]
     assert (out / "litellm.yaml").read_text() == render_litellm_config(config)
     env = (out / "deployment.env").read_text().splitlines()
-    assert [line for line in env if "_MODEL=" not in line] == secrets_before
-    assert "OSPREY_EXTRACTION_MODEL=qwen2.5:14b-instruct" in env
+    assert [line for line in env if not _a_model_line(line)] == secrets_before
+    assert "OSPREY_EXTRACTION_MODEL=granite4:micro" in env
     services = yaml.safe_load((out / "compose.yaml").read_text())["services"]
-    assert "pull_and_verify qwen2.5:14b-instruct" in services["ollama-models"]["command"][0]
+    assert "pull_and_verify granite4:micro" in services["ollama-models"]["command"][0]
     assert services["ollama"]["command"] == ["serve"]  # the server itself never pulls
     # The new model fetched and waited on first (defect 9); then the proxy, which reads its routing
     # table at start: restarted after `up`, and waited on. Last, the search index rebuilt, as the
     # rendered deployment searches with OpenSearch (`test_refresh_search_rebuild.py`).
     assert _subcommands(run.calls) == ["build", "up", "exec", "up", "restart", "up", "exec"]
     assert run.calls[4][-1] == "litellm"
+
+
+def test_start_build_writes_the_installed_models_line_back(repo: Path) -> None:
+    """ADR-135 Amendment 17 (review2's S3): `refresh()` brings `OSPREY_LOCAL_MODELS` up to date from
+    `osprey.yaml`'s `models.local`, as it does the other model lines. A key it strips and never writes
+    back drops the line from every refreshed deployment, as this step's first build did."""
+    import yaml
+
+    out = _rendered(repo)
+    document = yaml.safe_load((out / "osprey.yaml").read_text(encoding="utf-8"))
+    document["models"]["local"] = ["granite4:small-h"]
+    (out / "osprey.yaml").write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    refresh.refresh(repo, run=Recorder(), register=Registrar())
+    env = (out / "deployment.env").read_text().splitlines()
+    # The file names its extraction model and not Ask's, so Ask runs on it (Amendment 16).
+    assert "OSPREY_LOCAL_MODELS=granite4:tiny-h,granite4:small-h" in env, env
 
 
 def test_a_newly_chosen_model_is_fetched_and_waited_on_before_anything_that_uses_it_starts(
@@ -266,7 +295,7 @@ def test_a_newly_chosen_model_is_fetched_and_waited_on_before_anything_that_uses
     started on the new model while nothing had fetched it. `ollama-models` is started again by
     name, then waited on until its script idles, before the `up` that starts the rest; not forced,
     since its changed command is what makes Compose recreate it."""
-    _rendered(repo, "qwen2.5:14b-instruct")
+    _rendered(repo, "granite4:micro")
     run = Recorder()
     refresh.refresh(repo, run=run, register=Registrar())
     fetch, wait = run.calls[1], run.calls[2]
@@ -280,7 +309,7 @@ def test_a_newly_chosen_model_is_fetched_and_waited_on_before_anything_that_uses
 
 
 def test_a_refused_download_stops_before_the_rest_starts(repo: Path) -> None:
-    _rendered(repo, "qwen2.5:14b-instruct")
+    _rendered(repo, "granite4:micro")
     run = Recorder(fail_on="exec")
     with pytest.raises(refresh.RefreshFailed, match="ollama-models"):
         refresh.refresh(repo, run=run, register=Registrar())
@@ -436,8 +465,8 @@ def test_a_service_added_since_the_deployment_was_rendered_is_brought_in_and_not
         assert after["services"][name] == service
     assert (out / "deployment.env").read_text().splitlines()[: len(secrets_before.splitlines())]
     assert [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
-    ] == [line for line in secrets_before.splitlines() if "_MODEL=" not in line]
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
+    ] == [line for line in secrets_before.splitlines() if not _a_model_line(line)]
 
 
 def test_a_new_owned_service_is_built_like_the_deployments_others_when_it_was_rendered_to_build(
@@ -538,8 +567,8 @@ def test_a_third_party_service_moves_to_the_checkouts_pin_with_its_launch_option
     (entry,) = [i for i in lock["images"] if i["service"] == "arcadedb"]
     assert entry["tag"] == wanted["image"].rsplit(":", 1)[1]
     assert [
-        line for line in (out / "deployment.env").read_text().splitlines() if "_MODEL=" not in line
-    ] == [line for line in secrets_before.splitlines() if "_MODEL=" not in line]
+        line for line in (out / "deployment.env").read_text().splitlines() if not _a_model_line(line)
+    ] == [line for line in secrets_before.splitlines() if not _a_model_line(line)]
 
 
 def test_an_operators_edit_to_a_service_on_the_checkouts_pin_stays(repo: Path) -> None:
@@ -955,13 +984,13 @@ def test_before_the_internal_network_the_server_still_pulls_the_chosen_model(rep
 
     out = _before_the_internal_network(repo)
     raw = yaml.safe_load((out / "osprey.yaml").read_text())
-    raw["models"]["extraction"] = "qwen2.5:14b-instruct"
+    raw["models"]["extraction"] = "granite4:micro"
     (out / "osprey.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
     refresh.refresh(repo, run=Recorder(), register=Registrar())
 
     ollama = yaml.safe_load((out / "compose.yaml").read_text())["services"]["ollama"]
     assert ollama["command"] == [render_ollama_pull_script(load_config(out / "osprey.yaml"))]
-    assert "pull_and_verify qwen2.5:14b-instruct" in ollama["command"][0]
+    assert "pull_and_verify granite4:micro" in ollama["command"][0]
 
 
 # --- the version and the update notice reach a deployment rendered before them (Amendment 8) ---
@@ -1036,10 +1065,10 @@ def test_files_only_brings_the_files_up_to_date_and_runs_nothing(
     restart nothing, and say which services must restart for what changed."""
     import json
 
-    out = _rendered(repo, "qwen2.5:14b-instruct")
+    out = _rendered(repo, "granite4:micro")
     changed = refresh.files_up_to_date(repo)
     assert changed == {"proxy_changed": True, "theme_changed": False, "routing_changed": False}
-    assert "pull_and_verify qwen2.5:14b-instruct" in (out / "compose.yaml").read_text()
+    assert "pull_and_verify granite4:micro" in (out / "compose.yaml").read_text()
     # The pass above restarted nothing, so the restart it found is still owed (ADR-114 Amendment
     # 39's pending record): `--files-only` hands it to `update`, and it stays owed until `update`
     # has done its restarts and cleared the record (the lane review of the carries, item 7).

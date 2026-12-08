@@ -11,6 +11,8 @@
 {% extends "admin/frame.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/details.njk" import details %}
+{% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/notification.njk" import notification %}
 {% from "ui/passwordField.njk" import passwordField %}
@@ -25,18 +27,25 @@
 {% block section %}
 {% if view.kind == "models" %}
 {% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
-{% endif %}<p>{{ words.lede }}</p>
+{% endif %}{% if view.keysWarning %}{{ warning({ text: view.keysWarning }) }}
+{% endif %}<p>{{ words.catalogueLede }}</p>
 <h2>{{ words.declared }}</h2>
 {% for line in view.declared %}<p>{{ line }}</p>
-{% endfor %}<h2>{{ words.engines }}</h2>
+{% endfor %}<h2>{{ words.onThisService }}</h2>
+<p>{{ words.onThisServiceNote }}</p>
+{% set rows = [] %}{% for m in view.local %}{% set nameCell %}<a href="{{ view.modelHref }}{{ m.name | urlencode }}">{{ m.name }}</a>{% if m.isDefault %} {{ tag({ text: words.defaultForAsk, kind: "info" }) }}{% endif %}{% endset %}{% set partyCell %}{{ m.cells[0] }}<br>{{ m.cells[1] }}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { html: partyCell }, { text: m.cells[2] }, { text: m.cells[3] }]), rows) %}{% endfor %}
+{% call(head) heads(words.localColumns) %}{{ table({ caption: words.onThisService, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{{ details({ summary: words.installHowSummary, text: words.installHow }) }}
+<h2>{{ words.engines }}</h2>
+<p>{{ words.subscriptionsNote }}</p>
 {% set rows = [] %}{% for e in view.engines %}{% set nameCell %}{% if e.name %}<a href="/admin?section=models&amp;engine={{ e.name | urlencode }}">{{ e.cells[0] }}</a>{% else %}{{ e.cells[0] }}{% endif %}{% if e.address %}<br>{{ e.address }}{% endif %}{% endset %}{% set keyCell %}{{ e.cells[3] }}{% if e.keyNote %} {{ e.keyNote }}{% endif %}{% if e.notMade %}<br><span role="note">{{ e.notMade }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: e.cells[1] }, { text: e.cells[2] }, { html: keyCell }, { text: e.cells[4] }]), rows) %}{% endfor %}
 {% call(head) heads(words.engineColumns) %}{{ table({ caption: words.engines, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
 {% if view.addable %}<p><a href="{{ view.newHref }}">{{ words.addEngine }}</a></p>
 {% endif %}{% if view.checks | length %}{% set rows = [] %}{% for c in view.checks %}{% set rows = (rows.push([{ text: c.name + " " + words.checkedNote }, { text: c.before }]), rows) %}{% endfor %}
 {% call(head) heads(words.checkedColumns) %}{{ table({ caption: words.checked, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
-{% endif %}<h2>{{ words.defaults }}</h2>
-<p>{{ words.defaultsLede }}</p>
+{% endif %}<h2>{{ words.jobsHeading }}</h2>
 <ul>{% for d in view.defaults %}<li>{{ d }}</li>{% endfor %}</ul>
+<p><a href="{{ view.askHref }}">{{ words.chooseAskLink }}</a></p>
 {% if view.addable %}<p><a href="{{ view.defaultsHref }}">{{ words.defaultsLink }}</a></p>
 {% endif %}<h2>{{ words.usage }}</h2>
 <p>{{ words.usageLede }}</p>
@@ -49,7 +58,31 @@
 {% if view.history | length == 0 %}<p>{{ words.noHistory }}</p>
 {% else %}{% set rows = [] %}{% for row in view.history %}{% set rows = (rows.push([{ text: row[0] }, { text: row[1] }, { text: row[2] }, { text: row[3] }]), rows) %}{% endfor %}
 {% call(head) heads(words.historyColumns) %}{{ table({ caption: words.historyCaption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
-{% endif %}{% elif view.kind == "engine" %}
+{% endif %}{% elif view.kind == "local-model" %}
+{% set m = view.page.model %}{% if m.askRunsOn %}<p>{{ tag({ text: words.defaultForAsk, kind: "info" }) }} {{ words.defaultForAskLine }}</p>
+{% endif %}{% set rows = [] %}{% for r in view.page.rows %}{% set rows = (rows.push({ key: r[0], value: r[1] }), rows) %}{% endfor %}{{ summaryList({ rows: rows }) }}
+{% if not m.mayAnswerAsk %}<p>{{ words.helperNote }}</p>
+{% elif not m.askRunsOn %}<p><a class="govuk-button govuk-button--secondary" href="{{ view.confirmHref }}">{{ words.makeDefault }}</a></p>
+{% endif %}<p>{{ words.installedBy }}{% if m.askRunsOn %} {{ words.askCannotRemove }}{% endif %}</p>
+<p>{{ words.audited }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "ask-pick" %}
+<p>{{ words.pickLede }}</p>
+<form method="get" action="/admin" novalidate>
+<input type="hidden" name="section" value="models">
+<input type="hidden" name="ask" value="1">
+{{ radios({ name: "model", legend: words.pickLegend, items: view.items }) }}
+{{ button({ text: words.continue }) }} <a href="{{ view.sectionHref }}">{{ words.cancel }}</a>
+</form>
+{% elif view.kind == "ask-confirm" %}
+{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}{% set rows = [{ key: words.confirmRows.now, value: view.now }, { key: words.confirmRows.after, value: view.after }, { key: words.confirmRows.changes, value: words.confirmChanges(view.after) }] %}{% if view.gpu %}{% set rows = (rows.push({ key: words.confirmRows.worth, value: words.confirmGpu(view.after, view.gpu) }), rows) %}{% endif %}{{ summaryList({ rows: rows }) }}
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+{{ button({ text: words.makeIt }) }} <a href="{{ view.sectionHref }}">{{ words.cancel }}</a>
+</form>
+{% elif view.kind == "engine" %}
 {% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#key" if view.engine.takesKey else none }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}{% if view.tested %}{% set testedHtml %}<p>{{ tag({ text: words.connected if view.tested.ok else words.notConnected, kind: "good" if view.tested.ok else "bad" }) }} {{ view.tested.words }}</p>{% endset %}<div role="status">{{ notification({ html: testedHtml }) }}</div>

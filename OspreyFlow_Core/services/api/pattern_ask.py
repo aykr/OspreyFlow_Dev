@@ -525,6 +525,8 @@ class PatternProposer:
                 ),
                 json_schema=proposal_schema(vocabulary, placeholders),
                 model=self._default_model,
+                # ADR-135 Amendment 16: Ask to search is Ask's, routed under its own role.
+                role="ask",
                 handling=handling,
                 engine=engine,
                 datasets=None if datasets is None else list(datasets),

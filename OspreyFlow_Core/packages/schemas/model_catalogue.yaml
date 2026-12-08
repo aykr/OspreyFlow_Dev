@@ -1,0 +1,123 @@
+# The model catalogue (`06_DECISIONS.md` ADR-095 Amendment 3; the owner's R112 and R129): every model a deployment may use, shipped
+# with the release, and each job's default. Changing a model is an entry here and a setting in `osprey.yaml` (`models.<job>`); no code
+# names a model outside this file and the tests' fixtures. Read by `schemas.model_catalogue` alone, which refuses a key nobody reads.
+#
+# Each entry:
+#   name            what `osprey.yaml`, the gateway and the Conduit call it: its Ollama tag, or its Hugging Face id
+#   source          ollama (pulled by `ollama-models`) or huggingface (fetched by `whisper-models`)
+#   digest          the pin: an Ollama manifest's first 12 hex characters, or a Hugging Face commit (ADR-020); the licence
+#                   register (`spec/LICENCE_REGISTER.yaml`) holds the same pin, and `tests/schemas/test_model_catalogue.py` the two
+#                   to each other
+#   download_bytes  the download, read from the manifest's layers (Ollama) or the commit's files (Hugging Face), 6 December 2026
+#   publisher, origin, licence
+#                   ADR-154: the publisher released the weights fetched; the origin made the model they were made from (the
+#                   publisher, where it trained them itself); each a name and an ISO 3166-1 alpha-2 country, null until read.
+#                   The licence register's row for the model holds the same, with where each was read; the licence is its
+#                   SPDX id. `tools/model_allow_check.py` holds both to the allow list and to each other
+#   context_tokens  the context the model is served with, where the deployment sets one (ADR-095 decision 2); else Ollama's own
+#   needs_gpu_gb    the GPU memory below which the model is not run on the GPU (doctor warns), where there is one
+#   jobs            what it may be chosen for: ask (Ask the case and Ask to search), extraction, vision, embedding, transcription;
+#                   conformance (the model port's proof, always pulled); ci_pipeline (CI's pipeline check alone, never pulled)
+
+models:
+  - name: granite4:micro
+    source: ollama
+    digest: 89962fcc7523
+    download_bytes: 2099520968
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
+    licence: Apache-2.0
+    context_tokens: 32768
+    jobs: [ask, extraction]
+
+  - name: granite4:tiny-h
+    source: ollama
+    digest: 566b725534ea
+    download_bytes: 4230994792
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
+    licence: Apache-2.0
+    context_tokens: 32768
+    jobs: [ask, extraction]
+
+  - name: granite4:small-h
+    source: ollama
+    digest: 2f8a7367d441
+    download_bytes: 19476640424
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
+    licence: Apache-2.0
+    context_tokens: 32768
+    needs_gpu_gb: 24
+    jobs: [ask, extraction]
+
+  - name: moondream:1.8b-v2-q4_K_M
+    source: ollama
+    digest: c865c80afc38
+    download_bytes: 1828103883
+    publisher: {name: "M87 Labs", country: US}
+    origin: {name: "M87 Labs", country: US}
+    licence: Apache-2.0
+    jobs: [vision]
+
+  - name: all-minilm:22m-l6-v2-fp16
+    source: ollama
+    digest: 1b226e2802db
+    download_bytes: 45960589
+    publisher: {name: "sentence-transformers (Hugging Face)", country: US}
+    origin: {name: "Microsoft", country: null}
+    licence: Apache-2.0
+    jobs: [embedding]
+
+  - name: Systran/faster-whisper-tiny.en
+    source: huggingface
+    digest: 0d3d19a32d3338f10357c0889762bd8d64bbdeba
+    download_bytes: 78093394
+    publisher: {name: "SYSTRAN", country: FR}
+    origin: {name: "OpenAI", country: US}
+    licence: MIT
+    jobs: [transcription]
+
+  - name: granite4:1b
+    source: ollama
+    digest: 26e4cb132798
+    download_bytes: 3267419912
+    publisher: {name: "IBM", country: US}
+    origin: {name: "IBM", country: US}
+    licence: Apache-2.0
+    jobs: [conformance]
+
+  - name: smollm2:360m
+    source: ollama
+    digest: 297281b699fc
+    download_bytes: 725565951
+    publisher: {name: "Hugging Face", country: US}
+    origin: {name: "Hugging Face", country: US}
+    licence: Apache-2.0
+    jobs: [ci_pipeline]
+
+# Each job's model when `osprey.yaml` names none: the owner's R129 (6 December 2026). Ask and Ask to search on micro,
+# extraction on tiny-h; the small slot (the model port's proof) on 1b. small-h is catalogued for a GPU of 24 GB or more and
+# is never a default.
+defaults:
+  ask: granite4:micro
+  extraction: granite4:tiny-h
+  vision: moondream:1.8b-v2-q4_K_M
+  embedding: all-minilm:22m-l6-v2-fp16
+  transcription: Systran/faster-whisper-tiny.en
+  conformance: granite4:1b
+  ci_pipeline: smollm2:360m
+
+# With `resources.gpu: nvidia`, the job's model when `osprey.yaml` names none (ADR-135 Amendment 1 decision 3): R129's
+# "the GPU model is tiny-h too", and Ask on micro as without one.
+gpu_defaults:
+  ask: granite4:micro
+  extraction: granite4:tiny-h
+
+# ADR-095 Amendment 4 (C-0320): models a release no longer ships, each mapped to its successor. Never pulled or routed, and no
+# pin. An `osprey.yaml` naming one (an install of an earlier release wrote every model out) reads as not naming it: the job takes
+# the catalogue's default, and `apply`, `update` and `doctor` say so in one line. A name never catalogued is still refused.
+retired:
+  qwen2.5:7b-instruct: granite4:tiny-h
+  qwen2.5:14b-instruct: granite4:tiny-h
+  qwen2.5:0.5b-instruct: granite4:1b
