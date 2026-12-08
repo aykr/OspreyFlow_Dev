@@ -67,6 +67,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "accept_question_candidate",
         "reject_extraction_candidate",
         "reject_document_candidate",
+        # FC10 (R94; C-0529): a document's finding placed on the placer's board.
+        "place_document_finding",
         "reject_email_candidate",
         "reject_question_candidate",
         "set_entity_picture",
@@ -77,6 +79,13 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "resolve_now",
         "draw_item",
         "draw_link",
+        # C3's board writes (FC8 part 2, FC9; R94): Same as…, an analysis's link, a graph item placed on a
+        # board, evidence attached; and FC10's mark kept as a suggestion.
+        "board_same_as",
+        "analysis_link",
+        "place_on_board",
+        "attach_evidence",
+        "suggest_in_document",
         "edit_drawn_item",
         "withdraw_drawn_item",
         "set_drawn_picture",
@@ -139,6 +148,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         # and revert (the operator command's, refused or done), and a removed case's layer merged
         # through its read grant (opened, merged, cancelled) or deleted.
         "promote_drawn_items",
+        # FC11 (R94): one case's verified items merged into its dataset, one load.
+        "merge_submitted",
         # Case's L3.9 (ADR-143 Amendment 2 decision 6): a drawn dataset merged into another.
         "merge_drawn_dataset",
         "approve_promotion",
@@ -365,7 +376,19 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: frame shows (`places_shown_change`) went with Admin › Places and views, retired for Admin ›
 #: Menu (B2's FC13, R101), whose changes are `menu_order_change`.
 RETIRED_ACTIONS: frozenset[str] = frozenset(
-    {"grant_access", "revoke_access", "places_shown_change"}
+    {
+        "grant_access",
+        "revoke_access",
+        "places_shown_change",
+        # Landing C3: FC8's Promote… and the case's link-type withdraw; FC10's accepts and the mark
+        # that wrote a node (now `suggest_in_document`). Their old rows keep their kind.
+        "promote_drawn_items",
+        "link_type_withdraw",
+        "accept_extraction_candidate",
+        "accept_document_candidate",
+        "accept_document_candidates",
+        "designate_in_document",
+    }
 )
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.

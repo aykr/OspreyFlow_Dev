@@ -935,7 +935,7 @@ async def test_a_mark_made_by_hand_in_a_composite_case_goes_into_its_layer() -> 
         WorkingSetService(graph, working, SCHEME),
         RecordingAnalytics([_event("ev-1").model_copy(update={"investigation_scope": CASE})]),  # type: ignore[arg-type]
         graph,
-        InMemoryCandidates(),  # type: ignore[arg-type]
+        candidates := InMemoryCandidates(),  # type: ignore[arg-type]
     )
     start = TEXT.index("Dana MERCER")
     result = await reader.designate(
@@ -944,7 +944,10 @@ async def test_a_mark_made_by_hand_in_a_composite_case_goes_into_its_layer() -> 
         Designation(entity_type="Person", text="Dana MERCER", start=start, end=start + 11),
         principal,
     )
-    assert written.nodes[result.node_id].datasets == [layer]
+    # FC10 (R94; C-0529): the mark is the person's suggestion, kept in the composite case's own layer,
+    # and nothing is written into the graph, the composite's members least of all.
+    assert candidates.records[result.suggestion_id].dataset_id == layer
+    assert written.nodes == {}
 
 
 async def test_a_manual_link_in_a_composite_case_goes_into_its_layer() -> None:
