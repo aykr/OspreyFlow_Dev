@@ -286,6 +286,8 @@ describe("Trends on the GOV.UK tree", () => {
   it("TB15: each action is walked by keyboard in its own spec", () => {
     const spec = read("test", "govuk", "keyboard", "trends.spec.ts");
     for (const id of ["TK1", "TK2", "TK3"]) expect(spec).toContain(id);
+    // The cite in a dossier (FC7) is walked with scripts off too (review S5; rule 13).
+    expect(read("test", "govuk", "scripts-off", "trends.spec.ts")).toContain("TKO3");
   });
 
   it("TB16: with scripts off every action is a form or a link: no script, no handler, no inline style", async () => {
