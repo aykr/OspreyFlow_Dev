@@ -58,6 +58,16 @@ def test_held_rows_sit_in_the_load_data_row() -> None:
     assert not held & (by_name["Rules and alerts"].read | by_name["Rules and alerts"].work)
 
 
+def test_the_board_row_is_submit_data_and_submitted_data_is_verify() -> None:
+    """FC8 (R94, R127 Q3) met FC13 at landing C3: draw_on_boards and promote_to_dataset are retired
+    for submit_data, so the Board row is the prototype's Board (`work: [submit]`), and Submitted
+    data's Work is Verify, what that page does (FC11), no longer kept to the roles page."""
+    assert _row("board").work == {Right.SUBMIT_DATA} and not _row("board").read
+    assert _row("submitted").work == {Right.VERIFY_SUBMITTED} and not _row("submitted").read
+    assert Right.VERIFY_SUBMITTED not in ON_THE_ROLES_PAGE
+    assert Right.MERGE_SUBMITTED in ON_THE_ROLES_PAGE
+
+
 def test_a_roles_level_is_read_from_its_rights() -> None:
     cases, reports, admin = _row("cases"), _row("reports"), _row("admin")
     assert level_of(frozenset(), cases) == "hidden"
@@ -70,7 +80,7 @@ def test_a_roles_level_is_read_from_its_rights() -> None:
     assert level_of(frozenset({Right.READ_CASES}), cases) == "hidden"
     assert level_of(frozenset({Right.INVESTIGATE, Right.READ_CASES}), cases) == "read"
     # Board's right alone opens no place: Hidden, as the frame shows it.
-    assert level_of(frozenset({Right.DRAW_ON_BOARDS}), _row("board")) == "hidden"
+    assert level_of(frozenset({Right.SUBMIT_DATA}), _row("board")) == "hidden"
     assert level_of(frozenset({Right.READ_REPORTS}), reports) == "read"
     assert level_of(ROLE_RIGHTS["osprey-admin"], admin) == "work"
     assert level_of(ROLE_RIGHTS["analyst"], admin) == "hidden"

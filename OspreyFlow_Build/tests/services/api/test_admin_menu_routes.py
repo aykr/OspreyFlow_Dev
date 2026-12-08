@@ -106,11 +106,11 @@ def test_a_saved_level_is_the_roles_next_version_and_audited(menu: SimpleNamespa
     assert reply.json()["saved"] == 2
     role = menu.roles.roles["r1"]
     assert role.version == 2
-    assert set(role.rights) == {Right.INVESTIGATE, Right.DRAW_ON_BOARDS}
+    assert set(role.rights) == {Right.INVESTIGATE, Right.SUBMIT_DATA}
     entry = menu.audit.entries[-1]
     assert entry["action"] == "change_custom_role"
     assert entry["resolved_query"]["via"] == "menu"
-    assert entry["resolved_query"]["after"]["rights"] == sorted(["investigate", "draw_on_boards"])
+    assert entry["resolved_query"]["after"]["rights"] == sorted(["investigate", "submit_data"])
     assert _levels(reply.json()["menu"], "r1")["board"] == "work"
 
 
