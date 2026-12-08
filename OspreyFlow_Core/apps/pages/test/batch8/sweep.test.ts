@@ -201,11 +201,21 @@ function waysOn(html: string, at: string): { how: string; to: string }[] {
   return ways;
 }
 
-/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts with the graph. Since the
- * owner's R103 the graph and the map ask `investigate`: they stay here, as addresses that may be typed by hand, and say the right
- * (B8S6). FC1 (C-0154, Q1 (a)) took the saved views list away. */
+/** The one exception to R54 in this sweep (R151 and R153; the owner may overrule): the live graph's address, for this sweep's reader,
+ * who holds no right to investigate (`NO_INVESTIGATE`). R151 answers that reader there with the case's 404 page, the same as a case
+ * they cannot see (B8S7); R153 lets the walk take a link to it as that ruled 404. Exactly that target (the path `/cases/graph`, any
+ * query; `/cases/graph/add` and every other page are not it) and exactly that reason: the exception holds only while the reader's
+ * rights lack investigate, and only for an answer that is the 404 page. What the nineteen pages' "Back to the case" offer this reader
+ * is C4's, with FE12 and R151's case-page half, and this exception is removed there. */
+const READER_INVESTIGATES = (NO_INVESTIGATE.body as { rights: string[] }).rights.includes("investigate");
+function ruledNotFound(to: string): boolean {
+  return !READER_INVESTIGATES && new URL(to, "https://pages.test").pathname === "/cases/graph";
+}
+
+/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts. Since the owner's R103
+ * the map asks `investigate`: it stays here, as an address that may be typed by hand, and says the right (B8S6). The graph is not a
+ * start since R151 (its 404 for this reader: B8S7). FC1 (C-0154, Q1 (a)) took the saved views list away. */
 const STARTS = [
-  `/cases/graph?case=${CASE}`,
   `/cases?case=${CASE}&settings=1`,
   `/cases/graph/add?case=${CASE}`,
   `/cases/map?case=${CASE}&graph=now`,
@@ -222,11 +232,30 @@ const STARTS = [
   `/connection-strength?case=${CASE}`,
 ];
 
+/** A plant (rule 15): on the page at `at`, one link's address changed before its ways on are read, as a page's own link would be. */
+interface Plant {
+  at: string;
+  from: string;
+  to: string;
+}
+
 /** The walk: from every start, every way on, each address opened once; what lands on Page not found, and what no recording answers. */
 async function walk(w: World): Promise<void> {
+  const { lost, unrecorded, opened, ruled } = await walked(w);
+  // What lands on Page not found, and any request no recording answers (a page given a 501 is not a page walked), together.
+  expect({ lost, unrecorded }).toEqual({ lost: [], unrecorded: [] });
+  // The walk reached the pages it set out from, and the Conduit's gates were met (the fake refused something).
+  expect(opened).toBeGreaterThan(STARTS.length);
+  expect(w.refused.size).toBeGreaterThan(0);
+  // The exception was met, and each time the graph answered with the 404 page itself (never a silent pass of something else).
+  expect(ruled.length).toBeGreaterThan(0);
+}
+
+async function walked(w: World, plant?: Plant): Promise<{ lost: string[]; unrecorded: string[]; opened: number; ruled: string[] }> {
   // Each address is opened once; every way to it is judged by what it opened, so each page offering a way to Page not found is named.
   const opened = new Map<string, string | null>();
   const lost: string[] = [];
+  const ruled: string[] = [];
   const queue: { from: string; how: string; to: string }[] = STARTS.map((to) => ({ from: "(start)", how: "opened", to }));
   while (queue.length > 0 && opened.size < 400) {
     const next = queue.shift();
@@ -240,17 +269,21 @@ async function walk(w: World): Promise<void> {
         page = await w.get(at);
       }
       const notFound = isNotFound(page);
-      opened.set(next.to, notFound ? `${at} (${page.status}${page.refusedBy.length > 0 ? `; refused ${page.refusedBy.join(", ")}` : ""})` : null);
-      if (!notFound && ofTheCase(at)) for (const way of waysOn(page.html, at)) queue.push({ from: at, ...way });
+      const said = `${at} (${page.status}${page.refusedBy.length > 0 ? `; refused ${page.refusedBy.join(", ")}` : ""})`;
+      // R151/R153: the graph's 404 for this reader is ruled, and recorded as met; anything else there is judged as any page is.
+      if (notFound && page.status === 404 && ruledNotFound(at)) {
+        ruled.push(said);
+        opened.set(next.to, null);
+        continue;
+      }
+      opened.set(next.to, notFound ? said : null);
+      const html = plant && at === plant.at ? page.html.replace(plant.from, plant.to) : page.html;
+      if (!notFound && ofTheCase(at)) for (const way of waysOn(html, at)) queue.push({ from: at, ...way });
     }
     const landed = opened.get(next.to);
     if (landed) lost.push(`${next.from}: ${next.how} -> ${landed}`);
   }
-  // What lands on Page not found, and any request no recording answers (a page given a 501 is not a page walked), together.
-  expect({ lost, unrecorded: [...w.unrecorded] }).toEqual({ lost: [], unrecorded: [] });
-  // The walk reached the pages it set out from, and the Conduit's gates were met (the fake refused something).
-  expect(opened.size).toBeGreaterThan(STARTS.length);
-  expect(w.refused.size).toBeGreaterThan(0);
+  return { lost, unrecorded: [...w.unrecorded], opened: opened.size, ruled };
 }
 
 describe("the sweep: nothing a reader without the right to investigate is offered leads to Page not found (R54)", () => {
@@ -260,7 +293,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await closeAll();
   });
 
-  it("B8S1: from the graph and every page answered on the case's level alone, no link or GET form lands on Page not found", async () => {
+  it("B8S1: from every page answered on the case's level alone, no link or GET form lands on Page not found, but the graph's ruled 404 (R151, R153)", async () => {
     w = await world();
     await walk(w);
   });
@@ -268,6 +301,14 @@ describe("the sweep: nothing a reader without the right to investigate is offere
   it("B8S5: the same walk on a case with no saved view, so the graph is empty and the saved views list and the map draw their empty states", async () => {
     w = await world(true);
     await walk(w);
+  });
+
+  it("B8S8: the graph's exception swallows no other 404: one page's own Back to this case pointed at a missing page is found (rule 15; R153)", async () => {
+    w = await world();
+    const at = `/cases/search?case=${CASE}`;
+    const missing = `/cases/nowhere?case=${CASE}`;
+    const { lost } = await walked(w, { at, from: `href="/cases/graph?case=${CASE}"`, to: `href="${missing}"` });
+    expect(lost).toEqual([`${at}: link "Back to this case" -> ${missing} (404)`]);
   });
 
   it("B8S6: a saved view and the case's own map tell a reader without the right to investigate the right (R103), with the way Home", async () => {
