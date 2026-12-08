@@ -265,11 +265,14 @@ class SavedResultService:
         self, case_id: str, principal: Principal, req: ConnectionsRequest
     ) -> SavedResultView:
         answer = await self._connections(case_id, req, principal)
-        ends = {n.id: display_name(n) for p in answer.paths for n in p.nodes}
+        nodes = {n.id: n for p in answer.paths for n in p.nodes}
+        ends = {i: display_name(n) for i, n in nodes.items()}
         for end in (req.source, req.target):
-            if end not in ends:
+            if end not in nodes:
                 node = await self._graph.get_node(end, principal)
                 ends[end] = display_name(node) if node is not None else "an item"
+                if node is not None:
+                    nodes[end] = node
         title = f"How are these connected? {ends[req.source]} to {ends[req.target]}"
         if answer.degree is None or not answer.paths:
             summary = f"Not connected within {answer.searched_to} steps"
@@ -278,14 +281,16 @@ class SavedResultService:
             summary = f"{answer.degree} steps" + (f": through {_listed(middle)}" if middle else "")
             if len(answer.paths) > 1:
                 summary += f" ({len(answer.paths)} routes)"
-        nodes = {n.id: n for p in answer.paths for n in p.nodes}
         edges = {e.id: e for p in answer.paths for e in p.edges}
         return await self._keep(
             case_id, principal, "connections", title, summary,
             # Not `more`: whether routes lie beyond those kept is the saver's to know, and they may
             # pass through items a later reader may not see (the FS3 review, S4; rule 7).
             req.model_dump(mode="json"), answer.model_dump(mode="json", exclude={"more"}),
-            sorted(nodes), _rests_on(nodes.values(), edges.values()),
+            # Both ends always, route or none: the title names them and the inputs hold their ids,
+            # so the answer rests on them (the F2/C4 clearing review's M1; rule 3). An end the saver
+            # was not given is still rested on by id, so the graph's second line hides it from all.
+            sorted({*nodes, req.source, req.target}), _rests_on(nodes.values(), edges.values()),
         )  # fmt: skip
 
     async def save_query(

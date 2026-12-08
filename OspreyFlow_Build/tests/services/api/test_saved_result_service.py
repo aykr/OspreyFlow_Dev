@@ -15,7 +15,9 @@ Each invariant and the case that fails without it:
   (the graph as the second line) (`test_a_result_is_read_only_by_whom_may_read_all_of_it`);
 - a dossier cites a saved result, which hides the dossier from a reader not given the result, as an item would
   (`test_a_dossier_cites_a_saved_result`);
-- a result not given to the person citing it cannot be cited (`test_a_result_you_cannot_read_cannot_be_cited`).
+- a result not given to the person citing it cannot be cited (`test_a_result_you_cannot_read_cannot_be_cited`);
+- a "not connected" answer, which names both ends with no route, rests on both: a reader not given an end is not given it,
+  and it is marked at least as each end (`test_a_not_connected_answer_rests_on_both_its_ends`, red before: PUBLIC).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -196,6 +198,33 @@ async def test_a_result_you_cannot_read_cannot_be_cited() -> None:
     mine = await dossiers.start(CASE, OLU, "Vance runs the supply")
     with pytest.raises(ResultNotFoundError):
         await dossiers.cite_result(CASE, mine.id, OLU, secret.id, "for", "")
+
+
+async def test_a_not_connected_answer_rests_on_both_its_ends() -> None:
+    """The F2/C4 clearing review's M1 (rule 3, rule 7): with no route, the answer still names both ends in its title and holds
+    both ids in its inputs, so it rests on both ends: a reader not given an end is not given the answer, and its marking is
+    at least each end's."""
+    results, dossiers, analyses = _services(_Graph(VANCE, SOURCE))
+
+    async def none_found(case: str, req: ConnectionsRequest, who: Principal) -> Connections:
+        return Connections(degree=None, paths=[], more=False, searched_to=6)
+
+    results._connections = none_found
+    saved = await results.save_connections(CASE, PRIYA, ConnectionsRequest(source="n-vance", target="n-source"))
+    assert (saved.title, saved.summary) == ("How are these connected? Vance, Ryan to Source 41", "Not connected within 6 steps")
+    assert saved.marking == "SECRET"
+    stored = await results.store.get(CASE, saved.id)
+    assert stored is not None and set(stored.node_ids) == {"n-vance", "n-source"}
+    assert await results.list_results(CASE, OLU) == []
+    assert await results.readable(CASE, saved.id, OLU) is None
+    with pytest.raises(ResultNotFoundError):
+        await results.read(CASE, saved.id, OLU)
+    assert [r.id for r in await results.list_results(CASE, PRIYA)] == [saved.id]
+    # Cited in a dossier, it hides the dossier from OLU as its ends would.
+    dossier = await dossiers.start(CASE, PRIYA, "Vance has no tie to the source")
+    await dossiers.cite_result(CASE, dossier.id, PRIYA, saved.id, "against", "")
+    with pytest.raises(DossierNotFoundError):
+        await dossiers.read(CASE, dossier.id, OLU)
 
 
 async def test_a_kept_answer_says_nothing_of_routes_beyond_those_kept() -> None:
