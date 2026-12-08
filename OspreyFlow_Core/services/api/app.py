@@ -1086,13 +1086,13 @@ from .review import (
     CandidateStatus,
     DismissBody,
     DocumentFinding,
-    PlaceFindingBody,
     DocumentNotFoundError,
     EngineOnlyPropertyError,
     ExtractionCandidateNotFoundError,
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
     NodeIdResponse,
+    PlaceFindingBody,
     RejectedResponse,
     RunExtractionRequest,
 )
@@ -7626,7 +7626,9 @@ async def list_extraction_candidates_route(
     findings = [
         DocumentFinding(
             **r.model_dump(),
-            reviewed_by_name=None if r.reviewed_by is None else names.get(r.reviewed_by, r.reviewed_by),
+            reviewed_by_name=(
+                None if r.reviewed_by is None else names.get(r.reviewed_by, r.reviewed_by)
+            ),
             in_dataset=(
                 await _already_in_dataset(graph, ontology, r, principal)
                 if r.status is CandidateStatus.PENDING
@@ -7646,7 +7648,10 @@ async def list_extraction_candidates_route(
 
 
 async def _already_in_dataset(
-    graph: GraphPort, ontology: OntologySchema, finding: ExtractionCandidateRecord, reader: Principal
+    graph: GraphPort,
+    ontology: OntologySchema,
+    finding: ExtractionCandidateRecord,
+    reader: Principal,
 ) -> bool:
     """C-0529 Q2 (a): an item of the finding's type holding one of its identifiers, exactly, that
     `reader` (scoped to the case's datasets) may read; more than one is "yes" too."""

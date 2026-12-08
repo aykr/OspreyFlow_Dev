@@ -218,7 +218,9 @@ async def merge_submitted(
         if read.item.kind != "node" and written in pending and written not in going:
             # R154 (rule 3): the type is named, and said to wait for its verification, only when
             # the merger may view its proposal's submission row, as the queue lists it.
-            viewable = {s.item_id for s in await submissions.of_case(case_id, merger, boards.scheme)}
+            viewable = {
+                s.item_id for s in await submissions.of_case(case_id, merger, boards.scheme)
+            }
             if pending[written] in viewable:
                 words = (
                     f"{promotions._label(read)} waits for its new type, "
@@ -244,9 +246,7 @@ async def merge_submitted(
         # does not go.
         viewable = {s.item_id for s in await submissions.of_case(case_id, merger, boards.scheme)}
         named = viewable - {r.item.item_id for r in reads}
-        raise MergeRefused(
-            "link_waits", _waits(waiting[0].item_id, seen, promotions, named), 422
-        )
+        raise MergeRefused("link_waits", _waits(waiting[0].item_id, seen, promotions, named), 422)
     nodes = sum(1 for r in goes if r.item.kind == "node")
     pictures_going = sum(1 for r in goes if r.item.kind == "picture")
     outcome = MergeOutcome(

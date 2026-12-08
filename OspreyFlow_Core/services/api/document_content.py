@@ -38,6 +38,7 @@ from ports.graph import GraphPort
 from ports.media import MediaNotFoundError, MediaStore
 from ports.model import ModelPort
 from ports.recognise import RecognisePort, RecogniserUnavailableError
+from schemas.boards import DrawnItemInput, DrawnItemMade
 from schemas.domain import (
     EdgeWrite,
     Grading,
@@ -50,7 +51,6 @@ from schemas.domain import (
     ProvenanceState,
     SourceRef,
 )
-from schemas.boards import DrawnItemInput, DrawnItemMade
 from schemas.model import TranscribeRequest, VisionRequest
 
 from .dataset_scope import refuse_in_a_composite_case
@@ -124,6 +124,7 @@ def _drawn_from(
         source_note=note,
         source_document=record.document_id,
     )
+
 
 #: What the vision model is asked of an image, and the shape of its answer.
 VISION_PROMPT = (
@@ -443,7 +444,7 @@ class DocumentContentService:
         return record, _drawn_from(record, node, quote, marking, grading)
 
     async def _quote(self, record: ExtractionCandidateRecord, principal: Principal) -> str | None:
-        """The finding's own words in the Document's kept text, by its locator; `None` without one."""
+        """The finding's own words in the Document's kept text, by its locator; else `None`."""
         try:
             text = await self._candidates.get_document_text(record.document_id, principal)
         except DocumentNotFoundError:

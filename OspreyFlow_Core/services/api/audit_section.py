@@ -79,8 +79,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "resolve_now",
         "draw_item",
         "draw_link",
-        # C3's board writes (FC8 part 2, FC9; R94): Same as…, an analysis's link, a graph item placed on a
-        # board, evidence attached; and FC10's mark kept as a suggestion.
+        # C3's board writes (FC8 part 2, FC9; R94): Same as…, an analysis's link, a graph item
+        # placed on a board, evidence attached; and FC10's mark kept as a suggestion.
         "board_same_as",
         "analysis_link",
         "place_on_board",

@@ -101,9 +101,9 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.ADD_SITE_PLANS,
         },
     ),
-    # FC8 (R94, R127 Q3), met at landing C3: drawing on a board is submitting, so the Board row is
-    # Submit data, as the prototype's Board (`work: [submit]`); Submitted data's Work is Verify, what
-    # its page does (FC11), no longer kept to the roles page. Merge stays there.
+    # FC8 (R94, R127 Q3), met at landing C3: drawing on a board is submitting, so the Board row
+    # is Submit data, as the prototype's Board (`work: [submit]`); Submitted data's Work is
+    # Verify, what its page does (FC11), no longer kept to the roles page. Merge stays there.
     _row("board", "Board", work={R.SUBMIT_DATA}),
     _row("submitted", "Submitted data", work={R.VERIFY_SUBMITTED}),
     _row(
