@@ -154,7 +154,7 @@ describe("the report canvas's Conduit double refuses what the real routes refuse
   it("RD4: Tidy lays the blocks out as `tidied` does: two to a row, half the width each, four high", async () => {
     // The constants are read from the route's own source, so a change of the rule there fails here first.
     expect(REPORT_PY).toContain("GRID_COLUMNS = 12");
-    expect(REPORT_PY).toContain('b.model_copy(update={"x": (n % 2) * half, "y": (n // 2) * 4, "w": half, "h": 4})');
+    expect(REPORT_PY).toContain('update = {"x": (n % 2) * half, "y": (n // 2) * 4, "w": half, "h": 4}');
     expect(REPORT_PY).toContain("half = GRID_COLUMNS // 2");
     expect(/class Block\(BaseModel\):[\s\S]*?x: int = 0\n\s+y: int = 0\n\s+w: int = 6\n\s+h: int = 4/.test(REPORT_PY)).toBe(true);
     const { call } = await double();
