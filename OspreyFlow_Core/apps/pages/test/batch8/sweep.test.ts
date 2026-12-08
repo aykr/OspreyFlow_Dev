@@ -203,13 +203,16 @@ function waysOn(html: string, at: string): { how: string; to: string }[] {
 
 /** The one exception to R54 in this sweep (R151 and R153; the owner may overrule): the live graph's address, for this sweep's reader,
  * who holds no right to investigate (`NO_INVESTIGATE`). R151 answers that reader there with the case's 404 page, the same as a case
- * they cannot see (B8S7); R153 lets the walk take a link to it as that ruled 404. Exactly that target (the path `/cases/graph`, any
- * query; `/cases/graph/add` and every other page are not it) and exactly that reason: the exception holds only while the reader's
- * rights lack investigate, and only for an answer that is the 404 page. What the nineteen pages' "Back to the case" offer this reader
- * is C4's, with FE12 and R151's case-page half, and this exception is removed there. */
+ * they cannot see (B8S7); R153 lets the walk take a link to it as that ruled 404. Exactly that target: this case's plain graph
+ * address, the path `/cases/graph` with the query `case=` this case and nothing else (the C2 clearing review's S1: another case's
+ * graph, a tab the graph has none of, `/cases/graph/add` and every other page are not it, B8S8 and B8S9), and exactly that reason:
+ * the exception holds only while the reader's rights lack investigate, and only for an answer that is the 404 page. What the
+ * nineteen pages' "Back to the case" offer this reader is C4's, with FE12 and R151's case-page half, and this exception is removed
+ * there. */
 const READER_INVESTIGATES = (NO_INVESTIGATE.body as { rights: string[] }).rights.includes("investigate");
 function ruledNotFound(to: string): boolean {
-  return !READER_INVESTIGATES && new URL(to, "https://pages.test").pathname === "/cases/graph";
+  const url = new URL(to, "https://pages.test");
+  return !READER_INVESTIGATES && url.pathname === "/cases/graph" && url.search === `?case=${CASE}`;
 }
 
 /** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts. Since the owner's R103
@@ -309,6 +312,21 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     const missing = `/cases/nowhere?case=${CASE}`;
     const { lost } = await walked(w, { at, from: `href="/cases/graph?case=${CASE}"`, to: `href="${missing}"` });
     expect(lost).toEqual([`${at}: link "Back to this case" -> ${missing} (404)`]);
+  });
+
+  it("B8S9: the exception is this case's plain graph alone: Back to this case pointed at another case's graph, or at a tab the graph has none of, is found (the C2 review's S1)", async () => {
+    const at = `/cases/search?case=${CASE}`;
+    const from = `href="/cases/graph?case=${CASE}"`;
+    // Another case's graph, which the reader cannot see: its case read answers 404, so the graph is the 404 page.
+    const other = "c-other";
+    w = await world(false, [{ request: `GET /v1/investigations/${other}`, status: 404, body: { error: "investigation_not_found" } }]);
+    const elsewhere = await walked(w, { at, from, to: `href="/cases/graph?case=${other}"` });
+    expect(elsewhere.lost).toEqual([`${at}: link "Back to this case" -> /cases/graph?case=${other} (404)`]);
+    // This case's graph with an Analyse tab it has none of: the 404 page for every reader.
+    w = await world();
+    const badTab = `/cases/graph?case=${CASE}&amp;analyse=bogus`;
+    const tab = await walked(w, { at, from, to: `href="${badTab}"` });
+    expect(tab.lost).toEqual([`${at}: link "Back to this case" -> /cases/graph?case=${CASE}&analyse=bogus (404)`]);
   });
 
   it("B8S6: a saved view and the case's own map tell a reader without the right to investigate the right (R103), with the way Home", async () => {
