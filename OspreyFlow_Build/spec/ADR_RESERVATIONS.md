@@ -167,6 +167,8 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-112 Amendment 15 | One item's provenance: its case-history steps and the other cases its reader may open (FC4; the conductor's ruling C-2135; the three reads with no reader fenced; reserved by the conductor, 6 Dec 21:39) | v075 b1 (FC4) | 2026-12-06 | written |
 | ADR-007 Amendment 1 | A case's set kept durably: PostgreSQL the record of its ids, Valkey the cache; the rebuild's own identity, unit by unit; one way to open it (Q4; C-0956b, C-1009, C-1010; reserved by the conductor, R152, 7 Dec 21:09; a draft for the owner) | lane B6 | 2026-12-07 | written |
 | ADR-146 Amendment 8 | The chosen case flows through; a rule started from a case watches the case's dataset without asking; dataset work is the data engineers' (the owner's R109; reserved by the conductor, 6 Dec 12:04) | v075 b6 | 2026-12-06 | written |
+| ADR-151 Amendment 1 | The cap offers filter and promote to a batch only; the batch result kept in its job's own record, never saved as a view (the owner's R144 and R146; reserved by the conductor, 7 Dec 06:19; the heading in B1's owner diff) | lane B1 | 2026-12-07 | reserved |
+| ADR-144 Amendment 7 | No saved views in 0.7.5: no page lists, links to or makes one; names FC1-C's leftovers (the owner's R96 and R146; reserved by the conductor, 7 Dec 09:55; the heading in B1's owner diff) | lane B1 | 2026-12-07 | reserved |
 
 ## Baseline
 
