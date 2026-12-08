@@ -43640,9 +43640,15 @@ changing a model meant editing all of them and this ADR's table.
    where they named `deployment.py`.
 4. **Nothing else names a model.** `tools/model_names_check.py` finds a catalogued name or any known family's Ollama
    tag in the product's code (Python strings, docstrings and comments left out; TypeScript strings; YAML, JSON,
-   shell, TOML, Nunjucks and Dockerfile lines) outside the catalogue, the tests, the docs and the generated types.
+   shell, TOML, Nunjucks, env and Dockerfile lines) outside the catalogue, the tests, the docs and the generated types.
    The developer stack's two hand-written files (`deploy/compose/dev.yaml`, `deploy/compose/litellm_config.yaml`)
    are held pin for pin to the catalogue by a test instead. Changing a model is a catalogue entry and a setting.
+   *Widened by the clearing review of landing M (S1, 8 December 2026):* the known families include those ADR-154's
+   allow-list exists to stop (`qwq`, `yi`, `glm` and others), a family's tag is found bare as well (`qwen2.5`,
+   Ollama's implicit `:latest`), and so are a Hugging Face model pulled through Ollama (`hf.co/<user>/<repo>`) and
+   a Hugging Face id whose hyphenated repository names a model. *Narrowed by S2:* the setting itself, `osprey.yaml`,
+   is not scanned, since `ospreyflow models add` and a job's setting write model names there by design; each is held
+   to the catalogue by `ModelsConfig` instead.
 5. **Step 1 changes no behaviour.** The catalogue holds the models shipped until now at their pins, Ask runs on the
    extraction model as before (`ask`'s defaults are the extraction model's), and the render writes the same files
    byte for byte. `models.ask` comes with Ask's own route (landing M step 4); the swap to Granite (step 2) is
