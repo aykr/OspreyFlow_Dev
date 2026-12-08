@@ -26,6 +26,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
+from typing import Literal
 
 import asyncpg
 import pytest
@@ -42,16 +43,42 @@ from services.api.report_canvas import (
     ReportStorage,
     ReportStore,
     started,
-    tidied,
-    with_block,
-    with_block_changed,
-    with_block_moved,
-    with_block_reordered,
     with_title,
-    without_block,
 )
+from services.api import report_canvas
 
 from conduit_common.identity import new_id
+
+
+def _every(content: ReportContent) -> set[str]:
+    """Every block's id: the store's tests act as someone shown every block (`shown` is required, the N-fixes review's S5; who is
+    shown what is the service's, tested in `test_report_canvas_service.py`)."""
+    return {b.id for b in content.blocks}
+
+
+def with_block(content: ReportContent, block: Block) -> ReportContent:
+    return report_canvas.with_block(content, block, _every(content))
+
+
+def without_block(content: ReportContent, block_id: str) -> ReportContent:
+    return report_canvas.without_block(content, block_id, _every(content))
+
+
+def with_block_changed(content: ReportContent, block_id: str, **changes: object) -> ReportContent:
+    return report_canvas.with_block_changed(content, block_id, _every(content), **changes)
+
+
+def with_block_moved(content: ReportContent, block_id: str, x: int, y: int, w: int, h: int) -> ReportContent:
+    return report_canvas.with_block_moved(content, block_id, _every(content), x, y, w, h)
+
+
+def with_block_reordered(content: ReportContent, block_id: str, direction: Literal["up", "down"]) -> ReportContent:
+    return report_canvas.with_block_reordered(content, block_id, direction, _every(content))
+
+
+def tidied(content: ReportContent) -> ReportContent:
+    return report_canvas.tidied(content, _every(content))
+
 
 NOW = datetime(2026, 12, 6, 15, 0, tzinfo=UTC)
 LATER = datetime(2026, 12, 6, 16, 0, tzinfo=UTC)

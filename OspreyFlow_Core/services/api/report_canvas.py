@@ -24,6 +24,10 @@ import asyncpg
 from pydantic import BaseModel, Field
 
 MAX_BLOCKS = 24
+#: The one answer to a dossier block naming a dossier the adder may not read, and to one naming
+#: no dossier in the case (rule 3: it tells "hidden" from "absent" in nothing; the N-fixes
+#: review's M1).
+NO_SUCH_DOSSIER = "That dossier is not in this case."
 MAX_TITLE_CHARS = 200
 GRID_COLUMNS = 12
 
@@ -204,10 +208,14 @@ def _checked(block: Block) -> Block:
     return block
 
 
-def _index(content: ReportContent, block_id: str) -> int:
-    for n, block in enumerate(content.blocks):
-        if block.id == block_id:
-            return n
+def _index(content: ReportContent, block_id: str, shown: Collection[str]) -> int:
+    """Where the block is in the list, if it is one the person acting is shown (`shown`, their
+    ids; rule 3, the N-fixes review's M2): a block they may not see is not found, word for word
+    as a block that is not there."""
+    if block_id in shown:
+        for n, block in enumerate(content.blocks):
+            if block.id == block_id:
+                return n
     raise BlockNotFoundError
 
 
@@ -225,36 +233,38 @@ def with_title(content: ReportContent, title: str) -> ReportContent:
     return content.model_copy(update={"title": _title(title)})
 
 
-def with_block(
-    content: ReportContent, block: Block, shown: Collection[str] | None = None
-) -> ReportContent:
+def with_block(content: ReportContent, block: Block, shown: Collection[str]) -> ReportContent:
     """The block added at the end. The cap counts the blocks the person adding is shown (`shown`,
     their ids; the F2/C4 re-clearing's N1, rule 3): a block they may not see is never counted, so
     the refusal tells them nothing of it. A report may so hold more than `MAX_BLOCKS` in all, by
-    blocks the last adder was not shown; a reader shown every block is then shown them all."""
-    if len([b for b in content.blocks if shown is None or b.id in shown]) >= MAX_BLOCKS:
+    blocks the last adder was not shown; a reader shown every block is then shown them all. The
+    service refuses a dossier block naming a dossier the adder may not read (the N-fixes review's
+    M1), so each block anyone adds is one they are shown and counts against their own cap."""
+    if len([b for b in content.blocks if b.id in shown]) >= MAX_BLOCKS:
         raise ReportRefusal(f"A report can hold at most {MAX_BLOCKS} blocks.")
     return content.model_copy(update={"blocks": [*content.blocks, _checked(block)]})
 
 
-def without_block(content: ReportContent, block_id: str) -> ReportContent:
-    _index(content, block_id)
+def without_block(content: ReportContent, block_id: str, shown: Collection[str]) -> ReportContent:
+    _index(content, block_id, shown)
     return content.model_copy(update={"blocks": [b for b in content.blocks if b.id != block_id]})
 
 
-def with_block_changed(content: ReportContent, block_id: str, **changes: object) -> ReportContent:
+def with_block_changed(
+    content: ReportContent, block_id: str, shown: Collection[str], **changes: object
+) -> ReportContent:
     """A block's view, property or dates changed; its place kept."""
     allowed = {"view", "property", "date_from", "date_to"}
     if set(changes) - allowed:
         raise ValueError(f"only {sorted(allowed)} change here")
-    n = _index(content, block_id)
+    n = _index(content, block_id, shown)
     return _replaced(content, n, content.blocks[n].model_copy(update=changes))
 
 
 def with_block_moved(
-    content: ReportContent, block_id: str, x: int, y: int, w: int, h: int
+    content: ReportContent, block_id: str, shown: Collection[str], x: int, y: int, w: int, h: int
 ) -> ReportContent:
-    n = _index(content, block_id)
+    n = _index(content, block_id, shown)
     return _replaced(
         content, n, content.blocks[n].model_copy(update={"x": x, "y": y, "w": w, "h": h})
     )
@@ -264,7 +274,7 @@ def with_block_reordered(
     content: ReportContent,
     block_id: str,
     direction: Literal["up", "down"],
-    shown: Collection[str] | None = None,
+    shown: Collection[str],
 ) -> ReportContent:
     """*Move up* and *Move down* (R99: every drag of the prototype is a button): the block changes
     places with the one before or after it in reading order (top to bottom, then left to right,
@@ -276,12 +286,10 @@ def with_block_reordered(
     `shown`, the ids of the blocks the mover is shown (the F2/C4 clearing review's M4; rule 3):
     the neighbour is the next of those, so a block the mover may not see keeps its place and is
     never the one changed with, and a block not among them is not found."""
-    n = _index(content, block_id)
-    if shown is not None and block_id not in shown:
-        raise BlockNotFoundError
+    n = _index(content, block_id, shown)
     blocks = list(content.blocks)
     order = sorted(
-        (i for i in range(len(blocks)) if shown is None or blocks[i].id in shown),
+        (i for i in range(len(blocks)) if blocks[i].id in shown),
         key=lambda i: (blocks[i].y, blocks[i].x, i),
     )
     at = order.index(n) + (-1 if direction == "up" else 1)
@@ -295,7 +303,7 @@ def with_block_reordered(
     return content.model_copy(update={"blocks": blocks})
 
 
-def tidied(content: ReportContent, shown: Collection[str] | None = None) -> ReportContent:
+def tidied(content: ReportContent, shown: Collection[str]) -> ReportContent:
     """The prototype's "Tidy": the blocks in their order, two to a row, each half the width.
 
     Only the blocks the person tidying is shown (`shown`, their ids; the F2/C4 re-clearing's N1,
@@ -303,7 +311,7 @@ def tidied(content: ReportContent, shown: Collection[str] | None = None) -> Repo
     takes none of theirs, so neither its place nor the gap it would leave tells them of it."""
     half = GRID_COLUMNS // 2
     blocks = list(content.blocks)
-    mine = [i for i, b in enumerate(blocks) if shown is None or b.id in shown]
+    mine = [i for i, b in enumerate(blocks) if b.id in shown]
     for n, i in enumerate(mine):
         update = {"x": (n % 2) * half, "y": (n // 2) * 4, "w": half, "h": 4}
         blocks[i] = blocks[i].model_copy(update=update)
@@ -643,6 +651,7 @@ class ReportStore:
 
 __all__ = [
     "MAX_BLOCKS",
+    "NO_SUCH_DOSSIER",
     "AlreadyPublishedError",
     "Block",
     "BlockAtEndError",

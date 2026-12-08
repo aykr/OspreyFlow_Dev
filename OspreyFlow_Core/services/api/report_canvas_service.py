@@ -60,12 +60,14 @@ from .dossiers import clean_text
 from .event_scope import own_events_only
 from .evidence_brief import display_name
 from .report_canvas import (
+    NO_SUCH_DOSSIER,
     VIEW_WORDS,
     Block,
     NotPublishedError,
     ReportContent,
     ReportNotFoundError,
     ReportPublication,
+    ReportRefusal,
     ReportStorage,
     ReportVersionNotFoundError,
     StoredReportVersion,
@@ -569,6 +571,10 @@ class ReportCanvasService:
     ) -> ReportView:
         # The re-clearing's N1: the cap counts the blocks the adder is shown, never a hidden one.
         readable = (await self._dossiers.seen_by(case_id, principal)).readable
+        # The N-fixes review's M1 (rule 3): a dossier block names a dossier the adder may read. One
+        # they may not and one not in the case are refused in the same words.
+        if block.source == "dossier" and block.kind not in readable:
+            raise ReportRefusal(NO_SUCH_DOSSIER)
         return await self._change(
             case_id,
             report_id,
@@ -585,8 +591,14 @@ class ReportCanvasService:
         block_id: str,
         written: Written | None = None,
     ) -> ReportView:
+        # The N-fixes review's M2: a block the person is not shown is not found.
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
-            case_id, report_id, principal, lambda c: without_block(c, block_id), written
+            case_id,
+            report_id,
+            principal,
+            lambda c: without_block(c, block_id, self._shown(c, readable)),
+            written,
         )
 
     async def change_block(
@@ -598,11 +610,12 @@ class ReportCanvasService:
         written: Written | None = None,
         **changes: Any,
     ) -> ReportView:
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
             case_id,
             report_id,
             principal,
-            lambda c: with_block_changed(c, block_id, **changes),
+            lambda c: with_block_changed(c, block_id, self._shown(c, readable), **changes),
             written,
         )
 
@@ -611,11 +624,12 @@ class ReportCanvasService:
         x: int, y: int, w: int, h: int,
         written: Written | None = None,
     ) -> ReportView:  # fmt: skip
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
             case_id,
             report_id,
             principal,
-            lambda c: with_block_moved(c, block_id, x, y, w, h),
+            lambda c: with_block_moved(c, block_id, self._shown(c, readable), x, y, w, h),
             written,
         )
 

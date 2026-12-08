@@ -345,7 +345,9 @@ async def test_a_hidden_dossier_block_leaves_no_trace_in_the_count_or_a_move() -
     await dossiers.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
     report = await service.start(CASE, PRIYA, "Supply")
     first = Block(id="b-first", source="event", kind="CALLED", view="count", x=0, y=0)
-    secret = Block(id=hidden.id, source="dossier", kind=hidden.id, view="summary", x=0, y=4)
+    # Its id is the route's own kind, `b-…`, never the dossier's (the N-fixes review's S4): a shown set keyed on the block's id
+    # in place of the dossier it names would be found out.
+    secret = Block(id="b-hidden", source="dossier", kind=hidden.id, view="summary", x=0, y=4)
     last = Block(id="b-last", source="event", kind="CALLED", view="over_time", x=0, y=8)
     for block in (first, secret, last):
         await service.add_block(CASE, report.id, PRIYA, block)
@@ -355,21 +357,24 @@ async def test_a_hidden_dossier_block_leaves_no_trace_in_the_count_or_a_move() -
     moved = await service.reorder_block(CASE, report.id, OLU, "b-first", "down")
     assert [b.block.id for b in moved.blocks] == ["b-last", "b-first"]
     held = {b.id: (b.x, b.y) for b in (await service.store.latest(CASE, report.id)).content.blocks}  # type: ignore[union-attr]
-    assert held == {"b-first": (0, 8), hidden.id: (0, 4), "b-last": (0, 0)}
+    assert held == {"b-first": (0, 8), "b-hidden": (0, 4), "b-last": (0, 0)}
 
 
-async def _olu_fills_and_tidies(plant: bool) -> tuple[list[str], dict[str, tuple[int, int, int, int]], tuple[int, int] | None]:
+async def _olu_fills_and_tidies(
+    plant: bool,
+) -> tuple[list[str], dict[str, tuple[int, int, int, int]], tuple[int, int] | None, int]:
     """PRIYA starts a report of 22 event blocks, with or without a dossier block OLU may not read (planted at 6,0, where Tidy would
     put OLU's second block). OLU then adds two blocks, the 23rd and 24th they are shown, and a third, refused at 24; then tidies.
-    Returns what OLU was told of each add, the places of the blocks OLU is shown after Tidy, and the hidden block's place."""
+    Returns what OLU was told of each add, the places of the blocks OLU is shown after Tidy, the hidden block's place, and how many
+    blocks PRIYA, cleared for every one, is shown in the case's list. The hidden block's id is `b-hidden`, never the dossier's (S4)."""
     service, _, _, dossiers = _world()
     report = await service.start(CASE, PRIYA, "Supply")
     hidden_id = None
     if plant:
         hidden = await dossiers.start(CASE, PRIYA, "A source names the supplier")
         await dossiers.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
-        hidden_id = hidden.id
-        await service.add_block(CASE, report.id, PRIYA, Block(id=hidden.id, source="dossier", kind=hidden.id, view="summary", x=6, y=0))
+        hidden_id = "b-hidden"
+        await service.add_block(CASE, report.id, PRIYA, Block(id="b-hidden", source="dossier", kind=hidden.id, view="summary", x=6, y=0))
     for n in range(22):
         await service.add_block(CASE, report.id, PRIYA, Block(id=f"b-{n:02}", source="event", kind="CALLED", view="count", x=0, y=n))
     told: list[str] = []
@@ -383,7 +388,8 @@ async def _olu_fills_and_tidies(plant: bool) -> tuple[list[str], dict[str, tuple
     places = {b.block.id: (b.block.x, b.block.y, b.block.w, b.block.h) for b in tidied.blocks}
     held = (await service.store.latest(CASE, report.id)).content.blocks  # type: ignore[union-attr]
     hidden_at = next(((b.x, b.y) for b in held if b.id == hidden_id), None)
-    return told, places, hidden_at
+    (row,) = await service.list_reports(CASE, PRIYA)
+    return told, places, hidden_at, row.blocks
 
 
 async def test_a_hidden_dossier_block_is_neither_counted_by_the_cap_nor_laid_out_by_tidy() -> None:
@@ -398,6 +404,7 @@ async def test_a_hidden_dossier_block_is_neither_counted_by_the_cap_nor_laid_out
     assert planted[1] == plain[1]
     assert (plain[1]["b-00"], plain[1]["b-01"]) == ((0, 0, 6, 4), (6, 0, 6, 4))
     assert planted[2] == (6, 0)
+    assert (plain[3], planted[3]) == (24, 25)  # PRIYA is shown the hidden block, and OLU's 24
 
 
 class _LongAnalytics(_Analytics):

@@ -49,7 +49,7 @@ BLOCK = {"source": "event", "kind": "CALLED", "view": "count", "date_from": "202
 class _Rig:
     def __init__(self) -> None:
         self.audit = _Audit()
-        self.reports, self.store, self.analytics, _ = _world()
+        self.reports, self.store, self.analytics, self.dossiers = _world()
         self.principal = EDITOR
         self.client = TestClient(app, raise_server_exceptions=False)
         app.dependency_overrides[get_investigations] = lambda: _LevelAware()
@@ -257,6 +257,71 @@ def test_move_up_and_down_change_places_with_the_neighbour_in_reading_order(rig:
     assert client.get(f"{C}/canvas-reports/{r}").json()["version"] == held
     assert rig.audit.actions.count("report_block_move") == 3
     assert all(rec["resolved_query"].get("block_id") for rec in rig.audit.records if rec["action"] == "report_block_move")
+
+
+async def _secret_dossier(rig: _Rig) -> str:
+    """A dossier in the case that rests on a SECRET item: CLEARED_EDITOR may read it, EDITOR (OFFICIAL) may not."""
+    hidden = await rig.dossiers.start("inv-1", CLEARED_EDITOR, "A source names the supplier")
+    await rig.dossiers.add_item("inv-1", hidden.id, CLEARED_EDITOR, "node-source", "for", "")
+    return str(hidden.id)
+
+
+def _hidden_block(rig: _Rig, r: str) -> str:
+    """A dossier block EDITOR is not shown, added by CLEARED_EDITOR through the route, so its id is the route's own `b-…`, never the
+    dossier's (the N-fixes review's S4: a shown set keyed on the block's id in place of its dossier would then be found out)."""
+    import asyncio
+
+    dossier = asyncio.run(_secret_dossier(rig))
+    added = rig.as_(CLEARED_EDITOR).client.post(f"{C}/canvas-reports/{r}/blocks", json={"source": "dossier", "kind": dossier, "view": "summary"})
+    assert added.status_code == 201, added.text
+    (block,) = [b["block"]["id"] for b in added.json()["blocks"] if b["block"]["source"] == "dossier"]
+    assert block.startswith("b-") and block != dossier
+    return str(block)
+
+
+def test_a_dossier_block_naming_a_dossier_the_adder_cannot_read_or_none_is_refused_alike(rig: _Rig) -> None:
+    """The N-fixes review's M1 (rule 3): an Editor adding a dossier block that names a dossier they may not read is refused, and in the
+    same words as one naming no dossier at all, so the answer tells "hidden" from "absent" in nothing; nothing is written. Without it
+    the per-reader cap never refused: no block the adder could not read was ever in their own shown set. Red before: both 201."""
+    import asyncio
+
+    r = rig.start()
+    dossier = asyncio.run(_secret_dossier(rig))
+    before = _stored(rig.store)
+    client = rig.as_(EDITOR).client
+    hidden = client.post(f"{C}/canvas-reports/{r}/blocks", json={"source": "dossier", "kind": dossier, "view": "summary"})
+    absent = client.post(f"{C}/canvas-reports/{r}/blocks", json={"source": "dossier", "kind": "d-no-such", "view": "summary"})
+    assert (hidden.status_code, hidden.json().get("error")) == (422, "report_refused")
+    assert hidden.json() == absent.json()
+    assert _stored(rig.store) == before
+    # One the adder may read is added, as before.
+    assert rig.as_(CLEARED_EDITOR).client.post(f"{C}/canvas-reports/{r}/blocks", json={"source": "dossier", "kind": dossier, "view": "summary"}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("method", "tail", "body"),
+    [
+        pytest.param("PUT", "/place", {"x": 6, "y": 0, "w": 6, "h": 4}, id="place"),
+        pytest.param("PUT", "", {"view": "summary"}, id="change"),
+        pytest.param("DELETE", "", None, id="remove"),
+    ],
+)
+def test_a_hidden_block_is_not_found_by_place_change_or_remove(rig: _Rig, method: str, tail: str, body: object) -> None:
+    """The N-fixes review's M2 (rule 3), one case per route: *Place*, a change and *Remove* of a dossier block EDITOR is not shown
+    answer `block_not_found`, word for word a block that is not there, as Move up and Move down do, and write nothing. The person
+    cleared for it still acts on it. Red before: 200, the hidden block placed, changed or removed."""
+    r = rig.start()
+    rig.block(r)
+    block = _hidden_block(rig, r)
+    before = _stored(rig.store)
+    client = rig.as_(EDITOR).client
+    hidden = client.request(method, f"{C}/canvas-reports/{r}/blocks/{block}{tail}", json=body)
+    missing = client.request(method, f"{C}/canvas-reports/{r}/blocks/b-none{tail}", json=body)
+    assert (hidden.status_code, hidden.json().get("error")) == (404, "block_not_found")
+    assert hidden.json() == missing.json()
+    assert _stored(rig.store) == before
+    cleared = rig.as_(CLEARED_EDITOR).client.request(method, f"{C}/canvas-reports/{r}/blocks/{block}{tail}", json=body)
+    assert cleared.status_code == 200, cleared.text
 
 
 def test_a_change_is_audited_even_when_its_figures_then_fail(rig: _Rig) -> None:
