@@ -235,6 +235,20 @@ describe("Trends on the GOV.UK tree", () => {
     expect(deleted.text).not.toMatch(/insufficient|editor access is needed/i);
   });
 
+  it("TB11b: a Viewer of the case is offered neither Delete nor Cite in a dossier, though their rights would allow them (the F2/C4 review's S3)", async () => {
+    // The offer follows the person's level on the case, as the routes do (Editor), not their rights alone: `trend-viewer` holds
+    // `run_analysis` and `record_assessment` at Viewer level.
+    const viewer = await as("trend-viewer");
+    const shown = await viewer.get(`${PAGE}&trend=trend-ferry`);
+    expect(shown.status).toBe(200);
+    expect(shown.text).not.toContain('name="action" value="cite"');
+    expect(shown.text).not.toContain("&amp;delete=1");
+    // An Editor is offered both.
+    const editor = await as("trend-citer");
+    const offered = await editor.get(`${PAGE}&trend=trend-ferry`);
+    expect(offered.text).toContain('name="action" value="cite"');
+  });
+
   it("TB12: a delete or a cite without the anti-forgery token is refused, and nothing is sent", async () => {
     const p = await as("trend-official");
     expect((await p.post(PAGE, { action: "delete", trend: "trend-ferry" }, false)).status).toBe(403);

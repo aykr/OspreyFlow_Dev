@@ -93,6 +93,13 @@ async function needed(conduit: Conduit, res: Response, path: string): Promise<Re
   return reply;
 }
 
+/** Whether the person holds the Editor level (or Author) on the case, from their own case list (as `sitePlans.ts` asks it). */
+async function isEditorOf(conduit: Conduit, caseId: string): Promise<boolean> {
+  const listed = await ask(conduit, { path: v1("investigations") });
+  if (listed?.status !== 200 || !Array.isArray(listed.json)) return false;
+  return (listed.json as Record<string, unknown>[]).some((row) => row["id"] === caseId && (row["level"] === "editor" || row["level"] === "author"));
+}
+
 async function rightsAndPlaces(req: Request, conduit: Conduit, caseId: string): Promise<{ rights: ReadonlySet<string> | undefined; places: Place }> {
   const reply = await ask(conduit, { path: v1("me", "rights") });
   const rights = reply?.status === 200 ? rightsOf(reply.json) : undefined;
@@ -134,8 +141,11 @@ async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: s
   const trend = figures.status === 200 ? readFigures(trendId, figures.json) : undefined;
   if (trend === undefined) return unreadable(res);
   if (req.query["delete"] === "1") return draw(res, 200, { kind: "confirm", ...base, title: trend.title, confirm: TRENDS_WORDS.confirmDelete(trend.title) });
+  // The F2/C4 review's S3: Delete and Cite are offered as the routes allow them, to an Editor (or Author) of the case who holds
+  // the right, never by the right alone (a Viewer may hold `run_analysis` and `record_assessment`).
+  const editor = await isEditorOf(conduit, caseId);
   let dossiers: { id: string; title: string }[] | undefined;
-  if (rights?.has("record_assessment") === true) {
+  if (editor && rights?.has("record_assessment") === true) {
     const reply = await ask(conduit, { path: v1("investigations", caseId, "dossiers") });
     dossiers = reply?.status === 200 ? readDossiers(reply.json) : undefined;
   }
@@ -143,7 +153,7 @@ async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: s
     kind: "trend",
     ...base,
     trend,
-    canDelete: rights?.has("run_analysis") === true,
+    canDelete: editor && rights?.has("run_analysis") === true,
     deleteHref: trendHref(caseId, trendId, "&delete=1"),
     dossiers: dossiers?.map((d, n) => ({ ...d, checked: n === 0 })),
     dossiersHref: `/cases/dossiers?case=${encodeURIComponent(caseId)}`,

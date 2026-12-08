@@ -103,6 +103,8 @@ SAVE_RESULT = Ask(path=f"/v1/investigations/{CASE}/results", method="POST", json
 CITE = Ask(path=f"/v1/investigations/{CASE}/dossiers/{DOSSIER}/results", method="POST",
            json={"result_id": RESULT, "side": "against", "comment": ""})  # fmt: skip
 RIGHTS = Ask(path="/v1/me/rights")
+#: Each reader's cases with their level on each (the F2/C4 review's S3: Delete and Cite are offered to an Editor alone).
+CASES = Ask(path="/v1/investigations")
 
 
 OPTIONS = Ask(path=f"/v1/investigations/{CASE}/trends/options")
@@ -137,7 +139,7 @@ def _save(body: dict[str, Any]) -> Ask:
 def goldens() -> list[Golden]:
     one = [_figures(t) for t in TRENDS]
     return [
-        *(Golden("me", reader, [RIGHTS]) for reader in READERS),
+        *(Golden("me", reader, [RIGHTS, CASES]) for reader in READERS),
         Golden("trends", "trend-official", [_trends(), *one, DOSSIERS, _figures(MISSING), _trends(OTHER_CASE), _figures("trend-ferry", OTHER_CASE)]),
         Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), DOSSIERS, OPTIONS, _preview(PREVIEW)]),
         Golden("trends-cite", "trend-citer", [_trends(), _figures("trend-ferry"), DOSSIERS, SAVE_RESULT, CITE]),

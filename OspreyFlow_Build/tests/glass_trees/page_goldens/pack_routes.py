@@ -801,6 +801,20 @@ class Cases:
 
         return AccessLevel(self.reader.level) if self.reader.level and investigation_id in (CASE, QUIET_CASE) else None
 
+    async def list_for(self, principal: Principal) -> list[Any]:
+        """The reader's own cases with their level, as `list_for` answers: the world's one case, at the reader's level, or
+        none (the F2/C4 review's S3: the trends page offers Delete and Cite to an Editor alone)."""
+        from services.api.investigations import AccessLevel, Investigation
+
+        if not self.reader.level or principal.id != self.reader.principal.id:
+            return []
+        case = Investigation(id=CASE, name="A synthetic case", created_at=_CREATED, created_by="someone-synthetic",
+                             owning_unit="unit-1")  # fmt: skip
+        return [(case, AccessLevel(self.reader.level))]
+
+    async def hidden_tab_ids(self, principal: Principal) -> set[str]:
+        return set()
+
 
 class Names:
     """ADR-106's directory: one synthetic person is named; anyone else has no name."""
