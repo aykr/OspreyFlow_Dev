@@ -63,7 +63,7 @@
 {% endif %}{% set rows = [] %}{% for r in view.page.rows %}{% set rows = (rows.push({ key: r[0], value: r[1] }), rows) %}{% endfor %}{{ summaryList({ rows: rows }) }}
 {% if not m.mayAnswerAsk %}<p>{{ words.helperNote }}</p>
 {% elif not m.askRunsOn %}{% if view.keysWarning %}{{ warning({ text: view.keysWarning }) }}
-{% endif %}<p><a class="govuk-button govuk-button--secondary" href="{{ view.confirmHref }}">{{ words.makeDefault }}</a></p>
+{% endif %}<p>{{ button({ text: words.makeDefault, href: view.confirmHref, kind: "secondary" }) }}</p>
 {% endif %}<p>{{ words.installedBy }}{% if m.askRunsOn %} {{ words.askCannotRemove }}{% endif %}</p>
 <p>{{ words.audited }}</p>
 <p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>

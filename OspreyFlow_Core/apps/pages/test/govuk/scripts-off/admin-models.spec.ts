@@ -209,7 +209,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await tabTo("link", "local-larger-synthetic");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("local-larger-synthetic");
-      await tabTo("link", "Make this the default for Ask");
+      await tabTo("button", "Make this the default for Ask");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make local-larger-synthetic the default for Ask?");
       await tabTo("button", "Make it the default");
