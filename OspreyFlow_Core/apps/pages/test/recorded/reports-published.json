@@ -165,7 +165,8 @@
             "title": "Crossings by week",
             "published_by": "someone-synthetic",
             "published_by_name": "Sam Synthetic",
-            "published_at": "2026-11-12T10:00:00Z"
+            "published_at": "2026-11-12T10:00:00Z",
+            "marking": "OFFICIAL"
           }
         ]
       }

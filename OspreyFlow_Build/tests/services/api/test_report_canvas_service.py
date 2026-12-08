@@ -425,3 +425,16 @@ async def test_a_table_past_its_twenty_rows_says_so_and_an_item_note_asks_for_no
     await service.add_block(CASE, report.id, PRIYA, Block(id="b", source="item", kind="Person", view="breakdown", property="name"))
     capped = (await service.read(CASE, report.id, PRIYA)).blocks[-1]
     assert capped.note == "Too many items to break down here. Choose a count."
+
+
+async def test_a_published_reports_row_is_marked_as_its_read_is_for_that_reader() -> None:
+    """The owner's R155, Published 1 (a) (rule 3): each report's row on Published shows its marking as worked out for the reader,
+    the same as that reader's read of it, frozen as published. Red before: the row carried no marking."""
+    service, _, _, _ = _world()
+    report = await service.start(CASE, PRIYA, "Throw-over weeks")
+    await service.add_block(CASE, report.id, PRIYA, _calls())  # four OFFICIAL calls and one SECRET
+    await service.publish(CASE, report.id, PRIYA)
+    for reader, marking in ((PRIYA, "SECRET"), (OLU, "OFFICIAL")):
+        (row,) = await service.published(CASE, reader)
+        assert row.marking == marking
+        assert row.marking == (await service.read_published(CASE, report.id, reader)).marking

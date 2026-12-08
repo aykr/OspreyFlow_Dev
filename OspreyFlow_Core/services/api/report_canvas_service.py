@@ -144,6 +144,9 @@ class PublishedReport(BaseModel):
     id: str
     version: int
     title: str
+    #: The report's marking as this reader reads it, frozen as published (R155, Published 1 (a)):
+    #: the same as their published read's, so a row never says less than the read shows.
+    marking: str
     published_by: str
     published_by_name: str | None = None
     published_at: datetime
@@ -479,11 +482,14 @@ class ReportCanvasService:
             if held is None:
                 continue
             names = await self._names({p.published_by})
+            # R155, Published 1 (a): worked out as this reader's published read works it out.
+            read = await self._view(case_id, held, held.version, reader, p.published_at)
             out.append(
                 PublishedReport(
                     id=p.report_id,
                     version=p.version,
                     title=held.content.title,
+                    marking=read.marking,
                     published_by=p.published_by,
                     published_by_name=names.get(p.published_by),
                     published_at=p.published_at,

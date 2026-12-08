@@ -175,7 +175,7 @@ const dossierRow = (caseId: string, p: Publication, mayWithdraw: boolean): Row =
 
 const reportRow = (caseId: string, p: ReportPublication, mayWithdraw: boolean): Row => ({
   kind: "report", id: p.reportId, version: p.version, title: p.title, href: reportPublicationHref(caseId, p.reportId),
-  detail: W.reportDetail(p.version), conclusion: W.reportConclusion, by: p.by, day: p.day, at: p.at,
+  detail: W.reportDetail(p.version, p.marking), conclusion: W.reportConclusion, by: p.by, day: p.day, at: p.at,
   withdrawHref: mayWithdraw ? reportWithdrawHref(caseId, p.reportId, p.version) : undefined,
 });
 

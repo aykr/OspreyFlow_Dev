@@ -24,9 +24,9 @@ export const PUBLISHED_WORDS = {
   publishedHead: "Published",
   actionHead: "Action",
   detail: (version: number, marking: string): string => `Dossier · Version ${version} · Marking ${marking}`,
-  // A report's row: the prototype's "Report · Version n". `PublishedReport` sends no marking: a report's marking is computed from its
-  // figures for each reader, so it is said when the report is read.
-  reportDetail: (version: number): string => `Report · Version ${version}`,
+  // A report's row: the prototype's "Report · Version n", and its marking as worked out for this reader, the same as their read of it
+  // (the owner's R155, Published 1 (a)).
+  reportDetail: (version: number, marking: string): string => `Report · Version ${version} · Marking ${marking}`,
   reportConclusion: "Report",
   withdraw: "Withdraw",
   noPublished: "No dossier has been published in this case yet.",
@@ -102,6 +102,8 @@ export interface ReportPublication {
   reportId: string;
   version: number;
   title: string;
+  /** Its marking as worked out for this reader (R155, Published 1 (a)). */
+  marking: string;
   by: string;
   day: string;
   at: string;
@@ -139,12 +141,14 @@ export function reportPublicationsOf(body: unknown): ReportPublication[] | undef
   if (!isObj(body) || !Array.isArray(body["published"])) return undefined;
   const out: ReportPublication[] = [];
   for (const p of body["published"] as unknown[]) {
-    if (!isObj(p) || !plainId(p["id"]) || !whole(p["version"]) || !str(p["title"]) || !str(p["published_by"]) || !day(p["published_at"])) return undefined;
+    if (!isObj(p) || !plainId(p["id"]) || !whole(p["version"]) || !str(p["title"]) || !str(p["marking"]) || !str(p["published_by"]) || !day(p["published_at"]))
+      return undefined;
     if (p["published_by_name"] !== undefined && p["published_by_name"] !== null && !str(p["published_by_name"])) return undefined;
     out.push({
       reportId: p["id"],
       version: p["version"],
       title: p["title"],
+      marking: p["marking"],
       by: str(p["published_by_name"]) ? p["published_by_name"] : PUBLISHED_WORDS.someone,
       day: formatDay(p["published_at"]),
       at: p["published_at"],

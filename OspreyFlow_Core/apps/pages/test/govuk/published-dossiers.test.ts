@@ -227,13 +227,14 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(textOf(res.text)).toContain("You need the right “Record assessment”");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/dossiers/d-callum/publications/2/withdraw`]);
   });
-  it("PU9: a published report is listed beside the dossiers, newest first, as \"Report · Version n\", with Withdraw for an editor", async () => {
+  it("PU9: a published report is listed beside the dossiers, newest first, as \"Report · Version n · Marking m\", with Withdraw for an editor", async () => {
     const w = await signedIn("alex", publishedWorld(), reportPublished());
     const page = await open(w, LIST);
     expect(page.status).toBe(200);
     const main = mainOf(page.html);
     expect(rows(main)).toEqual([
-      ["Calls around the throw-overs Report · Version 2", "Report", "Priya Shah 5 December 2026", "Withdraw Calls around the throw-overs"],
+      // R155, Published 1 (a): a report's row says its marking as worked out for this reader, as their read of it does.
+      ["Calls around the throw-overs Report · Version 2 · Marking OFFICIAL", "Report", "Priya Shah 5 December 2026", "Withdraw Calls around the throw-overs"],
       ["Callum Vance throws the packages himself Dossier · Version 2 · Marking OFFICIAL", "Not supported (unlikely)", "Alex Morgan 5 December 2026", "Withdraw Callum Vance throws the packages himself"],
     ]);
     const links = Array.from(main.querySelectorAll("#published-table tbody th a")).map((a) => a.getAttribute("href"));

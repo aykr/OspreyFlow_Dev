@@ -260,14 +260,17 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         return send(201, view(who, r, latest(r)));
       }
       if (rest === "/published/reports")
+        // R155, Published 1 (a): each row's marking as this reader's read of it works it out, as the Conduit's.
         return send(200, { published: world.reports.flatMap((r) => r.published.map((v) => ({ id: r.id, version: v, title: r.versions[v - 1]!.title,
+          marking: view(who, r, r.versions[v - 1]!, true).marking,
           published_by: r.started_by, published_by_name: nameOf(r.started_by), published_at: r.publishedAt?.[v] ?? T(5) })))
           .sort((a, z) => z.published_at.localeCompare(a.published_at)) });
       const pm = /^\/published\/reports\/([^/]+)$/.exec(rest);
       if (pm !== null) {
         const r = world.reports.find((x) => x.id === pm[1]);
-        if (r === undefined) return send(404, { error: "report_not_found", detail: "That report is not in this case." });
-        if (r.published.length === 0) return send(404, { error: "publication_not_found", detail: "That version is not published, or was withdrawn already." });
+        // The F2/C4 review's S2, as the Conduit: a draft and no report are one answer on Published.
+        if (r === undefined || r.published.length === 0)
+          return send(404, { error: "publication_not_found", detail: "That version is not published, or was withdrawn already." });
         return send(200, view(who, r, r.versions[Math.max(...r.published) - 1]!, true));
       }
       const rm = /^\/canvas-reports\/([^/]+)(\/.*)?$/.exec(rest);
