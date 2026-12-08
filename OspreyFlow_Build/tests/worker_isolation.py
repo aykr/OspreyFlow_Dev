@@ -86,6 +86,7 @@ SERIAL = {
     "tests/services/api/test_starter_questions_formed.py": "Valkey(host=..., port=port, db=0)",
     "tests/test_worker_isolation_live.py": "its red run's child pytest opens the shared names",
     "tests/conformance/model_port/test_ci_model_setting.py": "child pytests of the pipeline and recall tests",
+    "tests/conformance/model_port/test_port_release_evidence.py": "child pytests of the model port's suite",
     "tests/harness/test_apply_env.py": "the fixed compose project osprey-local-lite, down -v on 8080/8081",
     "tests/harness/test_sustained_load.py": "the fixed compose project osprey-local-lite, down -v",
 }
