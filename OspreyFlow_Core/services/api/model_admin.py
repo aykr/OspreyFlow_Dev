@@ -2301,9 +2301,11 @@ class ModelAdmin:
 
         async def work(current: ModelSettings) -> None:
             if model is not None and model not in self.installed_models():
+                # Never the value sent (ruling 22): a key pasted here would be kept in the audit
+                # and the history for good. The installed models are names, safe to list.
                 raise ModelAdminRefused(
-                    f"{model or 'That'} is not installed on this deployment, so Ask cannot run on "
-                    f"it. The installed models are {', '.join(self.installed_models())}; one is "
+                    "That model is not installed on this deployment, so Ask cannot run on it. "
+                    f"The installed models are {', '.join(self.installed_models())}; one is "
                     "added with ospreyflow models add. Nothing was changed.",
                     status=409,
                 )

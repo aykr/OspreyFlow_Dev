@@ -316,7 +316,8 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
       const model = top["model"] as string | null;
       const installed = ask["installed"] as string[];
       if (model !== null && !installed.includes(model)) {
-        return send(409, refusedBy(409, model + " is not installed on this deployment, so Ask cannot run on it. Nothing was changed.").body);
+        // The Conduit's words: never the value sent (ruling 22; landing M's M1), the installed models listed.
+        return send(409, refusedBy(409, "That model is not installed on this deployment, so Ask cannot run on it. The installed models are " + installed.join(", ") + "; one is added with ospreyflow models add. Nothing was changed.").body);
       }
       const entries = view["on_this_service"] as Record<string, unknown>[];
       if (model !== null && entries.find((e) => e["name"] === model)?.["may_answer_ask"] !== true) {

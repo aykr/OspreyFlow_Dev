@@ -148,11 +148,13 @@ describe("Admin › Models as a catalogue (the govuk tree)", () => {
   });
 
   it("MO50: a choice the Conduit refuses is said in its own words on the confirm step, and nothing else changes", async () => {
-    const w = await world({ settingsAnswer: refusedBy(409, `${LARGER} is not installed on this deployment, so Ask cannot run on it. Nothing was changed.`) });
+    // The Conduit's own words (`model_admin.py`'s `set_ask_model`), which name no value sent (ruling 22).
+    const notInstalled = "That model is not installed on this deployment, so Ask cannot run on it. The installed models are granite4:tiny-h, granite4:micro; one is added with ospreyflow models add. Nothing was changed.";
+    const w = await world({ settingsAnswer: refusedBy(409, notInstalled) });
     const refused = await postAs(w, CONFIRM(LARGER), { confirm: "yes" });
     expect(refused.status).toBe(409);
     const said = textOf(mainOf(refused.text));
-    expect(said).toContain(`${LARGER} is not installed on this deployment, so Ask cannot run on it. Nothing was changed.`);
+    expect(said).toContain(notInstalled);
     expect(said).toContain(`Make ${LARGER} the default for Ask?`);
     // Without confirm=yes nothing is sent: a path nothing serves, as the section's other confirmed writes answer it.
     w.conduit.calls.splice(0);
