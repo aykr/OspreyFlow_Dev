@@ -448,7 +448,7 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
       expect(textOf(html), url).toContain("Review submitted data");
       await checkPage({ html, url });
     }
-  });
+  }, 30_000); // five pages through the kit's checkPage: 5 s is not enough in the whole run (timed out twice there, 1.2 s alone)
 
   it("RV14: a form of 400 items with their tokens (over the usual 32 KiB) is read whole: all are sent", async () => {
     const w = await make();
