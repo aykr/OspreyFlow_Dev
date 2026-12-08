@@ -129,6 +129,20 @@ def rig() -> Iterator[_Rig]:
         app.dependency_overrides.clear()
 
 
+def _custom_writer() -> Principal:
+    """The second-round review's S3 (R162(3)): someone given, through Admin > Menu, a custom role holding *Work on dossiers*
+    (`record_assessment`) without *Read on cases* (`investigate`), as the Conduit resolves them: `custom_roles.expand` adds the role's
+    rights as single grants, which every `require_right` reads. Editor of the case, as EDITOR is (same id)."""
+    from services.api.custom_roles import expand
+
+    from schemas.rights import Right, rights_for
+
+    writer = expand(EDITOR.model_copy(update={"roles": ["role:dossier-writer"]}), {"dossier-writer": [Right.RECORD_ASSESSMENT]})
+    held = rights_for(writer.roles)
+    assert Right.RECORD_ASSESSMENT in held and Right.INVESTIGATE not in held
+    return writer
+
+
 def _reads(d: str) -> list[tuple[str, str, Any]]:
     return [
         ("GET", "/dossiers", None),
@@ -177,6 +191,22 @@ def test_a_viewer_reads_and_cannot_change(rig: _Rig) -> None:
     for method, path, body in _writes(d):
         assert _send(rig.client, method, path, body).status_code == 403, path
     assert rig.client.get(f"{C}/dossiers/{d}").json()["version"] == 2
+
+
+def test_a_writer_who_may_not_read_drafts_is_refused_every_write_and_shown_no_draft(rig: _Rig) -> None:
+    """The second-round review's S3 (an access leak; R162(3); rule 3): every write answered with the dossier's whole view while asking
+    `record_assessment` alone, and a draft is read with `investigate`, so a custom role holding the one without the other read the draft
+    through a write. Each write now asks `investigate` too: 403 `right_required` naming it, nothing written, no word of the draft.
+    Red before: the gap's write answered 201 with the draft, "Vance, Ryan" in it."""
+    d = rig.start()
+    rig.as_(EDITOR).client.post(f"{C}/dossiers/{d}/items", json={"node_id": "node-vance", "side": "for"})
+    version = rig.client.get(f"{C}/dossiers/{d}").json()["version"]
+    rig.as_(_custom_writer())
+    for method, path, body in _writes(d):
+        answer = _send(rig.client, method, path, body)
+        assert (path, answer.status_code, answer.json()) == (path, 403, {"detail": {"error": "right_required", "right": "investigate"}})
+        assert "Vance" not in answer.text and "Vance runs the supply" not in answer.text
+    assert rig.as_(EDITOR).client.get(f"{C}/dossiers/{d}").json()["version"] == version
 
 
 def test_someone_with_no_level_gets_the_missing_cases_404_on_every_route(rig: _Rig) -> None:

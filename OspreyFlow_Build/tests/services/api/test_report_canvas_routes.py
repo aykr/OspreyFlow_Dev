@@ -81,6 +81,20 @@ def rig() -> Iterator[_Rig]:
         app.dependency_overrides.clear()
 
 
+def _custom_writer() -> Principal:
+    """The second-round review's S3 (R162(3)): someone given, through Admin > Menu, a custom role holding *Work on dossiers*
+    (`record_assessment`) without *Read on cases* (`investigate`), as the Conduit resolves them: `custom_roles.expand` adds the role's
+    rights as single grants, which every `require_right` reads. Editor of the case, as EDITOR is (same id)."""
+    from services.api.custom_roles import expand
+
+    from schemas.rights import Right, rights_for
+
+    writer = expand(EDITOR.model_copy(update={"roles": ["role:dossier-writer"]}), {"dossier-writer": [Right.RECORD_ASSESSMENT]})
+    held = rights_for(writer.roles)
+    assert Right.RECORD_ASSESSMENT in held and Right.INVESTIGATE not in held
+    return writer
+
+
 def _reads(r: str) -> list[tuple[str, str, Any]]:
     return [("GET", "/canvas-reports", None), ("GET", f"/canvas-reports/{r}", None), ("GET", f"/canvas-reports/{r}?version=1", None)]
 
@@ -150,6 +164,21 @@ def test_the_stored_snapshot_sees_a_version_changed_in_place(rig: _Rig) -> None:
     assert _stored(rig.store) == before
     rig.store.published[(r, 2)].version = 3  # and the publications, which a retitle or a withdrawal would change
     assert _stored(rig.store) != before
+
+
+def test_a_writer_who_may_not_read_drafts_is_refused_every_write_and_shown_no_draft(rig: _Rig) -> None:
+    """The second-round review's S3 for the canvas (R162(3); rule 3): its writes answered with the report's whole view, figures
+    included, on `record_assessment` alone, where a draft is read with `investigate`. Each now asks `investigate` too: 403
+    `right_required` naming it, nothing written, no word of the draft. Red before: the retitle answered 200 with the draft."""
+    r = rig.start("Throw-over weeks")
+    b = rig.block(r)
+    before = _stored(rig.store)
+    rig.as_(_custom_writer())
+    for method, path, body in _writes(r, b):
+        answer = _send(rig.client, method, path, body)
+        assert (path, answer.status_code, answer.json()) == (path, 403, {"detail": {"error": "right_required", "right": "investigate"}})
+        assert "Throw-over weeks" not in answer.text and "CALLED" not in answer.text
+    assert _stored(rig.store) == before
 
 
 def test_someone_with_no_level_gets_the_missing_cases_404_on_every_route(rig: _Rig) -> None:

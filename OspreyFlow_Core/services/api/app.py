@@ -9751,7 +9751,15 @@ async def set_case_question_status_route(
 
 _DOSSIER = "/v1/investigations/{investigation_id}/dossiers/{dossier_id}"
 _READ_DOSSIERS = [Depends(require_right(Right.INVESTIGATE))]
-_CHANGE_DOSSIERS = [Depends(require_right(Right.RECORD_ASSESSMENT))]
+#: A change, to a dossier or a canvas report, asks `investigate` as well as `record_assessment`:
+#: every write answers with the draft's whole view, and a draft is read with `investigate`, so a
+#: custom role holding the one without the other would read drafts through its writes (the F2/C4
+#: second round's review S3, an access leak; R162(3); rule 3). Both are refused 403 before the
+#: case is looked for, `record_assessment` first.
+_CHANGE_DOSSIERS = [
+    Depends(require_right(Right.RECORD_ASSESSMENT)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
 
 
 async def _dossier_changed(
