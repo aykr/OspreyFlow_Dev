@@ -44113,9 +44113,8 @@ left three gaps:
    - **no "Offered to analysts" and no analyst model choice.**
 
 **Tests.**
-- `tests/services/api/test_model_status_ask.py` (S1), and the offer's case for Ask (S2), through `ModelAdmin`'s
-  routes;
-- `tests/services/api/test_model_admin_catalogue.py`: decision 4's facts, read from the catalogue, and the warning's
+- `tests/services/api/test_model_admin_catalogue.py`: the status's cases for Ask (S1), and the offer's case for Ask
+  (S2), through `ModelAdmin`'s routes; decision 4's facts, read from the catalogue, and the warning's
   engines;
 - for the page, scenario MO's new rows with their vitest cases, the keyboard walk (rule 13) and the scripts-off
   spec;
