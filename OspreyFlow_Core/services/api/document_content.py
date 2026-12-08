@@ -11,12 +11,14 @@ reads the file back for the reader, and extracts entities from it:
   not analysed, and face matching is out of scope (spec 09 §7).
 
 The text extracted from is kept as the document's text (`run_extraction`), so the reader shows it
-with the accepted entities marked. Every finding is inferred until a person accepts it (rule 5).
+with the entities already accepted from it (before FC10) marked. A finding is a suggestion, never
+data: it becomes data only when a person places it on the board, as submitted data (R94, FC10;
+rules 3 and 5).
 
 **Who may: whoever can see the Document in the case.** A Document above the caller, one not in the
 case and a node that is not a Document all answer `DocumentNotFoundError`, and the store and the
-model are asked nothing (rules 3 and 4). Reading needs Viewer; extracting and accepting need Editor,
-checked by the routes.
+model are asked nothing (rules 3 and 4). Reading needs Viewer; extracting needs Editor, checked
+by the routes.
 """
 
 from __future__ import annotations
@@ -48,17 +50,13 @@ from schemas.domain import (
 )
 from schemas.model import TranscribeRequest, VisionRequest
 
-from .dataset_scope import refuse_in_a_composite_case, refuse_writing_in_an_unconverted_case
-from .email_extraction import MENTIONED_IN, _edge_from_write, _node_from_write
+from .dataset_scope import refuse_in_a_composite_case
+from .email_extraction import _edge_from_write, _node_from_write
 from .link_ids import as_stored
 from .review import (
-    CandidateNotPendingError,
     DocumentNotFoundError,
-    EngineOnlyPropertyError,
-    ExtractionCandidateNotFoundError,
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
-    accept_candidate,
     reject_candidate,
     run_extraction,
     run_recognition,
@@ -88,24 +86,6 @@ class DocumentExtractionResult(BaseModel):
     #: text, or a video's transcript.
     text: str
     candidates: list[ExtractionCandidateRecord]
-
-
-class DocumentAcceptResult(BaseModel):
-    node_id: str
-    delta: DeltaAdd
-
-
-class BulkAcceptRefusal(BaseModel):
-    """One id a bulk accept could not act on, and why, in words — per item, never a failed batch
-    hiding the rest (rule 2)."""
-
-    candidate_id: str
-    words: str
-
-
-class DocumentBulkAcceptResult(BaseModel):
-    accepted: list[DocumentAcceptResult]
-    refusals: list[BulkAcceptRefusal]
 
 
 class HolderNotFoundError(Exception):
@@ -373,102 +353,3 @@ class DocumentContentService:
         if record.document_id != document_id:
             raise DocumentNotFoundError(document_id)
         await reject_candidate(self._candidates, candidate_id, principal)
-
-    async def accept_all(
-        self,
-        investigation_id: str,
-        document_id: str,
-        candidate_ids: list[str],
-        principal: Principal,
-    ) -> DocumentBulkAcceptResult:
-        """ADR-108 ruling Q1's bulk accept: one explicit list of ids, reviewed and accepted as one
-        decision — never a filter and never a confidence threshold (`09_INGEST_STUDIO.md` §7's ban
-        on those stands untouched; the caller enumerated exactly what a person looked at). Each
-        finding goes through `accept` and lands `inferred` (rule 5); an id that cannot be accepted
-        is reported per item, in words, without abandoning the rest."""
-        accepted: list[DocumentAcceptResult] = []
-        refusals: list[BulkAcceptRefusal] = []
-        for candidate_id in candidate_ids:
-            try:
-                accepted.append(
-                    await self.accept(investigation_id, document_id, candidate_id, principal)
-                )
-            except ExtractionCandidateNotFoundError:
-                refusals.append(
-                    BulkAcceptRefusal(
-                        candidate_id=candidate_id,
-                        words="no such pending finding, or not one this principal may act on",
-                    )
-                )
-            except CandidateNotPendingError:
-                refusals.append(
-                    BulkAcceptRefusal(
-                        candidate_id=candidate_id,
-                        words="already decided; a finding is accepted or rejected once",
-                    )
-                )
-            except DocumentNotFoundError:
-                refusals.append(
-                    BulkAcceptRefusal(
-                        candidate_id=candidate_id,
-                        words="not a finding of this document",
-                    )
-                )
-            except EngineOnlyPropertyError as error:
-                refusals.append(BulkAcceptRefusal(candidate_id=candidate_id, words=str(error)))
-        return DocumentBulkAcceptResult(accepted=accepted, refusals=refusals)
-
-    async def accept(
-        self, investigation_id: str, document_id: str, candidate_id: str, principal: Principal
-    ) -> DocumentAcceptResult:
-        """One finding accepted: an inferred node and its `MENTIONED_IN` link to the Document."""
-        await self._held_document(investigation_id, document_id, principal)
-        record = await self._candidates.get_authorized(candidate_id, principal)
-        if record.document_id != document_id:
-            raise DocumentNotFoundError(document_id)
-        await self._working_set.ensure_room(
-            investigation_id,
-            [f"accepting:{candidate_id}"],
-            [f"accepting:{candidate_id}:mention"],
-            principal,
-        )
-        # L3.2 item 3: a case not yet converted writes nothing; refused before the node.
-        await refuse_writing_in_an_unconverted_case()
-        node_id = await accept_candidate(self._candidates, self._graph, candidate_id, principal)
-        now = datetime.now(UTC)
-        mention = EdgeWrite(
-            id=new_edge_id(),
-            type=MENTIONED_IN,
-            source=node_id,
-            target=document_id,
-            provenance=Provenance(
-                state=ProvenanceState.INFERRED,
-                sources=[
-                    SourceRef(
-                        document_id=document_id,
-                        locator=record.locator,
-                        excerpt_hash=record.excerpt_hash,
-                    )
-                ],
-                extracted_by=f"model:{record.model}",
-                extraction_confidence=record.confidence,
-                first_seen=now,
-            ),
-            handling=record.handling,
-            created_by=principal.id,
-            created_at=now,
-        )
-        tx = await self._graph.begin_transaction()
-        try:
-            (mention,) = as_stored([mention], await self._graph.upsert_edges([mention], tx))
-        except Exception:
-            await self._graph.rollback_transaction(tx)
-            raise
-        await self._graph.commit_transaction(tx)
-        node = await self._graph.get_node(node_id, principal)
-        if node is None:
-            raise DocumentNotFoundError(document_id)
-        delta = await self._working_set.add_written(
-            investigation_id, [node], [_edge_from_write(mention)], principal
-        )
-        return DocumentAcceptResult(node_id=node_id, delta=delta)

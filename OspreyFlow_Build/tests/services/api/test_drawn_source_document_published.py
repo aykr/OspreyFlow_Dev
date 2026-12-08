@@ -38,12 +38,9 @@ from services.api.app import (
     get_valkey,
 )
 from services.api.document_content import (
-    DocumentAcceptResult,
-    DocumentBulkAcceptResult,
     DocumentContentService,
     DocumentUploadResult,
 )
-from services.api.document_reader import DesignationResult
 from services.api.email_extraction import (
     EmailAcceptResult,
     EmailDocumentsResult,
@@ -423,18 +420,12 @@ def _writers_add() -> DeltaAdd:
 
 
 #: Every result a route holds an add of the Conduit's own writing in (`add_written`), each as the
-#: service builds it, and how the route takes the add out of it to publish it.
+#: service builds it, and how the route takes the add out of it to publish it. (A document's finding
+#: accepted, alone or in bulk, and words marked in one, held an add until FC10 made both suggestions:
+#: neither writes to the graph now, so neither publishes.)
 HELD_IN: dict[str, Any] = {
     "upload": lambda d: [DocumentUploadResult(document_id="x", delta=d).delta],
-    "accept a document's finding": lambda d: [DocumentAcceptResult(node_id="x", delta=d).delta],
-    "accept several findings": lambda d: [
-        a.delta
-        for a in DocumentBulkAcceptResult(
-            accepted=[DocumentAcceptResult(node_id="x", delta=d)], refusals=[]
-        ).accepted
-    ],
     "accept a question's finding": lambda d: [QuestionAccepted(node_id="x", delta=d).delta],
-    "designate in a document": lambda d: [DesignationResult(node_id="x", delta=d).delta],
     "extract an email": lambda d: [
         EmailExtractionResult(document_id="x", candidates=[], delta=d).delta
     ],

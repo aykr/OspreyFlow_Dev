@@ -593,8 +593,7 @@ DELETE /v1/investigations/{investigation_id}/nodes/{node_id}/picture        back
 GET    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        the entity's picture's file, to someone who may see it; one they may not answers as none, Viewer (ADR-105)
 POST   /v1/investigations/{investigation_id}/pictures                       which of these entities have a picture of their own the caller may see, Viewer (ADR-105)
 POST   /v1/investigations/{investigation_id}/documents/{document_id}/extract   entities from a held Document by kind: text, an image described and read, a video transcribed; `using`: `recogniser` (the default, ADR-098) or `model`, Editor (ADR-094)
-POST   /v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/accept   accept one finding from a held Document as an inferred node, Editor (ADR-094)
-POST   /v1/investigations/{investigation_id}/documents/{document_id}/designations   words in a Document marked as an entity by the analyst: an asserted node linked to it, both written in the case's analyst layer (ADR-143 Amendment 1; 409 `no_analyst_layer` when the case reads nothing, and nothing is written), Editor (ADR-098)
+POST   /v1/investigations/{investigation_id}/documents/{document_id}/designations   words in a Document marked as an entity by the analyst: kept as the person's own suggestion among the document's findings (`{suggestion_id}`), in the case's analyst layer (ADR-143 Amendment 1; 409 `no_analyst_layer` when the case reads nothing, and nothing is kept); never a node or a link, nothing published to the case's graph (R94, FC10: a suggestion becomes data only when a person places it on the board), Editor (ADR-098)
 POST   /v1/investigations/{investigation_id}/links-among   the links among nodes already in the view (all, or the named ones), all or `limit_exceeded`, Editor (ADR-098); with `degree` 2–6 and 2–8 named nodes, also the routes between them within it (Amendment 4)
 GET    /v1/investigations/{investigation_id}/datasets   the dataset the case chose (a source or a composite; never its analyst layer), Viewer (ADR-099, ADR-143); audited as get_investigation_datasets, as GET the case is (no dataset or count in the row), a refusal as access_denied
 PUT    /v1/investigations/{investigation_id}/datasets   what the case reads (`{"dataset_ids": [one]}`, a source or composite of the Author's unit; else 422 `dataset_refused`, one answer for two ids, another unit's, a missing one and an analyst layer), audited before and after, Author (ADR-099 Amendment 12)
@@ -891,23 +890,23 @@ reasoning:**
 
 ```
 POST   /v1/investigations/{id}/ingest/extract                          run extraction over a Document the server holds, named by `document_id` (`{document_id, profile, model}`): an upload's stored text file or an email's event, read in the case as the caller; the findings and the stored text take its id and marking, never the request's, each finding is kept in the Document's dataset the case reads, and the model request names the Document's datasets (ADR-136); `text` or `handling` in the body 422; one the caller cannot read the 404 of one that does not exist; an image or a video 422 `document_has_no_text` (§3.6, A12; `test_dossier_access_control.py`)
-POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/accept accept one candidate into the graph, only one of a Document the caller can read in the case (otherwise the 404 of a candidate that does not exist): a new inferred node, created through `GraphPort.insert_nodes`, never merged into one already held, written into the case's dataset; no Document written (§3.6, A12)
 POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/reject reject one candidate, only one of a Document node the caller can read in the case, read as the caller before anything is written (otherwise the 404 of a candidate that does not exist; the review of 5 December 2026)
 ```
 
-The path's case scopes what the principal reads to its datasets, and an accepted candidate's minted
-node is written into the case's first dataset (ADR-099 decision 6, Amendment 1 decisions 1 and 2),
-so `investigation_id` is no longer audit attribution only. `POST .../extract` calls the configured extraction model against
-the text of a Document the server holds, under that Document's own marking (§3.6, A12), and returns
-the raw candidates for review (`GET .../ingest/candidates`, above, lists them back, only for a
-Document the caller can read in the case). Accept and reject are
-single-candidate on these routes. The one bulk operation is the document reader's *Accept all
-pending* (ADR-108 ruling Q1): `POST /v1/investigations/{id}/documents/{document_id}/candidates/accept`
-takes an enumerated list of `candidate_ids` — the findings the analyst has on screen — never a
-filter or a threshold, so it remains one human decision over named items (rule 5). There is still no
-bulk reject. Accepting mints the node (optionally with `properties_override`);
-rejecting discards the candidate with no node ever created, and neither ever produces a dossier
-span (§3.6) until a candidate has actually been accepted.
+The path's case scopes what the principal reads to its datasets, so `investigation_id` is no longer
+audit attribution only. `POST .../extract` calls the configured extraction model against the text of
+a Document the server holds, under that Document's own marking (§3.6, A12), and returns the raw
+candidates for review (`GET .../ingest/candidates`, above, lists them back, only for a Document the
+caller can read in the case).
+
+**A document's finding is a suggestion, never data (R94; FC10, the conductor's C-0529).** No route
+accepts one into the graph: the review queue's accept, the document reader's accept and its *Accept
+all pending* (ADR-108 ruling Q1) are gone, each a path nothing serves, and words marked in a
+Document are kept as the person's own suggestion beside the read's. A suggestion becomes data only
+when a person places it on the board, as submitted data (Added, another person's Verify, a third's
+Merge). Rejecting (*Dismiss*) is single-candidate and writes nothing. A question's and an email's
+findings keep their own accept routes (C-0529 Q4 (a): R94 names a document's findings; the owner is
+told). No dossier span (§3.6) is made by reading, marking or dismissing.
 
 ### 3.5 Resolution
 
@@ -1007,11 +1006,11 @@ in the case, read through the graph adapter as the caller (`document_reader.held
 - **A document the caller cannot read**, or an id naming no Document, is the 404 of one that does
   not exist, before anything is read or stored. So no caller stores text under, or moves the unit
   of, another's document by naming its id (the older `store_document_text` overwrite, closed).
-- **The queue's list and accept read the Document first:** `GET .../ingest/candidates` and
-  `POST .../ingest/candidates/{candidate_id}/accept` read the finding's Document as the caller in
+- **The queue's list and reject read the Document first:** `GET .../ingest/candidates` and
+  `POST .../ingest/candidates/{candidate_id}/reject` read the finding's Document as the caller in
   the case (`document_reader.held_document`) before any finding is read or anything written; one
   the caller cannot read is answered as a document, or a finding, that does not exist (the review
-  of 5 December 2026, M1).
+  of 5 December 2026, M1). (Its accept went with FC10.)
 - **Nor does the Studio pipeline's extract stage** (output `review_queue`) queue a finding above
   its Document: a `handling_override` above the Document's own marking (a higher classification, a
   narrower handling code, or a restricted code kept for another unit or originator; a code the
@@ -1641,7 +1640,6 @@ GET    /v1/investigations/{id}/packs/{pack}/published  that publication as the r
 POST   /v1/investigations/{id}/packs/{pack}/export     the newest live publication through the export gate (ADR-113 decision 6, Am. 2): the exporter's access re-checked item by item; a yes or no of withheld items under the manifest policy (true or false under `disclose`, absent under `omit`), never a count and never named; 403 export_refused when nothing is within their handling (nothing recorded); 422 override_required for an item whose originator must be consulted; the approved manifest with its mark, exporter and publisher named (ADR-106), and an export-ledger entry (report_pack); export, Editor
 GET    /v1/reports/dashboards                              the Superset boards this person may open: each counted for a dashboard identity whose every figure they could count (unit, clearance, handling codes, a level on each of its cases — ADR-111 Am. 3); read_reports
 POST   /v1/reports/dashboards/{slug}/guest-token           a five-minute, read-only Superset guest token for one such board, its rows limited to that identity (row-level rule); otherwise 404; Superset refusing is a 502 in words; read_reports
-POST   /v1/investigations/{id}/documents/{document_id}/candidates/accept   the reader's Accept all pending: an enumerated list of candidate ids, never a filter (ADR-108 Q1); Editor
 POST   /v1/investigations/{id}/nodes/{node_id}/confirm   inferred/unresolved → asserted, human-attested; Editor, within the case's datasets (ADR-099); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15); a node the caller cannot see is 404 as before.
 POST   /v1/investigations/{id}/nodes/{node_id}/retract   asserted → inferred, the mirror of confirm; Editor (ADR-099); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15); a node the caller cannot see is 404 as before.
 POST   /v1/investigations/{id}/nodes/{node_id}/suppression-mark   propose a suppression (R7 step one); `DELETE` withdraws it; Editor (ADR-099 moved both under the case)

@@ -176,7 +176,6 @@ ROUTE_RIGHTS = {
     "compute_metric_route": "run_analysis",
     "run_extraction_route": "extract_files",
     "list_extraction_candidates_route": "extract_files",
-    "accept_extraction_candidate_route": "extract_files",
     "reject_extraction_candidate_route": "extract_files",
     "get_dossier_document_route": "investigate",
     "confirm_node_route": "confirm_inferred",
@@ -239,8 +238,6 @@ ROUTE_RIGHTS = {
     "entity_pictures_route": "investigate",
     "entity_picture_file_route": "investigate",
     "extract_document_route": "extract_files",
-    "accept_document_candidate_route": "extract_files",
-    "accept_document_candidates_route": "extract_files",
     "reject_document_candidate_route": "extract_files",
     "ask_question_route": "ask_model",
     # ADR-098 Amendment 7: what a question would read, and the engine that would answer it.

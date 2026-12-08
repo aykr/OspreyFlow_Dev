@@ -45,11 +45,10 @@ from .test_place_routes import _checks
 CASE = "/v1/investigations/{investigation_id}/"
 DATASET = "/v1/datasets/{dataset_id}/"
 #: Under a case's `ingest/` but a case's own document work, not loading: a document's extraction and its candidates
-#: (FC10, which closes the findings route, removes them). Named, so a new one fails.
+#: (FC10 closed their accept: R94, C-0529). Named, so a new one fails.
 CASE_DOCUMENT_WORK = {
     "/v1/investigations/{investigation_id}/ingest/extract",
     "/v1/investigations/{investigation_id}/ingest/candidates",
-    "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
 }
 #: What loading is, in a path under a case: the Studio's `ingest/` (pipelines, their sources' files, runs, schedules),

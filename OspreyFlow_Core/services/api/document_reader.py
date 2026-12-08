@@ -15,45 +15,38 @@ recipient's ids are sent where `visible_node` would give that node, and the link
 event's where `visible_edge` would give the link; otherwise each is `None`, with nothing to say one
 was withheld (rule 3).
 
-**Marking an entity by hand (ADR-098 decision 5).** Words selected in the text the reader shows can
-be marked as a Person, an Organisation, a Location or an Endpoint: written as a node of that type,
-asserted (a person made it) and attributed to them, its source the Document with the selection's
-character locator and the words' hash, and linked to the Document by `MENTIONED_IN`. The words are
-checked against the text at that place, so a locator never points at something else.
-"""
+**Marking an entity by hand (ADR-098 decision 5, as R94 and FC10 changed it).** Words selected in
+the text the reader shows can be marked as a Person, an Organisation, a Location or an Endpoint:
+kept as the person's own suggestion among the document's findings (pending, by them, in the case's
+layer, with the selection's character locator and the words' hash), never written to the graph. It
+becomes data only when a person places it on the board, where it is submitted data (Added, another
+person's Verify, a third's Merge). The words are checked against the text at that place, so a
+locator never points at something else."""
 
 from __future__ import annotations
 
 import hashlib
-from datetime import UTC, datetime
+from datetime import datetime
 
 from pydantic import BaseModel, Field
 from services.extract.candidates import ExtractionCandidate
 from services.extract.recognised import properties_for
 
-from conduit_common.identity import new_edge_id, new_id, new_node_id
+from conduit_common.identity import new_id
 from ontology.handling import without_legal_basis
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
 from ports.media import MediaNotFoundError, MediaStore
 from schemas.analytics import EventFilter, EventListRequest, EventRecord
 from schemas.domain import (
-    EdgeWrite,
     Node,
-    NodeWrite,
     Principal,
-    Provenance,
-    ProvenanceState,
-    SourceRef,
 )
 
 from .dataset_scope import analyst_writes_into, with_the_layer
 from .dossier import MessageSpan, get_document_view
-from .email_extraction import _edge_from_write, _node_from_write
 from .event_scope import CaseRecords, own_events_only
-from .link_ids import as_stored
-from .review import CandidateStatus, DocumentNotFoundError, ExtractionCandidateStore
-from .working_set.models import DeltaAdd
+from .review import DocumentNotFoundError, ExtractionCandidateStore
 from .working_set.service import WorkingSetService
 
 DOCUMENT_TYPE = "Document"
@@ -94,8 +87,10 @@ class Designation(BaseModel):
 
 
 class DesignationResult(BaseModel):
-    node_id: str
-    delta: DeltaAdd
+    """The suggestion the marked words were kept as (FC10): its id alone; no node, no change to the
+    case's graph."""
+
+    suggestion_id: str
 
 
 class DesignationRefusedError(Exception):
@@ -178,10 +173,11 @@ class DocumentReaderService:
         designation: Designation,
         principal: Principal,
     ) -> DesignationResult:
-        """Writes the marked words as an asserted node linked to the Document (ADR-098 decision 5),
-        both in the case's analyst layer (ADR-143 Amendment 1), not in the Document's dataset.
-        Only on a Document the analyst can read here (rule 4: one they cannot see refuses as one
-        that does not exist), and only for words that are at that place in the text it shows."""
+        """Keeps the marked words as the person's own suggestion on the Document (ADR-098 decision
+        5, as R94 and FC10 changed it): pending, by them, in the case's analyst layer (ADR-143
+        Amendment 1), with the selection's locator and the words' hash. Nothing is written to the
+        graph. Only on a Document the analyst can read here (rule 4: one they cannot see refuses as
+        one that does not exist), and only for words that are at that place in the text it shows."""
         if designation.entity_type not in DESIGNATABLE_TYPES:
             raise DesignationRefusedError(f"{designation.entity_type} cannot be marked by hand")
         view = await self.read(investigation_id, document_id, principal)
@@ -192,49 +188,10 @@ class DocumentReaderService:
             raise DocumentNotFoundError(document_id)
         # The Document's marking, never its legal basis (ADR-094 Amendment 2).
         marking = without_legal_basis(document.handling)
-        now = datetime.now(UTC)
-        source = SourceRef(
-            document_id=document_id,
-            # The Dossier's locator form (`dossier._CHAR_SPAN`), so the reader marks the words.
-            locator=f"char span {designation.start}-{designation.end}",
-            excerpt_hash=hashlib.sha256(designation.text.encode("utf-8")).hexdigest(),
-        )
-        provenance = Provenance(state=ProvenanceState.ASSERTED, sources=[source], first_seen=now)
         into = await analyst_writes_into()
         principal = with_the_layer(principal)
-        node = NodeWrite(
-            id=new_node_id(),
-            type=designation.entity_type,
-            properties=properties_for(designation.entity_type, designation.text),
-            provenance=provenance,
-            handling=marking,
-            created_by=principal.id,
-            created_at=now,
-            datasets=into,
-        )
-        mention = EdgeWrite(
-            id=new_edge_id(),
-            type=MENTIONED_IN,
-            source=node.id,
-            target=document_id,
-            provenance=provenance,
-            handling=marking,
-            created_by=principal.id,
-            created_at=now,
-            datasets=into,
-        )
-        # Asked before the graph is written, so a full working set leaves nothing behind (rule 2).
-        await self._working_set.ensure_room(investigation_id, [node.id], [mention.id], principal)
-        tx = await self._graph.begin_transaction()
-        try:
-            await self._graph.upsert_nodes([node], tx)
-            (mention,) = as_stored([mention], await self._graph.upsert_edges([mention], tx))
-        except Exception:
-            await self._graph.rollback_transaction(tx)
-            raise
-        await self._graph.commit_transaction(tx)
-        # The reader's marks come from accepted findings, so the marking is kept as one, the
-        # analyst's, with the text it points into (an email never extracted has none stored yet).
+        # The text it points into is kept, so the page can quote the words (an email never
+        # extracted has none stored yet).
         try:
             await self._candidates.get_document_text(document_id, principal)
         except DocumentNotFoundError:
@@ -245,24 +202,19 @@ class DocumentReaderService:
                     id=new_id(),
                     document_id=document_id,
                     entity_type=designation.entity_type,
-                    properties=node.properties,
+                    properties=properties_for(designation.entity_type, designation.text),
                     confidence=1.0,
                     model=f"analyst:{principal.id}",
-                    locator=source.locator,
-                    excerpt_hash=source.excerpt_hash,
+                    # The Dossier's locator form (`dossier._CHAR_SPAN`), so the words can be found.
+                    locator=f"char span {designation.start}-{designation.end}",
+                    excerpt_hash=hashlib.sha256(designation.text.encode("utf-8")).hexdigest(),
                     handling=marking,
                 )
             ],
             principal,
             dataset_id=into[0],
         )
-        await self._candidates.mark_reviewed(
-            record.id, principal, status=CandidateStatus.ACCEPTED, node_id=node.id
-        )
-        delta = await self._working_set.add_written(
-            investigation_id, [_node_from_write(node)], [_edge_from_write(mention)], principal
-        )
-        return DesignationResult(node_id=node.id, delta=delta)
+        return DesignationResult(suggestion_id=record.id)
 
     async def _event(
         self, investigation_id: str, event_id: str, principal: Principal

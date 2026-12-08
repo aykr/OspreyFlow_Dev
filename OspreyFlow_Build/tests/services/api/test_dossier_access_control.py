@@ -372,11 +372,12 @@ async def _preview(world: _World, document_id: str) -> list[str]:
     return [c["id"] for c in got.json() if c["status"] == "pending"]
 
 
-async def _accept(world: _World, candidate_id: str) -> str:
+async def _accept_refused(world: _World, candidate_id: str) -> None:
+    """FC10 (R94; C-0529): a document's finding is placed on the board, never accepted into the
+    graph, so the review queue's accept is a path nothing serves, and nothing is audited."""
     accept = f"/ingest/candidates/{candidate_id}/accept"
-    got, _ = await _send(world, HOLDER, "POST", accept, {})
-    assert got.status_code == 200, got.text
-    return str(got.json()["node_id"])
+    got, audit = await _send(world, HOLDER, "POST", accept, {})
+    assert (got.status_code, got.json(), audit) == (404, {"detail": "Not Found"}, [])
 
 
 async def _dossier(world: _World, document_id: str,
@@ -396,8 +397,9 @@ async def test_a12_the_review_queue_extracts_a_held_document_under_its_own_id_an
     factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
 ) -> None:
     """The findings name the held Document's id and carry its marking, read from its stored file;
-    accepted, the holder of its code reads it in the dossier and a reader without it is answered as
-    for a document that does not exist. The accept writes no Document: it is as it was."""
+    the holder of its code reads the Document in the dossier, and a reader without it is answered as
+    for a document that does not exist. No finding can be accepted (FC10): the Document is as it
+    was, no item is marked in its text, and both findings are still suggestions."""
     async with factory.context() as graph:
         world = _World(graph, candidates)
         document_id = await _held_text(world)
@@ -411,20 +413,19 @@ async def test_a12_the_review_queue_extracts_a_held_document_under_its_own_id_an
         }
         pending = await _preview(world, document_id)
         assert len(pending) == 2
-        finding = await _accept(world, pending[0])
+        await _accept_refused(world, pending[0])
 
         shown, shown_audit = await _dossier(world, document_id, HOLDER)
         assert shown.status_code == 200, shown.text
         assert shown.json()["text"] == EXTRACT_TEXT and len(shown_audit) == 1
-        assert [s["node_id"] for s in shown.json()["spans"]] == [finding]
+        assert shown.json()["spans"] == []
         never = _answer(*await _dossier(world, f"content:{new_id().lower()}", LACKING))
         refused = await _dossier(world, document_id, LACKING)
         assert _answer(*refused) == never and EXTRACT_TEXT not in refused[0].text
 
         (after,) = await graph.get_nodes([document_id], HOLDER)
         assert _as_stored(after) == _as_stored(before)
-        (accepted,) = await graph.get_nodes([finding], HOLDER)
-        assert accepted.provenance.state is ProvenanceState.INFERRED
+        assert sorted(await _preview(world, document_id)) == sorted(pending)
 
 
 async def test_a12_an_email_is_extracted_from_its_own_event_under_its_own_id(
@@ -516,9 +517,9 @@ async def test_a12_naming_a_document_the_reader_cannot_read_changes_and_stores_n
 async def test_a12_extract_preview_and_two_accepts_write_nothing_new(
     factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
 ) -> None:
-    """Both findings of one held document accepted: the Document is as it was (its properties,
-    datasets, marking and revision), and the only nodes written are the two findings, each new and
-    citing it."""
+    """Both findings of one held document asked to be accepted (FC10: a path nothing serves): the
+    Document is as it was (its properties, datasets, marking and revision), no node cites it, and
+    both findings are still suggestions."""
     async with factory.context() as graph:
         world = _World(graph, candidates)
         document_id = await _held_text(world)
@@ -526,15 +527,13 @@ async def test_a12_extract_preview_and_two_accepts_write_nothing_new(
         extracted, _ = await _extract(world, document_id)
         assert extracted.status_code == 200, extracted.text
         pending = await _preview(world, document_id)
-        made = [await _accept(world, candidate_id) for candidate_id in pending]
+        for candidate_id in pending:
+            await _accept_refused(world, candidate_id)
 
         (after,) = await graph.get_nodes([document_id], HOLDER)
         assert _as_stored(after) == _as_stored(before)
-        findings = await graph.get_nodes(made, HOLDER)
-        assert len(findings) == 2 and document_id not in made
-        for finding in findings:
-            assert finding.audit.revision == 1
-            assert [s.document_id for s in finding.provenance.sources] == [document_id]
+        assert await graph.get_nodes(pending, HOLDER) == []
+        assert sorted(await _preview(world, document_id)) == sorted(pending)
 
 
 # --- The review queue's own list and accept (the review of 5 December 2026, M1; rules 3 and 4) -----

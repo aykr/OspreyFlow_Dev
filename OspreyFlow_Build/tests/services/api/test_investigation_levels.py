@@ -94,7 +94,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/strength-influencers"): A,
     ("POST", P + "/ingest/extract"): E,
     ("GET", P + "/ingest/candidates"): V,
-    ("POST", P + "/ingest/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/ingest/candidates/{candidate_id}/reject"): E,
     ("GET", P + "/dossier/documents/{document_id}"): V,
     # The security batch S6: an item's documents are a read, at Viewer (and `investigate`).
@@ -154,8 +153,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/nodes/{node_id}/picture"): V,
     ("POST", P + "/pictures"): V,
     ("POST", P + "/documents/{document_id}/extract"): E,
-    ("POST", P + "/documents/{document_id}/candidates/accept"): E,
-    ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/accept"): E,
     # Owner, 6 October 2026: a finding rejected writes nothing, but changes the case's review list.
     ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/reject"): E,
