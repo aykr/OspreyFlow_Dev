@@ -9,10 +9,12 @@ real thing, once `make dev-up` exists to provide one.
 
 from __future__ import annotations
 
+import copy
 import itertools
 import json
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
+from typing import Any
 from datetime import UTC, datetime
 
 from services.api.rule_evaluation import handling_readable
@@ -338,6 +340,17 @@ class FakeWorkingSetStore:
 
     async def set_threshold(self, investigation_id: str, tau: float) -> None:
         self._thresholds[investigation_id] = tau
+
+    def snapshot(self) -> dict[str, Any]:
+        """Only a test calls it: every key as Valkey's `SAVE` writes it to its dump."""
+        return copy.deepcopy({k: v for k, v in self.__dict__.items() if not callable(v)})
+
+    def restart_from(self, snapshot: dict[str, Any]) -> None:
+        """Only a test calls it: Valkey stopped uncleanly and started from an older dump (or an
+        operator's restore, or a failover to a replica that lagged), as a new server run, with every
+        key as the dump held it, the case's ready mark included, while the Conduit keeps running."""
+        self.__dict__.update(copy.deepcopy(snapshot))
+        self.run_id = uuid.uuid4().hex
 
     def lose_everything(self) -> None:
         """Only a test calls it: every key gone at once, as a Valkey restarted without its snapshot

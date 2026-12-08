@@ -253,6 +253,24 @@ async def test_a_write_after_the_loss_keeps_what_the_record_held() -> None:
     assert await later.store.node_ids(CASE) == held
 
 
+async def test_a_cache_restored_from_an_older_snapshot_is_checked_and_comes_back_as_recorded() -> None:
+    """The owner's R161: a Valkey started from an older dump (an unclean stop, an operator's restore, a failover to a lagging
+    replica) holds the case's ready mark from then, beside what the case held then. The mark is of another server run, so it
+    is not trusted: the case is checked, what the record lacks taken out of the cache, what it holds put back, and the
+    threshold made the record's. Red before: the old mark was trusted and the removed items served."""
+    w = _World(units=("unit-1",))
+    await _written_and_read(w)
+    dump = w.cache.snapshot()
+    await w.store.remove_edges(CASE, ["e-near"])
+    await w.store.remove_nodes(CASE, ["n-near"])
+    await w.store.set_threshold(CASE, 0.5)
+    w.cache.restart_from(dump)
+    assert await w.store.node_ids(CASE) == {"n-open", "n-secret", "n-restricted"}
+    assert await w.store.edge_ids(CASE) == {"e-secret"}
+    assert await w.store.get_threshold(CASE) == 0.5
+    assert (await w.cache.node_ids(CASE), await w.cache.edge_ids(CASE)) == await w.record.ids(CASE)
+
+
 async def test_a_rebuild_interrupted_between_its_two_writes_is_finished_by_the_next_check() -> None:
     """The C2 re-check's M1, case A: a rebuild that wrote the items and failed before the links
     (a Conduit stopped mid-rebuild, a Valkey error on the second write) leaves a cache that holds

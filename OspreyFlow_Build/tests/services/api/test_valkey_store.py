@@ -15,6 +15,7 @@ import asyncio
 import json
 import os
 import random
+import shutil
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
@@ -1577,6 +1578,102 @@ async def test_a_checks_write_is_made_only_while_the_mark_is_its_own(
     # A write that is no check's passes no token and is not asked.
     await working_store.add_nodes(case, [a])
     assert await working_store.node_ids(case) == {"a"}
+
+
+def _docker_for_a_restart() -> str:
+    """The docker CLI, to run a Valkey of the test's own that it can stop uncleanly and start from its dump. Missing, the case
+    is skipped on a developer's machine and fails in CI, where it must run (as R152's tools)."""
+    found = shutil.which("docker")
+    if found is None:
+        said = "docker is not on the path, so a Valkey restarted from its snapshot could not be run"
+        if os.environ.get("CI"):
+            pytest.fail(f"{said}: in CI it must be (R161)")
+        pytest.skip(said)
+    return found
+
+
+async def _until_up(client: Valkey) -> None:
+    for _ in range(100):
+        try:
+            if await client.ping():
+                return
+        except Exception:  # noqa: BLE001 - the server is starting, and its old connections are gone
+            pass
+        await asyncio.sleep(0.1)
+    raise AssertionError("the test's own Valkey did not come up")
+
+
+async def test_a_valkey_restarted_from_an_older_snapshot_is_not_trusted_and_the_case_comes_back_as_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's R161, on a real Valkey of the test's own: a case written and read (marked ready), `SAVE`d, then changed (a
+    link and an item removed, another added); the server killed uncleanly (SIGKILL, nothing saved since) and started from its
+    dump, under the same running store and client. The dump's ready mark is of another server run, so it is not trusted: the
+    case is checked and comes back equal to the record. The plant (rule 15): a mark checked by presence alone (the old
+    `EXISTS`) serves the dump's items. Red before: the dump's mark was trusted."""
+    import subprocess
+    import uuid as uuid_module
+
+    from services.api.working_set.record import InMemoryWorkingSetRecord
+    from services.api.working_set.wiring import recorded_working_store
+
+    from schemas.domain import Subgraph
+
+    docker = _docker_for_a_restart()
+
+    def run(*args: str) -> str:
+        return subprocess.run([docker, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    name = f"ws-rollback-{uuid_module.uuid4().hex[:10]}"
+    run("run", "-d", "--name", name, "valkey/valkey:8.0", "valkey-server", "--maxmemory-policy", "noeviction")
+
+    def address() -> str:
+        # The container's own address on its network, reached from the host in CI and from inside the rootless
+        # namespace here, where a published port is not.
+        return run("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
+
+    try:
+        client = Valkey(host=address(), port=6379, db=0)
+        await _until_up(client)
+        cache = ValkeyWorkingSetStore(client)
+        record = InMemoryWorkingSetRecord()
+        a, b, c = index_node("n-a", "OFFICIAL"), index_node("n-b", "OFFICIAL"), index_node("n-c", "OFFICIAL")
+        link = index_edge("e-ab", "n-a", "n-b")
+        graph = FakeGraphPort(Subgraph(nodes=[a, b, c], edges=[link]), graph_nodes=[a, b, c], graph_edges=[link])
+
+        async def no_units() -> list[str]:
+            return []
+
+        store = recorded_working_store(cache, record, graph=graph, scheme=SCHEME, units=no_units, audit=None)
+        case = "c-rollback"
+        await store.add_nodes(case, [a, b])
+        await store.add_edges(case, [link])
+        assert await store.node_ids(case) == {"n-a", "n-b"}
+        await client.save()
+        await store.remove_edges(case, ["e-ab"])
+        await store.remove_nodes(case, ["n-b"])
+        await store.add_nodes(case, [c])
+        run("kill", name)  # SIGKILL: an unclean stop, nothing saved since the dump
+        run("start", name)
+        # The same client reconnects; if the restart moved the server, the pool is pointed at it, as a failover's would be.
+        client.connection_pool.connection_kwargs["host"] = address()
+        await client.connection_pool.disconnect()
+        await _until_up(client)
+        recorded = await record.ids(case)
+        assert recorded == ({"n-a", "n-c"}, set())
+
+        async def present(investigation_id: str) -> bool:
+            return bool(await client.exists(f"ws:{investigation_id}:ready"))
+
+        monkeypatch.setattr(cache, "is_ready", present)
+        assert await store.node_ids(case) == {"n-a", "n-b"}  # the plant serves the dump's items
+        monkeypatch.undo()
+        assert await store.node_ids(case) == {"n-a", "n-c"}
+        assert await store.edge_ids(case) == set()
+        assert (await cache.node_ids(case), await cache.edge_ids(case)) == recorded
+        await client.aclose()
+    finally:
+        subprocess.run([docker, "rm", "-f", name], capture_output=True, check=False)
 
 
 async def _lose_the_case(working_store: ValkeyWorkingSetStore, case: str) -> None:
