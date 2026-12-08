@@ -62,7 +62,8 @@
 {% set m = view.page.model %}{% if m.askRunsOn %}<p>{{ tag({ text: words.defaultForAsk, kind: "info" }) }} {{ words.defaultForAskLine }}</p>
 {% endif %}{% set rows = [] %}{% for r in view.page.rows %}{% set rows = (rows.push({ key: r[0], value: r[1] }), rows) %}{% endfor %}{{ summaryList({ rows: rows }) }}
 {% if not m.mayAnswerAsk %}<p>{{ words.helperNote }}</p>
-{% elif not m.askRunsOn %}<p><a class="govuk-button govuk-button--secondary" href="{{ view.confirmHref }}">{{ words.makeDefault }}</a></p>
+{% elif not m.askRunsOn %}{% if view.keysWarning %}{{ warning({ text: view.keysWarning }) }}
+{% endif %}<p><a class="govuk-button govuk-button--secondary" href="{{ view.confirmHref }}">{{ words.makeDefault }}</a></p>
 {% endif %}<p>{{ words.installedBy }}{% if m.askRunsOn %} {{ words.askCannotRemove }}{% endif %}</p>
 <p>{{ words.audited }}</p>
 <p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
@@ -76,6 +77,7 @@
 </form>
 {% elif view.kind == "ask-confirm" %}
 {% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}{% if view.keysWarning %}{{ warning({ text: view.keysWarning }) }}
 {% endif %}{% set rows = [{ key: words.confirmRows.now, value: view.now }, { key: words.confirmRows.after, value: view.after }, { key: words.confirmRows.changes, value: words.confirmChanges(view.after) }] %}{% if view.gpu %}{% set rows = (rows.push({ key: words.confirmRows.worth, value: words.confirmGpu(view.after, view.gpu) }), rows) %}{% endif %}{{ summaryList({ rows: rows }) }}
 <form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

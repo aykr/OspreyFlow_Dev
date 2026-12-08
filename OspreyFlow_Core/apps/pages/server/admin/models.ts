@@ -161,26 +161,32 @@ async function localModelGet(access: Access, name: string): Promise<SectionOutco
   const view = await readView(access.conduit);
   if (viewStops(view)) return view;
   const found = localModelPage(view.body, name);
-  if (found === undefined) return unreadable();
+  const drawn = modelsView(view.body);
+  if (found === undefined || drawn === undefined) return unreadable();
   if (found === null) return { kind: "not-found" };
-  return page(200, { kind: "local-model", page: found, confirmHref: confirmHref(name), sectionHref: SECTION_HREF }, true);
+  // The section page's warning, where Make it the default leads to a first change too (landing M's S3).
+  return page(200, { kind: "local-model", page: found, confirmHref: confirmHref(name), sectionHref: SECTION_HREF, keysWarning: drawn.keysWarning }, true);
 }
 
 const confirmHref = (name: string): string => ASK_HREF + "&model=" + encodeURIComponent(name);
 
+type AskChoices = { body: unknown; offered: ReturnType<typeof localModelsOf> & object; runsOn: string; keysWarning: string | null };
+
 /** The view, and the models Ask may run on, as the person: the outcome that stops the page, or both. */
-async function askChoices(conduit: Conduit): Promise<SectionOutcome | { body: unknown; offered: ReturnType<typeof localModelsOf> & object; runsOn: string }> {
+async function askChoices(conduit: Conduit): Promise<SectionOutcome | AskChoices> {
   const view = await readView(conduit);
   if (viewStops(view)) return view;
   const models = localModelsOf(view.body);
   const runsOn = askRunsOn(view.body);
-  if (models === undefined || runsOn === undefined) return unreadable();
-  return { body: view.body, offered: models.filter((m) => m.mayAnswerAsk), runsOn };
+  const drawn = modelsView(view.body);
+  if (models === undefined || runsOn === undefined || drawn === undefined) return unreadable();
+  return { body: view.body, offered: models.filter((m) => m.mayAnswerAsk), runsOn, keysWarning: drawn.keysWarning };
 }
 
-function confirmPage(status: number, offered: NonNullable<ReturnType<typeof localModelsOf>>, runsOn: string, name: string, error?: string): SectionOutcome {
-  const after = offered.find((m) => m.name === name);
-  const view = { kind: "ask-confirm", now: runsOn, after: name, gpu: after?.gpu ?? null, action: confirmHref(name), sectionHref: SECTION_HREF, error };
+/** The confirm step, with the section page's warning: it is where a first change is committed (landing M's S3). */
+function confirmPage(status: number, choices: AskChoices, name: string, error?: string): SectionOutcome {
+  const after = choices.offered.find((m) => m.name === name);
+  const view = { kind: "ask-confirm", now: choices.runsOn, after: name, gpu: after?.gpu ?? null, action: confirmHref(name), sectionHref: SECTION_HREF, error, keysWarning: choices.keysWarning };
   return page(status, view, true, error === undefined ? {} : { errorTitle: true });
 }
 
@@ -198,7 +204,7 @@ async function askGet(req: Request, access: Access, model: string | null): Promi
     req.session.modelsSaid = ADMIN_MODELS_WORDS.alreadyDefault(model);
     return { kind: "see-other", location: SECTION_HREF };
   }
-  return confirmPage(200, choices.offered, choices.runsOn, model);
+  return confirmPage(200, choices, model);
 }
 
 /** Make it the default: the view first, as the person; then `PUT /v1/admin/models/ask`, the model alone, once (Amendment 17). */
@@ -213,14 +219,14 @@ async function askDefault(req: Request, conduit: Conduit, model: string | null):
     return { kind: "see-other", location: SECTION_HREF };
   }
   const reply = await write(conduit, { method: "PUT", path: v1("admin", "models", "ask"), json: { model } });
-  if (reply === undefined) return confirmPage(502, choices.offered, choices.runsOn, model, ADMIN_MODELS_WORDS.askNotKnown);
+  if (reply === undefined) return confirmPage(502, choices, model, ADMIN_MODELS_WORDS.askNotKnown);
   if (reply.status === 401) return ended();
   if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
   if (reply.status === 200) {
     req.session.modelsSaid = ADMIN_MODELS_WORDS.askDone(model);
     return { kind: "see-other", location: SECTION_HREF };
   }
-  return confirmPage(statusOf(reply.status), choices.offered, choices.runsOn, model, refusalWords(reply, undefined, ADMIN_MODELS_WORDS.askRefused));
+  return confirmPage(statusOf(reply.status), choices, model, refusalWords(reply, undefined, ADMIN_MODELS_WORDS.askRefused));
 }
 
 // ------------------------------------------------------------------------------------------- an engine and its key (slice AD3p1)
