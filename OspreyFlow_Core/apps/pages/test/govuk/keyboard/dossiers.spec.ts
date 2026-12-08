@@ -7,6 +7,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import type { Call } from "../dossiersConduit.js";
 import { DOSSIERS_PAGE, openDossiers, withDossiers } from "../dossiersServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -136,8 +137,9 @@ test.describe("the Dossiers page with scripts off", () => {
   });
 });
 
-/** The case's History (FS7): a filter chosen, then Restore to before this reaching the history's asking page, by keyboard alone. */
-async function history(page: Page, base: string): Promise<void> {
+/** The case's History (FS7): a filter chosen, then Restore to before this reaching the history's asking page, and Restore the graph on it
+ * sending the restore and ending on the live graph, by keyboard alone (review S5; rule 13). */
+async function history(page: Page, base: string, calls: Call[]): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/cases/case-history?case=c-fenwick`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("History");
@@ -146,16 +148,23 @@ async function history(page: Page, base: string): Promise<void> {
   await press(page, page.getByRole("link", { name: /^All/ }));
   await press(page, page.getByRole("link", { name: "Restore to before this" }).first());
   await expect(page).toHaveURL(`${base}/cases/history?case=c-fenwick&step=s-2`);
+  // The asking page, and its button: the restore is sent, one POST with no body, and the page ends on the case's live graph.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Restore this step?");
+  const restores = (): string[] => calls.filter((c) => c.method === "POST" && c.url.includes("/history/")).map((c) => `${c.method} ${c.url}`);
+  expect(restores()).toEqual([]);
+  await press(page, page.getByRole("button", { name: "Restore the graph" }));
+  await expect(page).toHaveURL(`${base}/cases/graph?case=c-fenwick`);
+  expect(restores()).toEqual(["POST /v1/investigations/c-fenwick/history/s-2"]);
 }
 
 test.describe("the case's History", () => {
-  test("DK5: a filter chosen and Restore to before this followed, by keyboard alone", async ({ page }) => {
-    await withDossiers(assets, (base) => history(page, base));
+  test("DK5: a filter chosen, Restore to before this followed and Restore the graph pressed, by keyboard alone", async ({ page }) => {
+    await withDossiers(assets, (base, calls) => history(page, base, calls));
   });
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
     test("DK6: the same, with scripts off", async ({ page }) => {
-      await withDossiers(assets, (base) => history(page, base));
+      await withDossiers(assets, (base, calls) => history(page, base, calls));
     });
   });
 });

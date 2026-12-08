@@ -7,7 +7,7 @@
 import type { Page } from "@playwright/test";
 
 import { CASE, PEOPLE, dossiersConduit } from "./dossiersConduit.js";
-import type { World } from "./dossiersConduit.js";
+import type { Call, World } from "./dossiersConduit.js";
 import type { Assets } from "./helpServer.js";
 import { noReportPublished, publishedConduit } from "./publishedConduit.js";
 import { reportCanvasConduit } from "./reportCanvasConduit.js";
@@ -21,7 +21,7 @@ import { bearer } from "../support/studioWorld.js";
 export const DOSSIERS_PAGE = `/cases/dossiers?case=${CASE}`;
 
 /** `as` is the world's person signed in (Priya Shah by default); `world` the fixture's world (the prototype's by default). */
-export async function withDossiers(assets: Assets, run: (base: string) => Promise<void>, as = "priya", world?: World): Promise<void> {
+export async function withDossiers(assets: Assets, run: (base: string, calls: Call[]) => Promise<void>, as = "priya", world?: World): Promise<void> {
   const token = bearer();
   await withPages(assets, await dossiersConduit([{ token, key: as }], world), token, as, run);
 }
@@ -47,7 +47,7 @@ export async function withReportCanvas(assets: Assets, run: (base: string) => Pr
   await withPages(assets, await reportCanvasConduit([{ token, key: as }], world), token, as, run);
 }
 
-async function withPages(assets: Assets, conduit: { url: string; stop(): Promise<void> }, token: string, as: string, run: (base: string) => Promise<void>): Promise<void> {
+async function withPages(assets: Assets, conduit: { url: string; calls?: Call[]; stop(): Promise<void> }, token: string, as: string, run: (base: string, calls: Call[]) => Promise<void>): Promise<void> {
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -71,7 +71,7 @@ async function withPages(assets: Assets, conduit: { url: string; stop(): Promise
   );
   if (!running) throw new Error("the pages server did not start");
   try {
-    await run(`http://127.0.0.1:${running.port}`);
+    await run(`http://127.0.0.1:${running.port}`, conduit.calls ?? []);
   } finally {
     await running.stop();
     await conduit.stop();

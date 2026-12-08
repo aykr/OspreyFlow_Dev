@@ -362,6 +362,9 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore|results|publish|reopen)$/, "POST", "record_assessment", "editor"],
         [/^\/results$/, "GET", "investigate", "viewer"],
         [/^\/case-history$/, "GET", "investigate", "viewer"],
+        // The named-step history (`app.py`'s `get_investigation_history` and `restore_history_step`): read at the Viewer level, restored at the Editor's.
+        [/^\/history$/, "GET", "investigate", "viewer"],
+        [/^\/history\/[^/]+$/, "POST", "investigate", "editor"],
         [/^\/results\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/published\/dossiers$/, "GET", "read_reports", "viewer"],
         [/^\/published\/dossiers\/[^/]+$/, "GET", "read_reports", "viewer"],
@@ -383,7 +386,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       const order = ["viewer", "editor", "author"];
       if (order.indexOf(who.level) < order.indexOf(needs)) return send(403, { detail: `This needs ${needs} access to the case.` });
 
-      if (rest === "") return send(200, { id: CASE, name: "Fenwick Moor throw-overs", created_at: T(1) });
+      if (rest === "") return send(200, { id: CASE, name: "Fenwick Moor throw-overs", created_at: T(1), created_by: PEOPLE.priya!.id, owning_unit: "unit-synthetic", domains: [] });
       if (rest === "/purpose") return send(200, purposeFor(who));
       if (rest === "/working-set/members")
         return send(200, { nodes: world.members.map((id) => ITEMS.find((i) => i.id === id)!).filter((i) => sees(who, i)).map((i) => ({ id: i.id, type: i.type, properties: { name: i.name }, handling: { classification: i.marking } })), edges: [] });
@@ -402,6 +405,18 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
           Object.assign(question, hidden.length ? { dossiers: hidden } : { status: "open", answered_at: null, dossiers: [] });
         }
         return send(200, purposeFor(who));
+      }
+      if (rest === "/history") {
+        return send(200, [
+          { id: "s-1", label: "Seeded", created_at: "2026-12-02T10:00:00Z", restorable: true },
+          { id: "s-2", label: "Expanded", created_at: "2026-12-06T09:20:00Z", restorable: true },
+        ]);
+      }
+      const restoring = /^\/history\/([^/]+)$/.exec(rest);
+      if (restoring !== null) {
+        // As `restore_history_step` answers: a step not in this case's history is a 404, and nothing is written then.
+        if (!["s-1", "s-2"].includes(restoring[1] ?? "")) return send(404, { error: "step_not_found" });
+        return send(200, { nodes: [], edges: [] });
       }
       if (rest === "/case-history") {
         type E = { at: string; by: string; by_name: string; kind: string; what: string; restore_step: string | null; dossier_id: string | null; version: number | null; never_undone: boolean };
