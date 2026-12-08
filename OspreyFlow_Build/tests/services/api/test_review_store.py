@@ -6,6 +6,8 @@ fakes. `spec/09_INGEST_STUDIO.md` §7.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from services.api.config import PostgresConfig
 from services.api.review import (
@@ -153,3 +155,61 @@ async def test_get_document_text_denies_a_principal_in_a_different_org_unit(
 async def test_get_document_text_raises_for_an_unknown_id(store: ExtractionCandidateStore) -> None:
     with pytest.raises(DocumentNotFoundError):
         await store.get_document_text("no-such-document", ANALYST)
+
+
+# --- FC10 step 2 (R94; C-0529): a finding placed on a board, once; dismissed with who and why --------------------------
+# The fake's twin: `test_document_findings_placed.py` (rule 15: the fake refuses what this store refuses).
+
+
+async def test_a_finding_is_claimed_for_placing_once_even_when_two_ask_at_once(
+    store: ExtractionCandidateStore,
+) -> None:
+    from services.api.review import CandidateNotPendingError
+
+    (record,) = await store.store([_candidate()], ANALYST)
+    results = await asyncio.gather(
+        store.claim_placement(record.id, ANALYST, board_id="board-1"),
+        store.claim_placement(record.id, ANALYST, board_id="board-2"),
+        return_exceptions=True,
+    )
+    assert sorted(type(r).__name__ for r in results) == ["CandidateNotPendingError", "NoneType"]
+    claimed = await store.get_authorized(record.id, ANALYST)
+    assert claimed.status is CandidateStatus.PLACED and claimed.reviewed_by == "analyst-1"
+    assert claimed.placed_board_id in ("board-1", "board-2") and claimed.placed_item_id is None
+    await store.set_placed_item(record.id, "item-1")
+    assert (await store.get_authorized(record.id, ANALYST)).placed_item_id == "item-1"
+    # A placed finding is never dismissed, nor claimed again.
+    with pytest.raises(CandidateNotPendingError):
+        await store.mark_reviewed(record.id, ANALYST, status=CandidateStatus.REJECTED, node_id=None)
+    with pytest.raises(CandidateNotPendingError):
+        await store.claim_placement(record.id, ANALYST, board_id="board-3")
+
+
+async def test_a_claim_given_back_is_a_suggestion_again_and_a_placed_one_is_not_given_back(
+    store: ExtractionCandidateStore,
+) -> None:
+    (record,) = await store.store([_candidate()], ANALYST)
+    await store.claim_placement(record.id, ANALYST, board_id="board-1")
+    await store.give_back_placement(record.id)
+    back = await store.get_authorized(record.id, ANALYST)
+    assert (back.status, back.reviewed_by, back.reviewed_at, back.placed_board_id) == (
+        CandidateStatus.PENDING, None, None, None,
+    )  # fmt: skip
+    await store.claim_placement(record.id, ANALYST, board_id="board-1")
+    await store.set_placed_item(record.id, "item-1")
+    # Once the item is drawn, the placement stands: giving back changes nothing.
+    await store.give_back_placement(record.id)
+    assert (await store.get_authorized(record.id, ANALYST)).status is CandidateStatus.PLACED
+
+
+async def test_a_dismissal_keeps_its_reason_and_is_made_once(store: ExtractionCandidateStore) -> None:
+    from services.api.review import CandidateNotPendingError
+
+    (record,) = await store.store([_candidate()], ANALYST)
+    await store.mark_reviewed(
+        record.id, ANALYST, status=CandidateStatus.REJECTED, node_id=None, reason="Duplicate"
+    )
+    dismissed = await store.get_authorized(record.id, ANALYST)
+    assert (dismissed.status, dismissed.review_reason) == (CandidateStatus.REJECTED, "Duplicate")
+    with pytest.raises(CandidateNotPendingError):
+        await store.mark_reviewed(record.id, ANALYST, status=CandidateStatus.REJECTED, node_id=None)

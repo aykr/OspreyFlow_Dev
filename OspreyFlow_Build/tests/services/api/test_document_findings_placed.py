@@ -1,0 +1,291 @@
+"""FC10 step 2 (R94; the conductor's ruling C-0529): a document's finding is placed on the board, or
+dismissed, by a person; the findings list says each one's state. Rules 3, 4 and 5.
+
+`POST /v1/investigations/{id}/documents/{d}/candidates/{c}/place` with `{board_id, marking, grading}`
+draws the finding on the placer's own board through the board's own `declare`: Added, asserted by the
+placer, the Document its `source_document`, the finding's words and who found them in its source
+note; the finding is then *placed*, once. Nothing a model made is written by anything but that act.
+
+What a mistake here would do, and the case that catches it (rule 12):
+
+- a finding written as data by anything but a person's place, or as anyone's but the placer's, or
+  verified on their behalf: `test_placing_draws_the_finding_on_the_placers_board_as_added`;
+- one finding placed twice (two boards, two clicks): `test_a_finding_is_placed_once`;
+- a refused drawing leaving the finding *placed* with nothing on the board:
+  `test_a_refused_drawing_gives_the_finding_back`;
+- the route answering what the reader may not see, or more than a missing thing's answer (rules 3
+  and 4): `test_who_may_place_and_what_is_answered_otherwise`;
+- a dismissal without who or why, or a reason past 500 characters:
+  `test_dismissing_keeps_who_and_why`;
+- the list saying a hidden or out-of-case item is "already in the dataset" (rule 3), or not saying
+  each state: `test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads_it`.
+
+Pure: the real routes, `Boards` and `DocumentContentService` over the boards world's fakes, with the
+candidates' fake refusing what the Postgres store refuses (rule 15; its Postgres twin is
+`test_review_store_placement.py`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Iterator
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from services.api.app import app
+from services.api.document_content import DocumentContentService
+from services.api.review import CandidateStatus
+from services.api.submissions import InMemorySubmissionStore
+from services.api.working_set.service import WorkingSetService
+from services.extract.candidates import ExtractionCandidate
+
+from conduit_common.identity import new_id
+from schemas.domain import Principal
+
+from .test_boards import B, GRADE, K, ONTOLOGY, PEOPLE, SCHEME, UNIT, _as, _board, _loaded
+from .test_boards import world as world  # noqa: F401  (the boards world)
+from .test_email_extraction import HANDLING, InMemoryCandidates
+from .working_set.fakes import FakeWorkingSetStore
+
+DOC = "img-1"
+TEXT = "Seen at the gate: Callum PRICE, NI number AB123456C, with a second man."
+PLACE = f"/v1/investigations/{K}/documents/{DOC}/candidates/{{c}}/place"
+REJECT = f"/v1/investigations/{K}/documents/{DOC}/candidates/{{c}}/reject"
+FINDINGS = f"/v1/investigations/{K}/ingest/candidates?document_id={DOC}"
+
+
+class _Model:
+    """No model is asked here: placing reads nothing new."""
+
+
+@pytest.fixture
+def placed(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:  # noqa: F811
+    """The boards world with the photo `img-1` held in case K's working set, a candidates store and a
+    submission store; answers the candidates' fake, the submissions and the world."""
+    candidates = InMemoryCandidates()
+    submissions = InMemorySubmissionStore()
+    working = FakeWorkingSetStore()
+    asyncio.run(working.add_nodes(K, [world.graph._graph_nodes[DOC]]))
+    service = DocumentContentService(
+        WorkingSetService(world.graph, working, SCHEME),
+        world.graph,
+        world.media,
+        _Model(),  # type: ignore[arg-type]
+        ONTOLOGY,
+        candidates,  # type: ignore[arg-type]
+        text_model="text-model",
+        vision_model="vision-model",
+        transcribe_model="speech-model",
+        scheme=SCHEME,
+    )
+    monkeypatch.setattr(app.state, "extraction_candidates", candidates, raising=False)
+    monkeypatch.setattr(app.state, "document_content", service, raising=False)
+    monkeypatch.setattr(app.state, "submissions", submissions, raising=False)
+    candidates.texts[DOC] = (TEXT, UNIT)
+    yield SimpleNamespace(candidates=candidates, submissions=submissions, world=world)
+
+
+def _finding(
+    placed: SimpleNamespace,
+    properties: dict[str, Any] | None = None,
+    *,
+    model: str = "local-model",
+    span: tuple[int, int] = (18, 30),
+    document: str = DOC,
+    by: Principal | None = None,
+) -> str:
+    """A pending finding of the photo, as the extract route stores one: Callum PRICE by default."""
+    (record,) = asyncio.run(
+        placed.candidates.store(
+            [
+                ExtractionCandidate(
+                    id=new_id(),
+                    document_id=document,
+                    entity_type="Person",
+                    properties=properties or {"family_name": "PRICE", "given_names": "Callum"},
+                    confidence=0.9,
+                    model=model,
+                    locator=f"char span {span[0]}-{span[1]}",
+                    excerpt_hash="h",
+                    handling=HANDLING,
+                )
+            ],
+            by or PEOPLE["alice"],
+        )
+    )
+    return record.id
+
+
+def _place(finding: str, board: str, who: str = "alice", **body: Any) -> Any:
+    return _as(who).post(
+        PLACE.format(c=finding),
+        json={"board_id": board, "marking": "OFFICIAL", "grading": GRADE, **body},
+    )
+
+
+def test_placing_draws_the_finding_on_the_placers_board_as_added(placed: SimpleNamespace) -> None:
+    board = _board("alice")
+    finding = _finding(placed)
+    writes_before = len(placed.world.graph.node_writes)
+
+    answer = _place(finding, board)
+
+    assert answer.status_code == 201, answer.text
+    made = answer.json()
+    # One node, on Alice's board, as any item drawn there: Added, hers, never verified for her (rule 5).
+    (write,) = placed.world.graph.node_writes[writes_before:]
+    assert write.type == "Person"
+    assert write.properties == {"family_name": "PRICE", "given_names": "Callum"}
+    assert write.created_by == "alice"
+    item = placed.submissions.items[made["item_id"]]
+    assert (item.state, item.added_by, item.verified_by) == ("added", "alice", None)
+    # The Document is its evidence, and its source note says whose finding it was and quotes the words.
+    (source,) = [s for s in write.provenance.sources if s.document_id == DOC]
+    note = write.provenance.source_note or ""
+    assert "Callum PRICE" in note and "found by a model" in note
+    # The finding is placed, once, by Alice, with the item it became.
+    record = placed.candidates.records[finding]
+    assert record.status is CandidateStatus.PLACED
+    assert (record.reviewed_by, record.placed_item_id, record.placed_board_id) == (
+        "alice", made["item_id"], board,
+    )  # fmt: skip
+    assert "place_document_finding" in [r["action"] for r in placed.world.audit.records]
+
+
+def test_a_finding_is_placed_once(placed: SimpleNamespace) -> None:
+    first, second = _board("alice"), _board("alice")
+    finding = _finding(placed)
+    assert _place(finding, first).status_code == 201
+    writes = len(placed.world.graph.node_writes)
+
+    again = _place(finding, second)
+
+    assert again.status_code == 409, again.text
+    assert again.json() == {"error": "candidate_not_pending"}
+    assert len(placed.world.graph.node_writes) == writes
+    assert placed.candidates.records[finding].placed_board_id == first
+
+
+def test_a_refused_drawing_gives_the_finding_back(placed: SimpleNamespace) -> None:
+    """The board refuses a marking above the case's ceiling in its own words; nothing is drawn and
+    the finding is a suggestion still, placeable again."""
+    board = _board("alice")
+    finding = _finding(placed)
+    writes = len(placed.world.graph.node_writes)
+
+    refused = _place(finding, board, marking="SECRET")
+
+    assert refused.status_code in (403, 422), refused.text
+    assert len(placed.world.graph.node_writes) == writes
+    record = placed.candidates.records[finding]
+    assert record.status is CandidateStatus.PENDING
+    assert (record.reviewed_by, record.placed_item_id, record.placed_board_id) == (None, None, None)
+    assert _place(finding, board).status_code == 201
+
+
+def test_who_may_place_and_what_is_answered_otherwise(
+    placed: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    board = _board("alice")
+    finding = _finding(placed)
+    writes = len(placed.world.graph.node_writes)
+    missing = _place("no-such-finding", board)
+    assert missing.status_code == 404, missing.text
+    # Another unit's finding is answered byte for byte as one that is not there (rules 3 and 4).
+    theirs = _finding(placed, by=Principal(id="zed", clearance="SECRET", org_unit="unit-2", roles=["analyst"]))
+    assert (_place(theirs, board).status_code, _place(theirs, board).json()) == (missing.status_code, missing.json())
+    # A finding of another Document, posted under this one: the same answer.
+    other_doc = _finding(placed, document="doc-elsewhere")
+    assert (_place(other_doc, board).status_code, _place(other_doc, board).json()) == (
+        missing.status_code, missing.json(),
+    )  # fmt: skip
+    # Another person's board is never drawn on: as the board's own item route answers it.
+    bobs = _board("bob")
+    as_items = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{bobs}/items",
+        json={"label": "x", "type": "Person", "marking": "OFFICIAL", "grading": GRADE, "source_note": "n"},
+    )
+    on_bobs = _place(finding, bobs)
+    assert (on_bobs.status_code, on_bobs.json()) == (as_items.status_code, as_items.json())
+    # A Viewer of the case (Rita), a reader without the case (Carol, B's alone), and a holder of
+    # Investigate without Submit data are refused before anything is read.
+    assert _place(finding, board, who="rita").status_code in (403, 404)
+    assert _place(finding, board, who="carol").status_code == 404
+    monkeypatch.setitem(PEOPLE, "ivy", Principal(id="ivy", clearance="SECRET", org_unit=UNIT, roles=["right:investigate"]))
+    monkeypatch.setitem(placed.world.cases.grants[K], "ivy", placed.world.cases.grants[K]["bob"])
+    no_right = _place(finding, board, who="ivy")
+    assert no_right.status_code == 403 and no_right.json()["detail"]["right"] == "submit_data"
+    # A Document the reader may not see is the 404 of one not there.
+    hidden_doc = _as("alice").post(
+        f"/v1/investigations/{K}/documents/p-secret/candidates/{finding}/place",
+        json={"board_id": board, "marking": "OFFICIAL", "grading": GRADE},
+    )
+    absent_doc = _as("alice").post(
+        f"/v1/investigations/{K}/documents/no-such-doc/candidates/{finding}/place",
+        json={"board_id": board, "marking": "OFFICIAL", "grading": GRADE},
+    )
+    assert (hidden_doc.status_code, hidden_doc.json()) == (absent_doc.status_code, absent_doc.json()) == (
+        404, {"error": "document_not_found"},
+    )  # fmt: skip
+    assert len(placed.world.graph.node_writes) == writes
+    assert placed.candidates.records[finding].status is CandidateStatus.PENDING
+    assert B not in str(missing.json())
+
+
+def test_dismissing_keeps_who_and_why(placed: SimpleNamespace) -> None:
+    finding, plain = _finding(placed), _finding(placed)
+    too_long = _as("alice").post(REJECT.format(c=finding), json={"reason": "x" * 501})
+    assert too_long.status_code == 422
+    assert placed.candidates.records[finding].status is CandidateStatus.PENDING
+
+    answer = _as("alice").post(REJECT.format(c=finding), json={"reason": "Not him: wrong date of birth."})
+    assert answer.status_code == 200, answer.text
+    record = placed.candidates.records[finding]
+    assert (record.status, record.reviewed_by, record.review_reason) == (
+        CandidateStatus.REJECTED, "alice", "Not him: wrong date of birth.",
+    )  # fmt: skip
+    # No body at all is a dismissal without a reason, as before FC10.
+    assert _as("alice").post(REJECT.format(c=plain)).status_code == 200
+    assert placed.candidates.records[plain].review_reason is None
+    assert _as("alice").post(REJECT.format(c=finding), json={"reason": "again"}).status_code == 409
+
+
+def test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads_it(
+    placed: SimpleNamespace,
+) -> None:
+    graph = placed.world.graph
+    # Three items holding an NI number: one the case reads, one above Bob, one in a dataset case K does not read.
+    graph._graph_nodes["p-high"] = _loaded("p-high", "SECRET", family_name="Hidden", nino="ZZ999999Z")
+    graph._graph_nodes["p-away"] = _loaded("p-away", family_name="Away", nino="YY888888Y").model_copy(
+        update={"datasets": ["elsewhere"]}
+    )
+    known = _finding(placed, {"family_name": "Mercer", "nino": "AB123456C"})
+    high = _finding(placed, {"family_name": "Hidden", "nino": "ZZ999999Z"})
+    away = _finding(placed, {"family_name": "Away", "nino": "YY888888Y"})
+    new = _finding(placed, {"family_name": "PRICE", "given_names": "Callum"})
+    board = _board("alice")
+    to_place, to_dismiss = _finding(placed), _finding(placed)
+    assert _place(to_place, board).status_code == 201
+    assert _as("alice").post(REJECT.format(c=to_dismiss), json={"reason": "Duplicate"}).status_code == 200
+
+    def listed(who: str) -> dict[str, dict[str, Any]]:
+        answer = _as(who).get(FINDINGS)
+        assert answer.status_code == 200, answer.text
+        return {r["id"]: r for r in answer.json()}
+
+    alice, bob = listed("alice"), listed("bob")
+    assert alice[known]["in_dataset"] is True and bob[known]["in_dataset"] is True
+    # Above Bob: never said to him; Alice, cleared, is told.
+    assert alice[high]["in_dataset"] is True and bob[high]["in_dataset"] is False
+    # In a dataset the case does not read: not "in the dataset" for anyone (rule 3, the case's scope).
+    assert alice[away]["in_dataset"] is False
+    assert alice[new]["in_dataset"] is False
+    # Each state, with who by name (this world names a person by their id; the deployment's resolver by name).
+    assert (alice[to_place]["status"], alice[to_place]["reviewed_by_name"], alice[to_place]["placed_board_id"]) == (
+        "placed", "alice", board,
+    )  # fmt: skip
+    assert (alice[to_dismiss]["status"], alice[to_dismiss]["review_reason"], alice[to_dismiss]["reviewed_by_name"]) == (
+        "rejected", "Duplicate", "alice",
+    )  # fmt: skip
+    assert alice[to_place]["in_dataset"] is None
