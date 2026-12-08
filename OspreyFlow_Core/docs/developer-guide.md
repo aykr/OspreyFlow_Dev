@@ -41,7 +41,7 @@ what is "coming".
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 1.52 | 2026-12-06 | §7.8 and the rights by route: a board's writes and a new drawing ask `submit_data` and `investigate`; the board's *Promote…* sheet and its post are gone, with `promote_to_dataset` (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
+| 1.52 | 2026-12-08 | §7.8 and the rights by route: a board's writes and a new drawing ask `submit_data` and `investigate`; the board's *Promote…* sheet and its post are gone, with `promote_to_dataset` (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
 | 1.51 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): the extraction model is the model catalogue's default, `granite4:tiny-h`, with a GPU and without, and Ask has its own, `granite4:micro` (ADR-135 Amendment 16); an `osprey.yaml` naming a retired Qwen model reads as not naming it, and says so, rather than keeping it. |
 | 1.50 | 2026-12-06 | Held rows are the Data Engineer's alone (ADR-112 Amendment 13; the owner's ruling R128): §2's table says an Analyst holds neither right; §6 and §9.1's route table give each held-rows route its right and the dataset's own gate in place of Editor and Author on a case. |
 | 1.49 | 2026-12-06 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
