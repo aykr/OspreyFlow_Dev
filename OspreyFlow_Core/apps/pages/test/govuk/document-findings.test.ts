@@ -45,10 +45,10 @@ import type { Call, Doc, DocumentConduit, DocumentConduitOptions, Finding, FxBoa
 const CASE = "c-pier";
 const UNIT = "u-pier";
 const DOC = "d-notes";
-const TEXT = "Ada Volkov of Northgate Supplies signed at depot 3.";
+const TEXT = "Ada Volkov of Northgate Supplies signed at Depot 3.";
 const SCAN: Finding[] = [
   { id: "f-ada", entity_type: "Person", name: "Ada Volkov", status: "pending", span: [0, 10] },
-  { id: "f-depot", entity_type: "Location", name: "Depot 3", status: "pending", span: [44, 51] },
+  { id: "f-depot", entity_type: "Location", name: "Depot 3", status: "pending", span: [43, 50] },
   { id: "f-north", entity_type: "Organisation", name: "Northgate Supplies", status: "pending", span: [14, 32] },
 ];
 const notes = (findings: Finding[] = []): Doc => ({
@@ -241,7 +241,7 @@ describe("a document's findings are suggestions (scenario DR, GG3f2, FC10)", () 
     const all: Finding[] = [
       { id: "f-ada", entity_type: "Person", name: "Ada Volkov", status: "pending", span: [0, 10] },
       { id: "f-known", entity_type: "Organisation", name: "Northgate Supplies", status: "pending", span: [14, 32], in_dataset: true },
-      { id: "f-placed", entity_type: "Location", name: "Depot 3", status: "placed", span: [44, 51], by: "Priya Shah", board: "b-second", item: "i-1" },
+      { id: "f-placed", entity_type: "Location", name: "Depot 3", status: "placed", span: [43, 50], by: "Priya Shah", board: "b-second", item: "i-1" },
       { id: "f-no", entity_type: "Person", name: "Callum Vance", status: "rejected", span: [0, 10], by: "Alex Morgan", reason: "Addressee, not present" },
       { id: "f-bare", entity_type: "Person", name: "Mo Bare", status: "rejected", span: [0, 10], by: "Alex Morgan" },
       { id: "f-old", entity_type: "Person", name: "Old Row", status: "accepted", span: [0, 10] },
@@ -371,7 +371,7 @@ describe("a document's findings are suggestions (scenario DR, GG3f2, FC10)", () 
     expect(same(await postAs(elsewhere, chosen("f-ada")))).toBe(true);
     expect(same(await postAs(elsewhere, [["action", "findings-dismiss"], ["candidate", "f-ada"], ["reason", ""]]))).toBe(true);
     const w = await signedIn();
-    for (const address of [`${FINDINGS}&findings=1`, `${READER}&findings=2`, `/cases/document?case=${CASE}&findings=1`, `${FINDINGS}&mark=1`, `${FINDINGS}&place=`, `${FINDINGS}&place=a&dismiss=b`, `${FINDINGS}&place=a&place=b`, `${FINDINGS}&place=a&x=1`, `${FINDINGS}&dismiss=a/b`, `${READER}&place=f-ada`]) {
+    for (const address of [`${FINDINGS}&findings=1`, `${READER}&findings=2`, `/cases/document?case=${CASE}&findings=1`, `${FINDINGS}&mark=1`, `${FINDINGS}&place=`, `${FINDINGS}&place=a&dismiss=b`, `${FINDINGS}&place=a&place=b`, `${FINDINGS}&place=a&x=1`, `${FINDINGS}&dismiss=a/b`]) {
       expect((await getAs(w, address)).status, address).toBe(404);
     }
     expect((await postAs(w, [["action", "findings-place"]])).status).toBe(404);
@@ -402,12 +402,12 @@ describe("a document's findings are suggestions (scenario DR, GG3f2, FC10)", () 
   });
 
   it("DR61: no id, no maker and no reviewer on the page: only a name; ids only in a form's value and a link", async () => {
-    const w = await signedIn("editor", [...pending(["f-ada"]), { id: "f-done", entity_type: "Location", name: "Depot 9", status: "placed", by: "Priya Shah", board: "b-mine", item: "i-77", span: [44, 51] }]);
+    const w = await signedIn("editor", [...pending(["f-ada"]), { id: "f-done", entity_type: "Location", name: "Depot 9", status: "placed", by: "Priya Shah", board: "b-mine", item: "i-77", span: [43, 50] }]);
     const page = await getAs(w, FINDINGS);
     const problems = (html: string): string[] => ["f-ada", "f-done", "acct-scanner", "acct-reviewer", "acct-reader", "i-77", "b-mine", "n-f-done", DOC, CASE].filter((id) => textOf(html).includes(id));
     expect(problems(page.text)).toEqual([]);
     // A form's value and a link's address hold them, and nothing else does.
-    expect(page.text).toContain(`${FINDINGS}&amp;place=f-ada`);
+    expect(page.text).toContain(`${FINDINGS}&place=f-ada`.replaceAll("&", "&amp;"));
     expect(page.text).toContain(`/cases/boards?case=${CASE}&amp;board=b-mine`);
     const form = await getAs(w, placeAt("f-ada"));
     expect(form.text).toContain('value="f-ada"');

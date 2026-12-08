@@ -187,6 +187,11 @@
       "body": {}
     },
     {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/f-num/reject",
+      "status": 200,
+      "body": {}
+    },
+    {
       "request": "POST /v1/investigations/c-quay/documents/d-gate/extract",
       "status": 200,
       "body": {
