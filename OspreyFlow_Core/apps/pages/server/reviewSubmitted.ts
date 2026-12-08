@@ -2,13 +2,13 @@
  * Review submitted data, a Studio page of the GOV.UK tree (FC11 step 4; R94; the final prototype's `review` screen; ADR-152 decisions 6,
  * 7 and 12; FUNCTIONS row `studio-review-submitted`; scenario RV). The route, and what it draws:
  *
- *   GET  /studio/review-submitted?case=<case>[&dataset=<dataset>]   the queue of verified items for the open dataset, by case
- *   GET  /studio/review-submitted?case=<case>&reject=<item>         the page that asks for a rejection's reason
+ *   GET  /studio/review-submitted?dataset=<dataset>                 the queue of verified items for the open dataset, by case
+ *   GET  /studio/review-submitted?dataset=<dataset>&reject=<item>   the page that asks for a rejection's reason
  *   POST /studio/review-submitted                                   one step: `action` reject (`item`, `reason`), dry-run or merge
  *                                                                   (`from`, the submitted case; each `item` with its `content:<item>`)
  *
  * In the Studio's frame with Runs as the open place; it adds no tab, link or strip to the frame and is reached by its path (the layout
- * freeze). The case opens the frame and `dataset` is the switch every Studio page takes. Every read and write is made as the person and
+ * freeze). The dataset opens the frame, as it does every Studio page (ADR-140 Amendment 25). Every read and write is made as the person and
  * the Conduit authorises each (rules 3 and 4): the page draws what `GET /v1/submissions/queue` sends this reader, keeps only the open
  * dataset's rows (a view of what was sent, never a check of access), and decides nothing about rights, ends or the two-person rule: a
  * refusal of the route is said in words and nothing is done. A row's own flag and what a link waits for are the route's.
@@ -39,8 +39,8 @@ import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
   interface SessionData {
-    /** An outcome just carried out: the queue says so once, at its next view for that case (FC11 step 4). */
-    reviewSaid?: { caseId: string; lines: string[] };
+    /** An outcome just carried out: the queue says so once, at its next view for that dataset (FC11 step 4). */
+    reviewSaid?: { datasetId: string; lines: string[] };
   }
 }
 
@@ -78,13 +78,13 @@ interface View {
   action: string;
 }
 
-const listHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId }).toString()}`;
-const rejectHref = (caseId: string, item: string): string => `${PATH}?${new URLSearchParams({ case: caseId, reject: item }).toString()}`;
+const listHref = (datasetId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId }).toString()}`;
+const rejectHref = (datasetId: string, item: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, reject: item }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
-  return { kind, problem, banner: null, groups: [], empty: null, reject: null, dry: null, back: listHref(frame.caseId ?? ""), action: PATH };
+  return { kind, problem, banner: null, groups: [], empty: null, reject: null, dry: null, back: listHref(frame.datasetId ?? ""), action: PATH };
 }
 
 function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
@@ -115,7 +115,7 @@ function refusalWordsOf(reply: Reply | undefined, what: string): { words: string
 }
 
 /** The queue's rows grouped by case, a new type first within its case, each case in the order its first row came. */
-function groupsOf(rows: QueueRow[], caseId: string, ticked: ReadonlySet<string>): GroupView[] {
+function groupsOf(rows: QueueRow[], datasetId: string, ticked: ReadonlySet<string>): GroupView[] {
   const order: string[] = [];
   const byCase = new Map<string, QueueRow[]>();
   for (const r of rows) {
@@ -142,7 +142,7 @@ function groupsOf(rows: QueueRow[], caseId: string, ticked: ReadonlySet<string>)
           verifiedBy: W.verifiedBy(r.verifiedByName, r.verifiedComment),
           box: choosable ? { boxId: `review-box-${g}-${i}`, id: r.itemId, token: r.content, ticked: ticked.has(r.itemId) } : null,
           note: [...(r.own ? [W.own] : []), ...(r.waitsFor !== null ? [W.waits(r.waitsFor)] : [])],
-          rejectHref: choosable ? rejectHref(caseId, r.itemId) : null,
+          rejectHref: choosable ? rejectHref(datasetId, r.itemId) : null,
           chooseWhich: W.chooseWhich(r.label),
         };
       }),
@@ -170,10 +170,10 @@ async function readQueue(req: Request, res: Response, frame: Frame): Promise<Rea
   return { rows: rows.filter((r) => r.datasetId === frame.datasetId) };
 }
 
-/** Whether the Studio can be asked at all: a case, a Conduit and a dataset; else the frame's own words, drawn. */
+/** Whether the Studio can be asked at all: a Conduit and an open dataset; else the frame's own words, drawn. */
 function askable(req: Request, res: Response, frame: Frame): boolean {
-  // No case, or the frame could not read the person's cases (an ended session among them): the frame says which, in its own words.
-  if (frame.caseId === null || frame.conduit === undefined || frame.casesProblem !== null) {
+  // No Conduit, or the frame could not read the person's datasets (an ended session among them): the frame says which, in its own words.
+  if (frame.conduit === undefined || frame.datasetsProblem !== null) {
     render(req, res, frame, bare(frame, "none"));
     return false;
   }
@@ -188,7 +188,7 @@ async function showList(req: Request, res: Response, frame: Frame, over: { probl
   if (!askable(req, res, frame)) return;
   const read = await readQueue(req, res, frame);
   if (read === undefined) return;
-  const caseId = frame.caseId as string;
+  const datasetId = frame.datasetId as string;
   const held = req.session.reviewSaid;
   if (held !== undefined) delete req.session.reviewSaid;
   render(
@@ -197,8 +197,8 @@ async function showList(req: Request, res: Response, frame: Frame, over: { probl
     frame,
     {
       ...bare(frame, "list", over.problem ?? null),
-      banner: held !== undefined && held.caseId === caseId ? held.lines : null,
-      groups: groupsOf(read.rows, caseId, over.ticked ?? new Set()),
+      banner: held !== undefined && held.datasetId === datasetId ? held.lines : null,
+      groups: groupsOf(read.rows, datasetId, over.ticked ?? new Set()),
       empty: read.rows.length === 0 ? W.none : null,
     },
     over.status ?? 200,
@@ -220,8 +220,7 @@ async function reviewGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "runs",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   const asked = req.query["reject"];
@@ -245,7 +244,7 @@ const oneOf = (req: Request, name: string): string | undefined => valuesOf(req, 
 
 async function rejectPost(req: Request, res: Response, frame: Frame): Promise<void> {
   const conduit = frame.conduit as Conduit;
-  const caseId = frame.caseId as string;
+  const datasetId = frame.datasetId as string;
   const item = plainId(oneOf(req, "item"));
   const reason = oneOf(req, "reason") ?? "";
   if (item === null) return render(req, res, frame, bare(frame, "refused", W.gone), 404);
@@ -255,8 +254,8 @@ async function rejectPost(req: Request, res: Response, frame: Frame): Promise<vo
   const row = before.rows.find((r) => r.itemId === item);
   const reply = await ask(conduit, { method: "POST", path: v1("submissions", item, "reject"), json: { reason } });
   if (reply?.status === 200) {
-    req.session.reviewSaid = { caseId, lines: [W.rejected(row?.label ?? "The item", row?.addedByName ?? "")] };
-    res.redirect(303, listHref(caseId));
+    req.session.reviewSaid = { datasetId, lines: [W.rejected(row?.label ?? "The item", row?.addedByName ?? "")] };
+    res.redirect(303, listHref(datasetId));
     return;
   }
   const { code } = refusalOf(reply);
@@ -276,7 +275,7 @@ async function rejectPost(req: Request, res: Response, frame: Frame): Promise<vo
 
 async function mergePost(req: Request, res: Response, frame: Frame, dry: boolean): Promise<void> {
   const conduit = frame.conduit as Conduit;
-  const caseId = frame.caseId as string;
+  const datasetId = frame.datasetId as string;
   const from = plainId(oneOf(req, "from"));
   const chosen: { id: string; token: string }[] = [];
   let short = 0;
@@ -300,8 +299,8 @@ async function mergePost(req: Request, res: Response, frame: Frame, dry: boolean
   const answer = reply !== undefined && reply.status === (dry ? 200 : 201) ? mergeAnswerOf(reply.json) : undefined;
   if (answer !== undefined && answer.dryRun === dry) {
     if (!dry) {
-      req.session.reviewSaid = { caseId, lines: [W.merged(chosen.length, answer.datasetName, answer.loadId)] };
-      res.redirect(303, listHref(caseId));
+      req.session.reviewSaid = { datasetId, lines: [W.merged(chosen.length, answer.datasetName, answer.loadId)] };
+      res.redirect(303, listHref(datasetId));
       return;
     }
     drawDry(req, res, frame, answer, from, chosen);
@@ -340,7 +339,7 @@ function drawDry(req: Request, res: Response, frame: Frame, a: MergeAnswer, from
 }
 
 async function reviewPost(req: Request, res: Response): Promise<void> {
-  const frame = await loadFrame(req, res, { path: PATH, place: "runs", caseId: oneOf(req, "case") });
+  const frame = await loadFrame(req, res, { path: PATH, place: "runs", dataset: oneOf(req, "dataset") });
   if (frame === "sent") return;
   if (!askable(req, res, frame)) return;
   const action = oneOf(req, "action");
