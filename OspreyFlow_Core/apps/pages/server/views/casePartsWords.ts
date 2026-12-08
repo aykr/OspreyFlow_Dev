@@ -94,6 +94,8 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
   {
     heading: "The case's data",
     parts: [
+      // C3 (FC11; R94): the items submitted to the case, and where each stands. A case part, as the tab on the case's views is.
+      { path: "/cases/submitted", text: "Submitted data", hint: "The items submitted to this case, and where each one stands." },
       // R109: dataset work is the data engineers'. Offered only to a person whose rights open Load data (`place`), and to no one else,
       // not even as words: an analyst's screens do not offer it.
       { path: "/studio", text: "Load data for this case", hint: "The sources, pipelines and model of the data this case reads.", place: "ingest" },
