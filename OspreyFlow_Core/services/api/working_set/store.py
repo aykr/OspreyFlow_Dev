@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
@@ -235,7 +236,20 @@ class WorkingSetStorage(Protocol):
     async def is_ready(self, investigation_id: str) -> bool:
         """Whether the case was checked against the durable record since this cache last lost
         its data (Q4; the C2 clearing review's M1): the mark is a key beside the case's own, so
-        whatever empties the cache takes it too."""
+        whatever empties the cache takes it too, and it holds the server run it was made in, so a
+        Valkey started from an older dump (an unclean stop, a restore, a failover) does not trust
+        the mark the dump held (the owner's R161)."""
+        ...
+
+    async def drop_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        node_ids: Sequence[NodeId],
+        edge_ids: Sequence[EdgeId],
+    ) -> None:
+        """A check's removal of what the cache holds and the record does not (a dump's items, R161),
+        each step made only while the pending mark is the check's own (`CheckSuperseded` else)."""
         ...
 
     async def begin_ready(self, investigation_id: str) -> str | None:
@@ -337,16 +351,64 @@ def _ready_pending_key(investigation_id: str) -> str:
     return f"ws:{investigation_id}:ready_pending"
 
 
-#: The pending mark becomes the ready mark only if it is still this check's own (one step). The
-#: ready mark keeps no expiry (`RENAME` carries the pending mark's over, so it is removed).
+#: The pending mark becomes the ready mark only if it is still this check's own, in one step, and
+#: the ready mark holds the server run it was made in (`INFO server`'s `run_id`, read in the same
+#: step; empty when the server gives none, so never trusted), with no expiry (the owner's R161).
 _FINISH_READY = """
 if redis.call('GET', KEYS[1]) == ARGV[1] then
-  redis.call('RENAME', KEYS[1], KEYS[2])
-  redis.call('PERSIST', KEYS[2])
+  local info = redis.pcall('INFO', 'server')
+  local run = ''
+  if type(info) == 'string' then run = string.match(info, 'run_id:(%x+)') or '' end
+  redis.call('SET', KEYS[2], run)
+  redis.call('DEL', KEYS[1])
   return 1
 end
 return 0
 """
+
+#: Where a connection pool keeps the server run its newest connection found (R161).
+_RUN_ATTRIBUTE = "_ospreyflow_valkey_run_id"
+_RUN_ID = re.compile(r"run_id:([0-9a-f]+)")
+
+
+def _run_of(info: Any) -> str:
+    text = info.decode() if isinstance(info, bytes) else str(info)
+    found = _RUN_ID.search(text)
+    return found.group(1) if found else ""
+
+
+def _watch_the_server_run(client: Any) -> None:
+    """Each new connection of this client's pool reads the server's run once (`INFO server`),
+    before its first command, and keeps it on the pool: a restart, a restore or a failover is a new
+    run, met on the first new connection after it, with no `INFO` on any call (R161)."""
+    pool = getattr(client, "connection_pool", None)
+    if pool is None:
+        return
+    if pool.connection_kwargs.get("valkey_connect_func") is not None:
+        # Another hook is there already (the client sets the key to None by default): the run is
+        # then not watched, and `_server_run` gives none, so no mark is trusted (checked, never
+        # served from a dump).
+        setattr(pool, _RUN_ATTRIBUTE, "")
+        return
+
+    async def connected(connection: Any) -> None:
+        await connection.on_connect()
+        try:
+            await connection.send_command("INFO", "server")
+            run = _run_of(await connection.read_response())
+        except ResponseError:
+            run = ""  # a server that answers no INFO: no mark is trusted
+        setattr(pool, _RUN_ATTRIBUTE, run)
+
+    pool.connection_kwargs["valkey_connect_func"] = connected
+    # A connection the pool made before this store keeps the hook it was made with when it
+    # reconnects, so each is given this one too.
+    for held in (
+        *getattr(pool, "_available_connections", ()),
+        *getattr(pool, "_in_use_connections", ()),
+    ):
+        held.valkey_connect_func = connected
+
 
 #: The pending mark given back, only if it is still this check's own.
 _GIVE_UP_READY = """
@@ -482,6 +544,7 @@ class ValkeyWorkingSetStore:
         #: How long a check's pending mark holds the case unless kept (`keep_ready`): a check whose
         #: Conduit stopped mid-check releases it after this long (the C2 re-check's M3, round 2).
         self.pending_ms = 15_000
+        _watch_the_server_run(client)
 
     async def _run_once(
         self,
@@ -1161,8 +1224,43 @@ class ValkeyWorkingSetStore:
             )
         )
 
+    async def _server_run(self) -> str:
+        """The server run this client's connections found (R161), read once if none has yet."""
+        pool = getattr(self._client, "connection_pool", None)
+        run = getattr(pool, _RUN_ATTRIBUTE, None)
+        if run is None:
+            try:
+                info = await _reply(self._client.info("server"))
+                run = str(info.get("run_id") or "") if isinstance(info, dict) else _run_of(info)
+            except ResponseError:
+                run = ""
+            if pool is not None:
+                setattr(pool, _RUN_ATTRIBUTE, run)
+        return str(run)
+
     async def is_ready(self, investigation_id: str) -> bool:
-        return bool(await _reply(self._client.exists(_ready_key(investigation_id))))
+        """One `GET` (where an `EXISTS` was): the mark counts only if it holds the server's run."""
+        held = await _reply(self._client.get(_ready_key(investigation_id)))
+        run = await self._server_run()
+        if held is None or not run:
+            return False
+        return (held.decode() if isinstance(held, bytes) else str(held)) == run
+
+    async def drop_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        node_ids: Sequence[NodeId],
+        edge_ids: Sequence[EdgeId],
+    ) -> None:
+        for chunk in _chunks(list(edge_ids)):
+            await self._run(
+                "remove_edges", REMOVE_EDGES, investigation_id, list(chunk), len(chunk), token
+            )
+        for chunk in _chunks(list(node_ids)):
+            await self._run(
+                "remove_nodes", REMOVE_NODES, investigation_id, list(chunk), len(chunk), token
+            )
 
     async def begin_ready(self, investigation_id: str) -> str | None:
         token = uuid.uuid4().hex

@@ -271,6 +271,17 @@ async def test_a_cache_restored_from_an_older_snapshot_is_checked_and_comes_back
     assert (await w.cache.node_ids(CASE), await w.cache.edge_ids(CASE)) == await w.record.ids(CASE)
 
 
+async def test_a_server_that_gives_no_run_never_has_its_mark_trusted() -> None:
+    """R161: a server whose `INFO server` gives no run id (a managed service that hides it) has no mark trusted: each call
+    checks the case against the record (its cost), and each is answered as the record holds it."""
+    w = _World(units=("unit-1",))
+    w.cache.run_id = ""
+    await _written_and_read(w)
+    assert await w.cache.is_ready(CASE) is False
+    await w.record.remove(CASE, "node", ["n-near"])  # as a dump's leftover would be
+    assert await w.store.node_ids(CASE) == {"n-open", "n-secret", "n-restricted"}
+
+
 async def test_a_rebuild_interrupted_between_its_two_writes_is_finished_by_the_next_check() -> None:
     """The C2 re-check's M1, case A: a rebuild that wrote the items and failed before the links
     (a Conduit stopped mid-rebuild, a Valkey error on the second write) leaves a cache that holds

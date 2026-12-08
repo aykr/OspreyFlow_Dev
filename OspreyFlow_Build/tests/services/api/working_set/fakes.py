@@ -86,8 +86,10 @@ class FakeWorkingSetStore:
         self._thresholds: dict[str, float] = {}
         #: The ready and pending marks (Q4; the C2 review's M1): keys beside the case's own, gone
         #: with them in `clear` and in `lose_everything`, as in Valkey.
-        self._ready: set[str] = set()
+        #: Each case's ready mark holds the server run it was made in (R161); a restart is a new run.
+        self._ready: dict[str, str] = {}
         self._ready_pending: dict[str, str] = {}
+        self.run_id = uuid.uuid4().hex
         #: Set to simulate the capped stream trimming older entries —
         #: `None` means unbounded (the default; most tests don't care).
         self.stream_maxlen: int | None = None
@@ -280,11 +282,23 @@ class FakeWorkingSetStore:
         self._seq.pop(investigation_id, None)
         self._deltas.pop(investigation_id, None)
         self._thresholds.pop(investigation_id, None)
-        self._ready.discard(investigation_id)
+        self._ready.pop(investigation_id, None)
         self._ready_pending.pop(investigation_id, None)
 
     async def is_ready(self, investigation_id: str) -> bool:
-        return investigation_id in self._ready
+        # As the store: a server that gives no run has no mark trusted.
+        return bool(self.run_id) and self._ready.get(investigation_id) == self.run_id
+
+    async def drop_checked(
+        self, investigation_id: str, token: str, node_ids: Sequence[NodeId], edge_ids: Sequence[EdgeId]
+    ) -> None:
+        for step in ("edges", "nodes"):
+            if not self._still_checking(investigation_id, token):
+                raise CheckSuperseded(investigation_id)
+            if step == "edges":
+                await self.remove_edges(investigation_id, edge_ids)
+            else:
+                await self.remove_nodes(investigation_id, node_ids)
 
     async def begin_ready(self, investigation_id: str) -> str | None:
         """As the store's `SET … NX`: taken only if no check holds it. (The fake's mark does not
@@ -332,7 +346,7 @@ class FakeWorkingSetStore:
         if self._ready_pending.get(investigation_id) != token:
             return False
         del self._ready_pending[investigation_id]
-        self._ready.add(investigation_id)
+        self._ready[investigation_id] = self.run_id
         return True
 
     async def get_threshold(self, investigation_id: str) -> float | None:

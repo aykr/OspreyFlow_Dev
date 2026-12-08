@@ -150,11 +150,17 @@ class RecordedWorkingSetStore:
         held_tau = await self._cache.get_threshold(investigation_id)
         await self._record.adopt(investigation_id, held_nodes, held_edges, held_tau)
         node_ids, edge_ids = await self._record.ids(investigation_id)
-        if (
-            node_ids - held_nodes
-            or edge_ids - held_edges
-            or (held_tau is None and await self._record.threshold(investigation_id) is not None)
-        ):
+        tau = await self._record.threshold(investigation_id)
+        # What the cache holds and the record does not: a dump's items, after a Valkey started from
+        # an older dump (R161). An adopted case's record is the truth, so they are taken out.
+        if held_nodes - node_ids or held_edges - edge_ids:
+            await self._cache.drop_checked(
+                investigation_id,
+                token,
+                sorted(held_nodes - node_ids),
+                sorted(held_edges - edge_ids),
+            )
+        if node_ids - held_nodes or edge_ids - held_edges or (tau is not None and tau != held_tau):
             await self._rebuild(investigation_id, token)
 
     async def is_ready(self, investigation_id: str) -> bool:
@@ -165,6 +171,15 @@ class RecordedWorkingSetStore:
 
     async def keep_ready(self, investigation_id: str, token: str) -> bool:
         return await self._cache.keep_ready(investigation_id, token)
+
+    async def drop_checked(
+        self,
+        investigation_id: str,
+        token: str,
+        node_ids: Sequence[NodeId],
+        edge_ids: Sequence[EdgeId],
+    ) -> None:
+        await self._cache.drop_checked(investigation_id, token, node_ids, edge_ids)
 
     async def give_up_ready(self, investigation_id: str, token: str) -> None:
         await self._cache.give_up_ready(investigation_id, token)
