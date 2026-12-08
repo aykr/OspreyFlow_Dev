@@ -1,5 +1,5 @@
 {
-  "about": "Trends for an analyst who may run analyses and record assessments (the trend routes' goldens): case-estuary's saved trends, one past its bound; case-bare holds a trend and no pack; case-quiet no trend; case-locked is refused for run_analysis; case-gone is not there. Synthetic.",
+  "about": "Trends for an analyst who may run analyses and record assessments (the trend routes' goldens): case-estuary's saved trends, one past its bound; case-bare holds a trend and no pack; case-quiet no trend; case-locked is refused for run_analysis; case-gone is not there. Synthetic. Its case list (an Editor of each case it opens) is what the trends page reads to offer Delete and Cite (the F2/C4 review's S3).",
   "answers": [
     {
       "request": "GET /v1/me/rights",
@@ -13,6 +13,56 @@
           "read_data_feeds"
         ]
       }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "dataset_ids": [],
+          "datasets": [],
+          "domains": [],
+          "id": "case-estuary",
+          "level": "editor",
+          "name": "A synthetic case",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "dataset_ids": [],
+          "datasets": [],
+          "domains": [],
+          "id": "case-bare",
+          "level": "editor",
+          "name": "A synthetic case",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "dataset_ids": [],
+          "datasets": [],
+          "domains": [],
+          "id": "case-quiet",
+          "level": "editor",
+          "name": "A synthetic case",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "dataset_ids": [],
+          "datasets": [],
+          "domains": [],
+          "id": "case-locked",
+          "level": "editor",
+          "name": "A synthetic case",
+          "tab_hidden": false
+        }
+      ]
     },
     {
       "request": "GET /v1/handling-scheme",
