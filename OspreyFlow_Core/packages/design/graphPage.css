@@ -173,7 +173,6 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 .live-graph__panel h4 { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
 .live-graph__panel-facts { margin: 0 0 var(--sp-8); }
 .live-graph__panel-facts :is(dt, dd) { font-size: var(--fs-16); line-height: var(--lh-16); }
-.live-graph__panel-facts .govuk-summary-list__row:has(> dd:empty) { display: none; }
 .live-graph__panel-facts:not(:has(dd:not(:empty))) { display: none; }
 /* The Inspector's parts at the dense size, their facts in two compact columns. */
 .inspector :is(p, summary, dt, dd, li, a, button) { font-size: var(--fs-16); line-height: var(--lh-16); }
@@ -186,9 +185,7 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
    Relationships, Neighbourhood risk) as one line that wraps only when the column is too narrow for it. */
 .inspector .inspector__heading { margin: 0 0 var(--sp-4); font-weight: 700; }
 .inspector__marking { margin: 0 0 var(--sp-8); }
-.inspector__marking .govuk-tag { padding: 0 var(--sp-4); }
 .inspector__lead { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); }
-.inspector__lead .govuk-button { margin: 0; }
 .inspector__jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
 .inspector__jumps li { margin: 0; }
 /* Row 10: the Matrix view as a readable table at the dense size: rows of words on the light ground, left-aligned, a rule under each. */

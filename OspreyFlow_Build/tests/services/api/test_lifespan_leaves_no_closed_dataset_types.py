@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 from services.api.app import app, get_dataset_types
 from starlette.requests import Request
 
+pytestmark = pytest.mark.store
 
 @pytest.fixture
 def api_env(jwks_url: str) -> Iterator[None]:

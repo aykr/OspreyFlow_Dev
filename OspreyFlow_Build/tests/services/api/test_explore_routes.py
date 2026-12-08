@@ -689,5 +689,6 @@ def test_an_answers_items_are_put_on_the_canvas_by_id_as_the_case_reader(client:
     refused = http.post(url, json={"node_ids": ["too-many"]})
     assert refused.status_code == 409
     assert refused.json()["error"] == "limit_exceeded"
-    assert len(refused.json()["options"]) == 3
+    # R146 (C-0154 Q2 (b)): two options, no saved view.
+    assert refused.json()["options"] == ["filter", "promote_to_batch"]
     assert TestClient(app).post(url, json={"node_ids": ["n-1"]}).status_code in (401, 403)

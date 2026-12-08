@@ -309,6 +309,12 @@ READS_AND_OTHER: tuple[str, ...] = (
     "list_suppression_marks",
     # ADR-151: the cap's batch job queued, and refused (its saved view is `save_case_view`).
     "batch_expand", "batch_expand_refused", "explain_alert",
+    # R146 part D: the batch job's result kept in its own record, read only by it.
+    "batch_expand_done",
+    # ADR-007 Amendment 1 (draft): a case's cold cache rebuilt from its record by the rebuild's own
+    # identity; its counts (`not_read`) stay withheld here, as every entry of this kind's words are,
+    # and are the administrators' alone through `REBUILDS` (C-1009).
+    "working_set_rebuilt",
     "explain_resolution_cluster", "explore_busiest_days", "explore_busiest_links",
     "explore_counts", "explore_groups", "explore_most_connected", "explore_starter_questions",
     "explore_starter_run", "explore_whats_new", "export", "export_pack", "extract_document",

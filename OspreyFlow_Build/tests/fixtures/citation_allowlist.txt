@@ -438,3 +438,6 @@ tests/test_licence_register_names_oidc.py
 # Amendment 3 still cites them, and is history that stays as written.
 tests/harness/test_refresh_silent_round_through_the_key.py
 tests/harness/test_refresh_silent_sign_in_keycloak.py
+# 2371ad568 (R146, C-0154 Q2 (b)): the cap offers no saved view, so viewOverCap.ts went; the slice line's GG2f3 away
+# report names it, and is history that stays as written.
+apps/pages/server/viewOverCap.ts
