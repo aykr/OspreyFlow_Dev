@@ -303,7 +303,12 @@ def test_files_only_leaves_the_restarts_owed(
     the stores' move; an `update` killed before then must leave them owed, not cleared."""
     _after_the_gateway_database(deployment)
     assert refresh.main(["--files-only"], repo_root=_checkout(deployment)) == 0
-    said = json.loads(capsys.readouterr().out)
+    # Read as `update` reads it (`harness/update.py`): the JSON is the last line; before it, only the
+    # files step's notices, which `update` echoes (ADR-095 Amendment 4 decision 4: this deployment's
+    # osprey.yaml names a retired model, so one is said). FIX_M_PROBE cause 6.
+    *notices, answer = capsys.readouterr().out.splitlines()
+    assert all(line.startswith("refresh: ") for line in notices), notices
+    said = json.loads(answer)
     owed = json.loads((deployment / "state" / refresh.PENDING_RESTARTS).read_text("utf-8"))
     assert said["proxy_changed"] and owed["proxy_changed"]
 
