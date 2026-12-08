@@ -1,7 +1,6 @@
 /**
  * Review submitted data (FC11 step 4; R94; the final prototype's `review` screen; scenario RV), a Studio page of the GOV.UK tree at
- * `/studio/review-submitted?case=<case>[&dataset=<dataset>]` (the case opens the Studio's frame, `dataset` is the switch every Studio page
- * takes), on its own fixture Conduit (`reviewSubmittedConduit.ts`, which refuses as the three routes of Load data's queue refuse):
+ * `/studio/review-submitted?dataset=<dataset>` (the dataset opens the Studio's frame, as it does every Studio page: ADR-140 Amendment 25), on its own fixture Conduit (`reviewSubmittedConduit.ts`, which refuses as the three routes of Load data's queue refuse):
  *
  *  - RV1: one read of the queue, as the person, after the frame's; only the open dataset's rows, each said by its label and type, its case
  *    by name, who added it and who verified it with their comment; no identifier is printed; a row the reader may not read is not listed;
@@ -49,7 +48,7 @@ const QUAY = "case-quay";
 const OTHER = "case-other";
 const OTHER_DATASET = "second-ds";
 const PATH = "/studio/review-submitted";
-const PAGE = `${PATH}?case=${CASE_ID}`;
+const PAGE = `${PATH}?dataset=${DATASET}`;
 const QUEUE = "/v1/submissions/queue";
 const MERGE = "/v1/submissions/merge";
 const RIGHTS = [...ALL_RIGHTS, "merge_submitted"];
@@ -108,12 +107,12 @@ const untouched = (w: World): void => expect(states(w)).toEqual(ROWS().map((r) =
 
 /** A post of the merge form for one case: the items ticked, each with its content token (as the form's hidden fields send them). */
 function step(w: World, action: string, items: string[], over: { from?: string; tokens?: Record<string, string>; csrf?: string | false; plus?: [string, string][] } = {}) {
-  const pairs: [string, string][] = [["case", CASE_ID], ["from", over.from ?? CASE_ID], ["action", action]];
+  const pairs: [string, string][] = [["dataset", DATASET], ["from", over.from ?? CASE_ID], ["action", action]];
   for (const id of items) pairs.push(["item", id], [`content:${id}`, over.tokens?.[id] ?? `token-${id}`]);
   return w.postPairs(PATH, [...pairs, ...(over.plus ?? [])], over.csrf);
 }
 const rejectAsk = (id: string): string => `${PAGE}&reject=${id}`;
-const rejectPost = (w: World, id: string, reason: string, csrf?: string | false) => w.postPairs(PATH, [["case", CASE_ID], ["action", "reject"], ["item", id], ["reason", reason]], csrf);
+const rejectPost = (w: World, id: string, reason: string, csrf?: string | false) => w.postPairs(PATH, [["dataset", DATASET], ["action", "reject"], ["item", id], ["reason", reason]], csrf);
 const unescapeHtml = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 
 describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
@@ -146,10 +145,8 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
     expect(labels(wing)).toEqual(["USED_IN", "SIM card 8812", "SIM card 1930", "SIM card 4407", "Seized handset", "07700 900418 Used in SIM card 8812"]);
     expect(labels(quay)).toEqual(["Visit log 21 March"]);
     expect(html.indexOf("Wing review")).toBeLessThan(html.indexOf("Quay watch"));
-    // The switch: another dataset's queue is the case that serves it, and only its rows.
-    const sent = await w.get(`${PAGE}&dataset=${OTHER_DATASET}`);
-    expect([sent.status, sent.headers["location"]]).toEqual([303, `${PATH}?case=${OTHER}`]);
-    const other = textIn((await w.get(`${PATH}?case=${OTHER}`)).text);
+    // The switch: another dataset's queue is the page opened on that dataset, and only its rows.
+    const other = textIn((await w.get(`${PATH}?dataset=${OTHER_DATASET}`)).text);
     expect(other).toContain("Other dataset item");
     expect(other).not.toContain("SIM card 8812");
   });
@@ -315,11 +312,11 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
       const none = await step(w, action, []);
       expect([none.status, summaryOf(none.text)].join(" "), action).toBe("400 Choose at least one item to merge");
     }
-    const tokenless = await w.postPairs(PATH, [["case", CASE_ID], ["from", CASE_ID], ["action", "dry-run"], ["item", "i-sim8812"]]);
+    const tokenless = await w.postPairs(PATH, [["dataset", DATASET], ["from", CASE_ID], ["action", "dry-run"], ["item", "i-sim8812"]]);
     expect([tokenless.status, summaryOf(tokenless.text)]).toEqual([400, "Choose at least one item to merge"]);
     // One ticked item with its token and one without (a hand-made post): the whole post is refused in words, never merged
     // without the one that came short (the FC11 clearance's S4; rule 2).
-    const short = await w.postPairs(PATH, [["case", CASE_ID], ["from", CASE_ID], ["action", "merge"], ["item", "i-sim8812"], ["content:i-sim8812", "token-i-sim8812"], ["item", "i-vmine"]]);
+    const short = await w.postPairs(PATH, [["dataset", DATASET], ["from", CASE_ID], ["action", "merge"], ["item", "i-sim8812"], ["content:i-sim8812", "token-i-sim8812"], ["item", "i-vmine"]]);
     expect([short.status, summaryOf(short.text)]).toEqual([400, "That could not be understood. Choose again."]);
     const odd = await step(w, "weigh", ["i-sim8812"]);
     expect(odd.status).toBe(400);
@@ -422,7 +419,7 @@ describe("Review submitted data (FC11 step 4; R94; scenario RV)", () => {
 
   it("RV12: no tab, link or strip points at the page; a post without its anti-forgery token is refused and the Conduit never asked", async () => {
     const w = await make();
-    for (const path of ["/studio", `/studio?case=${CASE_ID}`, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`, PAGE]) {
+    for (const path of ["/studio", `/studio?dataset=${DATASET}`, `/studio/runs?dataset=${DATASET}`, `/studio/releases?dataset=${DATASET}`, PAGE]) {
       const served = await w.get(path);
       if (path === PAGE) expect(served.status).toBe(200);
       const html = served.text;

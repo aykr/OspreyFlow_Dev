@@ -1837,7 +1837,7 @@ Rules, all of which follow from `01_DOMAIN_MODEL.md` §2.1:
 
 What analysts add on a case's board is submitted data. Each item is *Added* by its adder and *Verified* by another analyst,
 with a comment. A holder of `merge_submitted` (a Data engineer by default) then merges it, at
-`/studio/review-submitted?case=…`. This screen is a Load data screen, and it is distinct from the extraction queue above.
+`/studio/review-submitted?dataset=…`. This screen is a Load data screen, and it is distinct from the extraction queue above.
 At the merge it joins Load data's fourth step, "From analysts' cases". Until then the frame adds no tab or link, because
 the layout is frozen. The page's acceptance is scenario RV (`08_ACCEPTANCE_SCENARIOS.md`). The route is
 `POST /v1/submissions/merge` (`03_CONDUIT_MIDDLEWARE.md`). The decision is ADR-143 Amendment 10, decisions 6 and 7,

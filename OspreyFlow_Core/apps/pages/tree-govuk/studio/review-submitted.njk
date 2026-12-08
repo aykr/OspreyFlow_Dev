@@ -27,7 +27,7 @@
 {% endif %}
 {% for g in rv.groups %}<form method="post" action="{{ rv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="from" value="{{ g.from }}">
 <table class="govuk-table">
 <caption class="govuk-table__caption govuk-table__caption--m">{{ g.name }}</caption>
@@ -47,7 +47,7 @@
 <h2 class="govuk-heading-l">{{ d.heading }}</h2>
 <form method="post" action="{{ rv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="reject">
 <input type="hidden" name="item" value="{{ d.itemId }}">
 <div class="govuk-form-group{% if rv.problem %} govuk-form-group--error{% endif %}">
@@ -72,7 +72,7 @@
 {% if d.note %}<p class="govuk-body">{{ d.note }}</p>
 {% endif %}<form method="post" action="{{ rv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="from" value="{{ d.from }}">
 {% for i in d.items %}<input type="hidden" name="item" value="{{ i.id }}">
 <input type="hidden" name="content:{{ i.id }}" value="{{ i.token }}">
