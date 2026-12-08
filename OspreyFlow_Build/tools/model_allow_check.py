@@ -123,9 +123,13 @@ def _party_said(
 
 
 def _licence_said(label: str, licence: object, status: object, result: Result) -> None:
-    if status == "unconfirmed" and not licence:
+    if status == "unconfirmed":
+        # Unconfirmed whatever licence the row writes (the clearing review's S5): a release waits for
+        # it. A licence it does write is still held to the list.
         result.unconfirmed.append(f"{label}: its licence is not read yet")
-    elif licence not in ALLOWED_LICENCES:
+        if not licence:
+            return
+    if licence not in ALLOWED_LICENCES:
         result.refused.append(
             f"{label}: the licence {licence!r} is not {' or '.join(ALLOWED_LICENCES)} {WHY}"
         )
