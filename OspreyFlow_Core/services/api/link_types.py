@@ -454,6 +454,15 @@ class LinkTypeService:
         await self.refresh()
         return await self._store.get(proposal_id)
 
+    async def discard(self, investigation_id: str, proposal_id: str) -> None:
+        """Take back a proposal this request has just made, when what it was made for could not be
+        written (review2's M1: the board's new type whose submission or link failed). Pending and
+        in its own case alone (the store's query); the revision rises so no process keeps offering
+        it."""
+        if await self._store.discard(proposal_id, investigation_id):
+            await self._store.bump_revision()
+        await self.refresh()
+
     async def proposals(self, principal: Principal) -> list[LinkTypeProposal]:
         """The administrator's list: their own unit's proposals that name no dataset, newest first,
         chosen in the store's query (L2.7)."""

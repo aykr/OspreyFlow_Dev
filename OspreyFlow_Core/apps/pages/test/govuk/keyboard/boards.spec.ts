@@ -13,7 +13,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 // Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -231,6 +231,10 @@ test.describe("the boards page with scripts", () => {
       // The type and the two ends are short choices, so radios (0.7.5, REQ-006): Tab to each group, the arrow key to the choice.
       await tabTo(page, page.getByRole("group", { name: "Type of link", exact: true }).getByRole("radio").first());
       await chooseRadio(page, "Type of link", "OWNS");
+      // FC8 part 2: a new kind's name and why come next, left empty for a type chosen.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Or a new kind of link" })).toBeFocused();
+      await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       await chooseRadio(page, "From", "Tall man");
       await page.keyboard.press("Tab");
@@ -249,6 +253,90 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Owns it drawn.");
       await expect(page.getByRole("table", { name: "Links on this board" }).getByRole("rowheader")).toHaveText(["Boards at night", "Owns it"]);
+    }, DRAWS);
+  });
+
+  // FC8 part 2 (R94; C-2309; rule 13): Same as…, the graph's Link as the same moved here, by keys alone.
+  test("BK14: two items are submitted as the same by keyboard: Same as…, each item by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Same as…" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Two items that are the same");
+      await tabTo(page, page.getByRole("group", { name: "First item", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "First item", "Tall man");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "Second item", "Evening Tide");
+      await tabTo(page, page.getByRole("button", { name: "Submit as the same" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
+    }, DRAWS);
+  });
+
+  // FC8 part 2 (R94; rule 13): a new kind of link named on the link form, by keys alone.
+  test("BK15: a link of a new kind is drawn by keyboard: its name and why typed, its ends by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Draw a link" }));
+      await page.keyboard.press("Enter");
+      await tabTo(page, page.getByRole("textbox", { name: "Or a new kind of link" }));
+      await page.keyboard.type("MET_AT_NIGHT");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Why no kind of link fits" })).toBeFocused();
+      await page.keyboard.type("No kind says they met at night.");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "From", "Tall man");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "To", "Evening Tide");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Met at night");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.keyboard.press("Tab");
+        await chooseRadio(page, part, grade);
+      }
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Harbour log");
+      await tabTo(page, page.getByRole("button", { name: "Draw the link" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
+    }, DRAWS);
+  });
+
+  // FC9 (R94 (2); rule 13): from the graph or the map to a board, by keys alone: the chooser, then the evidence form.
+  test("BK16: an item is added to a board by keyboard: its board chosen by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&place=k-mann");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add Mann to a board");
+      await tabTo(page, page.getByRole("group", { name: "Which board", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "Which board", "Empty start");
+      await tabTo(page, page.getByRole("button", { name: "Add to the board" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Mann added to the board.");
+    }, DRAWS);
+  });
+
+  test("BK17: evidence is attached by keyboard: what it shows typed, its marking and grade by the arrow keys, the file at its field", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&board=k-quay&evidence=k-mann");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Attach evidence to Mann");
+      await tabTo(page, page.getByRole("textbox", { name: "What it shows" }));
+      await page.keyboard.type("The cell door forced");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "Handling marking", "OFFICIAL");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.keyboard.press("Tab");
+        await chooseRadio(page, part, grade);
+      }
+      // The file last, at its own field: the chooser a browser opens is no page's to drive, so the file is given to the focused field.
+      const file = page.getByLabel("File");
+      await page.keyboard.press("Tab");
+      await expect(file).toBeFocused();
+      await file.setInputFiles({ name: "Cell door.png", mimeType: "image/png", buffer: Buffer.from("photo") });
+      await tabTo(page, page.getByRole("button", { name: "Attach" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Evidence attached to Mann.");
     }, DRAWS);
   });
 
@@ -320,28 +408,6 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
       await expect(page.getByRole("img", { name: "Picture of Tall man" })).toHaveCount(1);
     }, DRAWS);
-  });
-
-  // Slice GG4f3 (scenario BD99; rule 13): a promotion by keyboard alone, from Promote… to the board that says what went.
-  test("BK13: a board is promoted by keyboard: Promote…, a box by Space, Enter on Promote, and the board says what went", async ({ page }) => {
-    await withBoards(assets, async (base) => {
-      await openBoards(page, base, QUAY_PATH);
-      await tabTo(page, page.getByRole("link", { name: "Promote…" }));
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Promote into Port records");
-      const box = page.getByRole("checkbox", { name: "Item: Tall man (Person, OFFICIAL)" });
-      await tabTo(page, box);
-      await expect(box).toBeChecked();
-      await page.keyboard.press("Space");
-      await expect(box).not.toBeChecked();
-      await page.keyboard.press("Space");
-      await expect(box).toBeChecked();
-      await tabTo(page, page.getByRole("button", { name: "Promote" }));
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
-      await expect(page.getByRole("alert")).toContainText("Promoted into Port records.");
-      await expect(page.getByRole("table", { name: "Promotions from this board" }).getByRole("rowheader")).toHaveText(["1 item and 1 link"]);
-    }, PROMOTES);
   });
 });
 

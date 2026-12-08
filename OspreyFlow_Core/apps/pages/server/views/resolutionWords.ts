@@ -1,7 +1,6 @@
 // The manual same-as and split's words and their checks before anything is sent (slice GG2h3; ADR-080), said alike by the live graph's
 // module (`modules/graph/liveResolution.ts`) and the saved view's scripts-off forms (`server/viewResolution.ts`).
 export const RESOLVE_WORDS = {
-  link: "Link as the same",
   split: "Mark as not the same",
   confirm: "Confirm as the same",
   linkTitle: "Link these two as the same",

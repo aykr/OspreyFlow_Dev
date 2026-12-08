@@ -96,7 +96,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
 async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const { rights, pageUploadMax, ...rest } = options;
-  const reader: Reader = { token, id: ALEX, unit: UNIT, rights: rights ?? ["investigate", "draw_on_boards"], cases: [CASE], clearance: "OFFICIAL-SENSITIVE" };
+  const reader: Reader = { token, id: ALEX, unit: UNIT, rights: rights ?? ["investigate", "submit_data"], cases: [CASE], clearance: "OFFICIAL-SENSITIVE" };
   const conduitOptions: BoardsConduitOptions = { readers: [reader], cases: [{ id: CASE, owning_unit: UNIT }], boards: BOARDS, items: ITEMS, links: [], pictures: { "d-lark": "doc-lark", "d-hid": "doc-secret" }, ...rest };
   const conduit = await boardsConduit(conduitOptions);
   conduits.push(conduit);

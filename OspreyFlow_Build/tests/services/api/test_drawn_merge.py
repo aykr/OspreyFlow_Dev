@@ -960,7 +960,9 @@ def test_boards_a_failed_view_step_left_promote_nothing_of_the_drawing(
     mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Item 8: the boards' step after the commit fails (logged, the merge standing and audited);
-    the boards stay boards, and none of the drawing's items is offered to a promotion from one."""
+    the boards stay boards. (That none of the drawing's items was offered to a promotion from one
+    was the *Promote…* sheet's to show; the sheet went with `promote_to_dataset`, FC8, and with it
+    every way to offer one.)"""
 
     async def fails(*args: Any, **kwargs: Any) -> int:
         raise RuntimeError("views store unavailable")
@@ -972,9 +974,6 @@ def test_boards_a_failed_view_step_left_promote_nothing_of_the_drawing(
     assert answer.status_code == 201, answer.text
     assert "merge_drawn_dataset" in [r["action"] for r in mw.audit.records]
     assert mw.views.views[mw.board].drawing is True
-    sheet = _as("alice").get(f"/v1/investigations/{mw.home}/boards/{mw.board}/promotion-sheet")
-    assert sheet.status_code == 200, sheet.text
-    assert sheet.json()["items"] == []
 
 
 # --- the owner's ruling: a drawn type mapped onto any of the target's types (Amendment 7) ------

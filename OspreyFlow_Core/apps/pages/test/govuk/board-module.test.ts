@@ -116,7 +116,7 @@ afterEach(async () => {
 });
 async function world(given: { as?: string; rights?: string[]; viewer?: boolean; board?: Partial<Board> } = {}): Promise<World> {
   const token = bearer();
-  const reader: Reader = { token, id: given.as ?? ME, unit: UNIT, rights: given.rights ?? ["investigate", "draw_on_boards"], cases: [CASE], ...(given.viewer ? { viewerCases: [CASE] } : {}), clearance: "OFFICIAL" };
+  const reader: Reader = { token, id: given.as ?? ME, unit: UNIT, rights: given.rights ?? ["investigate", "submit_data"], cases: [CASE], ...(given.viewer ? { viewerCases: [CASE] } : {}), clearance: "OFFICIAL" };
   const options: BoardsConduitOptions = { readers: [reader], cases: [{ id: CASE, owning_unit: UNIT }], boards: [{ ...BOARD, ...given.board }], items: ITEMS.map((i) => ({ ...i })), links: [{ id: "l-1", type: "KNOWS", source: "n-trailer", target: "n-depot", marking: "OFFICIAL" }] };
   const conduit = await boardsConduit(options);
   conduits.push(conduit);

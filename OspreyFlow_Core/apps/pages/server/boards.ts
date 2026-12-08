@@ -6,7 +6,7 @@
  *   GET  /cases/boards?case=<id>                              the case's boards the reader may see
  *                                                             (`GET /v1/investigations/{id}/boards`) as a table, then the person's
  *                                                             rights (`GET /v1/me/rights`): "New drawing board" when they hold
- *                                                             `draw_on_boards` and `investigate`
+ *                                                             `submit_data` and `investigate` (R94, R127 Q3; FC8)
  *   GET  /cases/boards?case=<id>&board=<id>                   one board (`GET /v1/investigations/{id}/boards/{board_id}`) as a
  *                                                             picture (`views/boardPicture.ts`, slice GG4e1) above three tables;
  *                                                             share and delete when it says `may_draw`
@@ -20,8 +20,9 @@
  * The board's drawn watches and its matches, decided by form, are `boardsMatches.ts`'s (slice GG4f1): a board itself then reads its
  * matches, the case's drawn watches and `/v1/me` once each, after the board, and a part that cannot be read says so. A drawn item's picture
  * is `boardsPictures.ts`'s (slice GG4f2): a board reads its pictures once more and shows each through the forwarder; the page takes an
- * upload (`upload: true`), a multipart post read by `upload.ts` with the anti-forgery token as its first part. *Promote…* and *Promotions
- * from this board* are `boardsPromote.ts`'s (slice GG4f3): a board reads its promotions once more, and the sheet is `&promote=1`.
+ * upload (`upload: true`), a multipart post read by `upload.ts` with the anti-forgery token as its first part. *Promotions from this
+ * board* (slice GG4f3): a board reads its promotions once more, those in flight still decided (R127 Q2). The *Promote…* sheet went
+ * with `promote_to_dataset` (FC8; R127 Q3): each item drawn is submitted data, and `&promote=1` is a path nothing serves.
  * *Arrange* is `boardsArrange.ts`'s (FE3, R94): `action=arrange`, the board read once and every item's place sent in one layout write.
  *
  * One page with the case and the board in its query, under the cases page and in the query form it uses, not
@@ -65,10 +66,12 @@ import { arrangePost, undoPost } from "./boardsArrange.js";
 import type { BoardUndo } from "./boardsArrange.js";
 import { ARRANGE_LAYOUTS } from "./views/boardArrange.js";
 import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
+import { FROM_GRAPH_ACTION, chooserGet, chooserPost, evidenceFormAsked, evidenceGet, evidencePost, fromGraphAsked } from "./boardsFromGraph.js";
+import type { FromGraph, ListContext } from "./boardsFromGraph.js";
+import { FROM_GRAPH_WORDS } from "./views/boardsFromGraphWords.js";
 import type { DrawContext } from "./boardsDraw.js";
 import { decideGet, decidePost, decidingAsked } from "./boardsMatches.js";
 import { choosePost, pictureAsked, pictureGet, uploadPost } from "./boardsPictures.js";
-import { promoteAsked, promoteGet, promotePost } from "./boardsPromote.js";
 import { formKind } from "./csrf.js";
 import { drainBody } from "./upload.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
@@ -94,7 +97,7 @@ interface Settings {
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "boards", words: BOARDS_WORDS, arrangeLayouts: ARRANGE_LAYOUTS, view, ...extra };
+  return { title, page: "boards", words: BOARDS_WORDS, arrangeLayouts: ARRANGE_LAYOUTS, fromGraphWords: FROM_GRAPH_WORDS, view, ...extra };
 }
 
 async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
@@ -185,6 +188,20 @@ function drawContext(req: Request, res: Response, conduit: Conduit, caseId: stri
   };
 }
 
+/** What FC9's chooser is given, on the list's address: no board yet. */
+function listContext(req: Request, res: Response, conduit: Conduit, caseId: string, unreadable: (status?: number) => void, ended: (body?: unknown) => void): ListContext {
+  return {
+    req,
+    res,
+    caseId,
+    ask: (call) => ask(conduit, call),
+    render: (title, view, status = 200) => void res.status(status).render("boards", context(title, view)),
+    notFound: () => notFound(res),
+    unreadable,
+    ended,
+  };
+}
+
 async function boardsGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const boardId = req.query["board"];
@@ -201,13 +218,19 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   // A picture page (slice GG4f2), one page value at a time.
   const picture = oneBoard ? pictureAsked(req.query) : req.query["picture"] !== undefined ? undefined : null;
   if (picture === undefined || (picture !== null && (drawing !== null || deciding !== null || asked !== undefined))) return notFound(res);
-  // The promotion sheet (slice GG4f3), one page value at a time.
-  const promoting = oneBoard ? promoteAsked(req.query) : req.query["promote"] !== undefined ? undefined : null;
-  if (promoting === undefined || (promoting !== null && (drawing !== null || deciding !== null || picture !== null || asked !== undefined))) return notFound(res);
+  // The promotion sheet's old address (slice GG4f3), gone with `promote_to_dataset` (FC8): a path nothing serves, never the board.
+  if (req.query["promote"] !== undefined) return notFound(res);
+  // FC9 (R94 (2)): which board to add to, on the list's address; the evidence form, on a board's, one page value at a time.
+  const fromGraph = oneBoard ? (["place", "place-link"].some((key) => req.query[key] !== undefined) ? undefined : null) : fromGraphAsked(req.query);
+  const evidence = oneBoard ? evidenceFormAsked(req.query) : null;
+  if (fromGraph === undefined || evidence === undefined) return notFound(res);
+  if (evidence !== null && (drawing !== null || deciding !== null || picture !== null || asked !== undefined)) return notFound(res);
+  if (fromGraph !== null && (drawing !== null || asked !== undefined)) return notFound(res);
   const { back, unreadable, ended } = answers(res, oneBoard ? BOARDS_WORDS.about : BOARDS_WORDS.listTitle, caseId, oneBoard);
   const conduit = await conduitAs(req, unreadable);
   if (conduit === undefined) return;
 
+  if (fromGraph !== null) return chooserGet(listContext(req, res, conduit, caseId, unreadable, ended), fromGraph);
   if (!oneBoard) {
     const list = await ask(conduit, { path: v1("investigations", caseId, "boards") });
     if (list === undefined) return unreadable();
@@ -237,7 +260,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (drawing !== null) return drawGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, drawing);
   if (deciding !== null) return decideGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, deciding);
   if (picture !== null) return pictureGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, picture);
-  if (promoting !== null) return promoteGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view);
+  if (evidence !== null) return evidenceGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, evidence);
   if (asked === "confirm") {
     // A delete is offered to whoever may draw on the board, and its page to no one else.
     if (view.own === undefined) return notFound(res);
@@ -269,6 +292,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (view.module && view.draw && view.draw.mine.length > 0) {
     req.session.dropping = { board: `${caseId}\n${boardId as string}`, labels: Object.fromEntries(view.draw.mine.map((m) => [m.elementId, m.label])) };
   }
+  req.session.lastBoard = { ...(req.session.lastBoard ?? {}), [caseId]: boardId as string };
   res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`], undo: undoSaid(view, req.session.boardUndo?.[`${caseId}\n${boardId as string}`]), caseHeading: true }));
 }
 
@@ -292,6 +316,23 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
   // An upload of a picture (slice GG4f2): a multipart post to the board's own address, its body read by the upload reader alone.
   if (formKind(req.headers["content-type"]) === "multipart") {
     const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    // FC9's evidence form (R94 (2)): its own address, the board's with `evidence`, and no other value.
+    const evidence = plain(boardId) ? evidenceFormAsked(req.query) : null;
+    if (typeof evidence === "string" && Object.keys(req.query).every((key) => ["case", "board", "evidence"].includes(key))) {
+      return evidencePost(
+        req,
+        res,
+        evidence,
+        async () => {
+          const conduit = await conduitAs(req, unreadable);
+          return conduit === undefined ? undefined : drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended);
+        },
+        (status, words) => {
+          if (status === 404) return notFound(res);
+          res.status(status).render("boards", context(BOARDS_WORDS.uploadRefusedTitle, { kind: "upload-refused", says: words, back: boardHref(caseId, boardId as string) }));
+        },
+      );
+    }
     if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) {
       drainBody(req);
       return notFound(res);
@@ -311,13 +352,14 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     );
   }
   const action = field(req.body, "action");
-  // Drawing (slice GG4d): posted to the board's own address and no other.
-  if (action !== undefined && DRAW_ACTIONS.includes(action)) {
-    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
-    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+  // FC9's chooser (R94 (2)): posted to the list's address with the one value it was drawn for, and no other.
+  if (action === FROM_GRAPH_ACTION) {
+    const asked: FromGraph | null | undefined = boardId === undefined ? fromGraphAsked(req.query) : undefined;
+    if (asked === null || asked === undefined || Object.keys(req.query).length !== 2) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.listTitle, caseId, false);
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
-    return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
+    return chooserPost(listContext(req, res, conduit, caseId, unreadable, ended), asked);
   }
   // Arrange (FE3, R94): the board's own address and no other.
   if (action === "arrange") {
@@ -335,13 +377,13 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     if (conduit === undefined) return;
     return undoPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
   }
-  // A promotion (slice GG4f3): the board's own address and no other.
-  if (action === "promote") {
+  // Drawing (slice GG4d): posted to the board's own address and no other.
+  if (action !== undefined && DRAW_ACTIONS.includes(action)) {
     if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
     const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
-    return promotePost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
+    return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
   }
   // A choice of one of the board's own pictures (slice GG4f2): the board's own address and no other.
   if (action === "choose-picture") {

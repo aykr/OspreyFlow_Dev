@@ -80,8 +80,8 @@ NEEDS: Mapping[str, tuple[Right, ...]] = {
     "monitor": (Right.KEEP_WATCHES,),
     "saved_pattern": (Right.KEEP_WATCHES,),
     "view": (Right.INVESTIGATE,),
-    "board": (Right.DRAW_ON_BOARDS, Right.INVESTIGATE),
-    "drawn_watch": (Right.DRAW_ON_BOARDS, Right.INVESTIGATE),
+    "board": (Right.SUBMIT_DATA, Right.INVESTIGATE),
+    "drawn_watch": (Right.SUBMIT_DATA, Right.INVESTIGATE),
     "link_type_proposal": (Right.PROPOSE_TYPES,),
 }
 

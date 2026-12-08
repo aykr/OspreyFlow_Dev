@@ -134,6 +134,26 @@ async def test_a_decision_is_kept_and_a_decided_proposal_is_no_longer_pending(
     assert p.id not in {x.id for x in await store.pending_for_cases([p.investigation_id])}
 
 
+async def test_discard_takes_back_a_pending_proposal_in_its_own_case_alone(
+    store: LinkTypeProposalStore,
+) -> None:
+    """Review2's M1: a board's new type whose link was not drawn is taken back, row and all; but only a pending proposal,
+    and only named with its own case: another case's, or a decided one, is refused and kept (the fake does the same)."""
+    kept_elsewhere, decided, taken = _proposal(), _proposal(), _proposal()
+    for p in (kept_elsewhere, decided, taken):
+        await store.create(p)
+    await store.decide(
+        decided.id, status=ProposalStatus.REJECTED, by="admin-1", at=datetime(2026, 10, 6, tzinfo=UTC), reason="No"
+    )
+    assert await store.discard(kept_elsewhere.id, "another-case") is False
+    assert await store.discard(decided.id, decided.investigation_id) is False
+    assert await store.discard(taken.id, taken.investigation_id) is True
+    assert await store.get(kept_elsewhere.id) == kept_elsewhere
+    assert (await store.get(decided.id)).status is ProposalStatus.REJECTED
+    with pytest.raises(ProposalNotFoundError):
+        await store.get(taken.id)
+
+
 async def test_the_revision_rises_by_one_each_time(store: LinkTypeProposalStore) -> None:
     before = await store.revision()
     assert await store.bump_revision() == before + 1

@@ -62,9 +62,7 @@ export const DRAW_BOARD_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GL
 export const CONFIRM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Board"), "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
-export const DRAWS = ["investigate", "draw_on_boards"];
-/** The rights of a person who may also promote from a board (slice GG4f3). */
-export const PROMOTES = ["investigate", "draw_on_boards", "promote_to_dataset"];
+export const DRAWS = ["investigate", "submit_data"];
 
 /** The boards, items and links the service is started against. */
 export interface BoardsWorld {
@@ -107,7 +105,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
   const front = createServer((req, res) => {
     // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).
     const views = world.views !== undefined && /^\/v1\/investigations\/[^/]+\/views$/.test(req.url ?? "");
-    const target = new URL(views || /^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
+    // FC9: the person's own id (`/v1/me`), an item's own read and a link's ends, which its chooser reads, are the boards fixture's too.
+    const target = new URL(views || /^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|investigations\/[^/]+\/nodes\/[^/]+\/documents$|investigations\/[^/]+\/links\/[^/]+\/ends$|me$|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);

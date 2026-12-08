@@ -120,28 +120,32 @@ const writes = (sent: string[]): string[] => sent.filter((line) => line.includes
 const resyncs = (server: LiveServer): number => -1 + (server.streams[0]?.sent ?? []).filter((frame) => /"last_acknowledged_seq":null/.test(frame)).length;
 
 test.describe("a person's own same-as decisions on the live graph", () => {
-  test("GW160: two selected, Link as the same, a reason: one POST of exactly the pair and the reason, then the case's fresh sync", run(async (page, server, sent) => {
+  test("GW160: two selected, the menu offers Mark as not the same and never Link as the same (the board's, C-2309); a reason: one POST of exactly the pair and the reason, then the case's fresh sync", run(async (page, server, sent) => {
     await selectThePair(page);
-    await fromTheMenu(page, "Link as the same");
+    await page.keyboard.press("\\");
+    await expect(page.getByRole("menu").first()).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Link as the same" })).toHaveCount(0);
+    await expect(page.locator("#live-graph-selection").getByRole("button", { name: "Link as the same" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await fromTheMenu(page, "Mark as not the same");
     await expect(page.locator("#live-graph-resolve-pair")).toHaveText("Dana Whitlock and D. Whitlock");
     await reason(page).fill(`  ${REASON} `);
     await page.keyboard.press("Enter");
-    await expect(notice(page)).toHaveText(`Linked Dana Whitlock and D. Whitlock as the same. The graph is brought up to date from the case.`);
-    expect(server.manualCalls.map((c) => [c.route, c.status])).toEqual([["link", 200]]);
+    await expect(notice(page)).toHaveText("Marked Dana Whitlock and D. Whitlock as not the same. The graph is brought up to date from the case.");
+    expect(server.manualCalls.map((c) => [c.route, c.status])).toEqual([["split", 200]]);
     // The body equals the pair and the trimmed reason: the route takes a reason, so it is asserted whole.
     expect(server.manualCalls[0]?.body).toEqual({ node_a: DANA, node_b: DW, reason: REASON });
     expect(writes(sent)).toHaveLength(1);
-    // The route's marker on the stream asks for this reader's fresh sync, which draws the pair shown as one.
+    // The route's marker on the stream asks for this reader's fresh sync.
     await expect.poll(() => resyncs(server)).toBe(1);
-    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "2");
   }));
 
   test("GW161: no reason is said on the box, and nothing is sent", run(async (page, server) => {
     await selectThePair(page);
-    await fromTheMenu(page, "Link as the same");
+    await fromTheMenu(page, "Mark as not the same");
     await reason(page).fill("   ");
     await page.keyboard.press("Enter");
-    await expect(problem(page)).toHaveText("Say why before linking.");
+    await expect(problem(page)).toHaveText("Say why before marking them as not the same.");
     await expect(box(page)).toBeVisible();
     expect(server.manualCalls).toEqual([]);
   }));
@@ -213,12 +217,12 @@ test.describe("a person's own same-as decisions on the live graph", () => {
     }, options));
   }
 
-  test("GW167: a pair naming an item this reader may not see is the route's one 404, said as nothing more than 'It could not be done.'", run(async (page, server) => {
+  test("GW167: a link naming an item this reader may not see is the route's one 422, the answer to a pair with no link (C-2309: Confirm alone)", run(async (page, server) => {
     const status = await handPost(page, "link", { node_a: DANA, node_b: SECRET, reason: REASON });
-    expect(status).toBe(404);
-    expect(server.manualCalls.map((c) => [c.status, c.body])).toEqual([[404, { node_a: DANA, node_b: SECRET, reason: REASON }]]);
+    expect(status).toBe(422);
+    expect(server.manualCalls.map((c) => [c.status, c.body])).toEqual([[422, { node_a: DANA, node_b: SECRET, reason: REASON }]]);
     // The same answer as an item not in the case at all: the reader learns nothing of the hidden one.
-    expect(await handPost(page, "link", { node_a: DANA, node_b: `${ID}nowhere`, reason: REASON })).toBe(404);
+    expect(await handPost(page, "link", { node_a: DANA, node_b: `${ID}nowhere`, reason: REASON })).toBe(422);
     // The page's own words for it (`refusalSaid`), held in the module's Vitest file too.
     expect(server.manualCalls[0]?.status).toBe(server.manualCalls[1]?.status);
   }));
@@ -228,16 +232,18 @@ test.describe("a person's own same-as decisions on the live graph", () => {
     for (const where of ["#live-graph-link-menu", "#live-graph-announce"]) expect((await page.locator(where).textContent()) ?? "", where).not.toContain(ID);
     await page.keyboard.press("Escape");
     await selectThePair(page);
-    await fromTheMenu(page, "Link as the same");
+    await fromTheMenu(page, "Mark as not the same");
     for (const where of ["#live-graph-selection", "#live-graph-menu", "#live-graph-resolve"]) expect((await page.locator(where).textContent()) ?? "", where).not.toContain(ID);
     await reason(page).fill(REASON);
     await page.keyboard.press("Enter");
-    await expect(notice(page)).toContainText("Linked");
+    await expect(notice(page)).toContainText("Marked");
     expect((await notice(page).textContent()) ?? "").not.toContain(ID);
   }));
 
   test("GW169: the manual link and split and the six link-menu ids are offered and none is listed as not offered; the link menu's others each have an owner", () => {
-    expect([...RESOLVE_LIVE_ACTIONS]).toEqual(["menu-item-manual-link", "menu-item-manual-split"]);
+    // C-2309: the selection's Link as the same went to the board (*Same as…*); its registry id with it.
+    expect([...RESOLVE_LIVE_ACTIONS]).toEqual(["menu-item-manual-split"]);
+    expect(CANVAS_ACTIONS as readonly string[]).not.toContain("menu-item-manual-link");
     for (const id of RESOLVE_LIVE_ACTIONS) {
       expect(CANVAS_ACTIONS).toContain(id);
       expect(OFFERED_LIVE_ACTIONS).toContain(id);

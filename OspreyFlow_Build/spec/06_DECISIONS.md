@@ -44580,3 +44580,128 @@ left three gaps:
 - for the page, scenario MO's new rows with their vitest cases, the keyboard walk (rule 13) and the scripts-off
   spec;
 - each red first.
+
+### ADR-143, Amendment 13 (7 December 2026) — a new kind of link, and *Same as…*, are the board's submissions — ACCEPTED (the owner's acceptance of the FC8 part 2 draft, 7 December 2026, `OWNER_DECISIONS_2026-12-07_0545.md`; R94; the conductor's rulings of 6 and 7 December: 15:27 answer 1, 22:20 answers 2 and 3, C-2309, C-2332, C-0044, C-0503)
+
+Amends decision 9 (analyst-defined link types) and adds the board's *Same as…*. What changes in today's decisions, across this amendment and ADR-090 Amendment 6, ADR-080 Amendment 4, ADR-112 Amendment 16 and ADR-152 Amendment 8, accepted together:
+
+| Today | Source | After FC8 part 2 |
+| --- | --- | --- |
+| An Editor holding `propose_types` defines a new link type from the link form or the graph (*Define a new link type*, `/cases/link-types`), by `POST …/link-types`, and withdraws it by `POST …/link-types/{id}/withdraw`. | ADR-143 decision 9; ADR-090 (as amended); ADR-152 (batch 2, B11) | **A new kind of link is named on a board's link form** and submitted as the case's proposal. The case's own proposal and withdrawal routes, the `/cases/link-types` page and the graph's two ways to it are gone. `GET …/link-types` stays, because the board reads it. |
+| The graph's *Link as the same* (`manualLink`) and the saved view's link form write an analyst-asserted `SAME_AS` by `POST …/resolution/link`. | ADR-080; ADR-006 (as amended) | **"Same as" is the board's *Same as…*** (`POST …/boards/{board}/same-as`), a submitted board link. `…/resolution/link` stays for *Confirm* on a scored `SAME_AS` alone (C-2309). |
+| `propose_link_type` (a right with no route) maps to `submit_data` for a stored custom role (15:27 answer 3). | ADR-112 Am. 14 (part 1's draft) | **It maps to nothing** (C-2332). A custom role that named it gains nothing. |
+
+1. **A new kind of link, on the board's link form.**
+   - **The form:** "Or a new kind of link" and "Why no kind of link fits", with no type chosen. `DrawnLinkInput.new_type` (`NewLinkType`: name, reason, directed) is sent, and the link's `type` must be that name.
+   - **What is made:** the case's proposal, through `LinkTypeService` as the drawer, with the two ends' types. It is kept as submitted data: a `type_proposal` row in the submission store, resting on nothing (`handlings=[]`). The link is then drawn under the proposed type, which the case offers at once, marked proposed.
+   - **Who may:** it asks the board's rights (`submit_data` and `investigate`), not `propose_types`.
+2. **Nothing is written on a refusal** (review2's M1). Nothing is written until every check the link would fail has passed:
+   - both ends on the board and seen (rule 3: otherwise a missing one, 404);
+   - `Boards.check_link_write`: two different items, the marking against the drawer's clearance, the case's ceiling and the deployment's, and the source document;
+   - the proposal's own refusals, in its words.
+
+   Then come the proposal, its row and the link, in that order. The audit (`link_type_propose`, then `draw_link` carrying the same `proposal_id`) is written last.
+3. **A write that still fails takes back what was written.** The stores are not one transaction. If the row or the link fails after the proposal (a race, such as an end withdrawn in between, or a store failure):
+   - the proposal is taken back (`LinkTypeService.discard`: pending, in its own case, and the revision rises);
+   - so is its row, if it was written (`SubmissionStore.take_back_type_proposal`: a `type_proposal` row only, only while *Added*, only in its own case; C-0503).
+
+   Nothing is audited.
+4. **Who reads a proposal's row** (rule 3). The list, *Verify*/*Reject* and the merger's queue read a `type_proposal` row through `LinkTypeService.case_types` as the reader (`_readable_rows`). A row it does not offer in that case is answered exactly as a missing one. *Verify* holds to the proposal's definition, hashed (`_proposal_token`).
+5. **"Same as" on the board.** `POST …/boards/{board}/same-as` (`SameAsInput {a, b}`, two different items) works like this:
+   - **Which items:** any two items on the board, drawn on it and live, or placed on it. Each is read as the caller; off the board or unseen is a missing one (404), before any write.
+   - **What it writes:** one confirmed `SAME_AS` into the layer, marked as the stricter end, registered as the board's own and so submitted data. Neither item changes (rule 6).
+   - **Who may:** it asks the board's rights.
+   - **Watches** see it once it is merged into the dataset, as for every submitted item (C-0044).
+6. **Merging a new type** into the model is FC11's (by a holder of `merge_submitted`, new types first). Until FC11, the Studio's proposals stay for those already in flight.
+
+**Where these five amendments are held (rule 12).**
+
+**The new kind of link** (`test_boards.py`):
+- `test_a_new_link_type_drawn_on_a_board_is_submitted_and_the_link_drawn_with_it` (includes S3's tied audit);
+- `test_a_new_link_type_the_service_refuses_writes_nothing`;
+- `test_a_new_link_type_whose_link_is_refused_leaves_nothing` (the marking, the source document);
+- `test_a_new_link_type_whose_end_is_withdrawn_in_between_leaves_no_row` (C-0503's race);
+- `test_a_new_link_types_proposal_is_taken_back_when_its_submission_cannot_be_kept`.
+
+**The proposal's row, read as the reader:** `test_a_type_proposal_row_is_read_as_the_reader_and_verified_like_any_submission` and `test_a_type_proposal_whose_case_the_readers_case_is_not_offered_is_a_missing_one` (byte-identical 404).
+
+**The stores' take-backs:**
+- `test_link_type_store.py::test_discard_takes_back_a_pending_proposal_in_its_own_case_alone`, against Postgres;
+- `test_submission_store.py::test_a_type_proposal_row_is_taken_back_only_while_added_in_its_own_case`, in memory and Postgres.
+
+**"Same as"** (`test_boards.py`):
+- `test_same_as_links_any_two_items_on_the_board_submitted_and_merging_nothing`;
+- `test_same_as_refuses_what_is_not_on_the_board_one_item_twice_and_whom_drawing_refuses`;
+- `test_same_writes_one_link_and_merges_nothing`.
+
+**C-2309** (`test_resolution_routes.py`):
+- `test_confirm_on_a_scored_same_as_the_reader_sees_still_links`;
+- `test_confirm_refuses_a_reader_without_resolve_entities`;
+- `test_a_scored_link_the_reader_cannot_see_answers_exactly_as_no_link`.
+
+The pages fixture's `link_not_in_case` row; GV47, GW160, GW163, GW167 and GW169.
+
+**The retired routes and right:**
+- `test_link_type_routes.py::test_the_cases_own_proposal_routes_are_gone`;
+- `test_custom_roles_store.py` (C-2332's red);
+- `test_route_rights` (`propose_types` in `not_yet`).
+
+**The pages:**
+- FB4 to FB12 (`boards-fc8.test.ts`);
+- the walks BK14 and BK15, BO7 and BO8;
+- `test_functions_yaml.py` and `test_tree_parity.py`.
+
+**Plants** are on record under `~/v075-reports/proofs/`:
+- `b6-c3-m1-*` (four);
+- `b6-c3-c0503-*` (seven);
+- `b6-c3-proposal-second-line-plant.txt`;
+- C-2309's.
+
+**Spec:**
+- spec 03's rows for `…/boards/{board}/same-as` (with C-0044) and `…/resolution/link` (C-2309);
+- spec 08's GV and GW rows named above.
+
+**The guides:** user guide 1.88 (§5.14, §5.15) and administration guide 2.53. Both numbers may move when C3 meets landing A, which is already at 2.59.
+
+
+### ADR-090, Amendment 6 (7 December 2026) — the case's own link-type proposal routes are retired — ACCEPTED (the owner's acceptance of the FC8 part 2 draft, 7 December 2026, `OWNER_DECISIONS_2026-12-07_0545.md`; R94; the conductor's rulings of 6 and 7 December: 15:27 answer 1, 22:20 answers 2 and 3, C-2309, C-2332, C-0044, C-0503)
+
+1. **Removed:** `POST /v1/investigations/{id}/link-types` (now 405, since the path still answers `GET`) and `POST …/link-types/{proposal}/withdraw` (404). A case's proposal is made only by the board's new kind of link.
+2. **Kept:**
+   - `GET …/link-types`, what a case offers, which the board reads;
+   - `…/link-types/promotable`;
+   - the administrator's and the Studio's decisions on proposals already made.
+3. **New:** `LinkTypeProposalStore.discard(proposal_id, investigation_id)` deletes a proposal only while it is pending and only when named with its own case. Its one caller is `draw_link`'s take-back (point 3 above).
+
+Held as ADR-143 Amendment 13 lists.
+
+
+### ADR-080, Amendment 4 (7 December 2026) — the link menu's "same as" moves to the board; Confirm alone stays — ACCEPTED (the owner's acceptance of the FC8 part 2 draft, 7 December 2026, `OWNER_DECISIONS_2026-12-07_0545.md`; R94; the conductor's rulings of 6 and 7 December: 15:27 answer 1, 22:20 answers 2 and 3, C-2309, C-2332, C-0044, C-0503)
+
+1. **Moved to the board:** *Link as the same* (the live graph's `manualLink` selection action and the saved view's link form) is now the board's *Same as…*.
+2. **Narrowed:** `POST …/resolution/link` confirms only a pair the reader sees joined by a scored `SAME_AS`, read through the adapter (`edges_among`, `SAME_AS`) before any write. A pair with no link, one whose link the reader cannot see, and one naming an item not in the case all answer the same 422 `no_link_to_confirm`, in the same words.
+3. **Unchanged:** *Mark as not the same* (`…/resolution/split`), and `resolve_entities` for the resolution review's decisions on scored matches (22:20 answer 2).
+
+Held as ADR-143 Amendment 13 lists.
+
+
+### ADR-112, Amendment 16 (7 December 2026) — `propose_link_type` retires to nothing — ACCEPTED (the owner's acceptance of the FC8 part 2 draft, 7 December 2026, `OWNER_DECISIONS_2026-12-07_0545.md`; R94; the conductor's rulings of 6 and 7 December: 15:27 answer 1, 22:20 answers 2 and 3, C-2309, C-2332, C-0044, C-0503)
+
+1. **`propose_link_type` retires to nothing** (C-2332, revising 15:27 answer 3). `RETIRED_RIGHTS` holds only `draw_on_boards` and `promote_to_dataset`. A stored custom role naming `propose_link_type` gains nothing. Grant *Submit data* if the role should submit on boards. This is administration guide 2.53.
+2. **`propose_types` guards no route now,** but is left as it is until the owner answers on entity-type proposals (the prototype's Drone; 22:20 answer 3). It is still used in three places, which should be retired or re-homed together on that answer:
+   - the Analyst's rights;
+   - `FORBIDDEN_PAIRS` (with `accept_types`, ADR-145 decision 7 as part 1 left it);
+   - `admin_people.NEEDS["link_type_proposal"]`.
+
+Held as ADR-143 Amendment 13 lists.
+
+
+### ADR-152, Amendment 8 (7 December 2026) — the case's Link types page and the graph's two ways to it go — ACCEPTED (the owner's acceptance of the FC8 part 2 draft, 7 December 2026, `OWNER_DECISIONS_2026-12-07_0545.md`; R94; the conductor's rulings of 6 and 7 December: 15:27 answer 1, 22:20 answers 2 and 3, C-2309, C-2332, C-0044, C-0503)
+
+1. **Gone:** batch 2's `/cases/link-types` page (B11), its route list (`routes.d/batch2.yaml`) and its page list (`pages.d/batch2.ts`).
+   - The case's parts drop "Link types in this case".
+   - The live graph drops *Define a new link type*, from its tools and from under a link open in the inspector, and no longer reads the case list to decide whether to offer it.
+2. **FUNCTIONS.yaml:** the `inspector-define-link-type` row is now met at `/cases/boards`, still `built`.
+3. **The board** gains the new-kind fields on its link form, and the *Same as…* form ("Two items that are the same": *First item*, *Second item*, *Submit as the same*). Each works by keyboard and with scripts off.
+
+Held as ADR-143 Amendment 13 lists.

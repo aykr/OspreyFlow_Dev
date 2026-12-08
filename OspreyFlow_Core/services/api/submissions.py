@@ -221,6 +221,7 @@ class SubmissionStore(Protocol):
         state: SubmissionStateName | None = None,
     ) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool: ...
 
 
 class InMemorySubmissionStore:
@@ -425,6 +426,24 @@ class InMemorySubmissionStore:
 
     async def history(self, item_id: str) -> list[SubmissionEvent]:
         return [e for e in self.events if e.item_id == item_id]
+
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool:
+        """C-0503 (review2's M1): a `type_proposal` row taken back, its history
+        with it, when the board's new type it rests on was not drawn. Only that kind, only while
+        *Added*, and only named with its own case: another case's row, a verified one or an
+        element's is refused and kept. Called by `draw_link`'s undo alone. Whether a row went."""
+        held = self.items.get(item_id)
+        if (
+            held is None
+            or held.kind != "type_proposal"
+            or held.state != "added"
+            or held.case_id != case_id
+        ):
+            return False
+        del self.items[item_id]
+        self.handlings.pop(item_id, None)
+        self.events = [e for e in self.events if e.item_id != item_id]
+        return True
 
 
 _BOOTSTRAP_SQL = f"""
@@ -848,3 +867,23 @@ class PostgresSubmissionStore:
                 item_id,
             )
         return [SubmissionEvent(**dict(r)) for r in rows]
+
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool:
+        """C-0503 (review2's M1): a `type_proposal` row taken back, its history
+        with it, when the board's new type it rests on was not drawn. Only that kind, only while
+        *Added*, and only named with its own case: another case's row, a verified one or an
+        element's is refused and kept. Called by `draw_link`'s undo alone. Whether a row went."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            # The row is held first, as the take-back may have it; its events go before it, since
+            # they refer to it (the table's foreign key refuses the other order).
+            held = await conn.fetchval(
+                "SELECT item_id FROM submission_states WHERE item_id = $1 AND case_id = $2 "
+                "AND kind = 'type_proposal' AND state = 'added' FOR UPDATE",
+                item_id,
+                case_id,
+            )
+            if held is None:
+                return False
+            await conn.execute("DELETE FROM submission_events WHERE item_id = $1", item_id)
+            await conn.execute("DELETE FROM submission_states WHERE item_id = $1", item_id)
+        return True

@@ -400,11 +400,10 @@ def _make(world: SimpleNamespace, rights: list[str], *, name: str = "Desk",
         ("Analyst", ["investigate"], "adm-1", "name_taken"),
         ("Desk", [], "adm-1", "no_rights"),
         ("Desk", ["investigate", "fly"], "adm-1", "unknown_right"),
-        ("Desk", ["promote_to_dataset", "review_promotions"], "adm-1", "forbidden_pair"),
         ("Desk", ["propose_types", "accept_types"], "adm-1", "forbidden_pair"),
         ("Desk", ["administer_system"], "ppl-1", "beyond_your_rights"),
     ],
-    ids=["name-used", "built-in-name", "no-rights", "unknown", "promote-pair", "types-pair",
+    ids=["name-used", "built-in-name", "no-rights", "unknown", "types-pair",
          "beyond-giver"],
 )  # fmt: skip
 def test_a_role_is_refused_at_the_route_in_words(
@@ -646,7 +645,7 @@ def test_other_units_items_are_answered_before_withheld_ones(world: SimpleNamesp
 
 @pytest.mark.parametrize(
     ("kind", "right"),
-    [("board", "draw_on_boards"), ("drawn_watch", "draw_on_boards"),
+    [("board", "submit_data"), ("drawn_watch", "submit_data"),
      ("link_type_proposal", "propose_types"), ("view", "investigate")],
 )  # fmt: skip
 def test_each_l38_item_needs_the_right_its_own_route_asks(kind: str, right: str) -> None:

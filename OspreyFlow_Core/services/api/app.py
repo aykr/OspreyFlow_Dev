@@ -252,22 +252,27 @@ from schemas.analytics import (
 from schemas.appearance import AppearanceTold
 from schemas.batch_expansion import BatchExpansion, BatchExpansionInput
 from schemas.boards import (
+    AnalysisLinkInput,
     Board,
     BoardInput,
     BoardMove,
     BoardOpened,
     BoardPictures,
+    BoardPlaced,
+    BoardReference,
     DrawingInput,
     DrawnItemEdit,
     DrawnItemInput,
     DrawnItemMade,
     DrawnLinkInput,
     DrawnWatch,
+    EvidenceAttached,
     MatchDecided,
     MatchDecision,
     MatchSuggestions,
     NewDrawing,
     PictureChoice,
+    SameAsInput,
     Withdrawn,
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
@@ -300,6 +305,7 @@ from schemas.dataset_model import (
     TargetModelDraftSave,
 )
 from schemas.domain import (
+    SAME_AS,
     Alert,
     AlertAssignee,
     AlertAssignInput,
@@ -500,8 +506,6 @@ from schemas.promotions import (
     Promotion,
     PromotionDecision,
     PromotionDetails,
-    PromotionInput,
-    PromotionSheet,
     RemovedCaseLayer,
     RemovedCaseLayers,
     TypeChoice,
@@ -672,7 +676,7 @@ from .auth import PrincipalResolutionError, PrincipalResolver, bearer_scheme
 from .batch_expansion import BatchExpandBindings, BatchNotFound, BatchRunning
 from .batch_expansion import read as read_batch_expansion
 from .batch_expansion import submit as submit_batch_expansion
-from .board_store import BoardItem, BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
+from .board_store import BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
 from .boards import BoardNotFound, Boards, DrawingRefused, ItemNotFound, NotTheBoardsCreator
 from .case_brief import (
     AttachmentKind,
@@ -957,7 +961,6 @@ from .link_types import (
     PromoteLinkTypeRequest,
     ProposalNotFoundError,
     ProposalRefusedError,
-    ProposeLinkTypeRequest,
     RetireLinkTypeRequest,
     may_read_proposal_words,
     public_ontology,
@@ -5552,11 +5555,12 @@ async def delete_case_view(
 # first, so a reader with no level on the case is refused as for a case that does not exist; the
 # registry and the views store answer only by case, and every element is read through the
 # reader's principal, scoped to the case's read set and filtered in the adapter (rule 3). Reading a
-# board needs the case's level and `investigate`; drawing needs Editor and `draw_on_boards`.
+# board needs the case's level and `investigate`; drawing needs Editor and `submit_data` (R94,
+# R127 Q3; FC8): each item drawn is submitted data, Added by its drawer.
 
-#: Drawing needs reading too: a role holding `draw_on_boards` without `investigate` would make a
+#: Drawing needs reading too: a role holding `submit_data` without `investigate` would make a
 #: board it could not open (the orchestrator's review of L3.3, finding 6).
-_DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]
+_DRAWS = [Depends(require_right(Right.SUBMIT_DATA)), Depends(require_right(Right.INVESTIGATE))]
 _READS_BOARDS = [Depends(require_right(Right.INVESTIGATE))]
 
 
@@ -5650,11 +5654,45 @@ class RejectSubmissionBody(BaseModel):
     reason: str = Field(max_length=4000)
 
 
-def _submission_view(held: Submission, item: BoardItem, content: str) -> SubmissionView:
+def _submission_view(held: Submission, kind: str, content: str) -> SubmissionView:
     fields = {
         k: getattr(held, k) for k in SubmissionView.model_fields if k not in ("kind", "content")
     }
-    return SubmissionView(kind=item.kind, content=content, **fields)
+    return SubmissionView(kind=kind, content=content, **fields)
+
+
+def _proposal_token(definition: BaseModel) -> str:
+    """A type proposal's content as its reader read it, which *Verify* sends back (the FS1 recheck
+    2, M-4, for an element): its definition, hashed."""
+    return hashlib.sha256(definition.model_dump_json().encode()).hexdigest()[:32]
+
+
+async def _readable_rows(
+    case_id: str,
+    principal: Principal,
+    boards: Boards,
+    link_types: LinkTypeService | None,
+    held: Sequence[Submission],
+) -> dict[str, tuple[str, str]]:
+    """Each row's second line (rule 3; B3's `kind` column, review3): its kind as said and a token of
+    its content as this reader read it, for each row the reader may read. An element is read through
+    the graph as the reader (`readable_content`); a type proposal through `LinkTypeService` as the
+    reader (FC8 part 2): a proposal its case offers it. A row neither returns is dropped, as a
+    missing one."""
+    found: dict[str, tuple[str, str]] = {}
+    if any(h.kind == "element" for h in held):
+        readable = await boards.readable_content(case_id, principal)
+        found.update({k: (item.kind, token) for k, (item, token) in readable.items()})
+    if link_types is not None and any(h.kind == "type_proposal" for h in held):
+        offered = await link_types.case_types(case_id, principal)
+        found.update(
+            {
+                t.proposal_id: ("type_proposal", _proposal_token(t.definition))
+                for t in offered.values()
+                if t.proposal_id is not None
+            }
+        )
+    return {h.item_id: found[h.item_id] for h in held if h.item_id in found}
 
 
 def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
@@ -5667,18 +5705,23 @@ def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
 
 
 async def _readable_submission(
-    case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
-) -> tuple[Submission, BoardItem, str]:
+    case_id: str,
+    item_id: str,
+    principal: Principal,
+    boards: Boards,
+    submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+) -> tuple[Submission, str, str]:
     held = await submissions.get(item_id, principal, boards.scheme)
     readable = (
-        await boards.readable_content(case_id, principal)
+        await _readable_rows(case_id, principal, boards, link_types, [held])
         if held is not None and held.case_id == case_id
         else {}
     )
     if held is None or item_id not in readable:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
-    item, content = readable[item_id]
-    return held, item, content
+    kind, content = readable[item_id]
+    return held, kind, content
 
 
 @app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
@@ -5687,6 +5730,7 @@ async def list_submissions_route(
     principal: PrincipalDep,
     boards: BoardsDep,
     submissions: SubmissionsDep,
+    link_types: LinkTypesDep,
 ) -> list[SubmissionView]:
     """The case's submitted items and their states, those whose element the reader may read alone
     (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
@@ -5695,7 +5739,7 @@ async def list_submissions_route(
     held = await submissions.of_case(investigation.id, principal, boards.scheme)
     if not held:
         return []
-    readable = await boards.readable_content(investigation.id, principal)
+    readable = await _readable_rows(investigation.id, principal, boards, link_types, held)
     return [_submission_view(s, *readable[s.item_id]) for s in held if s.item_id in readable]
 
 
@@ -5711,11 +5755,12 @@ async def verify_submission_route(
     boards: BoardsDep,
     submissions: SubmissionsDep,
     audit: AuditDep,
+    link_types: LinkTypesDep,
 ) -> SubmissionView:
     """*Verify*: another person's item, with a comment (R94); Editor or above on the case (the
     draft's question 1 (a))."""
-    _, item, content = await _readable_submission(
-        investigation.id, item_id, principal, boards, submissions
+    _, kind, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions, link_types
     )
     if body.content != content:
         # The FS1 recheck 2, M-4: verified is what its verifier read. An edit landing after this
@@ -5733,7 +5778,7 @@ async def verify_submission_route(
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
-    return _submission_view(done, item, content)
+    return _submission_view(done, kind, content)
 
 
 @app.post(
@@ -5748,17 +5793,18 @@ async def reject_submission_route(
     boards: BoardsDep,
     submissions: SubmissionsDep,
     audit: AuditDep,
+    link_types: LinkTypesDep,
 ) -> SubmissionView:
     """*Reject*: back to *Added* with its reason, by anyone but its adder (R94)."""
-    _, item, content = await _readable_submission(
-        investigation.id, item_id, principal, boards, submissions
+    _, kind, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions, link_types
     )
     try:
         done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_rejected", investigation.id, item_id=item_id)
-    return _submission_view(done, item, content)
+    return _submission_view(done, kind, content)
 
 
 async def _queued(
@@ -5767,7 +5813,8 @@ async def _queued(
     datasets: DatasetStore,
     boards: Boards,
     submissions: SubmissionStore,
-) -> list[tuple[Submission, BoardItem, str]]:
+    link_types: LinkTypeService | None,
+) -> list[tuple[Submission, str, str]]:
     """The verified items of the cases the caller's own case list holds (the adapter's `list_for`:
     under R90 a Data engineer works every case of their unit). Rule 3, two lines: the store's query
     gives the case's verified submissions the caller may view, the state and the reader's filter
@@ -5775,14 +5822,14 @@ async def _queued(
     as one with none (S2); each is then read through the graph as the caller scoped to the case's
     datasets, as a case route reads them (`case_reads`), which drops an element reclassified since
     or outside those datasets."""
-    out: list[tuple[Submission, BoardItem, str]] = []
+    out: list[tuple[Submission, str, str]] = []
     for case, _level in await investigations.list_for(principal):
         verified = await submissions.of_case(case.id, principal, boards.scheme, state="verified")
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
-        readable = await boards.readable_content(
-            case.id, principal.model_copy(update={"datasets": read})
+        readable = await _readable_rows(
+            case.id, principal.model_copy(update={"datasets": read}), boards, link_types, verified
         )
         out += [(held, *readable[held.item_id]) for held in verified if held.item_id in readable]
     return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
@@ -5795,9 +5842,10 @@ async def submissions_queue_route(
     datasets: DatasetsDep,
     boards: BoardsDep,
     submissions: SubmissionsDep,
+    link_types: LinkTypesDep,
 ) -> list[SubmissionView]:
     """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
-    queued = await _queued(principal, investigations, datasets, boards, submissions)
+    queued = await _queued(principal, investigations, datasets, boards, submissions, link_types)
     return [_submission_view(held, item, content) for held, item, content in queued]
 
 
@@ -5813,10 +5861,11 @@ async def reject_queued_submission_route(
     boards: BoardsDep,
     submissions: SubmissionsDep,
     audit: AuditDep,
+    link_types: LinkTypesDep,
 ) -> SubmissionView:
     """A merger's *Reject* from the queue: back to *Added* with its reason (R94). An item not in
     their queue is missing."""
-    found = await _queued(principal, investigations, datasets, boards, submissions)
+    found = await _queued(principal, investigations, datasets, boards, submissions, link_types)
     queued = {held.item_id: (held, item, content) for held, item, content in found}
     if item_id not in queued:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
@@ -5892,10 +5941,6 @@ async def open_board(
     return opened.model_copy(
         update={
             "may_draw": may_draw,
-            # Exactly the promotion routes' check (the orchestrator's review, minor 7): the board's
-            # own creator (`own_board`), `_PROMOTES`' rights and the case's Author level.
-            "may_promote": board.created_by == principal.id
-            and await _may_promote(investigation.id, principal, investigations),
             "grading_scheme": grading.scheme,
             "grading_grades": grading.grades,
         }
@@ -5916,22 +5961,7 @@ def _graded_in_the_deployments_scheme(given: Grading | None, grading: GradingSet
 
 
 def _may_draw(principal: Principal) -> bool:
-    return Right.DRAW_ON_BOARDS in rights_for(principal.roles)
-
-
-async def _may_promote(
-    investigation_id: str, principal: Principal, investigations: InvestigationStore
-) -> bool:
-    """`_PROMOTES`' rights and the case's Author level (`InvestigationAuthorDep`), as asked of a
-    promotion route."""
-    held = rights_for(principal.roles)
-    if Right.PROMOTE_TO_DATASET not in held or Right.INVESTIGATE not in held:
-        return False
-    try:
-        await investigations.get_authorized(investigation_id, principal, need=AccessLevel.AUTHOR)
-    except (InvestigationNotFoundError, InsufficientAccessError):
-        return False
-    return True
+    return Right.SUBMIT_DATA in rights_for(principal.roles)
 
 
 @app.post("/v1/investigations/{investigation_id}/boards/{board_id}/share", dependencies=_DRAWS)
@@ -6005,14 +6035,73 @@ async def draw_link(
     boards: BoardsDep,
     audit: AuditDep,
     grading: GradingSettingsDep,
+    link_types: LinkTypesDep,
+    submissions: SubmissionsDep,
 ) -> DrawnItemMade:
-    """A link between two items on the board (by the handle, Alt-drag, the menu or the form)."""
+    """A link between two items on the board (by the handle, Alt-drag, the menu or the form). With
+    `new_type` (FC8 part 2; R94), the case's proposal of that kind of link is made through
+    `LinkTypeService` as the drawer, kept as submitted data (`kind="type_proposal"`, resting on
+    nothing), and the link drawn under it.
+
+    Review2's M1: nothing is written until every check the link would fail has passed (both ends on
+    the board and theirs to see, then `check_link_write`: its marking and its source document; the
+    type's own checks are the proposal's). The stores are not one transaction, so a submission row
+    or a link that still fails takes the proposal back, and its row if written (C-0503); the audit
+    is written last, once all is."""
     board = await boards.own_board(investigation.id, board_id, principal.id)
     _graded_in_the_deployments_scheme(body.grading, grading)
-    made = await boards.link(board, body, principal)
+    proposal_id: str | None = None
+    if body.new_type is not None:
+        ends = await boards.ends_on_board(board, [body.source, body.target], principal)
+        if link_types is None:
+            raise HTTPException(status_code=503, detail="Link types cannot be proposed here now.")
+        await boards.check_link_write(board, body, principal)
+        proposal = await link_types.propose(
+            investigation.id,
+            principal,
+            name=body.new_type.name,
+            from_types=[ends[0].type],
+            to_types=[ends[1].type],
+            directed=body.new_type.directed,
+            colour=None,
+            thickness=None,
+            label=None,
+            reason=body.new_type.reason,
+        )
+        try:
+            await submissions.add(
+                proposal.id,
+                case_id=investigation.id,
+                dataset_id=proposal.dataset_id or "",
+                by=principal.id,
+                handlings=[],
+                kind="type_proposal",
+            )
+            made = await boards.link(board, body.model_copy(update={"new_type": None}), principal)
+        except BaseException:
+            await link_types.discard(investigation.id, proposal.id)
+            # C-0503: and its row, if it was written (B3's store: only this kind, only while Added,
+            # only in this case).
+            await submissions.take_back_type_proposal(proposal.id, case_id=investigation.id)
+            raise
+        await audit.record(
+            principal=principal,
+            action="link_type_propose",
+            investigation_id=investigation.id,
+            resolved_query={
+                "proposal_id": proposal.id, "name": proposal.name, "board_id": board_id
+            },
+            result_cardinality=1,
+            justification=proposal.reason,
+        )
+        proposal_id = proposal.id
+    else:
+        made = await boards.link(board, body, principal)
+    # Review2's S3: a link of a new kind names its proposal, tying it to the proposal's own row.
+    tied = {"proposal_id": proposal_id} if proposal_id is not None else {}
     await _audit_board(audit, principal, "draw_link", investigation.id, board_id=board_id,
                        item_id=made.item_id, edge_id=made.element_id, type=body.type,
-                       classification=body.marking)  # fmt: skip
+                       classification=body.marking, **tied)  # fmt: skip
     return made
 
 
@@ -6123,6 +6212,147 @@ async def decide_board_match(
     await _audit_board(audit, principal, "decide_board_match", investigation.id,
                        board_id=board_id, drawn=body.drawn, loaded=body.loaded,
                        same=body.same, edge_id=edge_id)  # fmt: skip
+    return MatchDecided(edge_id=edge_id)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/references",
+    dependencies=_DRAWS,
+)
+async def place_on_board(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: BoardReference,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+) -> BoardPlaced:
+    """*Add to the board* (FC9; R94 (2)), from a right-click on the graph or the map: an existing
+    item, or a link's two ends, placed on the person's own board as live references. Read as the
+    caller first (rule 3); nothing is written into the data (rule 6). Audited only when something
+    was placed."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    added = await boards.place(board, body, principal)
+    if added:
+        await _audit_board(audit, principal, "place_on_board", investigation.id,
+                           board_id=board_id, node_ids=added)  # fmt: skip
+    return BoardPlaced(added=added)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/analysis-links",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def analysis_link_route(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: AnalysisLinkInput,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+    grading: GradingSettingsDep,
+) -> DrawnItemMade:
+    """*Submit a direct link* from an analysis (FC5; R96; C-0853), on the person's own board: the
+    path read again as the submitter (rule 3), the link at the path's strictest handling or above,
+    its source the analysis in words, the ends placed; submitted data. The path's ids are in the
+    audit alone."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    _graded_in_the_deployments_scheme(body.grading, grading)
+    made = await boards.analysis_link(board, body, principal)
+    await _audit_board(audit, principal, "analysis_link", investigation.id, board_id=board_id,
+                       item_id=made.item_id, edge_id=made.element_id, type=body.type,
+                       classification=body.marking,
+                       path=body.path.model_dump(mode="json"))  # fmt: skip
+    return made
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/evidence",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def attach_evidence(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    request: Request,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+    grading: GradingSettingsDep,
+    node: str = Query(min_length=1),
+    name: str = Query(min_length=1),
+    marking: str = Query(min_length=1),
+    shows: str = Query(min_length=1, max_length=2000),
+    grading_source: str = Query(min_length=1, max_length=16),
+    grading_intelligence: str = Query(min_length=1, max_length=16),
+    grading_handling: str = Query(min_length=1, max_length=16),
+) -> EvidenceAttached:
+    """*Attach evidence* (FC9; R94 (2); C-0525 as revised), from a right-click on an item on the
+    graph or the map: the file drawn as a Document at the drawer's marking and graded as any drawn
+    item is (ADR-143 decision 11), the item `MENTIONED_IN` it, both submitted data on the person's
+    own board, the item placed there. Items only in 0.7.5 (C-0525 Q2). Audited after every refusal,
+    before the file or the graph is written."""
+    limit = max_upload_bytes()
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > limit:
+        raise HTTPException(status_code=413, detail="That file is larger than the upload limit.")
+    try:
+        filename = validate_upload_name(name, UPLOAD_CONTENT_EXTENSIONS)
+    except UploadRefused as refusal:
+        raise HTTPException(
+            status_code=_UPLOAD_REFUSAL_STATUS[refusal.code], detail=refusal.message
+        ) from refusal
+    try:
+        given = Grading(
+            scheme=grading.scheme, source=grading_source, intelligence=grading_intelligence,
+            handling=grading_handling,
+        )  # fmt: skip
+    except ValidationError as invalid:
+        raise DrawingRefused(
+            "grading_scheme", f"this deployment grades in {grading.scheme}: {invalid}", status=422
+        ) from None
+    _graded_in_the_deployments_scheme(given, grading)
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > limit:
+            raise HTTPException(
+                status_code=413, detail="That file is larger than the upload limit."
+            )
+
+    async def audited() -> None:
+        await _audit_board(audit, principal, "attach_evidence", investigation.id,
+                           board_id=board_id, node_id=node, name=filename, size=len(data),
+                           classification=marking)  # fmt: skip
+
+    return await boards.attach_evidence(
+        board, node, principal, name=filename, data=bytes(data), marking=marking, shows=shows,
+        grading=given, before_write=audited,
+    )  # fmt: skip
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/same-as",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def board_same_as(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: SameAsInput,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+) -> MatchDecided:
+    """*Same as…* (FC8 part 2; R94): two items on the board linked as the same, submitted data;
+    neither item changed (rule 6). The graph's own `POST …/resolution/link` went with it (the
+    conductor, 22:21)."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    edge_id = await boards.same_as(board, body, principal)
+    await _audit_board(audit, principal, "board_same_as", investigation.id,
+                       board_id=board_id, a=body.a, b=body.b, edge_id=edge_id)  # fmt: skip
     return MatchDecided(edge_id=edge_id)
 
 
@@ -6247,16 +6477,14 @@ async def list_drawn_watches(
 
 # --- promotion (ADR-143 decisions 8 and 10; Amendment 2 decision 1; spec 03 §3.1d; L3.4) --------
 #
-# Promoting needs the case's Author level and `promote_to_dataset` (ADR-112 Amendment 4, I12), on
-# the promoter's own board. The Studio's *Analyst promotions* list is behind the dataset's own gate
+# Promoting from a board is gone (R94, R127 Q3; FC8): each item drawn is submitted data, verified
+# and merged on its own; the board's *Promote…* sheet and its POST went with `promote_to_dataset`.
+# A promotion in flight is still listed on its board and decided (R127 Q2). The Studio's *Analyst
+# promotions* list is behind the dataset's own gate
 # and `review_promotions`; deciding also needs to be one of the dataset's Authors, never the
 # proposer. A removed case's layer is merged or deleted by one of the dataset's Authors (ADR-145
 # Amendment 4 decision 3: owning, no Studio right), or deleted by an administrator.
 
-_PROMOTES = [
-    Depends(require_right(Right.PROMOTE_TO_DATASET)),
-    Depends(require_right(Right.INVESTIGATE)),
-]
 _REVIEWS = [Depends(require_right(Right.REVIEW_PROMOTIONS))]
 #: A removed case's layer merged or deleted by one of the dataset's Authors: a write, so it names
 #: a right every Author holds and a Reports Viewer does not (ADR-112: a Reports Viewer is refused
@@ -6356,50 +6584,6 @@ async def _audit_promotion(
         resolved_query=query,
         result_cardinality=count,
     )
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/boards/{board_id}/promotion-sheet",
-    dependencies=_PROMOTES,
-)
-async def promotion_sheet(
-    investigation: InvestigationAuthorDep,
-    board_id: str,
-    principal: PrincipalDep,
-    boards: BoardsDep,
-    promotions: PromotionsDep,
-) -> PromotionSheet:
-    """*Promote…* (decision 8): the board's drawn items not yet promoted, each with every check it
-    fails, the undecided matches as warnings, and how it will be recorded."""
-    board = await boards.own_board(investigation.id, board_id, principal.id)
-    return await promotions.sheet(board, principal)
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/boards/{board_id}/promotions",
-    status_code=status.HTTP_201_CREATED,
-    dependencies=_PROMOTES,
-)
-async def promote_drawn_items(
-    investigation: InvestigationAuthorDep,
-    board_id: str,
-    body: PromotionInput,
-    principal: PrincipalDep,
-    boards: BoardsDep,
-    promotions: PromotionsDep,
-    audit: AuditDep,
-) -> Promotion:
-    """*Promote*: every check run again here, then one load, committed at once or sent for review
-    under the dataset's policy (ADR-145 decision 8)."""
-    board = await boards.own_board(investigation.id, board_id, principal.id)
-    record = await promotions.promote(board, body.item_ids, principal)
-    await _audit_promotion(
-        audit, principal, "promote_drawn_items", investigation.id,
-        len(record.node_ids) + len(record.edge_ids), board_id=board_id,
-        promotion_id=record.id, load_id=record.load_id, dataset_id=record.dataset_id,
-        status=record.status, node_ids=list(record.node_ids), edge_ids=list(record.edge_ids),
-    )  # fmt: skip
-    return await promotions.view(record, principal, with_board=True, show_case=True)
 
 
 @app.get(
@@ -6839,6 +7023,26 @@ def _clean_reason(reason: str | None) -> str | None:
     return text or None
 
 
+#: What a link asked for a pair with no `SAME_AS` the reader sees answers (C-2309): the same words
+#: whether none is held or one they may not see is (rule 3).
+_NO_LINK_TO_CONFIRM = (
+    "There is no suggested link between these two to confirm. To say two items are the same, draw "
+    "it on a board with Same as…."
+)
+
+
+class NoLinkToConfirmError(Exception):
+    """A link asked for a pair with no `SAME_AS` the reader sees (C-2309): new data, the board's."""
+
+
+@app.exception_handler(NoLinkToConfirmError)
+async def _no_link_to_confirm_handler(request: Request, exc: NoLinkToConfirmError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": "no_link_to_confirm", "detail": _NO_LINK_TO_CONFIRM},
+    )
+
+
 @app.post(
     "/v1/investigations/{investigation_id}/resolution/link",
     dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
@@ -6861,12 +7065,22 @@ async def link_resolution_route(
     watch_reach: WatchReachDep,
     ontology: OntologyDep,
 ) -> ResolutionOutcome:
-    """Phase 7 Stage 6c: a manual link is a `SAME_AS` write that can grow a saved pattern's own
+    """*Confirm* on a scored `SAME_AS` alone (C-2309, the conductor, 6 December 2026; FC8 part 2):
+    a review decision on existing data. A pair the reader sees no `SAME_AS` between, read for them
+    through the adapter (`edges_among`, rule 3: a link or an end they may not see is absent), is
+    refused before anything is written, in the same words whether no link is held or one they may
+    not see is: a new "same as" is drawn on a board (`board_same_as`).
+
+    Phase 7 Stage 6c: a manual link is a `SAME_AS` write that can grow a saved pattern's own
     match set (`06_DECISIONS.md` ADR-037's own change-stream amendment names manual assertion as
     one of its three producers) — evaluated synchronously here, the identical shape and the
     identical `run_studio_recipe`'s own docstring reasoning for why only this principal's own
     hotlists/monitors can fire from it. `split_resolution_route` below does not call evaluation at
     all — a `NOT_SAME_AS` write can only shrink a match set, never grow one."""
+    if body.node_a != body.node_b and not await graph.edges_among(
+        [body.node_a, body.node_b], principal, edge_types=[SAME_AS]
+    ):
+        raise NoLinkToConfirmError
     outcome, entry = await resolution_module.link(working_set, investigation.id, body, principal)
     await publish_delta(valkey, investigation.id, outcome.delta)
     if entry is not None:
@@ -8596,74 +8810,9 @@ async def case_link_types_route(
     )
 
 
-@app.post(
-    "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
-)
-async def propose_link_type_route(
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    body: ProposeLinkTypeRequest,
-    link_types: LinkTypesDep,
-    audit: AuditDep,
-) -> LinkTypeProposal:
-    """Propose a type when none fits (ADR-090): usable at once in this case alone, probabilistic,
-    until a data engineer of its dataset decides it on the Studio's Model tab (ADR-143 decision
-    9)."""
-    proposal = await link_types.propose(
-        investigation.id,
-        principal,
-        name=body.name,
-        from_types=body.from_types,
-        to_types=body.to_types,
-        directed=body.directed,
-        colour=body.colour,
-        thickness=body.thickness,
-        label=body.label,
-        reason=body.reason,
-    )
-    await audit.record(
-        principal=principal,
-        action="link_type_propose",
-        investigation_id=investigation.id,
-        resolved_query={"proposal_id": proposal.id, "name": proposal.name},
-        result_cardinality=1,
-        justification=proposal.reason,
-    )
-    return proposal
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/link-types/{proposal_id}/withdraw",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
-)
-async def withdraw_link_type_route(
-    investigation: InvestigationEditorDep,
-    proposal_id: str,
-    principal: PrincipalDep,
-    body: LinkTypeDecisionRequest,
-    investigations: InvestigationsDep,
-    link_types: LinkTypesDep,
-    audit: AuditDep,
-) -> LinkTypeProposal:
-    """Its proposer, or an Author of the case, withdraws a pending proposal of this case."""
-    try:
-        await investigations.get_authorized(investigation.id, principal, need=AccessLevel.AUTHOR)
-        is_author = True
-    except (InvestigationNotFoundError, InsufficientAccessError):
-        is_author = False
-    proposal = await link_types.withdraw(
-        investigation.id, proposal_id, principal, reason=body.reason, is_author=is_author
-    )
-    await audit.record(
-        principal=principal,
-        action="link_type_withdraw",
-        investigation_id=investigation.id,
-        resolved_query={"proposal_id": proposal.id, "name": proposal.name},
-        result_cardinality=1,
-        justification=body.reason,
-    )
-    return proposal
+# A case's own link-type proposal and its withdrawal went with FC8 part 2 (R94; the conductor's
+# 15:27 answer 1): a new kind of link is drawn on a board and submitted (`draw_link` with
+# `new_type`). The case's list of types above stays; the board reads it.
 
 
 @app.post(

@@ -12,7 +12,7 @@
  *    rest the real Conduit serves) is NOT modelled: 500, recorded, never a 404 the real router would not give;
  *  - then who the bearer is: none is 401 `{"detail": "Not authenticated"}`; one it does not know is 401 with the resolver's own reason;
  *  - then the route-level rights (`_READS_BOARDS`, `_DRAWS`, run before the case's gate): reading needs `investigate`; a new board and a
- *    removal need `draw_on_boards` and `investigate`; without one, 403 `{"detail": {"error": "right_required", "right": <right>}}`;
+ *    removal need `submit_data` and `investigate`; without one, 403 `{"detail": {"error": "right_required", "right": <right>}}`;
  *  - then the case's gate (`InvestigationViewerDep`): a case that does not exist, one of another unit and one the reader holds no level
  *    on are the same 404 `{"error": "investigation_not_found"}`; a write's gate is Editor (`InvestigationEditorDep`), and a Viewer
  *    (`viewerCases`) is 403 with the gate's own sentence;
@@ -51,11 +51,9 @@
  *    declared size, the file's name, the board and its creator, the size streamed, the note, the store, then `_picture_subject` (a live
  *    drawn node on the board the reader may see, its author, a type that may have a picture), then the marking; a chosen Document must
  *    be an image the reader may see whose file is of a picture type (SE9g), and its link is marked at least as the image;
- *  - promotion (slice GG4f3): `GET .../boards/{id}/promotion-sheet` and `POST .../boards/{id}/promotions` behind `_PROMOTES`
- *    (`promote_to_dataset`, then `investigate`) and the case's Author level (a Viewer's or an Editor's 403), then the body
- *    (`PromotionInput`, `extra="forbid"`, 1 to 500 ids), the board and its creator, then `promote`'s own order (the target, each id
- *    known, the first failing check, the deployment's highest marking, something going); `GET .../boards/{id}/promotions` behind the
- *    right to investigate and the Viewer gate, then the board, listing only the promotions within the reader's clearance;
+ *  - promotion (slice GG4f3): `GET .../boards/{id}/promotions` behind the right to investigate and the Viewer gate, then the board,
+ *    listing only the promotions within the reader's clearance. The sheet's GET and the POST went with `promote_to_dataset` (FC8;
+ *    R127 Q3): the sheet's path is the router's 404, a POST to the list the router's 405, as the real app answers them;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
  *    (`_audit_board`): a blank board (201, `Board`), a share (200, `Board`), a removal (204, no body; the drawn items stay in `items`).
  *    A board made from a view or a selection is NOT modelled: 500, recorded.
@@ -176,7 +174,7 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as" | "link_type_propose" | "place_on_board" | "attach_evidence";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -219,22 +217,8 @@ export interface BoardsConduitOptions {
   scheme_no_answer?: boolean;
   /** What a write that would be carried out answers instead (nothing is carried out and nothing audited). */
   write_answer?: Canned;
-  /** The promotion's target and checks (slice GG4f3): the dataset, its policy, a case reading none (`refused`), each item's problems by
-   * item id, the checks, the warnings. */
-  promotion?: {
-    dataset_name: string;
-    policy: "author_promotes" | "second_person_reviews";
-    refused?: string;
-    problems?: Record<string, string[]>;
-    checks?: { name: string; passed: boolean; words: string }[];
-    warnings?: string[];
-  };
   /** The board's promotions so far (slice GG4f3). */
   promotions?: PromotionRecord[];
-  sheet_answer?: Canned;
-  sheet_no_answer?: boolean;
-  promote_answer?: Canned;
-  promote_no_answer?: boolean;
   promotions_answer?: Canned;
   promotions_no_answer?: boolean;
   /** Each drawn node's picture (slice GG4f2), node to Document id; a Document is an item of type `Document` with `media_kind` and
@@ -444,7 +428,7 @@ export function drawingBodyRefusal(kind: "item" | "link" | "edit", contentType: 
   }
   const given = body as Record<string, unknown>;
   const asserted = ["label", "marking", "grading", "source_note", "source_document"];
-  const fields = kind === "item" ? [...asserted, "type", "properties", "icon", "x", "y"] : kind === "link" ? [...asserted, "type", "source", "target"] : [...asserted, "properties", "icon"];
+  const fields = kind === "item" ? [...asserted, "type", "properties", "icon", "x", "y"] : kind === "link" ? [...asserted, "type", "source", "target", "new_type"] : [...asserted, "properties", "icon"];
   const extra = Object.keys(given).find((key) => !fields.includes(key));
   if (extra !== undefined) return fastApi("extra_forbidden", [extra], "Extra inputs are not permitted");
   const edit = kind === "edit";
@@ -461,10 +445,22 @@ export function drawingBodyRefusal(kind: "item" | "link" | "edit", contentType: 
     return fastApi("dict_type", ["properties"], "Input should be a valid dictionary");
   }
   for (const axis of kind === "item" ? ["x", "y"] : []) if (given[axis] !== undefined && typeof given[axis] !== "number") return fastApi("float_type", [axis], "Input should be a valid number");
+  // FC8 part 2: `NewLinkType` (name, reason, directed; nothing else), then `DrawnLinkInput._type_is_the_new_type`.
+  if (kind === "link" && given["new_type"] !== undefined && given["new_type"] !== null) {
+    const n = given["new_type"] as Record<string, unknown>;
+    if (typeof n !== "object" || Array.isArray(n)) return fastApi("model_attributes_type", ["new_type"], "Input should be a valid dictionary or object to extract fields from");
+    const extraNew = Object.keys(n).find((key) => !["name", "reason", "directed"].includes(key));
+    if (extraNew !== undefined) return fastApi("extra_forbidden", ["new_type", extraNew], "Extra inputs are not permitted");
+    if (typeof n["name"] !== "string" || n["name"] === "" || n["name"].length > 48) return fastApi("string_too_short", ["new_type", "name"], "String should have at least 1 character");
+    if (typeof n["reason"] !== "string" || n["reason"].length > 2000) return fastApi("string_type", ["new_type", "reason"], "Input should be a valid string");
+  }
   // `_Asserted._has_a_source_note` (ADR-143 Amendment 8 item 7): a model validator, after the fields.
   if (!edit) {
     const note = given["source_note"];
     if (typeof note !== "string" || note.trim() === "") return fastApi("value_error", [], "Value error, give a source note; a document of the case may be added to it");
+  }
+  if (kind === "link" && given["new_type"] && given["type"] !== (given["new_type"] as Record<string, unknown>)["name"]) {
+    return fastApi("value_error", [], "Value error, a link naming a new type takes that type");
   }
   return undefined;
 }
@@ -597,9 +593,7 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
     ceiling: within.at(-1) ?? null,
     grading_scheme: (options.grading ?? GRADES_5X5X5).scheme,
     grading_grades: options.grading ?? GRADES_5X5X5,
-    may_draw: board.created_by === reader.id && reader.rights.includes("draw_on_boards"),
-    // The promotion routes' own check (`_may_promote`, slice GG4f3): the board's creator, `_PROMOTES`' rights and the case's Author level.
-    may_promote: board.created_by === reader.id && reader.rights.includes("promote_to_dataset") && reader.rights.includes("investigate") && reader.viewerCases?.includes(board.case_id) !== true && reader.editorCases?.includes(board.case_id) !== true,
+    may_draw: board.created_by === reader.id && reader.rights.includes("submit_data"),
   };
 }
 
@@ -607,7 +601,9 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   const loadedWithdrawn = options.items.find((i) => i.withdrawn === true && i.drawn === undefined);
   if (loadedWithdrawn) throw new Error(`the fixture's ${loadedWithdrawn.id} is a loaded item marked withdrawn, which the real route cannot hold`);
   // The fixture's own copy, which a write changes: the test's constants stay as they were.
-  options.boards = options.boards.map((b) => ({ ...b }));
+  // Its lists too: FC9's Add to the board pushes onto `references`, which a spread alone left shared with the constant, so BK16's
+  // Tom Mann stayed on Quay sketch for every later test in the worker (BO1 counted three items where two are drawn).
+  options.boards = options.boards.map((b) => ({ ...b, references: [...b.references], drawn: [...b.drawn] }));
   // Its own items and links too, which drawing changes (slice GG4d).
   options.items = options.items.map((i) => ({ ...i }));
   options.links = options.links.map((l) => ({ ...l }));
@@ -617,37 +613,17 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   const audits: Audit[] = [];
   let made = 0;
   let drawnCount = 0;
-  let promoted = 0;
   /** The promotion routes, in the real routes' order (slice GG4f3): a refusal, or what answering carries out. */
   const promotionAnswer = (reader: Reader, match: RegExpExecArray, method: string, contentType: string | undefined, sent: string): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } => {
     const caseId = match[1] ?? "";
     const boardId = match[2] ?? "";
-    const route = match[3] as "promotion-sheet" | "promotions";
-    const listing = route === "promotions" && method === "GET";
-    // `_PROMOTES` (`promote_to_dataset`, then `investigate`) and the case's Author level; the list is `_READS_BOARDS` and the Viewer gate.
-    for (const right of listing ? ["investigate"] : ["promote_to_dataset", "investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    // `_READS_BOARDS` (`investigate`) and the Viewer gate: the list of promotions is the one promotion route left (FC8).
+    for (const right of ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
     const found = options.cases.find((c) => c.id === caseId);
     if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
-    if (!listing && (reader.viewerCases?.includes(found.id) === true || reader.editorCases?.includes(found.id) === true)) {
-      return { status: 403, body: { detail: `author access is needed on this case; this account has ${reader.viewerCases?.includes(found.id) === true ? "viewer" : "editor"}` } };
-    }
-    let given: Record<string, unknown> = {};
-    if (!listing && method === "POST") {
-      try {
-        given = JSON.parse(sent) as Record<string, unknown>;
-      } catch {
-        return { status: 422, body: { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] } };
-      }
-      if (!/^application\/json\b/i.test(contentType ?? "") || typeof given !== "object" || given === null || Array.isArray(given)) return { status: 422, body: { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary" }] } };
-      const extra = Object.keys(given).find((key) => key !== "item_ids");
-      if (extra !== undefined) return { status: 422, body: { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] } };
-      const ids = given["item_ids"];
-      if (!Array.isArray(ids) || !ids.every((i) => typeof i === "string")) return { status: 422, body: { detail: [{ type: "list_type", loc: ["body", "item_ids"], msg: "Input should be a valid list" }] } };
-      if (ids.length < 1 || ids.length > 500) return { status: 422, body: { detail: [{ type: ids.length < 1 ? "too_short" : "too_long", loc: ["body", "item_ids"], msg: "List should have 1 to 500 items" }] } };
-    }
     const board = options.boards.find((b) => b.id === boardId);
     if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
-    if (listing) {
+    {
       return {
         canned: options.promotions_answer,
         cut: options.promotions_no_answer,
@@ -655,74 +631,17 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
         carry: () => ({ status: 200, body: { promotions: promotions.filter((p) => p.board_id === board.id && clears(reader, p.marking)).map((p) => promotionOf(p)) } }),
       };
     }
-    if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
-    const plan = options.promotion ?? { dataset_name: "Port records", policy: "author_promotes" as const };
-    const sheetItems = [...options.items, ...options.links]
-      .filter((e) => e.drawn?.board_id === board.id && e.withdrawn !== true && (e as Item).promoted !== true && clears(reader, e.marking))
-      .map((e) => {
-        const d = e.drawn as Assertion;
-        const kind = "source" in e ? (e.type === "SAME_AS" || e.type === "NOT_SAME_AS" ? "match" : "link") : "node";
-        return { item_id: d.item_id, element_id: e.id, kind, type: e.type, label: d.label, marking: e.marking, follows: kind !== "node", source: "source" in e ? e.source : null, target: "source" in e ? e.target : null, problems: plan.problems?.[d.item_id] ?? [] };
-      });
-    if (route === "promotion-sheet") {
-      return {
-        canned: options.sheet_answer,
-        cut: options.sheet_no_answer,
-        carry: () => ({
-          status: 200,
-          body: {
-            board_id: board.id,
-            dataset_id: plan.refused === undefined ? "ds-port" : null,
-            dataset_name: plan.refused === undefined ? plan.dataset_name : null,
-            highest_marking: "OFFICIAL-SENSITIVE",
-            policy: plan.policy,
-            items: plan.refused === undefined ? sheetItems : [],
-            checks: plan.refused === undefined ? (plan.checks ?? [{ name: "marking", passed: true, words: "Every item is marked within the dataset's highest marking." }]) : [],
-            warnings: plan.warnings ?? [],
-            recorded_as: plan.refused === undefined ? "One load into Port records, recorded as analyst_drawn." : "",
-            refused: plan.refused ?? null,
-          },
-        }),
-      };
-    }
-    // `Promotions.promote`: the target, then each ticked id known, then the first failing check, then the deployment's ceiling.
-    if (plan.refused !== undefined) return drawingRefused("nothing_to_promote_into", plan.refused);
-    const ticked = [...new Set(given["item_ids"] as string[])];
-    const byId = new Map(sheetItems.map((i) => [i.item_id, i]));
-    if (ticked.some((id) => !byId.has(id))) return { status: 404, body: { error: "item_not_found" } };
-    const failing = ticked.map((id) => byId.get(id)).find((i) => (i?.problems.length ?? 0) > 0);
-    if (failing !== undefined) return drawingRefused("check_failed", `${failing.label} cannot be promoted: ${failing.problems[0] ?? ""}`, 422);
-    const goingNodes = new Set(ticked.map((id) => byId.get(id)).filter((i) => i?.kind === "node").map((i) => i?.element_id));
-    // A link, picture or match decision goes when both its ends go or are already in the dataset (a loaded item).
-    const inDataset = (id: string): boolean => goingNodes.has(id) || options.items.some((i) => i.id === id && i.drawn === undefined);
-    const goes = sheetItems.filter((i) => (i.kind === "node" ? ticked.includes(i.item_id) : inDataset(i.source ?? "") && inDataset(i.target ?? "")));
-    if (goes.length === 0) return drawingRefused("nothing_goes", "Nothing ticked can be promoted: see what was left out and why.", 422);
-    const top = MARKINGS[Math.max(...goes.map((i) => MARKINGS.indexOf(i.marking as Marking)))] as Marking;
-    if (options.deploymentTop !== undefined && MARKINGS.indexOf(top) > MARKINGS.indexOf(options.deploymentTop)) {
-      const words = `This would write something marked above this deployment's highest marking, ${options.deploymentTop}, so nothing was written.`;
-      return { status: 422, body: { error: "above_the_deployments_highest_marking", detail: words, problems: [words] } };
-    }
-    const leftOut = sheetItems.filter((i) => !goes.includes(i) && (ticked.includes(i.item_id) || i.follows)).map((i) => ({ item_id: i.item_id, label: i.label, why: i.follows ? "One of its ends does not go." : (i.problems[0] ?? "Not ticked.") }));
-    return {
-      canned: options.promote_answer,
-      cut: options.promote_no_answer,
-      carry: () => {
-        promoted += 1;
-        const record = { id: `p-${promoted}`, board_id: board.id, status: plan.policy === "author_promotes" ? ("committed" as const) : ("awaiting_review" as const), nodes: goes.filter((i) => i.kind === "node").length, links: goes.filter((i) => i.kind !== "node").length, marking: top, left_out: leftOut, proposed_at: "2026-11-28T10:00:00Z", dataset_name: plan.dataset_name };
-        promotions.push(record);
-        audits.push({ action: "promote_drawn_items", board_id: board.id, item_ids: ticked });
-        return { status: 201, body: promotionOf(record) };
-      },
-    };
   };
   let pictured = 0;
+  let evidenced = 0;
+  let sameAsMade = 0;
   /** The pictures' routes, in the real routes' order (slice GG4f2): a refusal, or what answering carries out. */
   const pictureAnswer = (reader: Reader, match: RegExpExecArray, method: string, req: IncomingMessage, raw: Buffer, query: URLSearchParams): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } | { file: Buffer } => {
     const caseId = match[1] ?? "";
     const boardId = match[2] ?? "";
     const nodeId = match[3];
     const writing = method !== "GET";
-    for (const right of writing ? ["draw_on_boards", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    for (const right of writing ? ["submit_data", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
     const found = options.cases.find((c) => c.id === caseId);
     if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
     if (writing && reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
@@ -820,8 +739,8 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     const caseId = match[1] ?? "";
     const boardId = match[2];
     const deciding = method === "POST";
-    // `_READS_BOARDS` for the reads (`investigate`), `_DRAWS` for a decision (`draw_on_boards`, then `investigate`).
-    for (const right of deciding ? ["draw_on_boards", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    // `_READS_BOARDS` for the reads (`investigate`), `_DRAWS` for a decision (`submit_data`, then `investigate`).
+    for (const right of deciding ? ["submit_data", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
     const found = options.cases.find((c) => c.id === caseId);
     if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
     if (deciding && reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
@@ -911,8 +830,8 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     const onBoard = match[3] as "items" | "links" | undefined;
     const itemId = match[4];
     const withdrawing = match[5] !== undefined;
-    // `_DRAWS`: `draw_on_boards`, then `investigate`.
-    for (const right of ["draw_on_boards", "investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    // `_DRAWS`: `submit_data`, then `investigate`.
+    for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
     const found = options.cases.find((c) => c.id === caseId);
     if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
     if (reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
@@ -986,7 +905,18 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
           },
         };
       }
-      if (!opened.link_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a link type of this case's model`, 422);
+      // FC8 part 2: a new kind named, the case's proposal first (`LinkTypeService.propose`'s refusals, in its words), then drawn under it.
+      const newType = given["new_type"] as { name: string; reason: string } | undefined;
+      if (newType) {
+        // As the route: both ends on the board and seen first (`Boards.ends_on_board`, a missing one otherwise), then the proposal.
+        const onIt = new Set((openedOf(board, reader, options, found.owning_unit) as { nodes: { id: string }[] }).nodes.map((n) => n.id));
+        if (!onIt.has(given["source"] as string) || !onIt.has(given["target"] as string)) return { status: 404, body: { error: "item_not_found" } };
+        if (newType.name.length < 3 || newType.name.length > 48 || !/^[A-Z0-9]+(_[A-Z0-9]+)*$/.test(newType.name)) {
+          return drawingRefused("proposal_refused", "A type name is three or more capital letters, digits and single underscores, such as KNOWN_TO, at most 48 characters.", 422);
+        }
+        if (newType.reason.trim() === "") return drawingRefused("proposal_refused", "Say why no type fits: a reason of at most 2000 characters.", 422);
+        if (opened.link_types.includes(newType.name)) return drawingRefused("proposal_refused", `${newType.name} is already offered in this case: use it instead.`, 422);
+      } else if (!opened.link_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a link type of this case's model`, 422);
       const source = given["source"] as string;
       const target = given["target"] as string;
       if (source === target) return drawingRefused("same_item", "a link joins two different items", 422);
@@ -1008,6 +938,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
           const id = `l-drawn-${drawnCount}`;
           const item = `i-link-${drawnCount}`;
           options.links.push({ id, type, source, target, marking: given["marking"] as Marking, drawn: assertion(item, board.id) });
+          if (newType) audits.push({ action: "link_type_propose", board_id: board.id, type });
           audits.push({ action: "draw_link", board_id: board.id, item_id: item, type, classification: given["marking"] as string });
           return { status: 201, body: { element_id: id, item_id: item, watch_id: `w-${item}` } };
         },
@@ -1112,7 +1043,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       if (token === undefined) return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: UNKNOWN_BEARER });
-      for (const right of ["draw_on_boards", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
       const found = options.cases.find((c) => c.id === layoutMatch[1]);
       if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
       if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
@@ -1161,10 +1092,190 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       }
       return send(outcome.status, outcome.body);
     }
+    // *Same as…* (FC8 part 2; `board_same_as`): the router, the bearer, `_DRAWS` (submit_data, then investigate), the case's Editor gate,
+    // the body (`SameAsInput`: `a` and `b`, nothing else, two different items), the board and its creator, then each item on the board
+    // as the reader may see it (rule 3: off the board, or unseen, the one 404); one SAME_AS kept, audited as `board_same_as`.
+    const sameAsMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/same-as$/.exec(path);
+    if (sameAsMatch) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      const found = options.cases.find((c) => c.id === sameAsMatch[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
+      let given: Record<string, unknown>;
+      try {
+        given = JSON.parse(sent) as Record<string, unknown>;
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+      }
+      if (typeof given !== "object" || given === null || Array.isArray(given)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] });
+      const extra = Object.keys(given).find((key) => key !== "a" && key !== "b");
+      if (extra !== undefined) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] });
+      for (const key of ["a", "b"]) if (typeof given[key] !== "string") return send(422, { detail: [{ type: "missing", loc: ["body", key], msg: "Field required" }] });
+      const [a, b] = [given["a"] as string, given["b"] as string];
+      if (a === b) return send(422, { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, an item is the same as itself already: choose two items" }] });
+      const board = options.boards.find((x) => x.id === sameAsMatch[2]);
+      if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return send(404, NOT_FOUND_BOARD);
+      if (board.created_by !== reader.id) return send(403, NOT_CREATOR);
+      const onBoard = (id: string): boolean =>
+        (board.drawn.includes(id) || board.references.includes(id)) && options.items.some((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      if (!onBoard(a) || !onBoard(b)) return send(404, { error: "item_not_found" });
+      sameAsMade += 1;
+      const edgeId = `same-as-${sameAsMade}`;
+      audits.push({ action: "board_same_as", board_id: board.id });
+      return send(201, { edge_id: edgeId });
+    }
+    // FC9 (R94 (2)): *Add to the board* (`place_on_board`) and *Attach evidence* (`attach_evidence`), each in its route's own order:
+    // the router, the bearer, `_DRAWS` (submit_data, then investigate), the case's Editor gate; then the route's own checks; then the
+    // board and its creator; then the item (or link) read as the reader (rule 3: unseen and missing alike, the board's one 404).
+    const fc9Match = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/(references|evidence)$/.exec(path);
+    if (fc9Match) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      const found = options.cases.find((c) => c.id === fc9Match[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
+      const seenItem = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      const ownBoard = (): Board | { status: number; body: unknown } => {
+        const board = options.boards.find((x) => x.id === fc9Match[2]);
+        if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
+        if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
+        return board;
+      };
+      const place = (board: Board, wanted: string[]): string[] => {
+        const added = wanted.filter((id, at) => wanted.indexOf(id) === at && !board.references.includes(id) && !board.drawn.includes(id));
+        board.references.push(...added);
+        return added;
+      };
+      if (fc9Match[3] === "references") {
+        let given: Record<string, unknown>;
+        try {
+          given = JSON.parse(sent) as Record<string, unknown>;
+        } catch {
+          return send(422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+        }
+        if (typeof given !== "object" || given === null || Array.isArray(given)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] });
+        const extra = Object.keys(given).find((key) => key !== "node_id" && key !== "edge_id");
+        if (extra !== undefined) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] });
+        const node = typeof given["node_id"] === "string" ? (given["node_id"] as string) : undefined;
+        const edge = typeof given["edge_id"] === "string" ? (given["edge_id"] as string) : undefined;
+        if ((node === undefined) === (edge === undefined)) return send(422, { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, name one item or one link to add to the board" }] });
+        const board = ownBoard();
+        if (!("drawn" in board)) return send(board.status, board.body);
+        let wanted: string[];
+        if (edge !== undefined) {
+          const link = options.links.find((l) => l.id === edge && l.withdrawn !== true && clears(reader, l.marking));
+          if (link === undefined || seenItem(link.source) === undefined || seenItem(link.target) === undefined) return send(404, { error: "item_not_found" });
+          wanted = [link.source, link.target];
+        } else {
+          if (seenItem(node as string) === undefined) return send(404, { error: "item_not_found" });
+          wanted = [node as string];
+        }
+        const added = place(board, wanted);
+        if (added.length > 0) audits.push({ action: "place_on_board", board_id: board.id });
+        return send(200, { added });
+      }
+      // *Attach evidence*: FastAPI's query check; the declared size, the name (the case's uploads' own types, 415), the grade in the
+      // deployment's scheme; the board and its creator; the size streamed; then `Boards.attach_evidence`: what it shows, the media store,
+      // the item as the reader sees it, the marking (the scheme, the deployment's highest, the case's ceiling, the reader's clearance).
+      const query = new URL(url, "http://conduit.test").searchParams;
+      for (const [key, max] of [["node", undefined], ["name", undefined], ["marking", undefined], ["shows", 2000], ["grading_source", 16], ["grading_intelligence", 16], ["grading_handling", 16]] as const) {
+        const value = query.get(key);
+        if (value === null) return send(422, { detail: [{ type: "missing", loc: ["query", key], msg: "Field required" }] });
+        if (value.length < 1 || (max !== undefined && [...value].length > max)) return send(422, { detail: [{ type: "string_too_long", loc: ["query", key], msg: `String should have 1 to ${max ?? "any"} characters` }] });
+      }
+      const limit = options.uploadLimit ?? 1024 * 1024;
+      const declared = req.headers["content-length"];
+      if (declared !== undefined && Number(declared) > limit) return send(413, { detail: "That file is larger than the upload limit." });
+      const name = query.get("name") as string;
+      if (/[/\\]/.test(name) || name.trim() === "") return send(400, { detail: "The file needs a name." });
+      if (!/\.(?:png|jpe?g|gif|webp|tiff?|heic|mp4|mov|webm|txt)$/i.test(name)) return send(415, { detail: "That type of file cannot be uploaded." });
+      const grades = options.grading ?? GRADES_5X5X5;
+      const [gs, gi, gh] = [query.get("grading_source") as string, query.get("grading_intelligence") as string, query.get("grading_handling") as string];
+      if (!grades.source.includes(gs) || !grades.intelligence.includes(gi) || !grades.handling.includes(gh)) return send(422, { error: "grading_scheme", detail: `this deployment grades in ${grades.scheme}: that grade is not one of it` });
+      const board = ownBoard();
+      if (!("drawn" in board)) return send(board.status, board.body);
+      if (rawBody.length > limit) return send(413, { detail: "That file is larger than the upload limit." });
+      if ((query.get("shows") as string).trim() === "") return send(422, { error: "no_shows", detail: "say what the file shows" });
+      if (options.noMediaStore === true) return send(503, { error: "no_media_store", detail: "files cannot be stored here" });
+      const subject = query.get("node") as string;
+      if (seenItem(subject) === undefined) return send(404, { error: "item_not_found" });
+      const marking = query.get("marking") as string;
+      if (!(MARKINGS as readonly string[]).includes(marking)) return send(422, { error: "not_a_marking", detail: `${marking} is not a marking of this deployment` });
+      if (options.deploymentTop !== undefined && MARKINGS.indexOf(marking as Marking) > MARKINGS.indexOf(options.deploymentTop)) {
+        return send(422, { error: "above_the_deployments_highest_marking", detail: `above this deployment's highest marking, ${options.deploymentTop}.`, problems: [`above this deployment's highest marking, ${options.deploymentTop}.`] });
+      }
+      if (MARKINGS.indexOf(marking as Marking) > MARKINGS.indexOf(options.caseCeiling ?? "SECRET")) return send(409, { error: "above_the_ceiling", detail: `${marking} is above this case's ceiling` });
+      if (!clears(reader, marking as Marking)) return send(409, { error: "above_your_clearance", detail: `${marking} is above your own clearance, ${reader.clearance}` });
+      evidenced += 1;
+      const document = `doc-evidence-${evidenced}`;
+      const grading = { scheme: grades.scheme, source: gs, intelligence: gi, handling: gh } as Assertion["grading"];
+      options.items.push({
+        id: document, type: "Document", properties: { title: name, media_kind: "image", object_ref: `media/evidence-${evidenced}` }, marking: marking as Marking,
+        drawn: { label: name.slice(0, 200), grading, source_note: query.get("shows") as string, source_document: null, asserted_by: reader.id, item_id: `i-evidence-doc-${evidenced}`, board_id: board.id },
+      });
+      board.drawn.push(document);
+      options.links.push({
+        id: `mentioned-${evidenced}`, type: "MENTIONED_IN", source: subject, target: document, marking: marking as Marking,
+        drawn: { label: `Evidence: ${name}`.slice(0, 200), grading, source_note: query.get("shows") as string, source_document: document, asserted_by: reader.id, item_id: `i-evidence-link-${evidenced}`, board_id: board.id },
+      });
+      place(board, [subject]);
+      audits.push({ action: "attach_evidence", board_id: board.id });
+      return send(201, { document_id: document, edge_id: `mentioned-${evidenced}`, document_item_id: `i-evidence-doc-${evidenced}`, link_item_id: `i-evidence-link-${evidenced}` });
+    }
+    // A link's ends (`link_ends_route`, `investigate`, as `visible_link_end_types` judges it): one above the reader, one with an end above
+    // the reader, and one not in the case all answer 404 `link_not_found`, alike.
+    const endsRead = /^\/v1\/investigations\/([^/]+)\/links\/([^/]+)\/ends$/.exec(path);
+    if (endsRead) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = options.cases.find((c) => c.id === endsRead[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      const visible = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      const link = options.links.find((l) => l.id === endsRead[2] && l.withdrawn !== true && clears(reader, l.marking));
+      const [from, to] = link === undefined ? [undefined, undefined] : [visible(link.source), visible(link.target)];
+      if (link === undefined || from === undefined || to === undefined) return send(404, { error: "link_not_found" });
+      return send(200, { link_id: link.id, from_type: from.type, to_type: to.type });
+    }
+    // The item's own read, for a page that names it (`item_documents_route`, `investigate`): one the reader may not see, or not there, is
+    // the router's plain 404.
+    const itemRead = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/documents$/.exec(path);
+    if (itemRead) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = options.cases.find((c) => c.id === itemRead[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      const item = options.items.find((i) => i.id === itemRead[2] && i.withdrawn !== true && clears(reader, i.marking));
+      if (item === undefined) return send(404, { detail: "Not Found" });
+      const label = item.drawn?.label ?? String(item.properties["name"] ?? item.properties["family_name"] ?? item.properties["title"] ?? item.id);
+      return send(200, { node: { id: item.id, label, entity_type: item.type }, sources_withheld: false, documents: [], more: 0 });
+    }
+    // The Promote… sheet's path went with `promote_to_dataset` (FC8): the router's 404, as the real app answers a path it does not serve.
+    if (/^\/v1\/investigations\/[^/]+\/boards\/[^/]+\/promotion-sheet$/.test(path)) return send(404, { detail: "Not Found" });
     // Promotion (slice GG4f3): the router, the bearer, then each route's own order.
-    const promotionMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/(promotion-sheet|promotions)$/.exec(path);
+    const promotionMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/(promotions)$/.exec(path);
     if (promotionMatch) {
-      const allowed = promotionMatch[3] === "promotion-sheet" ? ["GET"] : ["GET", "POST"];
+      const allowed = ["GET"];
       if (!allowed.includes(method)) return send(405, { detail: "Method Not Allowed" });
       const header = req.headers["authorization"];
       const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -1291,8 +1402,8 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     // `GET /v1/handling-scheme` (slice SB2): any signed-in person, no right; the scheme's classifications, lowest first.
     if (route === "scheme") return canned(options.scheme_answer, options.scheme_no_answer, () => send(200, { name: "synthetic-scheme", classification: [...MARKINGS] }));
     if (route === "rights") return canned(options.rights_answer, options.rights_no_answer, () => send(200, { rights: [...reader.rights].sort() }));
-    // The route-level rights, before the case's gate: a write needs `draw_on_boards` (listed first), and every route `investigate`.
-    const rights = method === "GET" ? ["investigate"] : ["draw_on_boards", "investigate"];
+    // The route-level rights, before the case's gate: a write needs `submit_data` (listed first), and every route `investigate`.
+    const rights = method === "GET" ? ["investigate"] : ["submit_data", "investigate"];
     for (const right of rights) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
     // The case's gate: no such case, another unit, no level: one 404. Then, for a write, a level too low: 403.
     const found = options.cases.find((c) => c.id === caseId);

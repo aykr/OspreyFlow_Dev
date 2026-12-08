@@ -72,13 +72,33 @@ class DrawnItemInput(_Asserted):
     y: float = 0.0
 
 
+class NewLinkType(BaseModel):
+    """A new kind of link named on a board (FC8 part 2; R94: a new type is a board submission): the
+    case's proposal, made through `LinkTypeService` and kept as submitted data, which the link is
+    drawn under at once. The service refuses its name and its reason in words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=48)
+    reason: str = Field(max_length=2000)
+    directed: bool = True
+
+
 class DrawnLinkInput(_Asserted):
     """A link drawn by the handle, by Alt-drag, by *Draw a link from here* or by the link form:
-    between two items on the board, drawn or loaded. The label is what the link says."""
+    between two items on the board, drawn or loaded. The label is what the link says. With
+    `new_type`, its type is that new kind of link (FC8 part 2)."""
 
     type: str = Field(min_length=1)
     source: NodeId
     target: NodeId
+    new_type: NewLinkType | None = None
+
+    @model_validator(mode="after")
+    def _type_is_the_new_type(self) -> DrawnLinkInput:
+        if self.new_type is not None and self.type != self.new_type.name:
+            raise ValueError("a link naming a new type takes that type")
+        return self
 
 
 class DrawnItemEdit(BaseModel):
@@ -178,12 +198,8 @@ class BoardOpened(BaseModel):
     grading_scheme: GradingScheme = "5x5x5"
     #: Its parts' grades (ADR-143 Amendment 6: a scheme file's are known only from here).
     grading_grades: GradingSchemeAnswer | None = None
-    #: Whether this reader may draw on it (its creator, holding `draw_on_boards`).
+    #: Whether this reader may draw on it (its creator, holding `submit_data`: R94, R127 Q3; FC8).
     may_draw: bool = False
-    #: Whether this reader may promote from it (CARRIES, docs D2a): one who may draw on it, at the
-    #: case's Author level, holding `promote_to_dataset` (the promotion routes' own conditions; they
-    #: still refuse whatever this says).
-    may_promote: bool = False
 
 
 class DrawnItemMade(BaseModel):
@@ -243,6 +259,103 @@ class MatchDecision(BaseModel):
     same: bool
 
 
+class BoardReference(BaseModel):
+    """*Add to the board* (FC9; R94 (2)): an existing item, or a relationship by its two ends,
+    right-clicked on the graph or the map and placed on one of the person's own boards as a live
+    reference. Exactly one of the two. Nothing is written into the data (rule 6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    node_id: NodeId | None = None
+    edge_id: EdgeId | None = None
+
+    @model_validator(mode="after")
+    def _one_thing(self) -> BoardReference:
+        if (self.node_id is None) == (self.edge_id is None):
+            raise ValueError("name one item or one link to add to the board")
+        return self
+
+
+class BoardPlaced(BaseModel):
+    """What *Add to the board* placed: the items newly on the board (none when all already were)."""
+
+    added: list[NodeId]
+
+
+#: The longest path a direct link from an analysis rests on, in items (six steps): what the Analyse
+#: panel finds.
+ANALYSIS_PATH_MAX = 7
+
+
+class AnalysisPath(BaseModel):
+    """The path *How are these two connected?* found (FC5; R96): its items in order, from one end to
+    the other, and the link between each two. The Conduit never trusts it: each is read again as the
+    submitter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nodes: list[NodeId] = Field(min_length=2, max_length=ANALYSIS_PATH_MAX)
+    edges: list[EdgeId] = Field(min_length=1, max_length=ANALYSIS_PATH_MAX - 1)
+
+    @model_validator(mode="after")
+    def _a_path(self) -> AnalysisPath:
+        if len(self.edges) != len(self.nodes) - 1:
+            raise ValueError("a path has one link fewer than it has items")
+        return self
+
+
+class AnalysisLinkInput(BaseModel):
+    """*Submit a direct link* from an analysis (FC5; R96; C-0853): a link the person believes
+    between the two ends of a path found, drawn on one of their own boards with the analysis as its
+    source. `type` is a kind of link the case offers between the ends, or `SAME_AS` for *Same as*.
+    The marking is at least the path's (its strictest element), the analyst's to raise; the grade is
+    asked, as every drawn element's is (ADR-143 decision 11)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: NodeId
+    target: NodeId
+    type: str = Field(min_length=1, max_length=120)
+    marking: str = Field(min_length=1)
+    grading: Grading
+    path: AnalysisPath
+
+    @model_validator(mode="after")
+    def _ends_of_the_path(self) -> AnalysisLinkInput:
+        if self.source == self.target:
+            raise ValueError("a link joins two different items")
+        if self.path.nodes[0] != self.source or self.path.nodes[-1] != self.target:
+            raise ValueError("the path runs from the link's one end to its other")
+        return self
+
+
+class EvidenceAttached(BaseModel):
+    """*Attach evidence* (FC9; R94 (2)): the file drawn as a Document, the item's `MENTIONED_IN`
+    link to it, and the two board items, each submitted data *Added*."""
+
+    document_id: NodeId
+    edge_id: EdgeId
+    document_item_id: str
+    link_item_id: str
+
+
+class SameAsInput(BaseModel):
+    """*Same as…* (FC8 part 2; R94): any two items on the board, drawn or placed there, linked as
+    the same by one confirmed `SAME_AS` in the layer, submitted data like any drawn link. Neither
+    item changes (decision 6; rule 6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    a: NodeId
+    b: NodeId
+
+    @model_validator(mode="after")
+    def _two_items(self) -> SameAsInput:
+        if self.a == self.b:
+            raise ValueError("an item is the same as itself already: choose two items")
+        return self
+
+
 class MatchDecided(BaseModel):
     """The link a match decision wrote."""
 
@@ -282,6 +395,7 @@ class DrawnWatch(BaseModel):
 
 ALL_MODELS: tuple[type[BaseModel], ...] = (
     DrawnItemInput,
+    NewLinkType,
     DrawnLinkInput,
     DrawnItemEdit,
     BoardInput,
@@ -295,6 +409,12 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     MatchSuggestion,
     MatchSuggestions,
     MatchDecision,
+    BoardReference,
+    BoardPlaced,
+    AnalysisPath,
+    AnalysisLinkInput,
+    EvidenceAttached,
+    SameAsInput,
     MatchDecided,
     BoardPictures,
     PictureChoice,

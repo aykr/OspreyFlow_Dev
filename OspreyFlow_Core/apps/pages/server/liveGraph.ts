@@ -33,6 +33,7 @@
  * Match strictness form's (slice GG4i3, `strictnessPost`). The GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays
  * empty until I8.
  */
+import { FROM_GRAPH_WORDS, evidenceChooseHref, placeHref, placeLinkHref } from "./views/boardsFromGraphWords.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -40,7 +41,6 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
 import { analysePanel, analyseTabOf, membersRead, routeCheck } from "./analyse.js";
@@ -102,8 +102,9 @@ const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComp
  * review (N1) and the sweep (B8S1): every tool whose page reads, or whose one action sends, a route that needs the right to investigate
  * (Where to start, the query builder, Explore, Find connections, Find paths, Add many items, Connection strength, History and restore)
  * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
- * page (CS7). The risk and Define a new link type are answered on their own right alone. FC1 (R96, C-0154 Q1): no saved views. */
-export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): Tool[] {
+ * page (CS7). The risk is answered on its own right alone. FC1 (R96, C-0154 Q1): no saved views. (Define a new link type went
+ * with FC8 part 2, R94: a new kind of link is named on a board's link form.) */
+export function graphTools(caseId: string, may: { mayTrace: boolean; investigates?: boolean }): Tool[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   const holder = may.investigates === true;
@@ -114,7 +115,6 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
     ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
     ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
     ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
-    ...(may.mayDefine ? [{ text: t.define, href: defineHref(caseId) }] : []),
   ]);
 }
 
@@ -462,19 +462,6 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     analysed.view.added = addSaid.says;
     delete req.session.analyseAdded;
   }
-  // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
-  // the case list, only for a holder of the right.
-  // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
-  const proposes = Array.isArray(held) && held.includes("propose_types");
-  let edits = strictness.kind === "read" ? strictness.edits : undefined;
-  if (proposes && edits === undefined) {
-    const caseList = await ask(conduit, { path: v1("investigations") });
-    if (caseList?.status === 401) return ended(res);
-    edits = caseList?.status === 200 ? editsIn(caseList.json, caseId) : undefined;
-  }
-  const mayDefine = proposes && edits === true;
-  // With a link open in the inspector (scripts off), the way to define a type for that link: its ends are then chosen on the form.
-  const defineForLink = mayDefine && inspect !== null && "link" in inspect ? `${defineHref(caseId)}&link=${encodeURIComponent(inspect.link)}` : undefined;
   // Batch 8 (R50 B): Ask beside the graph, read only when it is open: the case's conversation, and what the person may do with it.
   const askPanel = drawn.askOpen === true ? await askBeside(conduit, caseId, rights, members) : undefined;
   if (askPanel === "ended") return ended(res);
@@ -482,19 +469,30 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // and "Back to this case" below) and four of the tools read routes that need `investigate`: offered only to a holder of it; the bar
   // and the tools say why not to anyone else.
   const investigates = Array.isArray(held) ? held.includes("investigate") : undefined;
-  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine, investigates });
+  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), investigates });
   const toolsSay = investigates === true ? undefined : investigates === false ? LIVE_WORDS.toolsNeedRight : LIVE_WORDS.toolsUnread;
   // N2: the module is told whether the reader holds the right, which the expansion's routes need (absent when it could not be read).
   // FE5 (R97): what was chosen on the case's search for How are these connected?, 2 to 25 ids, for the module to select those it holds.
   const choose = graphChoice(req.query as Record<string, unknown>);
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(choose ? { choose } : {}), ...(analysed.lit ? { analyseLit: analysed.lit } : {}), ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(choose ? { choose } : {}), ...(analysed.lit ? { analyseLit: analysed.lit } : {}), ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }), ...(Array.isArray(held) ? { submits: held.includes("submit_data") && held.includes("investigate") } : {}) }).replace(/</g, "\\u003c");
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
+  // FC9 (R94 (2)): an item open in the inspector, to a board (Add to a board, Attach evidence…); a link, Add to a board alone (C-0525 Q2,
+  // evidence on items only in 0.7.5). Offered to a holder of the rights a board's writes need (`submit_data`, `investigate`); the routes
+  // decide all the same.
+  const submits = Array.isArray(held) && held.includes("submit_data") && held.includes("investigate");
+  const toBoard = !submits || inspect === null
+    ? undefined
+    : "node" in inspect
+      ? { place: { text: FROM_GRAPH_WORDS.addToBoard, href: placeHref(caseId, inspect.node) }, evidence: { text: FROM_GRAPH_WORDS.attachEvidence, href: evidenceChooseHref(caseId, inspect.node) } }
+      : "link" in inspect
+        ? { place: { text: FROM_GRAPH_WORDS.addToBoard, href: placeLinkHref(caseId, inspect.link) } }
+        : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", markings, markingsUnread, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, name, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, mapHref: graphMapHref(caseId) };
+  const view = { kind: "live", markings, markingsUnread, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, toBoard, name, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, mapHref: graphMapHref(caseId) };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.

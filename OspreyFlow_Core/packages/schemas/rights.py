@@ -48,13 +48,13 @@ class Right(StrEnum):
     # (ADR-129).
     ASK_MODEL = "ask_model"
     RUN_ANALYSIS = "run_analysis"  # I8, Viewer
-    PROPOSE_LINK_TYPE = "propose_link_type"  # I9, Editor
-    # ADR-112 Amendment 4 (ADR-145 decision 7): the Analyst's three drawing rights. Each route
-    # arrives with its own step (boards, promotion, proposed types); a role holding
-    # `promote_to_dataset` and `review_promotions`, or `propose_types` and `accept_types`, is
-    # refused (`FORBIDDEN_PAIRS`).
-    DRAW_ON_BOARDS = "draw_on_boards"  # I11, Editor
-    PROMOTE_TO_DATASET = "promote_to_dataset"  # I12, Author
+    # `propose_link_type` (I9) is retired to nothing (FC8 part 2; C-2332): it guarded no route (the proposal
+    # route asks `propose_types`), so a stored role naming it gains nothing in its place.
+    # ADR-112 Amendment 4 (ADR-145 decision 7): the Analyst's proposed types; a role holding
+    # `propose_types` and `accept_types` is refused (`FORBIDDEN_PAIRS`). Its other two drawing
+    # rights, `draw_on_boards` (I11) and `promote_to_dataset` (I12), are retired for `submit_data`
+    # (R94, R127 Q3; FC8): a custom role stored with either reads as `submit_data`
+    # (`RETIRED_RIGHTS`).
     PROPOSE_TYPES = "propose_types"  # I13, Editor
     # R94 (the draft ADR-112 Amendment 12): submitted data. Submit an item, relationship, new type
     # or "same as" from the board; verify another person's, with a comment. The two-person rule is
@@ -143,8 +143,8 @@ R = Right
 ANALYST = frozenset({
     R.CREATE_CASE, R.WORK_CASES, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
-    R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
-    R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
+    R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS,
+    R.PROPOSE_TYPES,
     # ADR-112 Amendment 13 (R128): no held rows, which are the Data engineer's.
     R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT,
     R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
@@ -152,7 +152,7 @@ ANALYST = frozenset({
     R.VERIFY_SUBMITTED,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
-    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
+    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS,
     R.READ_ALERT_QUEUE, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS, R.DECIDE_HELD_ROWS,
     R.LOAD_SCREENING_LISTS,
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
@@ -194,10 +194,19 @@ SUPER_USER_PRESET: tuple[str, ...] = ("analyst", "data_engineer", "rule_author")
 
 #: ADR-145 decision 7 and ADR-112 Amendment 5 decision 6: no role both proposes and approves the
 #: same kind of decision. A custom role holding both rights of a pair is refused at the route.
-FORBIDDEN_PAIRS: tuple[tuple[Right, Right], ...] = (
-    (R.PROMOTE_TO_DATASET, R.REVIEW_PROMOTIONS),
-    (R.PROPOSE_TYPES, R.ACCEPT_TYPES),
-)
+#: (`promote_to_dataset`, `review_promotions`) went with promoting from a board (R127 Q3; FC8):
+#: submitted data's two-person rule is the submission store's, per item.
+FORBIDDEN_PAIRS: tuple[tuple[Right, Right], ...] = ((R.PROPOSE_TYPES, R.ACCEPT_TYPES),)
+
+#: Rights no longer held by anyone, each with the right that replaced it (R94, R127 Q3; FC8): a
+#: custom role stored before reads as holding its successor, so a role made for drawing on boards
+#: keeps what it was for (`services/api/custom_roles.py`). A token naming one grants nothing.
+RETIRED_RIGHTS: dict[str, Right] = {
+    "draw_on_boards": R.SUBMIT_DATA,
+    "promote_to_dataset": R.SUBMIT_DATA,
+}
+# `propose_link_type` (FC8 part 2) is retired to nothing (C-2332): it guarded no route, so a stored role
+# naming it reads as holding nothing in its place, its name dropped on read as any unknown one is.
 
 #: The roles before ADR-112, each kept to the rights it already conferred, for the transition.
 LEGACY_ROLE_RIGHTS: dict[str, frozenset[Right]] = {

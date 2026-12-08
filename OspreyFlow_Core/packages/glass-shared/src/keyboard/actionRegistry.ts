@@ -93,7 +93,7 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "enter-expand",
   "backslash-open-menu",
   "menu-item-expand-by-edge-type",
-  "menu-item-manual-link",
+  // `menu-item-manual-link` went to the board as *Same as…* (C-2309).
   "menu-item-manual-split",
   "menu-item-explain-cluster",
   "menu-item-view-messages",
@@ -108,7 +108,7 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "overlay-dismiss-cluster-explain",
   // The pathfinder — the keyboard-walkthrough's own entry drew
   // the line this follows: a further canvas radial-menu item extends this registry rather than
-  // getting its own, the same shape `menu-item-manual-link`/`explain-cluster` already are.
+  // getting its own, the same shape `menu-item-manual-split`/`explain-cluster` already are.
   "menu-item-find-paths",
   // FC4 (the conductor's ruling C-2135): Provenance in an item's menu opens the item's Provenance page (the GOV.UK live graph's LF0).
   "menu-item-provenance",
@@ -147,6 +147,9 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "menu-arrows-home-and-end-move-through-it",
   "menu-offers-the-selections-actions-in-the-bars-words",
   "menu-folds-types-with-no-links-and-opens-them-in-place",
+  // FC9 (R94 (2)): the item's own entries to a board, to a holder of Submit data (the GOV.UK live graph).
+  "menu-item-add-to-a-board",
+  "menu-item-attach-evidence",
   "undo-select-what-is-lit-from-the-selections-menu",
   // 26 October 2026 (ADR-128 decision 2, B3): a window set by Set exact dates lights part of the
   // canvas; Select what is lit replaces the selection with it, Remove from the case then takes
@@ -526,9 +529,7 @@ export const BOARD_ACTIONS = defineActionRegistry("BOARD_ACTIONS", [
   "decide-not-the-same-on-a-suggested-match-by-keyboard",
   "start-a-drawing-with-no-case-by-keyboard",
   "go-back-to-the-boards-by-keyboard",
-  // ADR-143 decision 8 (L3.4).
-  "promote-drawn-items-by-keyboard",
-  "close-the-promotion-sheet-by-escape",
+  // ADR-143 decision 8's promotion by keyboard and its sheet's Escape went with the Promote… sheet (FC8; R127 Q3).
   // FE3 (R94, "Board to be made easier to draw on"): N on an item is the keyboard's double-click to add, and Arrange is a form.
   "add-an-item-beside-another-by-the-n-key",
   "arrange-the-board-by-keyboard",

@@ -140,6 +140,9 @@ _UPLOAD_TYPES: dict[str, tuple[str, str]] = {
 }
 
 
+#: The same, by its public name: a board's evidence (FC9) takes what a case's upload takes.
+UPLOAD_TYPES = _UPLOAD_TYPES
+
 #: The extensions a content upload's name may carry, for the shared name check.
 UPLOAD_CONTENT_EXTENSIONS = frozenset(f".{ext}" for ext in _UPLOAD_TYPES)
 

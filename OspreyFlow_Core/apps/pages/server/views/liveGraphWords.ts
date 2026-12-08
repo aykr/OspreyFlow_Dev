@@ -35,7 +35,6 @@ export const LIVE_WORDS = {
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
     history: "History and restore",
-    define: "Define a new link type",
   },
   // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
   // the rest are under More tools.
@@ -52,7 +51,6 @@ export const LIVE_WORDS = {
   retry: "Open the case's live graph again",
   matrixEntry: "Matrix view: the graph as two tables",
   rankingEntry: "Ranking: measures such as betweenness",
-  defineForLink: "Define a new link type for this link",
   closeMessage: "Close the message",
   // REQ-035: a starter question's run, said once on the graph page.
   starterPut: (items: number, links: number): string =>

@@ -9,7 +9,7 @@ graphify-out/
 Icon?
 
 # Python
-.venv/
+.venv
 __pycache__/
 *.pyc
 .mypy_cache/

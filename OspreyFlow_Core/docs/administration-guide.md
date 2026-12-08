@@ -46,10 +46,13 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.65** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 2.68** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.68 | 2026-12-06 | Corrects 2.67: a custom role that named Propose a link type gains nothing; grant Submit data if it should submit on boards (C-2332). Numbered at C3's merge. |
+| 2.67 | 2026-12-06 | The rights table: *Propose link type* (`propose_link_type`) is gone, as a new link type is now drawn on a board and submitted; a custom role made with it reads as holding *Submit data* (FC8 part 2). Numbered at C3's merge. |
+| 2.66 | 2026-12-06 | The rights table: *Draw on boards* (`draw_on_boards`) and *Promote to dataset* (`promote_to_dataset`) are gone. Drawing on a board needs *Submit data* (`submit_data`), and a custom role made with either reads as holding it (FC8; the owner's R94 and R127 Q3). *Submit data*, *Verify submitted* (`verify_submitted`) and *Merge submitted data* (`merge_submitted`) are in the table, in `roles.ts`'s words. Numbered at C3's merge. |
 | 2.65 | 2026-12-08 | Backup and restore: *Valkey and a backup* says what Valkey holds, that each case's working set is recorded in PostgreSQL and so in the backup (ADR-007 Amendment 1), and that flushing Valkey and restoring it from a snapshot are both safe for the working sets, a snapshot bringing back the queues, change stream and sessions as they were (the owner's rulings R160 and R161). §6a.8: the managed Valkey is to be given `maxmemory-policy noeviction` by its operator, and a failover checks each case once. Level with spec/10. PDF made again. |
 | 2.64 | 2026-12-07 | §10.1, *Admin › Models* as built (ADR-135 Amendment 18): On this service, each model that runs here with its own page; Choose the default for Ask and its confirm step; Subscriptions; Each job's model at the engine it really runs on; the warning before a first change for a key given only in deployment.env. |
 | 2.63 | 2026-12-07 | §8: `ospreyflow models add <name>` and `models remove <name>` (ADR-114 Amendment 51), a local model installed or removed by the server command, `osprey.yaml` changed in its one `models.local` line. |
@@ -2568,9 +2571,6 @@ Each right, in plain words:
 | `record_assessment` | Record judgements, gaps and assumptions. |
 | `ask_model` | Ask the model a question about a case. |
 | `run_analysis` | Run analyses such as communities and centrality. |
-| `propose_link_type` | Propose a new type of link. |
-| `draw_on_boards` | Draw on a case's boards. |
-| `promote_to_dataset` | Propose a drawn item for the dataset. |
 | `submit_data` | Submit what they add on a board, for others to check. |
 | `verify_submitted` | Check another person's submitted data, with a comment, or send it back with a reason. |
 | `propose_types` | Propose a new entity type. |

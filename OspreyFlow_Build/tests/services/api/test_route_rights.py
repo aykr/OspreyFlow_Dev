@@ -101,22 +101,28 @@ ROUTE_RIGHTS = {
     "start_batch_expansion": "investigate",
     "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
-    # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
+    # drawing needs submit_data at Editor (R94, R127 Q3; FC8: each item drawn is submitted data). A drawing with no case also
+    # needs create_case, which
     # it names first.
     "list_boards": "investigate",
-    "make_board": "draw_on_boards",
+    "make_board": "submit_data",
     "open_board": "investigate",
-    "share_board": "draw_on_boards",
-    "delete_board": "draw_on_boards",
-    "declare_drawn_item": "draw_on_boards",
-    "draw_link": "draw_on_boards",
-    "move_board_items": "draw_on_boards",
-    "edit_drawn_item": "draw_on_boards",
-    "withdraw_drawn_item": "draw_on_boards",
+    "share_board": "submit_data",
+    "delete_board": "submit_data",
+    "declare_drawn_item": "submit_data",
+    "draw_link": "submit_data",
+    "move_board_items": "submit_data",
+    "edit_drawn_item": "submit_data",
+    "withdraw_drawn_item": "submit_data",
     "board_match_suggestions": "investigate",
-    "decide_board_match": "draw_on_boards",
-    "upload_drawn_picture": "draw_on_boards",
-    "choose_drawn_picture": "draw_on_boards",
+    "decide_board_match": "submit_data",
+    # FC8 part 2 (R94): *Same as…* on the board, submitted data like any drawn link.
+    "board_same_as": "submit_data",
+    "place_on_board": "submit_data",
+    "attach_evidence": "submit_data",
+    "analysis_link_route": "submit_data",
+    "upload_drawn_picture": "submit_data",
+    "choose_drawn_picture": "submit_data",
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
@@ -133,8 +139,7 @@ ROUTE_RIGHTS = {
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors
     # (ADR-145 Amendment 4 decision 3: owning needs no Studio right; the route asks it), or deleted
     # by an administrator.
-    "promotion_sheet": "promote_to_dataset",
-    "promote_drawn_items": "promote_to_dataset",
+    # FC8 (R127 Q3): the board's Promote sheet and its POST are gone; a promotion in flight is still read and decided.
     "list_board_promotions": "investigate",
     "list_dataset_promotions": "review_promotions",
     "promotion_details": "review_promotions",
@@ -163,6 +168,7 @@ ROUTE_RIGHTS = {
     "remove_nodes": "investigate",
     "get_resolution_threshold_route": "investigate",
     "set_resolution_threshold_route": "investigate",
+    # C-2309: Confirm on a scored SAME_AS alone; a new same-as is the board's (`board_same_as`).
     "link_resolution_route": "resolve_entities",
     "split_resolution_route": "resolve_entities",
     "explain_resolution_route": "investigate",
@@ -206,8 +212,7 @@ ROUTE_RIGHTS = {
     "change_link_route": "edit_graph",
     "case_link_types_route": "investigate",
     # ADR-143 decision 9 (L3.5): the Analyst's `propose_types`, never with `accept_types`.
-    "propose_link_type_route": "propose_types",
-    "withdraw_link_type_route": "propose_types",
+    # A case's own link-type proposal and withdrawal went with FC8 part 2: a new kind is the board's (`draw_link`).
     "promotable_link_types_route": "investigate",
     # The Studio's Model tab decides them, behind the dataset's gate (ADR-090 Amendment 4).
     "list_model_proposals": "accept_types",
@@ -695,19 +700,18 @@ def test_every_right_guards_at_least_one_route() -> None:
     `draw_on_boards` guards the boards' routes (L3.3); `read_audit` guards Admin › Audit (L2.6);
     `author_rules` the rule editor's drafts and tests (L2.11)."""
     not_yet = {"revert_loads",
+               # FC8 part 2: its one route, a case's own link-type proposal, went with the board's new kind of link.
+               # It stays a right until the owner answers whether analysts propose entity types in 0.7.5 (the
+               # conductor, 22:21); it guards no route meanwhile.
+               "propose_types",
                "export_override",
                # ADR-112 Amendment 5's rights came with their steps' routes: `merge_datasets`
                # guards the drawn-dataset merge's four routes since L3.9, `author_rules` the rule
                # import since L2.11a.
-               # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
-               # the rights and the role screens is the orchestrator's (case-b's report).
-               "propose_link_type",
                # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
                # no route names it: what it opens is by the case's level, not a route's right.
                "read_cases",
-               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
-               # `draw_on_boards` (the draft ADR-145 Amendment 23, question 3).
-               "submit_data"}  # fmt: skip
+               }  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 

@@ -102,8 +102,9 @@ export const PICTURE_LIVE_ACTIONS = ["menu-item-set-picture", "icons-menu-by-key
 /** GG4i3's match strictness and its explanation, each with its case in `keyboard/live-graph.spec.ts` (RS16a to RS16c). */
 export const RESOLUTION_LIVE_ACTIONS = ["match-strictness-by-keyboard", "menu-item-explain-cluster", "overlay-dismiss-cluster-explain"] as const;
 
-/** GG2h3's manual link and split of two selected items, each with its case in `keyboard/live-graph.spec.ts` (LR1 and LR2). */
-export const RESOLVE_LIVE_ACTIONS = ["menu-item-manual-link", "menu-item-manual-split"] as const;
+/** GG2h3's manual split of two selected items, with its case in `keyboard/live-graph.spec.ts` (LR2). Its manual link went to the board as
+ * *Same as…* (C-2309), and LR1 with it. */
+export const RESOLVE_LIVE_ACTIONS = ["menu-item-manual-split"] as const;
 
 /** The `LINK_MENU_ACTIONS` ids the live page offers (GG2h3: a same-as link's menu and its reason box), each with its case in
  * `keyboard/live-graph.spec.ts` (LR3 to LR8). */
@@ -133,8 +134,12 @@ export const NOT_OFFERED_LINK_MENU_ACTIONS: Readonly<Record<string, string>> = {
 /** FC4's Provenance in an item's menu (C-2135), with its case in `keyboard/live-graph.spec.ts` (LF0). */
 export const PROVENANCE_LIVE_ACTIONS = ["menu-item-provenance"] as const;
 
+/** FC9's ways to a board from an item's menu (R94 (2)), to a holder of Submit data, each with its case in `keyboard/live-graph.spec.ts`
+ * (LB1, LB2). */
+export const BOARD_LIVE_ACTIONS = ["menu-item-add-to-a-board", "menu-item-attach-evidence"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PATH_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS, ...RESOLVE_LIVE_ACTIONS, ...PROVENANCE_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...BOARD_LIVE_ACTIONS, ...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PATH_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS, ...RESOLVE_LIVE_ACTIONS, ...PROVENANCE_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;

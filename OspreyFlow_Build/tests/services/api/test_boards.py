@@ -72,7 +72,7 @@ from services.api.working_set.service import WorkingSetService
 
 from .board_fakes import BoardGraph
 from .working_set.fakes import FakeWorkingSetStore
-from .working_set.test_visible_link import node
+from .working_set.test_visible_link import edge, node
 
 UNIT = "unit-1"
 SCHEME = load_uk_le_scheme()
@@ -151,6 +151,13 @@ class _Cases:
 
     async def hidden_tab_ids(self, principal: Principal) -> set[str]:
         return set()
+
+    async def get(self, case_id: str) -> Investigation:
+        """As the store's unscoped read (what `LinkTypeService.propose` asks, after the route's own gate): a case it does
+        not hold is refused as the store refuses it."""
+        if case_id not in self.made:
+            raise InvestigationNotFoundError(case_id)
+        return self.made[case_id]
 
 
 class _Audit:
@@ -347,6 +354,16 @@ BOARD_ROUTES = [
     ("get", "boards/{board}/pictures", None),
     ("get", "boards/{board}/nodes/{node}/picture", None),
     ("get", "drawn-watches", None),
+    # FC5 (R96): a direct link from an analysis, on the person's board.
+    ("post", "boards/{board}/analysis-links",
+     {"source": "p-loaded", "target": "p-far", "type": "ASSOCIATE_OF", "marking": "OFFICIAL", "grading": GRADE,
+      "path": {"nodes": ["p-loaded", "p-far"], "edges": ["e-x"]}}),
+    # FC9 (R94 (2)): Add to the board and Attach evidence, from the graph or the map.
+    ("post", "boards/{board}/references", {"node_id": "p-loaded"}),
+    ("post", "boards/{board}/evidence",
+     {"params": {"node": "p-loaded", "name": "x.png", "marking": "OFFICIAL", "shows": "s",
+                 "grading_source": "B", "grading_intelligence": "2", "grading_handling": "1"},
+      "content": b"png"}),
 ]  # fmt: skip
 
 
@@ -636,6 +653,49 @@ def _drawn_mercer(world: SimpleNamespace) -> tuple[str, str]:
     board = _board(start="selection", node_ids=["p-loaded"])
     made = _item(board, label="Mercer", properties={"family_name": "Mercer"})
     return board, made["element_id"]
+
+
+def test_same_as_links_any_two_items_on_the_board_submitted_and_merging_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FC8 part 2 (R94; the conductor's answers, 15:27 and 22:21): *Same as…* moved to the board from the graph. Any two items on
+    the board, drawn or placed there, are linked as the same by one `SAME_AS` in the layer, submitted data *Added* by its drawer
+    (rule 6: neither item changes). Red: the board had no such route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    monkeypatch.setattr(app.state, "submissions", InMemorySubmissionStore(), raising=False)
+    board, drawn = _drawn_mercer(world)
+    other = _item(board, label="Tall again", properties={"family_name": "Tall"})["element_id"]
+    before = world.graph.node("p-loaded")
+    for a, b in ((drawn, "p-loaded"), (drawn, other)):
+        made = _as("alice").post(f"/v1/investigations/{K}/boards/{board}/same-as", json={"a": a, "b": b})
+        assert made.status_code == 201, made.text
+    same = sorted((e.source, e.target) for e in world.graph.edges() if e.type == SAME_AS)
+    assert same == sorted([(drawn, "p-loaded"), (drawn, other)])
+    assert all(e.properties["score"] == 1.0 for e in world.graph.edges() if e.type == SAME_AS)
+    assert world.graph.node("p-loaded") == before
+    held = [s for s in app.state.submissions.items.values() if s.case_id == K and s.added_by == "alice"]
+    assert len(held) == 4 and all(s.state == "added" for s in held)  # the two drawn items and the two links
+
+
+def test_same_as_refuses_what_is_not_on_the_board_one_item_twice_and_whom_drawing_refuses(world: SimpleNamespace) -> None:
+    """*Same as…* refuses as drawing does: an item not on this board (as a missing one, rule 3), the same item twice, another
+    member on a shared board (the board's creator alone), and a reader without the right to submit data."""
+    board, drawn = _drawn_mercer(world)
+    url = f"/v1/investigations/{K}/boards/{board}/same-as"
+    # An item that would pass every other check, drawn on another of her boards: off this one, so a missing one.
+    elsewhere = _item(_board(), label="Elsewhere", properties={"family_name": "Else"})["element_id"]
+    off_board = _as("alice").post(url, json={"a": drawn, "b": elsewhere})
+    assert off_board.status_code == 404, off_board.text
+    twice = _as("alice").post(url, json={"a": drawn, "b": drawn})
+    assert twice.status_code == 422, twice.text
+    _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share")
+    other = _as("bob").post(url, json={"a": drawn, "b": "p-loaded"})
+    assert other.status_code == 403 and other.json()["error"] == "not_the_boards_creator", other.text
+    viewer = _as("rita").post(url, json={"a": drawn, "b": "p-loaded"})
+    assert (viewer.status_code, viewer.json()["detail"]) == (403, {"error": "right_required", "right": "submit_data"})
+    assert not [e for e in world.graph.edges() if e.type == SAME_AS]
 
 
 def test_same_writes_one_link_and_merges_nothing(world: SimpleNamespace) -> None:
@@ -946,6 +1006,349 @@ def _drawn_link(world: SimpleNamespace) -> tuple[str, str, str]:
     made = _link(board, drawn, "p-loaded").json()
     return board, made["item_id"], made["element_id"]
 
+
+
+# --- FC9 (R94 (2)): Add to the board, from a right-click on the graph or the map ---------------
+
+
+def _place(board: str, who: str = "alice", **body: Any) -> Any:
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/references", json=body)
+
+
+def _placed(board: str, who: str = "alice") -> list[str]:
+    return [n["id"] for n in _as(who).get(f"/v1/investigations/{K}/boards/{board}").json()["nodes"]]
+
+
+def test_an_item_on_the_graph_is_added_to_the_board_as_a_reference(world: SimpleNamespace) -> None:
+    """R94 (2): *Add to the board* places an existing item on one of the person's own boards as a live reference: the item is
+    untouched (rule 6), the board shows it, and placing it again adds nothing. Red: the board had no such route."""
+    board = _board()
+    writes = len(world.graph.node_writes) + len(world.graph.edge_writes)
+    placed = _place(board, node_id="p-loaded")
+    assert placed.status_code == 200, placed.text
+    assert placed.json() == {"added": ["p-loaded"]}
+    assert "p-loaded" in _placed(board)
+    again = _place(board, node_id="p-loaded")
+    assert (again.status_code, again.json()) == (200, {"added": []})
+    assert _placed(board).count("p-loaded") == 1
+    assert len(world.graph.node_writes) + len(world.graph.edge_writes) == writes
+    (audited,) = [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert audited["resolved_query"] == {"board_id": board, "node_ids": ["p-loaded"]}
+
+
+def test_a_link_on_the_graph_is_added_to_the_board_by_its_two_ends(world: SimpleNamespace) -> None:
+    """A relationship right-clicked: both its ends placed, so the board draws the link between them."""
+    _, _, link = _drawn_link(world)
+    (drawn_end,) = [e.source for e in world.graph.edge_writes if e.id == link]
+    board = _board(name="Second board")
+    placed = _place(board, edge_id=link)
+    assert placed.status_code == 200, placed.text
+    assert sorted(placed.json()["added"]) == sorted([drawn_end, "p-loaded"])
+    opened = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
+    assert link in [e["id"] for e in opened["edges"]]
+
+
+def test_what_the_reader_cannot_see_is_placed_as_a_missing_one(world: SimpleNamespace) -> None:
+    """Rule 3: an item above the reader, a link they may not see, and one that does not exist answer alike, byte for byte, and
+    nothing is placed or audited. Red with the route reading unscoped."""
+    _, _, link = _drawn_link(world)
+    hidden_on = _board(start="selection", node_ids=["p-loaded"])
+    secret_link = _link(hidden_on, _item(hidden_on)["element_id"], "p-loaded", marking="OFFICIAL-SENSITIVE")
+    board = _board("bob")
+    answers = [
+        _place(board, "bob", node_id="p-secret"),
+        _place(board, "bob", node_id="no-such-item"),
+        _place(board, "bob", edge_id=secret_link.json().get("element_id", "x")),
+        _place(board, "bob", edge_id="no-such-link"),
+    ]
+    assert secret_link.status_code == 201, secret_link.text
+    assert [a.status_code for a in answers] == [404, 404, 404, 404]
+    assert len({a.content for a in answers}) == 1, [a.content for a in answers]
+    assert _placed(board, "bob") == []
+    assert not [r for r in world.audit.records if r["action"] == "place_on_board"]
+    assert link  # the visible link exists; only the hidden one is refused
+
+
+def test_only_the_boards_creator_places_and_only_one_thing_at_a_time(world: SimpleNamespace) -> None:
+    """Another person's board is the board's own refusal, as for drawing; a Viewer is refused by the board's rights; the body
+    names exactly one item or one link."""
+    board = _board()
+    assert _place(board, "bob", node_id="p-loaded").status_code == 404
+    assert _place(board, "rita", node_id="p-loaded").status_code == 403
+    for body in ({}, {"node_id": "p-loaded", "edge_id": "e"}, {"node_id": "p-loaded", "extra": 1}):
+        refused = _place(board, **body)
+        assert refused.status_code == 422, (body, refused.text)
+    assert _placed(board) == []
+
+
+# --- FC9 (R94 (2); C-0525 as revised): Attach evidence to an item on the graph or the map --------
+
+
+def _evidence(board: str, who: str = "alice", content: bytes = b"photo", **over: Any) -> Any:
+    params = {"node": "p-loaded", "name": "Cell door.png", "marking": "OFFICIAL", "shows": "The cell door forced",
+              "grading_source": "B", "grading_intelligence": "2", "grading_handling": "1", **over}
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/evidence", params=params, content=content)
+
+
+def _no_evidence_written(world: SimpleNamespace, store: Any, writes: int, media: int) -> None:
+    assert len(world.graph.node_writes) + len(world.graph.edge_writes) == writes
+    assert len(world.media.files) == media
+    assert [s for s in store.items.values() if s.case_id == K] == []
+    assert not [r for r in world.audit.records if r["action"] == "attach_evidence"]
+
+
+def test_evidence_attached_to_an_item_is_a_drawn_document_mentioning_it_both_submitted(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R94 (2) and C-0525 (revised to `MENTIONED_IN`): *Attach evidence* on an existing item draws the file as a Document into the
+    case's layer, at the drawer's marking, and links the item to it by `MENTIONED_IN`; both are board items, so both are submitted
+    data *Added* by the drawer; the item is placed on the board as a reference, and is itself untouched (rule 6). Red: no route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board()
+    before = world.graph.node("p-loaded")
+    made = _evidence(board)
+    assert made.status_code == 201, made.text
+    body = made.json()
+    (document,) = [n for n in world.graph.node_writes if n.id == body["document_id"]]
+    assert document.type == "Document" and document.handling.classification == "OFFICIAL"
+    assert (document.properties["title"], document.properties["media_kind"]) == ("Cell door.png", "image")
+    assert document.provenance.drawn is not None and document.provenance.drawn.source_note == "The cell door forced"
+    assert world.media.files[document.properties["object_ref"]] == b"photo"
+    (link,) = [e for e in world.graph.edge_writes if e.id == body["edge_id"]]
+    assert (link.type, link.source, link.target) == ("MENTIONED_IN", "p-loaded", body["document_id"])
+    assert link.handling.classification == "OFFICIAL" and link.provenance.drawn is not None
+    added = sorted((s.item_id, s.kind, s.state, s.added_by) for s in store.items.values() if s.case_id == K)
+    assert added == sorted([(body["document_item_id"], "element", "added", "alice"), (body["link_item_id"], "element", "added", "alice")])
+    assert "p-loaded" in _placed(board)
+    assert world.graph.node("p-loaded") == before
+    (audited,) = [r for r in world.audit.records if r["action"] == "attach_evidence"]
+    assert audited["resolved_query"]["node_id"] == "p-loaded" and audited["resolved_query"]["classification"] == "OFFICIAL"
+
+
+@pytest.mark.parametrize(
+    ("over", "content", "status", "error"),
+    [
+        ({"name": "notes.pdf"}, b"%PDF", 415, None),
+        ({"grading_source": "Z"}, b"photo", 422, "grading_scheme"),
+        ({"shows": "   "}, b"photo", 422, "no_shows"),
+        ({"marking": "SECRET"}, b"photo", 409, "above_the_ceiling"),
+    ],
+)
+def test_evidence_refused_writes_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, over: dict[str, str], content: bytes, status: int, error: str | None
+) -> None:
+    """Each refusal for its own reason, before the file is kept or anything is written or audited, in the order spec 03's evidence
+    row gives: a file the case's uploads do not take, a grade outside the deployment's scheme, nothing said of what it shows, a
+    marking above the case's ceiling (rule 3: the Document takes the drawer's marking, checked as any drawn item is)."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board()
+    writes, media = len(world.graph.node_writes) + len(world.graph.edge_writes), len(world.media.files)
+    refused = _evidence(board, content=content, **over)
+    assert refused.status_code == status, refused.text
+    if error is not None:
+        assert refused.json()["error"] == error, refused.text
+    _no_evidence_written(world, store, writes, media)
+
+
+def test_evidence_on_an_item_the_reader_cannot_see_is_a_missing_one(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 3: an item above the reader and one that does not exist answer alike, byte for byte, with nothing kept."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    board = _board("bob")
+    writes, media = len(world.graph.node_writes) + len(world.graph.edge_writes), len(world.media.files)
+    hidden, missing = _evidence(board, "bob", node="p-secret"), _evidence(board, "bob", node="no-such-item")
+    assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
+    _no_evidence_written(world, store, writes, media)
+    assert _placed(board, "bob") == []
+
+
+# --- FC5 (R96; C-0853): a direct link submitted from an analysis, the analysis as its source --------
+
+
+def _path_world(world: SimpleNamespace) -> dict[str, Any]:
+    """A path found by *How are these two connected?*: Mercer to Far through a middle step marked OFFICIAL-SENSITIVE, which Bob
+    (OFFICIAL) may not see; Alice may. Two loaded links, each OFFICIAL."""
+    mid = _loaded("p-mid", "OFFICIAL-SENSITIVE", family_name="Middle")
+    far = _loaded("p-far", family_name="Far")
+    for n in (mid, far):
+        world.graph._graph_nodes[n.id] = n
+    for edge_id, a, b in (("e-1", "p-loaded", "p-mid"), ("e-2", "p-mid", "p-far")):
+        world.graph._graph_edges.append(
+            edge(edge_id, a, b).model_copy(update={"type": "ASSOCIATE_OF", "datasets": ["src"]})
+        )
+    return {"nodes": ["p-loaded", "p-mid", "p-far"], "edges": ["e-1", "e-2"]}
+
+
+def _analysis_link(board: str, path: dict[str, Any], who: str = "alice", **over: Any) -> Any:
+    body = {"source": "p-loaded", "target": "p-far", "type": "ASSOCIATE_OF", "marking": "OFFICIAL-SENSITIVE", "grading": GRADE,
+            "path": path, **over}
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/analysis-links", json=body)
+
+
+def test_a_direct_link_from_an_analysis_is_drawn_on_the_board_with_the_analysis_as_its_source(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R96 and C-0853: the link a person believes from a path found goes on their board between its two ends, placed there; its
+    handling is the strictest of the ends and every step of the path; its source is the analysis, said in words in its drawn note;
+    the path's ids are in the audit; it is submitted data, Added. Red: no such route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board()
+    made = _analysis_link(board, path)
+    assert made.status_code == 201, made.text
+    (written,) = [e for e in world.graph.edge_writes if e.source == "p-loaded" and e.target == "p-far"]
+    assert written.type.startswith("ASSOCIATE_OF")
+    assert written.handling.classification == "OFFICIAL-SENSITIVE"
+    note = written.provenance.drawn.source_note
+    assert note.startswith('From the analysis "How are these two connected?"'), note
+    assert "Mercer → Middle → Far" in note
+    assert {"p-loaded", "p-far"} <= set(_placed(board))
+    (row,) = [x for x in store.items.values() if x.case_id == K]
+    assert (row.kind, row.state, row.added_by) == ("element", "added", "alice")
+    # The row rests on the link and its two ends (B3's `_register`): the link's own handling is the strictest of them.
+    held = [h.classification for h in store.handlings[row.item_id]]
+    assert held[0] == "OFFICIAL-SENSITIVE" and set(held) <= {"OFFICIAL", "OFFICIAL-SENSITIVE"}
+    (audited,) = [r for r in world.audit.records if r["action"] == "analysis_link"]
+    assert audited["resolved_query"]["path"] == path
+
+
+def test_the_marking_the_analyst_chooses_is_at_least_the_paths_and_may_be_raised(world: SimpleNamespace) -> None:
+    """C-0853 Q3: the computed marking is a floor; below it is refused in words and nothing is written; above it is kept."""
+    path = _path_world(world)
+    board = _board()
+    before = len(world.graph.edge_writes)
+    low = _analysis_link(board, path, marking="OFFICIAL")
+    assert (low.status_code, low.json().get("error")) == (422, "below_the_path"), low.text
+    assert "OFFICIAL-SENSITIVE" in low.json()["detail"]
+    assert len(world.graph.edge_writes) == before
+
+
+@pytest.mark.parametrize(
+    ("over", "error"),
+    [
+        ({"path": {"nodes": ["p-loaded", "p-mid", "p-far"], "edges": ["e-2", "e-1"]}}, "not_a_path"),
+        ({"type": "MEMBER_OF"}, "wrong_ends"),
+        ({"type": "NO_SUCH_KIND"}, "not_in_the_model"),
+    ],
+)
+def test_a_path_that_does_not_join_the_two_or_a_kind_the_model_does_not_offer_writes_nothing(
+    world: SimpleNamespace, over: dict[str, Any], error: str
+) -> None:
+    """The server never trusts the path the page sends: each edge is read as the submitter and must join its two steps, in order;
+    the kind is one the case offers between the ends' types. Each refused in its own words, with nothing written."""
+    path = _path_world(world)
+    board = _board()
+    before = len(world.graph.edge_writes)
+    given = dict(over)
+    refused = _analysis_link(board, given.pop("path", path), **given)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"] == error
+    assert len(world.graph.edge_writes) == before
+
+
+def test_a_step_the_submitter_cannot_see_is_the_boards_one_404(world: SimpleNamespace) -> None:
+    """Rule 3 (C-0853 Q2): a path through a step the submitter may not see answers byte for byte as a path through one that does
+    not exist, and nothing is written or placed."""
+    path = _path_world(world)
+    board = _board("bob")
+    before = len(world.graph.edge_writes)
+    hidden = _analysis_link(board, path, who="bob", marking="OFFICIAL")
+    made_up = _analysis_link(board, {"nodes": ["p-loaded", "p-nobody", "p-far"], "edges": ["e-1", "e-2"]}, who="bob", marking="OFFICIAL")
+    assert (hidden.status_code, hidden.content) == (made_up.status_code, made_up.content) == (404, made_up.content)
+    # A link of the path the submitter may not see, between two items they may: the same 404.
+    world.graph._graph_edges.append(
+        edge("e-hidden", "p-loaded", "p-far", "OFFICIAL-SENSITIVE").model_copy(update={"type": "ASSOCIATE_OF", "datasets": ["src"]})
+    )
+    hidden_link = _analysis_link(board, {"nodes": ["p-loaded", "p-far"], "edges": ["e-hidden"]}, who="bob", marking="OFFICIAL")
+    made_up_link = _analysis_link(board, {"nodes": ["p-loaded", "p-far"], "edges": ["e-nobody"]}, who="bob", marking="OFFICIAL")
+    assert (hidden_link.status_code, hidden_link.content) == (made_up_link.status_code, made_up_link.content) == (404, made_up_link.content)
+    assert len(world.graph.edge_writes) == before
+    assert _placed(board, "bob") == []
+
+
+def test_a_reader_cleared_for_the_ends_but_not_a_middle_step_sees_no_link_no_words_and_no_count_change(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The conductor's probe (C-0853): Bob is cleared for both ends but not the middle step. On Alice's shared board, with the ends
+    already placed, what Bob is sent is the same before and after the link: no link, none of its source's words, and no count,
+    degree or length that changed (rule 3). Nor is it listed in his submitted data."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board(start="selection", node_ids=["p-loaded", "p-far"])
+    assert _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share").status_code == 200
+    seen_before = _as("bob").get(f"/v1/investigations/{K}/boards/{board}")
+    assert seen_before.status_code == 200, seen_before.text
+    made = _analysis_link(board, path)
+    assert made.status_code == 201, made.text
+    seen_after = _as("bob").get(f"/v1/investigations/{K}/boards/{board}")
+    assert seen_after.json() == seen_before.json()
+    assert "How are these two connected" not in seen_after.text and "Middle" not in seen_after.text
+    assert _as("bob").get(f"/v1/investigations/{K}/submissions").json() == []
+    shown = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
+    assert [e for e in shown["edges"] if e["source"] == "p-loaded" and e["target"] == "p-far"]
+
+
+
+@pytest.mark.parametrize("link_type", ["ASSOCIATE_OF", SAME_AS])
+def test_an_analysis_link_whose_write_fails_leaves_its_ends_unplaced(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, link_type: str
+) -> None:
+    """Review3's S3: the ends are placed only once the link is written, so a write that fails leaves the board as it was, with no
+    reference the person did not ask for. Both branches of `analysis_link` (the drawn link and `SAME_AS`) place them after `_write`."""
+    from services.api.boards import Boards
+
+    path = _path_world(world)
+    board = _board()
+
+    async def refused(self: Boards, nodes: Any, edges: Any) -> Any:
+        raise RuntimeError("the graph store refused the write")
+
+    monkeypatch.setattr(Boards, "_write", refused)
+    with pytest.raises(RuntimeError, match="the graph store refused the write"):
+        _analysis_link(board, path, type=link_type)
+    assert "p-loaded" not in _placed(board) and "p-far" not in _placed(board)
+
+def test_same_as_from_an_analysis_is_written_as_the_boards_same_as_with_the_analysis_as_its_source(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-0853 Q4: *Same as* from a path is one confirmed SAME_AS in the layer, neither item changed (rule 6), registered as the
+    board's "same as" is, at the path's marking or above, with the analysis as its source."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board()
+    before = (world.graph.node("p-loaded"), world.graph.node("p-far"))
+    made = _analysis_link(board, path, type="SAME_AS")
+    assert made.status_code == 201, made.text
+    (same,) = [e for e in world.graph.edge_writes if e.type == SAME_AS]
+    assert {same.source, same.target} == {"p-loaded", "p-far"} and same.properties["score"] == 1.0
+    assert same.handling.classification == "OFFICIAL-SENSITIVE"
+    assert any("How are these two connected?" in s.locator for s in same.provenance.sources)
+    assert (world.graph.node("p-loaded"), world.graph.node("p-far")) == before
+    (row,) = [x for x in store.items.values() if x.case_id == K]
+    assert row.state == "added"
 
 def test_a_drawn_links_marking_is_kept_and_no_second_link_is_left(
     world: SimpleNamespace,
@@ -1718,3 +2121,231 @@ def test_a_link_type_whose_model_requires_a_property_is_not_offered_nor_drawn(
     drawn = _link(board, person, incident, type="ROLE_IN")
     assert drawn.status_code == 422, drawn.text
     assert drawn.json()["error"] == "not_in_the_model"
+
+
+# --- FC8 part 2: a type proposal's submission, read through LinkTypeService as the reader --------
+
+
+def test_a_type_proposal_row_is_read_as_the_reader_and_verified_like_any_submission(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new link type drawn on a board is submitted data (R94; the conductor's 15:27 answer 1), kept as a `type_proposal` row
+    (B3's `kind` column) resting on nothing (`handlings=[]`). Its second line is `LinkTypeService.case_types` as the reader: the
+    case's own proposal is offered to its readers, so the row is listed with its kind and a content token, and verified with
+    it like any submitted item. Red: a `type_proposal` row was never shown."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _with_a_proposal(world, monkeypatch)
+    asyncio.run(store.add("proposal-k1", case_id=K, dataset_id="src", by="bob", handlings=[], kind="type_proposal"))
+    listed = _as("alice").get(f"/v1/investigations/{K}/submissions")
+    assert listed.status_code == 200, listed.text
+    rows = [(s["item_id"], s["kind"], s["state"]) for s in listed.json()]
+    assert rows == [("proposal-k1", "type_proposal", "added")]
+    content = listed.json()[0]["content"]
+    assert content
+    verified = _as("alice").post(
+        f"/v1/investigations/{K}/submissions/proposal-k1/verify", json={"comment": "A real kind of link.", "content": content}
+    )
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["state"] == "verified"
+
+
+def test_a_type_proposal_whose_case_the_readers_case_is_not_offered_is_a_missing_one(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 3, the conductor's test (22:40): a `type_proposal` row held in case B whose proposal `LinkTypeService` offers in case
+    K alone passes the store's filter (it rests on nothing) but not its second line, so B's reader is told of it exactly as of an
+    item that does not exist: not listed, and verifying it is the same 404."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _with_a_proposal(world, monkeypatch)
+    asyncio.run(store.add("proposal-k1", case_id=B, dataset_id="src", by="bob", handlings=[], kind="type_proposal"))
+    assert _as("carol").get(f"/v1/investigations/{B}/submissions").json() == []
+    body = {"comment": "x", "content": "x"}
+    hidden = _as("carol").post(f"/v1/investigations/{B}/submissions/proposal-k1/verify", json=body)
+    missing = _as("carol").post(f"/v1/investigations/{B}/submissions/no-such-item/verify", json=body)
+    assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
+    assert store.items["proposal-k1"].state == "added"
+
+
+def _a_link_type_service(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The real `LinkTypeService` over the test store, as `test_promotions.py` builds it: it refuses a proposal as the real one
+    does (its name, its ends, its reason, a type already offered), so the board's new-type case meets the real refusals (rule 15)."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.link_types import LinkTypeService
+
+    from .test_link_type_service import Graph, MemoryStore, WorkingSet
+
+    service = LinkTypeService(
+        MemoryStore(), app.state.ontology, Graph(), WorkingSet(), world.cases,  # type: ignore[arg-type]
+        models=world.models,
+    )  # fmt: skip
+    asyncio.run(service.refresh())
+    monkeypatch.setattr(app.state, "link_types", service, raising=False)
+    return service
+
+
+def test_a_new_link_type_drawn_on_a_board_is_submitted_and_the_link_drawn_with_it(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FC8 part 2 (R94; the conductor's 15:27 answer 1): the board's link names a new type with a reason. The case's proposal is
+    made through `LinkTypeService`, kept as submitted data (`kind="type_proposal"`, resting on nothing), and the link is drawn
+    under it; another reader of the case is shown the proposal's row. Red: the link route took no new type."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    made = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "No type says they met at night."})
+    assert made.status_code == 201, made.text
+    proposals = [s for s in store.items.values() if s.kind == "type_proposal"]
+    assert [(s.case_id, s.added_by, s.state) for s in proposals] == [(K, "alice", "added")]
+    assert store.handlings[proposals[0].item_id] == []
+    (drawn,) = [e for e in world.graph.edge_writes if e.source == one and e.target == two]
+    assert drawn.type.startswith("MET_AT_NIGHT")
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
+    assert ("type_proposal", proposals[0].item_id) in [(s["kind"], s["item_id"]) for s in listed]
+    # Review2's S3: the link's audit names the proposal it was drawn under, so History can tie the two rows.
+    (proposed,) = [r for r in world.audit.records if r["action"] == "link_type_propose"]
+    (drew,) = [r for r in world.audit.records if r["action"] == "draw_link"]
+    assert proposed["resolved_query"]["proposal_id"] == proposals[0].item_id
+    assert drew["resolved_query"]["proposal_id"] == proposals[0].item_id
+
+
+def test_a_new_link_type_the_service_refuses_writes_nothing(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name the proposal refuses, no reason, or a type that is not the new type named: the refusal in words, and no proposal,
+    no submission and no link written."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    # Each refused for its own reason, never one shared fallthrough: the service's words for a name and a reason, the model's
+    # for a type that is not the new one.
+    for over, why in (
+        ({"type": "met at night", "new_type": {"name": "met at night", "reason": "Why."}}, "capital letters"),
+        ({"type": "MET_AT_NIGHT", "new_type": {"name": "MET_AT_NIGHT", "reason": ""}}, "Say why no type fits"),
+        ({"type": "ASSOCIATE_OF", "new_type": {"name": "MET_AT_NIGHT", "reason": "Why."}}, "a link naming a new type takes that type"),
+    ):
+        refused = _link(board, one, two, **over)
+        assert refused.status_code == 422, (over, refused.text)
+        assert why in refused.text, (over, refused.text)
+    assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
+    assert len(world.graph.edge_writes) == before
+
+
+def _no_new_type_left(world: SimpleNamespace, service: Any, store: Any, edges_before: int) -> None:
+    """Nothing of a new type whose link was not drawn: no proposal kept or offered, no submission row, no audit row, no link."""
+    assert service._store.rows == {}
+    offered = _as("alice").get(f"/v1/investigations/{K}/link-types").json()["types"]
+    assert "MET_AT_NIGHT" not in [t["definition"]["name"] for t in offered]
+    assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
+    assert [r["action"] for r in world.audit.records if r["action"] in ("link_type_propose", "draw_link")] == []
+    assert len(world.graph.edge_writes) == edges_before
+
+
+@pytest.mark.parametrize(
+    ("over", "status", "error"),
+    [
+        ({"marking": "SECRET"}, 409, "above_the_ceiling"),
+        ({"source_document": "no-such-document"}, 422, "no_such_document"),
+    ],
+)
+def test_a_new_link_type_whose_link_is_refused_leaves_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, over: dict[str, Any], status: int, error: str
+) -> None:
+    """Review2's M1: the link's own checks (its marking against the case's ceiling, its source document) come before the
+    proposal, its submission row and its audit, so a refused link leaves none of them. Red: the proposal was made first."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    refused = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."}, **over)
+    assert refused.status_code == status, refused.text
+    assert refused.json()["error"] == error
+    _no_new_type_left(world, service, store, before)
+
+
+def test_a_new_link_type_whose_end_is_withdrawn_in_between_leaves_no_row(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-0503 (the conductor, 05:04): the race the checks cannot close. An end is withdrawn after the route's checks and the
+    proposal's row are written, so `link` refuses it; the proposal and its submission row are both taken back, and nothing is
+    audited or drawn. Red: the row stayed, resting on a proposal that was gone."""
+    import dataclasses
+    from datetime import UTC, datetime
+
+    from services.api.app import app
+    from services.api.boards import Boards
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    real_link = Boards.link
+
+    async def withdrawn_in_between(self: Boards, held: Any, given: Any, principal: Any) -> Any:
+        (end,) = [i for i in world.items.items.values() if i.element_id == two]
+        world.items.items[end.item_id] = dataclasses.replace(end, withdrawn_at=datetime.now(UTC))
+        return await real_link(self, held, given, principal)
+
+    monkeypatch.setattr(Boards, "link", withdrawn_in_between)
+    refused = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"] == "ends_not_on_the_board"
+    _no_new_type_left(world, service, store, before)
+
+
+def test_a_new_link_types_proposal_is_taken_back_when_its_submission_cannot_be_kept(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review2's M1: the stores are not one transaction, so a submission row that cannot be written takes the proposal back
+    with it, and nothing is drawn or audited. Red: the proposal stayed, offered in the case, with no row."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    kept = store.add
+
+    async def down(item_id: str, **given: Any) -> Any:
+        # The items' own rows (B3's `_register`, as `_item` draws them) are kept; the proposal's row alone fails.
+        if given.get("kind") == "type_proposal":
+            raise RuntimeError("the submission store is down")
+        return await kept(item_id, **given)
+
+    monkeypatch.setattr(store, "add", down)
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    service = _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    with pytest.raises(RuntimeError, match="the submission store is down"):
+        _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "Met at night."})
+    _no_new_type_left(world, service, store, before)

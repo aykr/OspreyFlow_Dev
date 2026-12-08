@@ -68,6 +68,7 @@ import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } f
 import type { LiveRoute } from "./livePaths.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
 import { provenanceHref } from "../../server/views/itemProvenanceWords.js";
+import { FROM_GRAPH_WORDS, evidenceChooseHref, placeHref } from "../../server/views/boardsFromGraphWords.js";
 
 interface PageData {
   page: string;
@@ -85,6 +86,8 @@ interface PageData {
   choose?: string[];
   /** FC2 (R97): the route How are these connected? found, as this reader may see it (`server/analyse.ts`): lit on the graph. */
   analyseLit?: { nodes: string[]; edges: string[] };
+  /** FC9 (R94 (2)): whether the reader holds the rights a board's writes need (`submit_data`, `investigate`); absent when not read. */
+  submits?: boolean;
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
@@ -403,7 +406,7 @@ function start(): void {
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
     // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person heads them, so the entries that were there keep their places from the end and
     // End still reaches the last of them (spec 02 §3.1d; `keyboard/live-graph.spec.ts` LM5, LF1; `keyboard/graph-map-switch.spec.ts` GS3).
-    nodeItems: (id) => [...playItems(id), ...provenanceItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
+    nodeItems: (id) => [...playItems(id), ...provenanceItems(id), ...boardItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -424,6 +427,15 @@ function start(): void {
   const provenanceItems = (id: string): { says: string; act: () => void }[] => [
     { says: INSPECTOR_WORDS.provenance, act: () => window.location.assign(provenanceHref(caseOfPage, id)) },
   ];
+  /** FC9 (R94 (2)): *Add to a board* and *Attach evidence…*, to a holder of Submit data, each the chooser's plain address for the item;
+   * the routes decide all the same. */
+  const boardItems = (id: string): { says: string; act: () => void }[] =>
+    data.submits === true
+      ? [
+          { says: FROM_GRAPH_WORDS.addToBoard, act: () => window.location.assign(placeHref(caseOfPage, id)) },
+          { says: FROM_GRAPH_WORDS.attachEvidence, act: () => window.location.assign(evidenceChooseHref(caseOfPage, id)) },
+        ]
+      : [];
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
   const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');
@@ -481,7 +493,7 @@ function start(): void {
       canvas.focus();
       return;
     }
-    if ((action === "manualLink" || action === "manualSplit") && ring.length === 2) return resolution.open(action === "manualLink" ? "link" : "split", ring[0] as string, ring[1] as string);
+    if (action === "manualSplit" && ring.length === 2) return resolution.open("split", ring[0] as string, ring[1] as string);
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
     else if (action === "clear") {
@@ -572,8 +584,9 @@ function start(): void {
     ...withConnect(selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never)))),
     // GG3h: Undo, while the selection is what Select what is lit chose.
     ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
-    // GG2h3: a manual link or split of exactly two items, to a reader who may resolve entities at the Editor level.
-    ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualLink", "manualSplit"] as const) : []),
+    // GG2h3: a manual split of exactly two items, to a reader who may resolve entities at the Editor level. Its *Link as the same*
+    // went to the board as *Same as…* (C-2309); *Confirm as the same* stays on a same-as link's menu.
+    ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualSplit"] as const) : []),
   ];
   /** FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (B8O12: a tool that needs it is
    * offered to a holder alone), after Expand and Show links, which also act on the chosen; Save, Remove and Clear after it. */

@@ -182,6 +182,19 @@ class LinkTypeProposalStore:
             raise ProposalNotFoundError(proposal_id)
         return _row(row)
 
+    async def discard(self, proposal_id: str, investigation_id: str) -> bool:
+        """A proposal taken back before anyone could act on it (review2's M1: a board's new type
+        whose link was not drawn). Only a pending one, and only named with its own case: another
+        case's, or a decided one, is kept. Whether a row went."""
+        async with self._pool.acquire() as conn:
+            done = await conn.execute(
+                "DELETE FROM link_type_proposals "
+                "WHERE id = $1 AND investigation_id = $2 AND status = 'pending'",
+                proposal_id,
+                investigation_id,
+            )
+        return str(done).endswith(" 1")
+
     async def give_back(self, before: LinkTypeProposal) -> None:
         """An acceptance's claim undone: every decision field as it was read, while the row is
         still `accepted` (ADR-143 decision 9)."""
