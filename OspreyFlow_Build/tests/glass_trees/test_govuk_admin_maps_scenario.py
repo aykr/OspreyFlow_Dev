@@ -62,7 +62,7 @@ BASE_TEST_NAME = "admin-maps-base.test.ts"
 BASE_IDS = [f"MG{n}" for n in range(33, 43)]
 EXPECTED_IDS = READ_IDS + PROVIDER_IDS + AREA_IDS + BASE_IDS
 #: The ids before MG's in the `admin` row: AP's, AX's, OP's, SY's and MO's.
-BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
+BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 55)]
 
 
 def read(path: Path) -> str:
