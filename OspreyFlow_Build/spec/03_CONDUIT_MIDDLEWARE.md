@@ -1697,7 +1697,10 @@ Valkey's snapshot, or a restore (which carries no Valkey data), loses no case's 
   Without it the case is checked against the record before the call goes on, and where its record holds
   ids its cache lacks, the bodies of exactly those ids are read by `system:working-set-rebuild`, the Conduit's own identity, which no token can name and no
   route hands out, and written into the cache alone, each write only while the case's pending mark is
-  still the check's own, so a check another Conduit overtook writes nothing (`write_checked`). It reads first with no restricted handling code;
+  still the check's own (`write_checked`). One check of a case runs at a time across Conduits: the
+  pending mark is taken only if free (`SET NX`, renewed while the check runs), and a second check waits
+  for the first's ready mark. A call that cannot see the case checked in time is refused, 503
+  `working_set_not_ready` with `Retry-After`, never answered from an unchecked cache (rule 2). It reads first with no restricted handling code;
   then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs), as
   that unit holding the scheme's restricted codes, over only the ids still unread, asking no unit once
   none are left. An item neither of whose units the deployment declares, a link between two units'

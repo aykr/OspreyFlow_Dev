@@ -43752,13 +43752,20 @@ storage of a case's items, with Valkey kept as their cache.
    refuses a `system:` subject), no route hands it out, and its answers go into the cache alone. A
    write that follows a loss is therefore made on the rebuilt set, never on an empty one that would
    hide what the record holds (the C2 clearing review's M1). **Across Conduits** (the cluster
-   profile's replicas, a script beside a running Conduit), the pending mark decides whose write
-   stands: each of the rebuild's writes (the items, the links, the threshold, chunk by chunk) is a
-   script that asks, in the same step, whether the mark still holds its check's token, and writes
-   nothing if not (`write_checked`; the re-check's M2). Another Conduit's check, a clear or a loss
-   takes the mark, so a check overtaken mid-rebuild never writes what it read before that one's
-   remove or clear; it runs again, and finds the case marked. A chunk written before the mark was
-   taken was written before the other check read the cache, so that check sees it.
+   profile's replicas, a script beside a running Conduit), one check of a case runs at a time: the
+   pending mark is taken only if no check holds it (`SET NX`, with an expiry the running check
+   renews), so a second Conduit's check never takes the case from the first. It waits, with
+   back-off, for the first's ready mark, and takes the case only once the first's pending mark is
+   gone with no ready mark (a loss, a clear, or the expiry of a check whose Conduit stopped; a check
+   that fails in a running Conduit gives its mark back at once) (the re-check's M3, round 2). Only a
+   loss or a clear takes a running check's mark, and then its writes are refused: each of the
+   rebuild's writes (the items, the links, the threshold, chunk by chunk) is a script that asks, in
+   the same step, whether the mark still holds its check's token, and writes nothing if not
+   (`write_checked`; the re-check's M2), so it never writes what it read before. It checks again.
+   A chunk written before the mark was taken was written before the next check read the cache, so
+   that check sees it. **A call is never answered from an unchecked cache** (rule 2): one that
+   cannot see the case checked within 30 seconds, or whose own three checks each lose the case, is
+   refused with `WorkingSetNotReady`, answered 503 `working_set_not_ready` with `Retry-After`.
 4. **Restricted items are read unit by unit** (C-1010). The first read holds no restricted code.
    Then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs),
    the same identity of that unit, holding every restricted code of the scheme, is asked for only
@@ -43794,8 +43801,12 @@ projection. Valkey still serves every read.
   at the first start of this version.
 - **Rebuilds.** A rebuilt case costs one read per declared unit when it holds a restricted item.
   What a rebuild cannot read back (below) is asked for again at each check, that is once per loss.
-  Two Conduits that both find a case unmarked may both read it; only the one whose mark stands
-  writes, and each that writes is audited.
+  A second Conduit that finds a case unmarked while another checks it waits for that check
+  (polling its marks, with back-off) rather than reading the case again. A check refused after a
+  loss or a clear writes nothing more, and leaves no `working_set_rebuilt` entry for what it wrote
+  before the refusal, or before an interruption: the next check counts only what is still missing.
+  A call that cannot see the case checked in time is refused with a retryable 503, which the
+  reader sees as a short wait, not a wrong set.
 - **What a rebuild cannot read back.** Some items are missing from a case's cache after a rebuild.
   Each stays in the record, is counted in the audit's `not_read` and on the System screen, and is
   never named:
@@ -43824,8 +43835,13 @@ projection. Valkey still serves every read.
   runs, rebuilt on the next read, and a write after the loss keeping what the record held (one
   store; both red before decision 3's mark); a rebuild cut between its two writes, and a write in
   flight across a flush, each finished by the next check (both red before the re-check's M1 fix);
-  a second Conduit's check overtaking a rebuild, whose remove or clear stands, with its plant (the
-  unconditional write; red before the re-check's M2 fix); a remove during the start's migration staying removed
+  a second Conduit's remove or clear made while the first rebuilds, standing, through the wiring's
+  own store (`recorded_working_store`), with its plant (the unconditional write; red before the
+  re-check's M2 fix, and red with the wiring's token dropped); two Conduits checking one case at
+  once after a loss, with equal and jittered read times, both answered in full, with its plant
+  (the check as it was, taking the mark from another and beginning again at once; red before round
+  2's M3 fix); a check that cannot finish refused with `WorkingSetNotReady`, never answered from
+  the unrebuilt cache; a remove during the start's migration staying removed
   (red before decision 7); projection equality for an open and a restricted reader; each declared
   unit's restricted items rebuilt and an outside unit's not; a link across two units' restricted
   items counted and not read, with its plant; each unit asked only for the ids still unread, with
@@ -43833,8 +43849,8 @@ projection. Valkey still serves every read.
   alone; the migration, idempotent;
 - `test_working_set_record.py`: a case adopted once, a remove after it kept;
 - `tests/services/api/test_valkey_store.py` (live Valkey): the ready mark the check's own, gone with
-  the case; a check's write made only while the mark is its own, and refused, writing nothing, after
-  a newer check, a clear or a loss; a case's keys lost under one running store, rebuilt on the next
+  the case, taken only if free, kept, given back, expiring, and with no expiry once ready; a check's
+  write made only while the mark is its own, and refused, writing nothing, after a clear or a loss; a case's keys lost under one running store, rebuilt on the next
   read and kept through a write after a second loss;
 - `test_working_set_wiring.py`: no writer builds the Valkey store bare (its plant in the scripts'
   own shape); every build of the store given an audit, on any receiver and as a writer named
