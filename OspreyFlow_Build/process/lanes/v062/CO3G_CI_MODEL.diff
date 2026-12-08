@@ -1,33 +1,39 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -1071,11 +1071,17 @@ jobs:
+@@ -1131,11 +1131,17 @@
        ARCADEDB_HTTP_PORT: "2480"
        ARCADEDB_ROOT_PASSWORD: playwithdata123
        VALKEY_HOST: localhost
+-    steps:
+-      - uses: actions/checkout@v4
+-      - uses: astral-sh/setup-uv@v3
+-      - run: uv sync
+-      - name: Start Ollama and pull the ADR-020-pinned models
 +      # CO3g (the owner, 27 November 2026): this job checks the pipeline with a small model of its
 +      # own. Under this setting the extraction tests call smollm2:360m and the golden set's recall
 +      # test is skipped, saying why: the deployment model's recall is release evidence
 +      # (OspreyFlow_Build/tests/golden/release_evidence.py). This job alone sets it
 +      # (OspreyFlow_Build/tests/conformance/model_port/model_setting.py).
 +      OSPREY_CONFORMANCE_SETTING: ci
-     steps:
-       - uses: actions/checkout@v4
-       - uses: astral-sh/setup-uv@v3
-       - run: uv sync
--      - name: Start Ollama and pull the ADR-020-pinned models
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v3
++      - run: uv sync
 +      - name: Start Ollama and pull this job's pinned models
          run: |
            # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
            docker rm -f ollama speaches litellm 2>/dev/null || true
-@@ -1093,10 +1099,18 @@ jobs:
+@@ -1152,11 +1158,20 @@
+           # returns "400 Bad Request: invalid model name") — the pin is
            # enforced by checking each pulled tag's own resulting manifest
            # digest instead, failing the job if a tag has moved upstream
-           # rather than silently running a different model. Two models:
--          # `qwen2.5:0.5b-instruct` for extract(), `all-minilm:22m-l6-v2-fp16`
--          # for embed() — the same pair `deploy/compose/dev.yaml` pulls. The
+-          # rather than silently running a different model. Two models, the
+-          # model catalogue's (ADR-095 Amendment 3): `granite4:1b`, its
+-          # conformance model, for extract(), `all-minilm:22m-l6-v2-fp16` for
+-          # embed() — the pair `deploy/compose/litellm_config.yaml` routes. The
 -          # vision model (`moondream`) is deliberately not pulled here — see
--          # `conformance-model-vision` below.
++          # rather than silently running a different model. Two models:
 +          # `smollm2:360m` for extract() (CO3g: this job's own, Apache-2.0,
 +          # 726 MB: `adapters.model_litellm.CI_PIPELINE_MODEL`, whose route in
 +          # `litellm_config.yaml` bounds its answer's length, so an answer that
@@ -37,17 +43,18 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 +          # (tests/conformance/model_port/gateway_cap_capture.json). This job's
 +          # first run is the first with the bound and its own Ollama behind it),
 +          # and `all-minilm:22m-l6-v2-fp16` for embed(), which
-+          # `deploy/compose/dev.yaml` pulls too. The vision model (`moondream`)
-+          # is deliberately not pulled here — see `conformance-model-vision`
-+          # below.
++          # `deploy/compose/dev.yaml` pulls too. The catalogue's conformance
++          # model, `granite4:1b`, is proven before each release instead, never
++          # here (R172: tests/conformance/model_port/port_release_evidence.py).
++          # The vision model (`moondream`) is deliberately not pulled here — see
+           # `conformance-model-vision` below.
            pull_and_verify() {
              model="$1"; expected="$2"
-             docker exec ollama ollama pull "$model"
-@@ -1107,7 +1121,7 @@ jobs:
+@@ -1168,7 +1183,7 @@
                exit 1
              fi
            }
--          pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701
+-          pull_and_verify granite4:1b 26e4cb132798
 +          pull_and_verify smollm2:360m 297281b699fc
            pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db
        - name: Start speaches and pull the ADR-020-pinned Whisper model

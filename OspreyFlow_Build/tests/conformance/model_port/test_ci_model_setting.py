@@ -574,10 +574,19 @@ def test_where_the_job_builds_our_own_gateway_the_capture_is_held_to_its_litellm
 
 def _workflows(tmp_path: Path) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """The workflow with the diff, and without it while the owner has not applied it (`None` once he
-    has: then `ci.yml` itself is what is held)."""
+    has: then `ci.yml` itself is what is held).
+
+    The diff is anchored on the workflow as the owner's combined CI diff of landing C2+RE+M leaves it
+    (R172): its model step pulls the catalogue's conformance model, `granite4:1b` (M's cause 8), and
+    CO3g replaces that line. On a workflow from before that diff these cases are red, saying so, as
+    `test_ci_pulls_and_routes_the_catalogues_conformance_model_at_its_pin` is."""
     text = CI_YML.read_text(encoding="utf-8")
     if SETTING in text:
         return yaml.safe_load(text), None
+    assert f"pull_and_verify {CONFORMANCE_MODEL} " in text, (
+        f"ci.yml's model step does not pull {CONFORMANCE_MODEL}: the owner's combined CI diff "
+        "(landing C2+RE+M, M's cause 8) is not applied, and CO3G_CI_MODEL.diff is anchored on it"
+    )
     # The diff changes the CI workflow and nothing else. It is applied to a copy under a neutral
     # name: the workflow is the owner's, and nothing here writes a file at its path.
     headers = ("diff --git ", "--- ", "+++ ")
