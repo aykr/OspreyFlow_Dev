@@ -21,6 +21,8 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { MATCH_WORDS, STOPS } from "../../server/views/matchStrictnessWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
+import { LIVE_WORDS } from "../../server/views/liveGraphWords.js";
 import { EXPLAIN_WORDS, explainCalls, groupOf, pairRows } from "../../modules/graph/liveExplain.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -97,8 +99,9 @@ describe("the Match strictness section the server draws", () => {
     const e = await world();
     const res = await getAs(e);
     expect(res.status).toBe(200);
-    // The case, its views, then the setting and the reader's level: each once.
-    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", "POST /v1/analytics/histogram", "GET /v1/me/rights", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
+    // The case, then the reader's rights (FC1 Q1: the saved views read is gone, and R103's gate is the rights read, once, straight after the
+    // case), then the setting and the reader's level: each once.
+    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", "GET /v1/investigations", "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
     // FC2: the fixture answers the members read, so what the graph draws is read, and the strip asks no clearance (`GET /v1/me`).
     // Batch 8 (R50 D): the timeline's histogram read is between them; this world answers none, so nothing more of it is read.
     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);
@@ -216,8 +219,13 @@ describe("the Match strictness section the server draws", () => {
     }
     const noRight = await world({ reader: "no-right" });
     const said = await getAs(noRight);
-    expect(sectionText(said.text)).toContain(MATCH_WORDS.noRight);
-    expect(sectionOf(said.text)).not.toContain("<form");
+    // FC1 Q1 (R103): the page's own gate reads the rights first and, for a reader without investigate, draws the right needed (403) in the
+    // section's place, never the graph or the section; so no form, and the threshold is not read.
+    expect(said.status).toBe(403);
+    expect(mainText(said.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", LIVE_WORDS.rightDoing));
+    expect(sectionOf(said.text)).toBe("");
+    expect(mainText(said.text)).not.toContain(MATCH_WORDS.heading);
+    expect(noRight.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([]);
     // The level that cannot be read offers no change, and says so.
     const unlisted = await world({ list_answer: { status: 500, body: {} } });
     const listed = await getAs(unlisted);

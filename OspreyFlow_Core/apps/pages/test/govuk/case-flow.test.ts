@@ -145,7 +145,7 @@ describe("dataset work is the data engineers': an analyst's screens offer no way
     expect(analyst.text).toContain("This case has no dated events.");
     expect(studioLinks(analyst.html)).toEqual([]);
     const engineer = await openPage("/cases/timeline?case=c-quay", { recording: withRights("timeline-empty", ["investigate", LOAD_DATA]) });
-    expect(studioLinks(engineer.html)).toEqual(["/studio?case=c-quay"]);
+    expect(studioLinks(engineer.html)).toEqual(["/studio"]); // FC14: Load data is keyed by the unit's datasets, never a case
   });
 
   it("CFU9: Data feeds with none links to Load data only for a person whose rights open it", async () => {
@@ -154,6 +154,6 @@ describe("dataset work is the data engineers': an analyst's screens offer no way
     expect(studioLinks(analyst.html)).toEqual([]);
     const rights = (recording("reports-data-feeds").answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights: string[] }).rights;
     const engineer = await openPage("/reports/data-feeds?case=case-quiet", { recording: withRights("reports-data-feeds", [...rights, LOAD_DATA]) });
-    expect(studioLinks(engineer.html)).toEqual(["/studio?case=case-quiet"]);
+    expect(studioLinks(engineer.html)).toEqual(["/studio"]); // FC14: no case in a Load data address
   });
 });
