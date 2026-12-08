@@ -41,6 +41,8 @@ describe("the case's own navigation (FE2)", () => {
       ["Map", "/cases/map?case=c-quay&graph=now", false],
       ["Timeline", null, true],
       ["Board", "/cases/boards?case=c-quay", false],
+      // C3 (FC11; R94; scenario SD): the fifth tab, last, with no right of its own to be drawn (the page's own read decides).
+      ["Submitted data", "/cases/submitted?case=c-quay", false],
     ]);
   });
 
