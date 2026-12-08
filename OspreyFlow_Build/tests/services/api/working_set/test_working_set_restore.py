@@ -142,6 +142,7 @@ async def _copy(source: str, target: str) -> None:
         await conn.close()
 
 
+@pytest.mark.store
 async def test_the_records_rows_alone_rebuild_a_cold_cache() -> None:
     nodes = [node("n-open"), node("n-near")]
     edges = [edge("e-near", "n-open", "n-near")]
@@ -214,6 +215,7 @@ def test_in_ci_a_missing_pg_dump_fails_and_never_skips(
         _pg_tools()
 
 
+@pytest.mark.store
 async def test_a_real_dump_and_restore_of_the_record_rebuild_a_cold_cache() -> None:
     dump, restore = _pg_tools()
     base = PostgresConfig.from_env().dsn
