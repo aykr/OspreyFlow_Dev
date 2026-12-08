@@ -47,6 +47,7 @@ import { createApp } from "../../server/app.js";
 import { loadConfig } from "../../server/config.js";
 import { alertMonitoring } from "../../server/alertMonitoring.js";
 import { help } from "../../server/help.js";
+import { batchFiles } from "../../server/gathered.js";
 import { PAGES } from "../../server/pageList.js";
 import { treesOf } from "../../server/pages.js";
 import type { PageModule } from "../../server/pages.js";
@@ -82,6 +83,9 @@ export const STUB_CONFORMS_TO_THE_PACKAGE: [
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
+/** The function rows as the build gathers them (slice L2, `server/gathered.ts`): FUNCTIONS.yaml, then each batch's file of `functions.d/`. */
+const gatheredFunctions = (): string =>
+  [join(PAGES_DIR, "FUNCTIONS.yaml"), ...batchFiles(join(PAGES_DIR, "functions.d"), [".yaml"])].map((file) => read(file)).join("\n");
 
 // ------------------------------------------------------------------------------------------------ the running service
 
@@ -542,7 +546,7 @@ function routeListProblems(listText: string, pages: readonly PageModule[], funct
 
 describe("the route list", () => {
   const listText = read(PAGES_DIR, "tree-govuk", "routes.yaml");
-  const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
+  const functionsText = gatheredFunctions();
 
   it("HP9: is the paths the govuk tree has pages for, and the rows of FUNCTIONS.yaml that name them carry the same route", () => {
     expect(routeListProblems(listText, PAGES, functionsText)).toEqual([]);
@@ -638,8 +642,13 @@ describe("each check above is red against the real page or file with one thing c
 
   it("HP10: the route-list check finds a route nothing serves, a page left out, a duplicate and a row that names another route", () => {
     const listText = read(PAGES_DIR, "tree-govuk", "routes.yaml");
-    const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
+    const functionsText = gatheredFunctions();
     expect(routeListProblems(listText, PAGES, functionsText)).toEqual([]);
+    // A row kept only in a batch's own file (functions.d/b3-fc11.yaml) is read: the check is red when that file is not gathered.
+    expect(routeListProblems(listText, PAGES, read(PAGES_DIR, "FUNCTIONS.yaml")).join("\n")).toMatch(/row studio-review-submitted of FUNCTIONS.yaml has route undefined/);
+    const batchRowMoved = functionsText.replace(/(- id: studio-review-submitted\n(?:    .*\n)*?    route: )"\/studio\/review-submitted"/, '$1"/studio/review"');
+    expect(batchRowMoved).not.toBe(functionsText);
+    expect(routeListProblems(listText, PAGES, batchRowMoved).join("\n")).toMatch(/row studio-review-submitted of FUNCTIONS.yaml has route "\/studio\/review"/);
     const extra = `${listText.trimEnd()}\n  - /welcome\n`;
     expect(routeListProblems(extra, PAGES, functionsText).join("\n")).toMatch(/\/welcome is listed and no page of the tree serves it/);
     const empty = "routes:\n";

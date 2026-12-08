@@ -1833,6 +1833,29 @@ Rules, all of which follow from `01_DOMAIN_MODEL.md` §2.1:
 - **Rejected candidates are retained**, not deleted, so that a later re-extraction with a better
   model can be compared against what a human already declined.
 
+### 7.1 Review submitted data — analysts' verified items, merged as a load (R94; FC11)
+
+What analysts add on a case's board is submitted data. Each item is *Added* by its adder and *Verified* by another analyst,
+with a comment. A holder of `merge_submitted` (a Data engineer by default) then merges it, at
+`/studio/review-submitted?case=…`. This screen is a Load data screen, and it is distinct from the extraction queue above.
+At the merge it joins Load data's fourth step, "From analysts' cases". Until then the frame adds no tab or link, because
+the layout is frozen. The page's acceptance is scenario RV (`08_ACCEPTANCE_SCENARIOS.md`). The route is
+`POST /v1/submissions/merge` (`03_CONDUIT_MIDDLEWARE.md`). The decision is ADR-143 Amendment 10, decisions 6 and 7,
+still a draft for the owner.
+
+- **The queue** shows the *Verified* items of the merger's own cases for the open dataset, grouped by case, with new
+  types first. The rows are only those the store's query and the graph read as the merger allow (rule 3). A queue that
+  fails to load is said as a failure, never as an empty list.
+- **No one merges what they added or verified.** Such a row says "You added or verified it" in place of a box. A link
+  whose end is not yet verified says "Waits for <end> to be verified".
+- **Reject** asks for a reason, which the analysts see, and returns the item to *Added*.
+- **Dry run the chosen items** writes nothing. It gives the counts, the new types with the model version they make, and
+  that a revert takes back the load, not the type. **Merge N into the dataset** posts the same items and tokens, and is
+  one load: in Runs, and reverted as one. An item that has changed since it was read is refused in words.
+- **A merge takes at most 500 items.** For more, the page names the limit and sends nothing. It never cuts the list
+  silently (rule 2; RV16).
+- **A merge confirms nothing.** An `inferred` element stays `inferred` (rule 5).
+
 ## 8. Access control in the studio
 
 Three roles, because the person who can define a mapping is usually not the person who should be

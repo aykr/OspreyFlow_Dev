@@ -100,7 +100,7 @@ from .document_content import DOCUMENT_TYPE, UPLOAD_TYPES
 from .end_handling import request_after_write
 from .entity_pictures import DEPICTS, PICTURE_TYPES  # ADR-105's own names and formats
 from .evidence_brief import display_name
-from .submissions import SubmissionStore
+from .submissions import SubmissionRefused, SubmissionStore, registers
 from .working_set.models import LimitExceededError
 
 #: Never drawn on a board: what the platform itself raises or holds as evidence.
@@ -221,7 +221,9 @@ class Boards:
         submission until the next start, whose migration gives it one, *Added* by its drawer, and
         not marked as held before submitted data began (`submissions.py`'s `connect`)."""
         await self.items.add(item, watch)
-        if self.submissions is None:
+        # R127 Q4: a picture goes with its node, verified and merged with it, so it makes no
+        # submission of its own (`registers`); every other drawn item is added with its handlings.
+        if self.submissions is None or not registers(item.kind):
             return
         handlings: list[Handling] | None = [handling]
         if item.kind != "node":
@@ -270,10 +272,22 @@ class Boards:
         if ends:
             seen |= {n.id: n for n in await self.graph.get_nodes(sorted(ends), principal)}
 
+        # R127 Q4: a node's verifier verifies its pictures too (they make no submission of their
+        # own), so each live picture of the node this reader may read folds into the node's token:
+        # a picture added or replaced after the verifier read the node breaks the hold. One the
+        # reader may not read is not folded in, and tells them nothing.
+        pictures: dict[str, list[str]] = {}
+        for i in live:
+            if i.kind == "picture" and i.target is not None and i.element_id in seen:
+                pictures.setdefault(i.target, []).append(content_token(seen[i.element_id]))
+
         def token(element: Node | Edge) -> str:
             own = content_token(element)
             if not isinstance(element, Edge):
-                return own
+                shown = sorted(pictures.get(element.id, []))
+                return (
+                    own if not shown else sha256("|".join([own, *shown]).encode()).hexdigest()[:32]
+                )
             held = [
                 content_token(seen[end]) if end in seen else UNREAD_END
                 for end in (element.source, element.target)
@@ -866,6 +880,51 @@ class Boards:
             if raised != held:
                 await self.submissions.replace_handlings(each.item_id, held, raised)
 
+    async def pictures_of(self, case_id: str, node: str) -> list[BoardItem]:
+        """The drawn node's live pictures, every one, read by no reader: for the checks below,
+        which tell no reader of any (R127 Q4)."""
+        return [
+            i
+            for i in await self.items.in_case(case_id)
+            if i.kind == "picture" and i.target == node and i.withdrawn_at is None
+        ]
+
+    async def refuse_own_picture(self, case_id: str, node: BoardItem, by: str, act: str) -> None:
+        """R127 Q4's review, M1 (a): a picture is verified and merged with its node, so whoever
+        added any of the node's live pictures neither verifies nor merges the node (`own_item`). It
+        tells them nothing: they added it. Through the routes a picture is its node's drawer's
+        (`_picture_subject`), so this is the guard behind that one."""
+        if any(p.author == by for p in await self.pictures_of(case_id, node.element_id)):
+            raise SubmissionRefused(
+                "own_item", f"You added a picture of this item, so another person must {act} it."
+            )
+
+    async def pictures_read(self, case_id: str, node: BoardItem, principal: Principal) -> list[str]:
+        """The node's live pictures this reader may read, by item id: what their *Verify* folds in
+        and records (R127 Q4's review, M1 (b))."""
+        return [
+            i.item_id
+            for i, _ in (await self.readable_content(case_id, principal)).values()
+            if i.kind == "picture" and i.target == node.element_id
+        ]
+
+    async def merge_pictures(self, case_id: str, node_item_id: str, *, by: str) -> list[BoardItem]:
+        """The pictures that ride into the node's merge, for FC11's merge to call (R127 Q4's
+        review, M1): refused to a merger who added one of them; then only those its verifier read
+        at *Verify*. One the verifier could not read stays on the board, unmerged, and nothing
+        about it reaches a reader below its marking."""
+        node = next(
+            (i for i in await self.items.in_case(case_id) if i.item_id == node_item_id), None
+        )
+        held = (
+            await self.submissions.state_of(node_item_id) if self.submissions is not None else None
+        )
+        if node is None or held is None:
+            return []
+        await self.refuse_own_picture(case_id, node, by, "merge")
+        read = set(held.verified_pictures)
+        return [p for p in await self.pictures_of(case_id, node.element_id) if p.item_id in read]
+
     async def _not_while_verified(self, case_id: str, item: BoardItem) -> None:
         """R94 (the FS1 review, M1): what reaches the merger is what its verifier saw. An item
         *Verified* is not changed, nor is an item a *Verified* link, "same as" or picture rests on
@@ -873,6 +932,16 @@ class Boards:
         may change it again. Refused in words, nothing written."""
         if self.submissions is None:
             return
+        # R127 Q4's review, M2: a picture is part of its node, so its node's *Verified* holds it.
+        if item.kind == "picture" and item.target is not None:
+            node = await self.items.by_element(case_id, item.target)
+            held_node = await self.submissions.state_of(node.item_id) if node is not None else None
+            if held_node is not None and held_node.state == "verified":
+                raise DrawingRefused(
+                    "sent_back_first",
+                    "the node this picture shows has been verified: ask for it to be sent back "
+                    "before changing its picture",
+                )
         if (held := await self.submissions.state_of(item.item_id)) and held.state == "verified":
             raise DrawingRefused(
                 "sent_back_first",
@@ -996,8 +1065,13 @@ class Boards:
         Rule 3: what the reader may not see goes too, but is told to them in nothing: not named,
         not counted among the links, the pictures or the watches ended. `before_write` is given
         every node and link withdrawn, seen or not, and is called after every refusal and before
-        anything is written, so the audit names all of it (ADR-127 Amendment 23's order)."""
+        anything is written, so the audit names all of it (ADR-127 Amendment 23's order).
+
+        R94 and R127 Q4's review, M2: a withdrawal changes what a verifier saw, so it is refused as
+        an edit is (`_not_while_verified`): a *Verified* item, one a *Verified* link or "same as"
+        rests on, and a *Verified* node's picture, until it is sent back."""
         item, element = await self._own_item(case_id, item_id, principal)
+        await self._not_while_verified(case_id, item)
         case_items = [i for i in await self.items.in_case(case_id) if i.withdrawn_at is None]
         nodes: list[str] = []
         links: list[str] = []
@@ -1588,20 +1662,17 @@ class Boards:
     async def _no_verified_picture(
         self, case_id: str, subject: BoardItem, principal: Principal
     ) -> None:
-        """R94 (the FS1 recheck, S-A): a new picture supersedes the node's picture, so a *Verified*
-        one is not replaced until it is sent back, as an edit is refused (`_not_while_verified`).
-        Asked before the file is kept."""
+        """R94 (the FS1 recheck, S-A) and R127 Q4: a picture is part of its node, verified with it,
+        so a *Verified* node takes no picture, new or replacing one, until it is sent back, as an
+        edit of it is refused (`_not_while_verified`). Asked before the file is kept."""
         if self.submissions is None:
             return
-        current = await self._current_picture(case_id, subject.element_id, principal)
-        shown = await self.items.by_element(case_id, current) if current is not None else None
-        if shown is not None and (held := await self.submissions.state_of(shown.item_id)):
-            if held.state == "verified":
-                raise DrawingRefused(
-                    "sent_back_first",
-                    "this node's picture has been verified: ask for it to be sent back before "
-                    "replacing it",
-                )
+        if (held := await self.submissions.state_of(subject.item_id)) and held.state == "verified":
+            raise DrawingRefused(
+                "sent_back_first",
+                "this node has been verified, with its picture: ask for it to be sent back before "
+                "changing its picture",
+            )
 
     async def _current_picture(
         self, case_id: str, subject: str, principal: Principal

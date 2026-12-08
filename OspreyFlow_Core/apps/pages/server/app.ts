@@ -24,7 +24,7 @@ import { csrfDeferred, csrfProtection, formKind } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
-import { formLimitsOf, placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
+import { formFieldsOf, formLimitsOf, formTooLargeOf, placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
 import { alertAddress } from "./alert.js";
 import type { PageModule, Places } from "./pages.js";
 import { securityHeaders } from "./headers.js";
@@ -541,8 +541,12 @@ export function createApp(deps: AppDeps): Express {
   // (`%F0%9F%93%A6` for one): a question the Conduit takes must not be refused here (`test/govuk/ask-post.test.ts`, AC21).
   const forms = express.urlencoded({ extended: false, limit: "32kb" });
   // A page that sends a pipeline's definition or working copy as a field asks for more, up to 1 MiB (slice IS4d, `formBytes`).
+  // It may ask for more fields than the parser's 1,000 too (`formFields`), and say in its own words what it can take past either.
+  const formPages = (deps.pages ?? []).filter((page) => servedBy(page, tree));
+  const fieldLimits = formFieldsOf(formPages);
+  const tooLargeWords = formTooLargeOf(formPages);
   const larger = new Map(
-    [...formLimitsOf((deps.pages ?? []).filter((page) => servedBy(page, tree)))].map(([path, bytes]) => [path, express.urlencoded({ extended: false, limit: bytes })]),
+    [...formLimitsOf(formPages)].map(([path, bytes]) => [path, express.urlencoded({ extended: false, limit: bytes, parameterLimit: fieldLimits.get(path) ?? 1000 })]),
   );
   app.use((req, res, next) => {
     if (isV1Path(rawPathOf(req))) next();
@@ -821,6 +825,12 @@ export function createApp(deps: AppDeps): Express {
       return;
     }
     const status = (error as { status?: number; statusCode?: number }).status ?? (error as { statusCode?: number }).statusCode;
+    // A form past a page's own limits, on a page that says what it can take (`formTooLarge`): its words, not the bare ones.
+    const ownWords = status === 413 ? tooLargeWords.get(req.path) : undefined;
+    if (ownWords !== undefined) {
+      res.status(413).render("error", { ...ownWords });
+      return;
+    }
     if (status !== undefined && status >= 400 && status < 500) {
       res.status(status).render("error", { title: "Request not understood", message: "That request was not understood." });
       return;

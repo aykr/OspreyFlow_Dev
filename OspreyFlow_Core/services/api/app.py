@@ -1282,6 +1282,7 @@ from .submissions import (
     SubmissionRefused,
     SubmissionStore,
 )
+from .submitted_merge import MergeItemMissing, MergeRefused, merge_submitted
 from .superset_embed import (
     EmbeddableDashboard,
     SupersetEmbedder,
@@ -5642,6 +5643,22 @@ class SubmissionView(BaseModel):
     #: A token of the element's content as this reader read it; *Verify* sends it back.
     content: str = ""
     merged_at: datetime | None = None
+    #: FC11 (the Submitted data tab): what the item is, as the board names it, and its type, read
+    #: as this reader (the case's list alone fills them; other routes leave them empty).
+    label: str = ""
+    type: str = ""
+    #: Who acted, by name (the directory's, or the account's own where none answers).
+    added_by_name: str = ""
+    verified_by_name: str | None = None
+    rejected_by_name: str | None = None
+    merged_by_name: str | None = None
+    #: FC11 (Review submitted data): Load data's queue alone fills these. The case it came from, by
+    #: name; whether the merger added or verified it themselves; and, for a link whose end is not
+    #: yet verified, that end as the board names it (read as the merger, so never an end hidden
+    #: from them: such a link is not in their queue at all).
+    case_name: str = ""
+    own: bool = False
+    waits_for: str | None = None
 
 
 class VerifySubmissionBody(BaseModel):
@@ -5655,8 +5672,11 @@ class RejectSubmissionBody(BaseModel):
 
 
 def _submission_view(held: Submission, kind: str, content: str) -> SubmissionView:
+    # The stored row's own fields; the list's labels and names are added by the case's list alone.
     fields = {
-        k: getattr(held, k) for k in SubmissionView.model_fields if k not in ("kind", "content")
+        k: getattr(held, k)
+        for k in SubmissionView.model_fields
+        if k not in ("kind", "content") and hasattr(held, k)
     }
     return SubmissionView(kind=kind, content=content, **fields)
 
@@ -5726,6 +5746,7 @@ async def _readable_submission(
 
 @app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
 async def list_submissions_route(
+    request: Request,
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     boards: BoardsDep,
@@ -5740,7 +5761,84 @@ async def list_submissions_route(
     if not held:
         return []
     readable = await _readable_rows(investigation.id, principal, boards, link_types, held)
-    return [_submission_view(s, *readable[s.item_id]) for s in held if s.item_id in readable]
+    listed = [s for s in held if s.item_id in readable]
+    # FC11: what each is, its type and its people's names, read as this reader (rule 3).
+    labels = await _submission_labels(investigation.id, principal, boards, link_types, listed)
+    named = await _people_named(request, listed)
+    return [
+        _submission_view(s, *readable[s.item_id]).model_copy(update=_named_fields(s, labels, named))
+        for s in listed
+    ]
+
+
+async def _people_named(
+    request: Request, rows: Sequence[Submission]
+) -> Callable[[str | None], str | None]:
+    """Who acted on these rows, by name: the directory's, or the account's own where none does."""
+    people = sorted(
+        {p for s in rows for p in (s.added_by, s.verified_by, s.rejected_by, s.merged_by) if p}
+    )
+    directory = getattr(request.app.state, "principal_names", None)
+    names = (await directory.display_names(people) or {}) if directory and people else {}
+
+    def named(account: str | None) -> str | None:
+        return None if account is None else names.get(account, account)
+
+    return named
+
+
+def _named_fields(
+    s: Submission,
+    labels: Mapping[str, tuple[str, str]],
+    named: Callable[[str | None], str | None],
+) -> dict[str, Any]:
+    label, kind = labels.get(s.item_id, ("", ""))
+    return {
+        "label": label,
+        "type": kind,
+        "added_by_name": named(s.added_by) or "",
+        "verified_by_name": named(s.verified_by),
+        "rejected_by_name": named(s.rejected_by),
+        "merged_by_name": named(s.merged_by),
+    }
+
+
+async def _submission_labels(
+    case_id: str,
+    principal: Principal,
+    boards: Boards,
+    link_types: LinkTypeService | None,
+    rows: Sequence[Submission],
+) -> dict[str, tuple[str, str]]:
+    """Each row's label and type as this reader reads it (FC11): an element's as the board names it
+    (its drawn label; otherwise a node's display name or a link's type), through the graph as the
+    reader, as `Promotions._read` reads them; a new type's name, through `LinkTypeService`."""
+    out: dict[str, tuple[str, str]] = {}
+    wanted = {s.item_id for s in rows if s.kind == "element"}
+    items = [i for i in await boards.items.in_case(case_id) if i.item_id in wanted]
+    node_ids = [i.element_id for i in items if i.kind == "node"]
+    edge_ids = [i.element_id for i in items if i.kind != "node"]
+    nodes = {n.id: n for n in await boards.graph.get_nodes(node_ids, principal)} if node_ids else {}
+    edges = {e.id: e for e in await boards.graph.get_edges(edge_ids, principal)} if edge_ids else {}
+    for item in items:
+        element: Node | Edge | None = nodes.get(item.element_id) or edges.get(item.element_id)
+        if element is None:
+            continue
+        drawn = element.provenance.drawn
+        label = (
+            drawn.label
+            if drawn is not None
+            else display_name(element)
+            if isinstance(element, Node)
+            # A pending new type is stored `<name>__<proposal id>`: its name alone (rule 7).
+            else element.type.split("__")[0]
+        )
+        out[item.item_id] = (label, element.type.split("__")[0])
+    if link_types is not None and any(s.kind == "type_proposal" for s in rows):
+        for name, offered in (await link_types.case_types(case_id, principal)).items():
+            if offered.proposal_id is not None:
+                out[offered.proposal_id] = (name, "New type")
+    return out
 
 
 @app.post(
@@ -5774,7 +5872,23 @@ async def verify_submission_route(
             },
         )
     try:
-        done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
+        # R127 Q4's review, M1: a node's pictures are verified with it. Not by whoever added one
+        # (a); and the ones this verifier read are recorded, so only those ride into its merge (b).
+        # (C-0522: C3's `_readable_submission` answers the row's kind, a type proposal being one, so
+        # a node's own board item is read here for its pictures.)
+        pictures: list[str] = []
+        if kind == "node":
+            node = next(
+                (i for i in await boards.items.in_case(investigation.id) if i.item_id == item_id),
+                None,
+            )
+            if node is None:
+                raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+            await boards.refuse_own_picture(investigation.id, node, principal.id, "verify")
+            pictures = await boards.pictures_read(investigation.id, node, principal)
+        done = await submissions.verify(
+            item_id, by=principal.id, comment=body.comment, pictures=pictures
+        )
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
@@ -5822,21 +5936,88 @@ async def _queued(
     as one with none (S2); each is then read through the graph as the caller scoped to the case's
     datasets, as a case route reads them (`case_reads`), which drops an element reclassified since
     or outside those datasets."""
-    out: list[tuple[Submission, str, str]] = []
+    return [
+        (held, item, content)
+        for held, item, content, _case in await _queued_in_cases(
+            principal, investigations, datasets, boards, submissions, link_types
+        )
+    ]
+
+
+async def _queued_in_cases(
+    principal: Principal,
+    investigations: InvestigationStore,
+    datasets: DatasetStore,
+    boards: Boards,
+    submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+    named: bool = False,
+) -> list[tuple[Submission, str, str, dict[str, Any]]]:
+    """`_queued`'s rows, each with what Review submitted data says of it when `named` (FC11 step
+    4a): its label and type, its case's name, and what a link waits for, every one read as the
+    merger scoped to the case's datasets, as its readability was (rule 3)."""
+    out: list[tuple[Submission, str, str, dict[str, Any]]] = []
     for case, _level in await investigations.list_for(principal):
         verified = await submissions.of_case(case.id, principal, boards.scheme, state="verified")
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
-        readable = await _readable_rows(
-            case.id, principal.model_copy(update={"datasets": read}), boards, link_types, verified
-        )
-        out += [(held, *readable[held.item_id]) for held in verified if held.item_id in readable]
-    return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
+        scoped = principal.model_copy(update={"datasets": read})
+        readable = await _readable_rows(case.id, scoped, boards, link_types, verified)
+        listed = [held for held in verified if held.item_id in readable]
+        about: dict[str, dict[str, Any]] = {held.item_id: {} for held in listed}
+        if named and listed:
+            about = await _queue_rows_said(case, scoped, boards, submissions, link_types, listed)
+        out += [(held, *readable[held.item_id], about[held.item_id]) for held in listed]
+    return sorted(out, key=lambda row: (row[0].verified_at or row[0].added_at, row[0].item_id))
+
+
+async def _queue_rows_said(
+    case: Investigation,
+    scoped: Principal,
+    boards: Boards,
+    submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+    listed: Sequence[Submission],
+) -> dict[str, dict[str, Any]]:
+    """Each queued row's label, type, case name and own flag; and a link's first end still waiting
+    to be verified, named as the board names it. The ends' own rows are read as the merger, so an
+    end they may not view is never named (and a link resting on one is not in `listed` at all)."""
+    rows = await submissions.of_case(case.id, scoped, boards.scheme)
+    state = {r.item_id: r.state for r in rows}
+    labels = await _submission_labels(case.id, scoped, boards, link_types, rows)
+    items = await boards.items.in_case(case.id)
+    item_of_element = {i.element_id: i for i in items if i.withdrawn_at is None}
+    by_item = {i.item_id: i for i in items}
+    out: dict[str, dict[str, Any]] = {}
+    for held in listed:
+        waits: str | None = None
+        drawn = by_item.get(held.item_id)
+        if drawn is not None and drawn.kind != "node":
+            for end in (drawn.source, drawn.target):
+                end_item = item_of_element.get(end or "")
+                if (
+                    end_item is not None
+                    and end_item.promoted_at is None
+                    and state.get(end_item.item_id) not in (None, "verified", "merged")
+                    and end_item.item_id in labels
+                ):
+                    waits = labels[end_item.item_id][0]
+                    break
+        label, kind = labels.get(held.item_id, ("", ""))
+        out[held.item_id] = {
+            "label": label,
+            "type": kind,
+            "case_name": case.name,
+            "own": scoped.id in (held.added_by, held.verified_by),
+            "waits_for": waits,
+        }
+    return out
 
 
 @app.get("/v1/submissions/queue", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
 async def submissions_queue_route(
+    request: Request,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     datasets: DatasetsDep,
@@ -5844,9 +6025,18 @@ async def submissions_queue_route(
     submissions: SubmissionsDep,
     link_types: LinkTypesDep,
 ) -> list[SubmissionView]:
-    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
-    queued = await _queued(principal, investigations, datasets, boards, submissions, link_types)
-    return [_submission_view(held, item, content) for held, item, content in queued]
+    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases, each
+    said as Review submitted data says it (FC11 step 4a): no identifier is the page's to show."""
+    queued = await _queued_in_cases(
+        principal, investigations, datasets, boards, submissions, link_types, named=True
+    )
+    named = await _people_named(request, [held for held, *_ in queued])
+    return [
+        _submission_view(held, item, content).model_copy(
+            update={**_named_fields(held, {}, named), **said}
+        )
+        for held, item, content, said in queued
+    ]
 
 
 @app.post(
@@ -6089,7 +6279,9 @@ async def draw_link(
             action="link_type_propose",
             investigation_id=investigation.id,
             resolved_query={
-                "proposal_id": proposal.id, "name": proposal.name, "board_id": board_id
+                "proposal_id": proposal.id,
+                "name": proposal.name,
+                "board_id": board_id,
             },
             result_cardinality=1,
             justification=proposal.reason,
@@ -6542,6 +6734,134 @@ def get_promotions(
 
 
 PromotionsDep = Annotated[Promotions, Depends(get_promotions)]
+
+
+# --- FC11: the merge of verified submitted data (R94; ADR-143 Am. 10 decision 7; C-0520) ------
+
+
+class MergeItemBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str = Field(min_length=1, max_length=200)
+    #: The content token the merger's queue showed (the FS1 recheck 2, M-4): merged is what
+    #: was read.
+    content: str = Field(max_length=200)
+
+
+class MergeSubmittedBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str = Field(min_length=1, max_length=200)
+    items: list[MergeItemBody] = Field(min_length=1, max_length=500)
+    #: False: the dry run, counted, nothing written. True: the load.
+    confirm: bool = False
+
+
+class SubmittedMergeView(BaseModel):
+    dry_run: bool
+    case_id: str
+    dataset_id: str
+    dataset_name: str
+    nodes: int
+    links: int
+    pictures: int
+    new_types: list[str]
+    #: Where a new type goes with the merge (C-0520): "domain model version N to N+1".
+    model_from: int | None = None
+    model_to: int | None = None
+    load_id: str | None = None
+    promotion_id: str | None = None
+
+
+@app.post("/v1/submissions/merge", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
+async def merge_submitted_route(
+    request: Request,
+    body: MergeSubmittedBody,
+    response: Response,
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+    link_types: LinkTypesDep,
+    promotions: PromotionsDep,
+    audit: AuditDep,
+    models: TargetModelsDep,
+) -> SubmittedMergeView:
+    """Load data's *Merge* (R94; FC11): one case's chosen verified items, each as the merger's queue
+    showed it, dry run (`confirm` false) or one load into the case's dataset (`submitted_merge.py`).
+    A case the merger does not work, and an item hidden from them, missing or not *Verified*, are
+    answered as a missing item, word for word (rule 3); an item changed since the queue was read is
+    refused, as *Verify* refuses one."""
+    try:
+        await investigations.get_authorized(body.case_id, principal, need=AccessLevel.VIEWER)
+    except (InvestigationNotFoundError, InsufficientAccessError):
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
+    chosen = [i.item_id for i in body.items]
+    shown = {i.item_id: i.content for i in body.items}
+    # The content as the queue reads it, the store's filter first (rule 3's first line).
+    held = [
+        s
+        for s in await submissions.of_case(body.case_id, principal, boards.scheme, state="verified")
+        if s.item_id in shown
+    ]
+    read, _layer, _borrowed = await case_reads(datasets, body.case_id, principal, None)
+    # The merger as a case route reads them: scoped to the case's datasets (`case_reads`).
+    scoped = principal.model_copy(update={"datasets": read})
+    readable = await _readable_rows(body.case_id, scoped, boards, link_types, held) if held else {}
+    if any(i not in readable for i in chosen):
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    if any(readable[i][1] != shown[i] for i in chosen):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "changed_since_read",
+                "message": "An item has changed since you read the queue: read it again before "
+                "merging it.",
+            },
+        )
+
+    async def make_live(dataset_id: str, version: int) -> object:
+        # C-0520: *Make live*'s own steps, as the merger (never a first: the merge needs a
+        # live model).
+        # The Studio's recipes are read only here, where a version is made live.
+        recipes = get_studio_recipes(request)
+        return await _make_model_live(
+            request, dataset_id, version, principal, models, recipes, audit
+        )
+
+    async def restore_previous(dataset_id: str, version: int) -> object:
+        # C-0919: the version the merge found, live again by *Make live*'s own path: a copy of it
+        # (`revert`), made live with its own pipeline flags, audited as restored after a failed
+        # merge.
+        recipes = get_studio_recipes(request)
+        copy = await models.revert(dataset_id, version, principal)
+        return await _make_model_live(
+            request, dataset_id, copy.version, principal, models, recipes, audit,
+            restored_after="a failed merge",
+        )  # fmt: skip
+
+    try:
+        done = await merge_submitted(
+            promotions=promotions, boards=boards, submissions=submissions, link_types=link_types,
+            models=models, make_live=make_live, restore_previous=restore_previous,
+            case_id=body.case_id, item_ids=chosen, merger=scoped, confirm=body.confirm,
+        )  # fmt: skip
+    except MergeItemMissing:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
+    except MergeRefused as refusal:
+        detail: dict[str, str] = {"error": refusal.code, "message": refusal.message}
+        if refusal.right is not None:
+            detail["right"] = refusal.right
+        raise HTTPException(status_code=refusal.status, detail=detail) from refusal
+    if not done.dry_run:
+        response.status_code = status.HTTP_201_CREATED
+        await _audit_promotion(
+            audit, principal, "merge_submitted", body.case_id, done.nodes + done.links,
+            promotion_id=done.promotion_id, load_id=done.load_id, dataset_id=done.dataset_id,
+            item_ids=chosen,
+        )  # fmt: skip
+    return SubmittedMergeView(**{**done.__dict__, "new_types": list(done.new_types)})
 
 
 @app.exception_handler(PromotionRefused)
@@ -14593,36 +14913,63 @@ async def make_dataset_model_live(
     """The only step that changes what runs (R12): the draft named becomes live, the old live
     version previous, and every deployed pipeline writing a changed or retired type is marked as
     needing attention, its schedule paused with the reason. Loaded data is never rewritten."""
-    impact, draft = await _model_impact(request, dataset_id, principal, models)
     datasets = get_datasets(request)
-    first = await datasets.home_case_of(dataset_id) is None
-    owners = await _owners_answered(request, datasets, body, first=first)
-    if draft.version != body.version:
+
+    async def owners() -> list[str] | None:
+        first = await datasets.home_case_of(dataset_id) is None
+        return await _owners_answered(request, datasets, body, first=first)
+
+    return await _make_model_live(
+        request, dataset_id, body.version, principal, models, studio_recipes, audit, owners=owners
+    )
+
+
+async def _make_model_live(
+    request: Request,
+    dataset_id: str,
+    version: int,
+    principal: Principal,
+    models: TargetModelStore,
+    studio_recipes: Any,
+    audit: AuditWriter,
+    *,
+    owners: Callable[[], Awaitable[list[str] | None]] | None = None,
+    restored_after: str | None = None,
+) -> MadeLive:
+    """*Make live*'s own steps, for the Model tab and for FC11's merge of a new type (C-0520): the
+    draft `version` live, its types learnt, the pipelines it changes flagged and paused, audited.
+    `owners` asks who answers for the dataset, after the impact is read, as the route always has
+    (the route's alone: a merge never makes a first *Make live*)."""
+    impact, draft = await _model_impact(request, dataset_id, principal, models)
+    answered = await owners() if owners is not None else None
+    if draft.version != version:
         raise TargetModelRefused(
-            f"the draft is version {draft.version}, not {body.version}: it changed since it was "
+            f"the draft is version {draft.version}, not {version}: it changed since it was "
             "opened, so read it again before making it live"
         )
     # The home case is claimed before the model goes live, so two first *Make live*s at once make
     # one home case and one live model: the second is refused in words at the claim, before it
     # changes anything (the round-1 review's must-fix 8).
-    if owners is not None:
-        await _make_the_home_case(request, dataset_id, owners, principal, audit)
+    if answered is not None:
+        await _make_the_home_case(request, dataset_id, answered, principal, audit)
     # B1 (ADR-140 Amendment 24, draft, decision 6): a type another dataset holds under the same
     # name as another kind or class is refused before anything changes; once live, the graph's
     # schema carries the dataset's types, so its pipelines can load them.
     dataset_types = getattr(request.app.state, "dataset_types", None)
     if dataset_types is not None:
         dataset_types.refuse_a_clash(dataset_id, draft.extensions)
-    live, previous = await models.make_live(dataset_id, body.version, principal)
+    live, previous = await models.make_live(dataset_id, version, principal)
     if dataset_types is not None:
         await dataset_types.learn(dataset_id, live.extensions)
     reasons = {p.recipe_id: flag_reason(live, p) for p in impact.pipelines}
     await studio_recipes.flag_for_model(dataset_id, list(reasons.items()))
     for recipe_id, reason in reasons.items():
         await studio_recipes.set_paused(recipe_id, paused=True, reason=reason)
+    # C-0919: a version made live again after a failed merge says so in its audit.
+    restored = {} if restored_after is None else {"restored_after": restored_after}
     await _audit_model(
         audit, principal, "make_model_live", dataset_id, live.version,
-        flagged=sorted(reasons), changed_types=impact.changed_types,
+        flagged=sorted(reasons), changed_types=impact.changed_types, **restored,
     )  # fmt: skip
     return MadeLive(live=live, previous=previous, flagged=impact.pipelines)
 

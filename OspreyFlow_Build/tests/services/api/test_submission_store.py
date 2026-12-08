@@ -127,6 +127,23 @@ async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) 
     await _refused("wrong_state", store.verify("i-1", by="acct-other", comment="Again"))
 
 
+
+async def test_r127_q4_verify_records_the_pictures_its_verifier_read(store: SubmissionStore) -> None:
+    """R127 Q4's review, M1 (b): *Verify* keeps which of the node's pictures its verifier read, and
+    only those ride into the merge; a rejection or a send-back clears them with the verification."""
+    await _added(store)
+    done = await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-2", "p-1"])
+    assert done.verified_pictures == ("p-1", "p-2")
+    held = await store.state_of("i-1")
+    assert held is not None and held.verified_pictures == ("p-1", "p-2")
+    back = await store.reject("i-1", by=VERIFIER, reason="Wrong man")
+    assert back.verified_pictures == ()
+    await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-1"])
+    assert await store.sent_back("i-1", by=ADDER, words="Changed")
+    again = await store.state_of("i-1")
+    assert again is not None and again.verified_pictures == ()
+
+
 async def test_a_rejection_returns_the_item_to_added_with_its_reason(store: SubmissionStore) -> None:
     await _added(store)
     await _refused("own_item", store.reject("i-1", by=ADDER, reason="Mine"))
@@ -195,6 +212,93 @@ async def test_merge_is_a_third_persons_on_a_verified_item(store: SubmissionStor
     assert (merged.state, merged.merged_by) == ("merged", MERGER)
     await _refused("wrong_state", store.merge("i-1", by="acct-other"))
     await _refused("wrong_state", store.reject("i-1", by="acct-other", reason="Too late"))
+
+
+async def test_a_merge_s_claim_is_given_back_when_its_load_fails(store: SubmissionStore) -> None:
+    """FC11 (R94; ADR-143 Am. 10 decision 7): a merge claims each item (*Merged*, by the merger,
+    two-person rule and all) before its load commits, so two merges at once cannot both load one
+    item; a load that then fails gives each claim back: *Verified* again, its verification kept,
+    the giving back said in its history, and the item in the queue again. Only the merger's own
+    claim is given back: not another merger's, not a promotion's, and not an item never merged."""
+    await _added(store, "i-1")
+    await _added(store, "i-2")
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    await store.verify("i-2", by=VERIFIER, comment="Checked too")
+    await store.merge("i-1", by=MERGER)
+    # Not merged yet: nothing to give back.
+    assert not await store.merge_given_back("i-2", by=MERGER, words="The load failed")
+    # Another merger's claim is theirs.
+    assert not await store.merge_given_back("i-1", by="acct-other", words="The load failed")
+    assert await store.merge_given_back("i-1", by=MERGER, words="The load failed, and nothing was written.")
+    held = await store.state_of("i-1")
+    assert held is not None
+    assert (held.state, held.verified_by, held.verified_comment, held.merged_by, held.merged_at) == (
+        "verified", VERIFIER, "Checked", None, None,
+    )  # fmt: skip
+    assert [(e.action, e.by, e.words) for e in await store.history("i-1")][-2:] == [
+        ("merged", MERGER, None),
+        ("merge_given_back", MERGER, "The load failed, and nothing was written."),
+    ]
+    assert sorted(s.item_id for s in await store.of_case(CASE, READER, SCHEME, state="verified")) == ["i-1", "i-2"]
+    # Given back once: not again; and a promotion's *Merged* is never given back by a merger.
+    assert not await store.merge_given_back("i-1", by=MERGER, words="Again")
+    assert await store.promoted(["i-2"], by=MERGER, promotion_id="pr-1") == 1
+    assert not await store.merge_given_back("i-2", by=MERGER, words="The load failed")
+    assert (await store.state_of("i-2")).state == "merged"  # type: ignore[union-attr]
+    # The claim can be made again after it was given back.
+    assert (await store.merge("i-1", by=MERGER)).state == "merged"
+
+
+@pytest.mark.store
+async def test_a_table_made_before_the_merge_takes_a_claim_given_back(dsn: str) -> None:
+    """FC11: a deployment's events table made before the merge checks the four old actions alone;
+    its next start widens the check, so a claim given back is recorded there too (not only in a
+    table made fresh, whose `CREATE` already names it)."""
+    first = await PostgresSubmissionStore.connect(dsn)
+    await first.close()
+    old = await asyncpg.connect(dsn)
+    try:
+        await old.execute(
+            "ALTER TABLE submission_events DROP CONSTRAINT submission_events_action_check; "
+            "ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check "
+            "CHECK (action IN ('added', 'verified', 'rejected', 'merged'))"
+        )
+    finally:
+        await old.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+        await store.merge("i-1", by=MERGER)
+        assert await store.merge_given_back("i-1", by=MERGER, words="The load failed")
+        assert (await store.history("i-1"))[-1].action == "merge_given_back"
+    finally:
+        await store.close()
+
+
+@pytest.mark.store
+async def test_a_start_leaves_the_events_check_alone_once_it_is_wide(dsn: str) -> None:
+    """Review3's S2: widening the events check takes an ACCESS EXCLUSIVE lock and re-validates every row, so it is done
+    once, where the check lacks the new action, as the promotions table's own widening is; a later start leaves the
+    constraint as it is (the same constraint, not one dropped and made again)."""
+
+    async def constraint_oid() -> int:
+        conn = await asyncpg.connect(dsn)
+        try:
+            return int(await conn.fetchval(
+                "SELECT c.oid FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                "WHERE t.relname = 'submission_events' AND c.conname = 'submission_events_action_check' "
+                "AND t.relnamespace = current_schema()::regnamespace"
+            ))
+        finally:
+            await conn.close()
+
+    first = await PostgresSubmissionStore.connect(dsn)
+    await first.close()
+    made = await constraint_oid()
+    again = await PostgresSubmissionStore.connect(dsn)
+    await again.close()
+    assert await constraint_oid() == made
 
 
 async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
@@ -290,6 +394,39 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
     finally:
         await again.close()
 
+
+
+@pytest.mark.store
+async def test_r127_q4_the_migration_makes_no_picture_submission_and_removes_one_made_before(
+    dsn: str,
+) -> None:
+    """R127 Q4: a picture goes with its node, so no start gives a picture item a submission, and
+    a start after FS1's first removes the picture rows (and their events) that FS1 made."""
+    at = datetime(2026, 11, 20, tzinfo=UTC)
+    items = await PostgresBoardItemStore.connect(dsn)
+    try:
+        await items.add(BoardItem(item_id="b-node", board_id="b-1", case_id=CASE, kind="node", element_id="e-node",
+                                  author=ADDER, dataset_id=DS, created_at=at), None)  # fmt: skip
+        await items.add(BoardItem(item_id="b-pic", board_id="b-1", case_id=CASE, kind="picture", element_id="e-pic",
+                                  author=ADDER, dataset_id=DS, created_at=at, source="doc-1", target="e-node"), None)  # fmt: skip
+    finally:
+        await items.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await store.state_of("b-node") is not None
+        assert await store.state_of("b-pic") is None
+        # As FS1 made it before Q4: the picture's own row and its event.
+        await store.add("b-pic", case_id=CASE, dataset_id=DS, by=ADDER, handlings=SEEN)
+        assert await store.state_of("b-pic") is not None
+    finally:
+        await store.close()
+    again = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await again.state_of("b-pic") is None
+        assert await again.history("b-pic") == []
+        assert (await again.state_of("b-node")) is not None
+    finally:
+        await again.close()
 
 
 @pytest.mark.store

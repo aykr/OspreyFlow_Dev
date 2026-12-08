@@ -195,6 +195,19 @@ class LinkTypeProposalStore:
             )
         return str(done).endswith(" 1")
 
+    async def reopen(self, proposal_id: str) -> bool:
+        """FC11: a merge that fails after accepting a type gives the proposal back to pending, its
+        decision cleared, and so any proposal the acceptance merged into it, so it can be merged
+        again. Only from accepted or merged; anything else is left as it is. Whether it moved."""
+        async with self._pool.acquire() as conn:
+            done = await conn.execute(
+                "UPDATE link_type_proposals SET status = 'pending', decided_by = NULL, "
+                "decided_at = NULL, decision_reason = NULL, basis = NULL "
+                "WHERE id = $1 AND status IN ('accepted', 'merged')",
+                proposal_id,
+            )
+        return str(done).endswith(" 1")
+
     async def give_back(self, before: LinkTypeProposal) -> None:
         """An acceptance's claim undone: every decision field as it was read, while the row is
         still `accepted` (ADR-143 decision 9)."""
