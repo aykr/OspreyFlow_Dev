@@ -1062,7 +1062,7 @@ from .recipe_runs import External, RecipeRun, RecipeRunStore, RunTrigger
 from .release_notice import read_update_notice
 from .release_version import deployment_version, release_version
 from .report_canvas import Block as ReportBlock
-from .report_canvas import ReportPublication, ReportRefusal, ReportStore, StoredReportVersion
+from .report_canvas import ReportPublication, ReportRefusal, ReportStore
 from .report_canvas_service import PublishedReport, ReportCanvasService, ReportSummary, ReportView
 from .report_freshness import MartUnreachable, ReportFreshness
 from .reports import ReportLimitExceededError
@@ -10196,22 +10196,14 @@ class ReportWithdrawBody(BaseModel):
 async def _report_changed(
     audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: object
 ) -> None:
+    """A report change's audit. Each route hands the service it as its `written` callback, which the
+    service calls as soon as the change is stored and before its figures are worked out, so a change
+    whose figures then fail is still recorded (the F2/C4 clearing review's M5). Each route names its
+    own action as a literal, so Admin > Audit's scan (`test_audit_kinds.py`) can read it."""
     await audit.record(
         principal=principal, action=action, investigation_id=case_id,
         resolved_query=dict(query), result_cardinality=1,
     )  # fmt: skip
-
-
-def _report_written(
-    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: object
-) -> Callable[[StoredReportVersion], Awaitable[None]]:
-    """A change's audit, told as soon as the change is stored and before its figures are worked
-    out, so a change whose figures then fail is still recorded (the F2/C4 clearing review's M5)."""
-
-    async def written(held: StoredReportVersion) -> None:
-        await _report_changed(audit, principal, case_id, action, report_id=held.report_id, **query)
-
-    return written
 
 
 @app.get(_REPORTS, dependencies=_READ_DOSSIERS)
@@ -10233,7 +10225,9 @@ async def start_report_route(
 ) -> ReportView:
     return await reports.start(
         investigation.id, principal, body.title,
-        written=_report_written(audit, principal, investigation.id, "report_start"),
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_start", report_id=held.report_id
+        ),
     )  # fmt: skip
 
 
@@ -10260,7 +10254,9 @@ async def set_report_title_route(
 ) -> ReportView:
     return await reports.set_title(
         investigation.id, report_id, principal, body.title,
-        written=_report_written(audit, principal, investigation.id, "report_title_set"),
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_title_set", report_id=held.report_id
+        ),
     )  # fmt: skip
 
 
@@ -10276,8 +10272,9 @@ async def add_report_block_route(
     block = ReportBlock(id=f"b-{new_id()}", **body.model_dump())
     return await reports.add_block(
         investigation.id, report_id, principal, block,
-        written=_report_written(
-            audit, principal, investigation.id, "report_block_add", block_id=block.id
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_add",
+            report_id=held.report_id, block_id=block.id
         ),
     )  # fmt: skip
 
@@ -10295,8 +10292,9 @@ async def change_report_block_route(
     changes = body.model_dump(exclude_unset=True)
     return await reports.change_block(
         investigation.id, report_id, principal, block_id,
-        written=_report_written(
-            audit, principal, investigation.id, "report_block_change", block_id=block_id
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_change",
+            report_id=held.report_id, block_id=block_id
         ),
         **changes,
     )  # fmt: skip
@@ -10314,8 +10312,9 @@ async def move_report_block_route(
 ) -> ReportView:
     return await reports.move_block(
         investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h,
-        written=_report_written(
-            audit, principal, investigation.id, "report_block_move", block_id=block_id
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_move",
+            report_id=held.report_id, block_id=block_id
         ),
     )  # fmt: skip
 
@@ -10335,8 +10334,9 @@ async def order_report_block_route(
     end. Audited as a move, by id."""
     return await reports.reorder_block(
         investigation.id, report_id, principal, block_id, body.direction,
-        written=_report_written(
-            audit, principal, investigation.id, "report_block_move", block_id=block_id
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_move",
+            report_id=held.report_id, block_id=block_id
         ),
     )  # fmt: skip
 
@@ -10352,8 +10352,9 @@ async def remove_report_block_route(
 ) -> ReportView:
     return await reports.remove_block(
         investigation.id, report_id, principal, block_id,
-        written=_report_written(
-            audit, principal, investigation.id, "report_block_remove", block_id=block_id
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_remove",
+            report_id=held.report_id, block_id=block_id
         ),
     )  # fmt: skip
 
@@ -10368,7 +10369,9 @@ async def tidy_report_route(
 ) -> ReportView:
     return await reports.tidy(
         investigation.id, report_id, principal,
-        written=_report_written(audit, principal, investigation.id, "report_tidy"),
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_tidy", report_id=held.report_id
+        ),
     )  # fmt: skip
 
 
