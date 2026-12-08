@@ -1223,7 +1223,9 @@ def _working_store(resources: Any) -> WorkingSetStorage:
         resources.valkey,
         graph=resources.graph,
         scheme=resources.handling_scheme,
-        audit=getattr(resources, "audit", None),
+        # Every resources this is given carries its audit writer (the run's, or `--starting-graph`'s
+        # own), so a cold case it rebuilds is audited (the C2 re-check's S6).
+        audit=resources.audit,
     )
 
 
@@ -3091,19 +3093,22 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
 
 class _WorkingSetResources:
     """What `--starting-graph` opens: the graph (its schema taken in memory, as `--check` takes
-    it: no DDL), Valkey and the datasets store. Never the run's resources, whose analytics store a
-    running API holds locked (the conductor, 10:44)."""
+    it: no DDL), Valkey, the datasets store and an audit writer (a cold case's rebuild is audited,
+    the C2 re-check's S6). Never the run's resources, whose analytics store a running API holds
+    locked (the conductor, 10:44)."""
 
-    def __init__(self, graph: Any, valkey: Any, datasets_store: Any) -> None:
+    def __init__(self, graph: Any, valkey: Any, datasets_store: Any, audit: AuditWriter) -> None:
         self.graph = graph
         self.valkey = valkey
         self.datasets_store = datasets_store
+        self.audit = audit
         self.handling_scheme = load_uk_le_scheme()
 
     async def close(self) -> None:
         await _close_record_beside(self)
         await self.valkey.aclose()
         await self.datasets_store.close()
+        await self.audit.close()
 
 
 async def _working_set_resources(config: Any) -> _WorkingSetResources:
@@ -3113,7 +3118,8 @@ async def _working_set_resources(config: Any) -> _WorkingSetResources:
     graph.use_schema(load_deployment_ontology())
     valkey = Valkey(**config.valkey.client_kwargs())
     datasets = await PostgresDatasetStore.connect(config.postgres.dsn)
-    resources = _WorkingSetResources(graph, valkey, datasets)
+    audit = await AuditWriter.connect(config.postgres.dsn)
+    resources = _WorkingSetResources(graph, valkey, datasets, audit)
     await _open_record_beside(resources, config.postgres.dsn)
     return resources
 
