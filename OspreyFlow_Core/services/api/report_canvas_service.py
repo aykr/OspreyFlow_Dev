@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field
 
 from conduit_common.identity import new_id as make_id
 from ontology.handling import HandlingScheme
-from ports.analytics import AnalyticsPort
+from ports.analytics import AnalyticsPort, TrendLimitExceeded
 from ports.graph import GraphPort
 from schemas.analytics import (
     EventFilter,
@@ -146,6 +146,9 @@ class PublishedReport(BaseModel):
 
 
 Names = Callable[[Iterable[str]], Awaitable[dict[str, str]]]
+#: Told of each change as soon as it is stored, before its figures are worked out: the route's
+#: audit, so a change is recorded even when its figures then fail (the F2/C4 clearing review's M5).
+Written = Callable[[StoredReportVersion], Awaitable[None]]
 
 
 async def _no_names(_who: Iterable[str]) -> dict[str, str]:
@@ -155,6 +158,9 @@ async def _no_names(_who: Iterable[str]) -> dict[str, str]:
 class ReportCanvasService:
     #: The most items a breakdown or a table matches; past it, the block says so (rule 2).
     BREAKDOWN_CAP = 1000
+    #: The months an event block's marking is counted over (a hundred years): past them, the
+    #: block is marked at the reader's clearance (review M5).
+    MARKING_MONTHS = 1200
 
     def __init__(
         self,
@@ -198,17 +204,41 @@ class ReportCanvasService:
             return f"{block.kind}: breakdown by {block.property}"
         return f"{block.kind}: {TITLE_VIEW.get(block.view, VIEW_WORDS[block.view])}"
 
+    async def _event_marking(self, flt: EventFilter, reader: Principal) -> str | None:
+        """The highest classification the reader is counted in the block's events: from a count
+        by month, which a block's dates rarely take past its bound (the F2/C4 clearing review's
+        M5: never from the weekly trend, whose 104 weeks a block with no dates passes in two
+        years). Past even that bound, the reader's clearance: marked high, never low."""
+        try:
+            counted = await self._analytics.trend(
+                TrendRequest(
+                    filter=flt, interval=TrendInterval.MONTH, max_periods=self.MARKING_MONTHS
+                ),
+                reader,
+            )
+        except TrendLimitExceeded:
+            return reader.clearance
+        return highest(counted.classifications, self._scheme.classification)
+
     async def _event_figures(self, case_id: str, block: Block, reader: Principal) -> BlockFigures:
         flt = self._filter(case_id, block)
-        trend = await self._analytics.trend(
-            TrendRequest(filter=flt, interval=TrendInterval.WEEK), reader
-        )
-        marking = highest(trend.classifications, self._scheme.classification)
+        marking = await self._event_marking(flt, reader)
         withheld = await self._analytics.any_withheld(WithheldRequest(filter=flt), reader)
         figures = BlockFigures(
             block=block, title=self._title(block), withheld=withheld, marking=marking
         )
         if block.view == "over_time":
+            try:
+                trend = await self._analytics.trend(
+                    TrendRequest(filter=flt, interval=TrendInterval.WEEK), reader
+                )
+            except TrendLimitExceeded as bound:
+                # Rule 2: past the trend's bound the block says so in words and draws nothing.
+                figures.note = (
+                    f"Too many weeks to draw by week here (more than {bound.cap}). "
+                    "Narrow the dates."
+                )
+                return figures
             figures.total = trend.events
             figures.points = [
                 FigurePoint(label=p.period_start.strftime("%-d %b"), value=p.value)
@@ -470,64 +500,109 @@ class ReportCanvasService:
         report_id: str,
         principal: Principal,
         change: Callable[[ReportContent], ReportContent],
+        written: Written | None = None,
     ) -> ReportView:
         async def apply(content: ReportContent) -> ReportContent:
             return change(content)
 
         held = await self.store.change(case_id, report_id, principal.id, self._now(), apply)
+        if written is not None:
+            await written(held)
         return await self._view(case_id, held, held.version, principal)
 
-    async def start(self, case_id: str, principal: Principal, title: str) -> ReportView:
+    async def start(
+        self, case_id: str, principal: Principal, title: str, written: Written | None = None
+    ) -> ReportView:
         held = await self.store.create(
             case_id, self._new_id(), principal.id, self._now(), started(title)
         )
+        if written is not None:
+            await written(held)
         return await self._view(case_id, held, 1, principal)
 
     async def set_title(
-        self, case_id: str, report_id: str, principal: Principal, title: str
-    ) -> ReportView:
-        return await self._change(case_id, report_id, principal, lambda c: with_title(c, title))
-
-    async def add_block(
-        self, case_id: str, report_id: str, principal: Principal, block: Block
-    ) -> ReportView:
-        return await self._change(case_id, report_id, principal, lambda c: with_block(c, block))
-
-    async def remove_block(
-        self, case_id: str, report_id: str, principal: Principal, block_id: str
+        self,
+        case_id: str,
+        report_id: str,
+        principal: Principal,
+        title: str,
+        written: Written | None = None,
     ) -> ReportView:
         return await self._change(
-            case_id, report_id, principal, lambda c: without_block(c, block_id)
+            case_id, report_id, principal, lambda c: with_title(c, title), written
+        )
+
+    async def add_block(
+        self,
+        case_id: str,
+        report_id: str,
+        principal: Principal,
+        block: Block,
+        written: Written | None = None,
+    ) -> ReportView:
+        return await self._change(
+            case_id, report_id, principal, lambda c: with_block(c, block), written
+        )
+
+    async def remove_block(
+        self,
+        case_id: str,
+        report_id: str,
+        principal: Principal,
+        block_id: str,
+        written: Written | None = None,
+    ) -> ReportView:
+        return await self._change(
+            case_id, report_id, principal, lambda c: without_block(c, block_id), written
         )
 
     async def change_block(
-        self, case_id: str, report_id: str, principal: Principal, block_id: str, **changes: Any
+        self,
+        case_id: str,
+        report_id: str,
+        principal: Principal,
+        block_id: str,
+        written: Written | None = None,
+        **changes: Any,
     ) -> ReportView:
         return await self._change(
-            case_id, report_id, principal, lambda c: with_block_changed(c, block_id, **changes)
+            case_id,
+            report_id,
+            principal,
+            lambda c: with_block_changed(c, block_id, **changes),
+            written,
         )
 
     async def move_block(
         self, case_id: str, report_id: str, principal: Principal, block_id: str,
         x: int, y: int, w: int, h: int,
+        written: Written | None = None,
     ) -> ReportView:  # fmt: skip
         return await self._change(
-            case_id, report_id, principal, lambda c: with_block_moved(c, block_id, x, y, w, h)
+            case_id,
+            report_id,
+            principal,
+            lambda c: with_block_moved(c, block_id, x, y, w, h),
+            written,
         )
 
     async def reorder_block(
         self, case_id: str, report_id: str, principal: Principal, block_id: str,
         direction: Literal["up", "down"],
+        written: Written | None = None,
     ) -> ReportView:  # fmt: skip
         # Review M4: the neighbour is the next block the mover is shown; a hidden one stays.
         readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
             case_id, report_id, principal,
             lambda c: with_block_reordered(c, block_id, direction, self._shown(c, readable)),
+            written,
         )  # fmt: skip
 
-    async def tidy(self, case_id: str, report_id: str, principal: Principal) -> ReportView:
-        return await self._change(case_id, report_id, principal, tidied)
+    async def tidy(
+        self, case_id: str, report_id: str, principal: Principal, written: Written | None = None
+    ) -> ReportView:
+        return await self._change(case_id, report_id, principal, tidied, written)
 
     async def publish(
         self, case_id: str, report_id: str, principal: Principal

@@ -1062,7 +1062,7 @@ from .recipe_runs import External, RecipeRun, RecipeRunStore, RunTrigger
 from .release_notice import read_update_notice
 from .release_version import deployment_version, release_version
 from .report_canvas import Block as ReportBlock
-from .report_canvas import ReportPublication, ReportRefusal, ReportStore
+from .report_canvas import ReportPublication, ReportRefusal, ReportStore, StoredReportVersion
 from .report_canvas_service import PublishedReport, ReportCanvasService, ReportSummary, ReportView
 from .report_freshness import MartUnreachable, ReportFreshness
 from .reports import ReportLimitExceededError
@@ -10202,6 +10202,18 @@ async def _report_changed(
     )  # fmt: skip
 
 
+def _report_written(
+    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: object
+) -> Callable[[StoredReportVersion], Awaitable[None]]:
+    """A change's audit, told as soon as the change is stored and before its figures are worked
+    out, so a change whose figures then fail is still recorded (the F2/C4 clearing review's M5)."""
+
+    async def written(held: StoredReportVersion) -> None:
+        await _report_changed(audit, principal, case_id, action, report_id=held.report_id, **query)
+
+    return written
+
+
 @app.get(_REPORTS, dependencies=_READ_DOSSIERS)
 async def list_reports_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, reports: ReportCanvasDep
@@ -10219,9 +10231,10 @@ async def start_report_route(
     reports: ReportCanvasDep,
     audit: AuditDep,
 ) -> ReportView:
-    made = await reports.start(investigation.id, principal, body.title)
-    await _report_changed(audit, principal, investigation.id, "report_start", report_id=made.id)
-    return made
+    return await reports.start(
+        investigation.id, principal, body.title,
+        written=_report_written(audit, principal, investigation.id, "report_start"),
+    )  # fmt: skip
 
 
 @app.get(_REPORT, dependencies=_READ_DOSSIERS)
@@ -10245,11 +10258,10 @@ async def set_report_title_route(
     reports: ReportCanvasDep,
     audit: AuditDep,
 ) -> ReportView:
-    held = await reports.set_title(investigation.id, report_id, principal, body.title)
-    await _report_changed(
-        audit, principal, investigation.id, "report_title_set", report_id=report_id
-    )
-    return held
+    return await reports.set_title(
+        investigation.id, report_id, principal, body.title,
+        written=_report_written(audit, principal, investigation.id, "report_title_set"),
+    )  # fmt: skip
 
 
 @app.post(_REPORT + "/blocks", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
@@ -10262,16 +10274,12 @@ async def add_report_block_route(
     audit: AuditDep,
 ) -> ReportView:
     block = ReportBlock(id=f"b-{new_id()}", **body.model_dump())
-    held = await reports.add_block(investigation.id, report_id, principal, block)
-    await _report_changed(
-        audit,
-        principal,
-        investigation.id,
-        "report_block_add",
-        report_id=report_id,
-        block_id=block.id,
-    )
-    return held
+    return await reports.add_block(
+        investigation.id, report_id, principal, block,
+        written=_report_written(
+            audit, principal, investigation.id, "report_block_add", block_id=block.id
+        ),
+    )  # fmt: skip
 
 
 @app.put(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
@@ -10285,16 +10293,13 @@ async def change_report_block_route(
     audit: AuditDep,
 ) -> ReportView:
     changes = body.model_dump(exclude_unset=True)
-    held = await reports.change_block(investigation.id, report_id, principal, block_id, **changes)
-    await _report_changed(
-        audit,
-        principal,
-        investigation.id,
-        "report_block_change",
-        report_id=report_id,
-        block_id=block_id,
-    )
-    return held
+    return await reports.change_block(
+        investigation.id, report_id, principal, block_id,
+        written=_report_written(
+            audit, principal, investigation.id, "report_block_change", block_id=block_id
+        ),
+        **changes,
+    )  # fmt: skip
 
 
 @app.put(_REPORT + "/blocks/{block_id}/place", dependencies=_CHANGE_DOSSIERS)
@@ -10307,18 +10312,12 @@ async def move_report_block_route(
     reports: ReportCanvasDep,
     audit: AuditDep,
 ) -> ReportView:
-    held = await reports.move_block(
-        investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h
-    )
-    await _report_changed(
-        audit,
-        principal,
-        investigation.id,
-        "report_block_move",
-        report_id=report_id,
-        block_id=block_id,
-    )
-    return held
+    return await reports.move_block(
+        investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h,
+        written=_report_written(
+            audit, principal, investigation.id, "report_block_move", block_id=block_id
+        ),
+    )  # fmt: skip
 
 
 @app.post(_REPORT + "/blocks/{block_id}/order", dependencies=_CHANGE_DOSSIERS)
@@ -10334,18 +10333,12 @@ async def order_report_block_route(
     """*Move up* and *Move down* (R99): the block changes places with the one before or after it in
     reading order, in one version (`report_canvas.with_block_reordered`); 409 `block_at_end` at an
     end. Audited as a move, by id."""
-    held = await reports.reorder_block(
-        investigation.id, report_id, principal, block_id, body.direction
-    )
-    await _report_changed(
-        audit,
-        principal,
-        investigation.id,
-        "report_block_move",
-        report_id=report_id,
-        block_id=block_id,
-    )
-    return held
+    return await reports.reorder_block(
+        investigation.id, report_id, principal, block_id, body.direction,
+        written=_report_written(
+            audit, principal, investigation.id, "report_block_move", block_id=block_id
+        ),
+    )  # fmt: skip
 
 
 @app.delete(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
@@ -10357,16 +10350,12 @@ async def remove_report_block_route(
     reports: ReportCanvasDep,
     audit: AuditDep,
 ) -> ReportView:
-    held = await reports.remove_block(investigation.id, report_id, principal, block_id)
-    await _report_changed(
-        audit,
-        principal,
-        investigation.id,
-        "report_block_remove",
-        report_id=report_id,
-        block_id=block_id,
-    )
-    return held
+    return await reports.remove_block(
+        investigation.id, report_id, principal, block_id,
+        written=_report_written(
+            audit, principal, investigation.id, "report_block_remove", block_id=block_id
+        ),
+    )  # fmt: skip
 
 
 @app.post(_REPORT + "/tidy", dependencies=_CHANGE_DOSSIERS)
@@ -10377,9 +10366,10 @@ async def tidy_report_route(
     reports: ReportCanvasDep,
     audit: AuditDep,
 ) -> ReportView:
-    held = await reports.tidy(investigation.id, report_id, principal)
-    await _report_changed(audit, principal, investigation.id, "report_tidy", report_id=report_id)
-    return held
+    return await reports.tidy(
+        investigation.id, report_id, principal,
+        written=_report_written(audit, principal, investigation.id, "report_tidy"),
+    )  # fmt: skip
 
 
 @app.post(_REPORT + "/publish", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)

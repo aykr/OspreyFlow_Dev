@@ -25,7 +25,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -311,3 +311,42 @@ async def test_a_hidden_dossier_block_leaves_no_trace_in_the_count_or_a_move() -
     assert [b.block.id for b in moved.blocks] == ["b-last", "b-first"]
     held = {b.id: (b.x, b.y) for b in (await service.store.latest(CASE, report.id)).content.blocks}  # type: ignore[union-attr]
     assert held == {"b-first": (0, 8), hidden.id: (0, 4), "b-last": (0, 0)}
+
+
+class _LongAnalytics(_Analytics):
+    """105 weeks of calls with no dates on the block: a trend past its periods is refused, as the adapters refuse it
+    (`TrendLimitExceeded`, the bound in `TrendRequest.max_periods`)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        start = datetime(2024, 1, 1, 9, tzinfo=UTC)
+        self.events = [(start + timedelta(weeks=n), _h("OFFICIAL")) for n in range(105)]
+
+    async def trend(self, req: Any, who: Principal) -> TrendResult:
+        from ports.analytics import TrendLimitExceeded
+
+        seen = self._seen(who)
+        first, last = min(seen), max(seen)
+        weeks = (last - first).days // 7 + 1
+        months = (last.year - first.year) * 12 + last.month - first.month + 1
+        periods = weeks if req.interval == "week" else months
+        if periods > req.max_periods:
+            raise TrendLimitExceeded("periods", req.max_periods, periods)
+        return await super().trend(req, who)
+
+
+async def test_a_block_over_more_weeks_than_a_trend_draws_says_so_and_never_fails() -> None:
+    """The F2/C4 clearing review's M5: an event block's marking is not taken from a weekly trend, so a block with no dates over
+    105 weeks of events still reads: its count, and over time the bound said in words (rule 2), never an exception, on the draft
+    and on the published read. Red before: `TrendLimitExceeded` on every read."""
+    service, _, _, _ = _world()
+    service._analytics = _LongAnalytics()  # type: ignore[assignment]
+    report = await service.start(CASE, PRIYA, "Two years of calls")
+    await service.add_block(CASE, report.id, PRIYA, Block(id="n", source="event", kind="CALLED", view="count"))
+    await service.add_block(CASE, report.id, PRIYA, Block(id="w", source="event", kind="CALLED", view="over_time"))
+    await service.publish(CASE, report.id, PRIYA)
+    for read in (await service.read(CASE, report.id, PRIYA), await service.read_published(CASE, report.id, OLU)):
+        count, weekly = read.blocks
+        assert (count.total, count.marking) == (105, "OFFICIAL")
+        assert weekly.points == [] and weekly.marking == "OFFICIAL"
+        assert weekly.note == "Too many weeks to draw by week here (more than 104). Narrow the dates."

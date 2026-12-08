@@ -225,3 +225,18 @@ def test_move_up_and_down_change_places_with_the_neighbour_in_reading_order(rig:
     assert client.get(f"{C}/canvas-reports/{r}").json()["version"] == held
     assert rig.audit.actions.count("report_block_move") == 3
     assert all(rec["resolved_query"].get("block_id") for rec in rig.audit.records if rec["action"] == "report_block_move")
+
+
+def test_a_change_is_audited_even_when_its_figures_then_fail(rig: _Rig) -> None:
+    """The F2/C4 clearing review's M5: a change is stored before its figures are worked out, so it is audited as soon as it is
+    stored; a failure working out the figures (an analytics store down) answers an error, and the stored version is still in the
+    audit. Red before: the block stored, and no `report_block_add` entry."""
+    r = rig.start()
+
+    async def down(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("the analytics store did not answer")
+
+    rig.reports._view = down  # type: ignore[method-assign]
+    answer = rig.as_(EDITOR).client.post(f"{C}/canvas-reports/{r}/blocks", json=BLOCK)
+    assert answer.status_code == 500
+    assert rig.audit.actions == ["report_start", "report_block_add"]
