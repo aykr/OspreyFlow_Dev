@@ -219,6 +219,54 @@ def test_a_link_whose_end_does_not_land_waits(pw: SimpleNamespace, subs: InMemor
     assert pw.graph.promotions == 0
 
 
+def _olive_merges(pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Olive, a Data engineer cleared to OFFICIAL alone, works case K and is one of `src`'s Authors (its case's Author)."""
+    from .test_boards import PEOPLE
+    from .test_promotions import HOME
+    from .test_submission_routes import OLIVE
+
+    monkeypatch.setitem(PEOPLE, "olive", OLIVE)
+    monkeypatch.setitem(pw.cases.grants[K], "olive", AccessLevel.EDITOR)
+    monkeypatch.setitem(pw.cases.grants[HOME], "olive", AccessLevel.AUTHOR)
+
+
+def _held_above_olive(subs: InMemorySubmissionStore, board: str, item_id: str) -> None:
+    """The item's submission row held above Olive by the store's own line alone: its element stays as it was."""
+    above = _item(board, "alice", label="Held", marking="OFFICIAL-SENSITIVE")["item_id"]
+    subs.handlings[item_id] = list(subs.handlings[above])
+
+
+def test_a_refused_merge_never_names_an_end_whose_submission_the_merger_may_not_view(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R154 (the owner; rule 3), as the queue's `waits_for` does (the FC11 clearance's M1): Olive may read a link and both its
+    ends' elements, but one end's submission is held above her. Her merge of the link is refused whole, `link_waits`, and
+    its words name no end: "waits for <end>" would tell her a submission exists that she may not see. Before the row is
+    held, the same merge names the end, so the set-up is live; the dry run says the same as the merge."""
+    _olive_merges(pw, monkeypatch)
+    board = _board()
+    one = _verified(board)
+    two = _item(board, "alice", label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    _verify(link)
+    named = _merge([one["item_id"], link], confirm=False, who="olive")
+    assert named.status_code == 422, named.text
+    assert named.json()["detail"]["error"] == "link_waits"
+    assert "Unknown female" in named.json()["detail"]["message"]
+    _held_above_olive(subs, board, two["item_id"])
+    for confirm in (False, True):
+        refused = _merge([one["item_id"], link], confirm=confirm, who="olive")
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["error"] == "link_waits"
+        assert "Unknown female" not in refused.text
+        assert "a link goes only with both its ends" in refused.json()["detail"]["message"]
+    for item in (one["item_id"], link):
+        assert subs.items[item].state == "verified"
+    assert pw.graph.promotions == 0
+
+
 def test_a_load_that_fails_writes_nothing_and_gives_the_claims_back(
     pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
