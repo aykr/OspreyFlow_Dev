@@ -288,6 +288,85 @@ def test_the_developer_stack_is_the_catalogues() -> None:
     assert routed and set(routed) <= set(pins), routed
 
 
+def _ci_model_problems(workflow: str, gateway_routes: list[str]) -> list[str]:
+    """What is wrong with CI's model step (`conformance-model`): each model it pulls is catalogued at
+    its pin, the catalogue's conformance model among them, and the CI gateway routes it."""
+    import re
+
+    catalogue = load_catalogue()
+    pins = {m.name: m.digest for m in catalogue.models}
+    pulled = re.findall(
+        r"^\s*pull_and_verify ([\w.:/-]+) ([0-9a-f]{12})\s*$", workflow, re.MULTILINE
+    )
+    found = [] if pulled else ["CI pulls no model: the pattern no longer reads it"]
+    found += [
+        f"CI pulls {name} at {pin}, not a catalogued model at its pin"
+        for name, pin in pulled
+        if pins.get(name) != pin
+    ]
+    conformance = catalogue.defaults["conformance"]
+    if conformance not in {name for name, _ in pulled}:
+        found.append(f"CI does not pull the conformance model {conformance}")
+    if conformance not in gateway_routes:
+        found.append(f"CI's gateway does not route the conformance model {conformance}")
+    return found
+
+
+def _ci_inputs() -> tuple[str, list[str]]:
+    from tools.layout import CORE
+
+    workflow = (BUILD.parent / ".github" / "workflows" / "ci.yml").read_text(
+        encoding="utf-8"
+    )
+    gateway = yaml.safe_load(
+        (CORE / "deploy/compose/litellm_config.yaml").read_text(encoding="utf-8")
+    )
+    return workflow, [entry["model_name"] for entry in gateway["model_list"]]
+
+
+def test_ci_pulls_and_routes_the_catalogues_conformance_model_at_its_pin() -> None:
+    """FIX_M_PROBE cause 8: CI's model step still pulled qwen2.5:0.5b-instruct after the catalogue
+    moved the conformance model to granite4:1b, so the gateway answered 404 for it, and nothing
+    tested the workflow against the catalogue (rule 12). Red until the owner's CI diff
+    (`2026-12-08_1500_b7-M-ci-combined-owner-r2.diff`) is applied."""
+    assert _ci_model_problems(*_ci_inputs()) == []
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (
+            "pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701",
+            "not a catalogued model",
+        ),
+        (
+            "pull_and_verify granite4:1b 000000000000",
+            "not a catalogued model at its pin",
+        ),
+        (
+            "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db",
+            "does not pull the conformance",
+        ),
+    ],
+    ids=["the-old-model", "a-moved-pin", "no-conformance-model"],
+)
+def test_the_ci_model_check_fails_for_each_planted_fault(
+    line: str, expected: str
+) -> None:
+    """Each fault in the workflow's own line shape (its `run:` block's indentation), beside a clean
+    copy that passes, so each red is the plant's."""
+    routes = ["granite4:1b", "all-minilm:22m-l6-v2-fp16"]
+    clean = (
+        "          pull_and_verify granite4:1b 26e4cb132798\n"
+        "          pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db\n"
+    )
+    assert _ci_model_problems(clean, routes) == []
+    planted = _ci_model_problems(f"          {line}\n", routes)
+    assert any(expected in p for p in planted), planted
+    unrouted = _ci_model_problems(clean, ["all-minilm:22m-l6-v2-fp16"])
+    assert any("does not route" in p for p in unrouted), unrouted
+
+
 def test_the_catalogue_is_r129s() -> None:
     """The owner's R129 (landing M step 2): Ask and Ask to search default to granite4:micro,
     extraction to granite4:tiny-h, on the CPU and on an NVIDIA GPU alike; the small slot (the model
