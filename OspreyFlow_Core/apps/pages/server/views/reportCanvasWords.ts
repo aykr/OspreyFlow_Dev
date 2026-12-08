@@ -137,6 +137,8 @@ export interface BlockView {
   rows: string[][];
   withheld: boolean;
   note: string | undefined;
+  /** "The first 20 of N", said beside a table that draws fewer rows than it holds (rule 2; the F2/C4 review's S7). */
+  cut: string | undefined;
   /** Its place on the grid, which Move up and Move down change. */
   place: { x: number; y: number; w: number; h: number };
 }
@@ -164,6 +166,7 @@ export function reportOf(body: unknown): ReportRead | undefined {
     const rows = Array.isArray(f["rows"]) ? (f["rows"] as unknown[]).filter((r): r is string[] => Array.isArray(r) && r.every(str)) : [];
     const total = num(f["total"]) ? (b["source"] === "item" ? CANVAS_WORDS.items(f["total"]) : CANVAS_WORDS.events(f["total"])) : undefined;
     blocks.push({ id: b["id"], title: f["title"], source: b["source"], total, withheld: f["withheld"], note: str(f["note"]) ? f["note"] : undefined,
+      cut: str(f["cut"]) ? f["cut"] : undefined,
       points: points.map((p) => ({ label: p["label"] as string, value: String(p["value"]) })), rows, place: { x: b["x"], y: b["y"], w: b["w"], h: b["h"] } });
   }
   blocks.sort((a, z) => a.place.y - z.place.y || a.place.x - z.place.x);

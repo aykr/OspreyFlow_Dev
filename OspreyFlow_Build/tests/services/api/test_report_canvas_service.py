@@ -177,7 +177,7 @@ async def test_an_item_block_counts_what_the_reader_may_see() -> None:
     assert (await service.read(CASE, report.id, PRIYA)).blocks[0].total == 3
     service.BREAKDOWN_CAP = 1
     capped = await service.read(CASE, report.id, OLU)
-    assert capped.blocks[1].points == [] and capped.blocks[1].note == "Too many items to break down here. Narrow the dates or choose a count."
+    assert capped.blocks[1].points == [] and capped.blocks[1].note == "Too many items to break down here. Choose a count."
 
 
 async def test_a_dossier_block_is_left_out_for_a_reader_who_may_not_read_it() -> None:
@@ -350,3 +350,33 @@ async def test_a_block_over_more_weeks_than_a_trend_draws_says_so_and_never_fail
         assert (count.total, count.marking) == (105, "OFFICIAL")
         assert weekly.points == [] and weekly.marking == "OFFICIAL"
         assert weekly.note == "Too many weeks to draw by week here (more than 104). Narrow the dates."
+
+
+async def test_a_table_past_its_twenty_rows_says_so_and_an_item_note_asks_for_no_dates() -> None:
+    """The F2/C4 clearing review's S7 (rule 2): a table draws its first twenty rows and says "The first 20 of N" beside them,
+    never cut silently, for events and for items alike; and an item block, which has no dates, is never told to narrow them.
+    Red before: twenty rows and nothing said, and "Narrow the dates" on an item breakdown."""
+    from schemas.analytics import EventRecord
+
+    from tests.services.api.test_dossier_service import _node
+
+    people = [_node(f"node-p{n:02d}", f"Person {n:02d}") for n in range(25)]
+    service, _, analytics, _ = _world(_CountingGraph(*people))
+    report = await service.start(CASE, PRIYA, "Many")
+    await service.add_block(CASE, report.id, PRIYA, Block(id="t", source="item", kind="Person", view="table"))
+
+    async def many_calls(req: Any, who: Principal) -> EventListResult:
+        rows = [EventRecord(event_id=f"ev-{n}", edge_id=f"e-{n}", edge_type="CALLED", source_id="node-p00", target_id="node-p01",
+                            occurred_at=datetime(2026, 3, 2, 9, tzinfo=UTC), investigation_scope=CASE, handling=_h("OFFICIAL"))
+                for n in range(min(req.limit, 30))]  # fmt: skip
+        return EventListResult(total=30, events=rows)
+
+    analytics.list_events = many_calls  # type: ignore[method-assign]
+    await service.add_block(CASE, report.id, PRIYA, _calls("table"))
+    items, events = (await service.read(CASE, report.id, PRIYA)).blocks
+    assert (len(items.rows), items.total, items.cut) == (20, 25, "The first 20 of 25.")
+    assert (len(events.rows), events.total, events.cut) == (20, 30, "The first 20 of 30.")
+    service.BREAKDOWN_CAP = 1
+    await service.add_block(CASE, report.id, PRIYA, Block(id="b", source="item", kind="Person", view="breakdown", property="name"))
+    capped = (await service.read(CASE, report.id, PRIYA)).blocks[-1]
+    assert capped.note == "Too many items to break down here. Choose a count."

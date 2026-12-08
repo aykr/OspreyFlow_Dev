@@ -82,6 +82,8 @@
 {% endif %}
 {% if b.rows.length %}
 {{ table({ caption: b.title, rows: b.rows, firstCellIsHeader: true }) }}
+{% if b.cut %}<p>{{ b.cut }}</p>
+{% endif %}
 {% endif %}
 {% endif %}
 {% if view.mayChange %}

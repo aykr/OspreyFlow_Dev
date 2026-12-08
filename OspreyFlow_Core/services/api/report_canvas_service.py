@@ -5,7 +5,9 @@ draft ADR-152 Amendment 7, decision 5). The store and its transitions are `repor
 reader, through the ports' own access-filtered reads (rule 3): the analytics port's `trend`,
 `list_events`, `histogram` and `geo_bins` for a kind of event, over the case's own events
 (`own_events_only`), the block's kind and its dates; the graph's `type_counts`, `match_count` and
-`match` for a kind of item; the dossiers' own rule for a dossier. A reader is shown only what they
+`match` for a kind of item, over the case's own datasets: every canvas route names the case, so the
+reader it hands here is already scoped to it (`app.get_principal`, `dataset_scope.scope_to_case`;
+the F2/C4 review's S7); the dossiers' own rule for a dossier. A reader is shown only what they
 may see, and every count is of that (rule 7).
 
 **Withheld, never zero** (R99): an event block asks the port's `any_withheld`, a yes or no decided
@@ -106,6 +108,8 @@ class BlockFigures(BaseModel):
     marking: str | None = None
     #: Said in words in place of a figure (a breakdown past its cap).
     note: str | None = None
+    #: Said beside a table that draws fewer rows than it holds (rule 2: never cut silently).
+    cut: str | None = None
     #: A dossier block's summary.
     status: str | None = None
     confidence: str | None = None
@@ -146,6 +150,13 @@ class PublishedReport(BaseModel):
 
 
 Names = Callable[[Iterable[str]], Awaitable[dict[str, str]]]
+
+
+def _cut(shown: int, held: int) -> str | None:
+    """What a table says when it draws fewer rows than it holds (rule 2)."""
+    return f"The first {shown:,} of {held:,}." if held > shown else None
+
+
 #: Told of each change as soon as it is stored, before its figures are worked out: the route's
 #: audit, so a change is recorded even when its figures then fail (the F2/C4 clearing review's M5).
 Written = Callable[[StoredReportVersion], Awaitable[None]]
@@ -158,6 +169,8 @@ async def _no_names(_who: Iterable[str]) -> dict[str, str]:
 class ReportCanvasService:
     #: The most items a breakdown or a table matches; past it, the block says so (rule 2).
     BREAKDOWN_CAP = 1000
+    #: The rows a table draws; past them it says "The first 20 of N" (rule 2; review S7).
+    TABLE_ROWS = 20
     #: The months an event block's marking is counted over (a hundred years): past them, the
     #: block is marked at the reader's clearance (review M5).
     MARKING_MONTHS = 1200
@@ -251,7 +264,7 @@ class ReportCanvasService:
             figures.total = listed.total
         elif block.view == "table":
             listed = await self._analytics.list_events(
-                EventListRequest(filter=flt, limit=20), reader
+                EventListRequest(filter=flt, limit=self.TABLE_ROWS), reader
             )
             figures.total = listed.total
             ends = sorted({i for e in listed.events for i in (e.source_id, e.target_id)})
@@ -267,6 +280,7 @@ class ReportCanvasService:
                  named.get(e.target_id, "An item")]
                 for e in listed.events
             ]  # fmt: skip
+            figures.cut = _cut(len(figures.rows), listed.total)
         elif block.view == "day_hour":
             hist = await self._analytics.histogram(
                 HistogramRequest(filter=flt, bucketing=HistogramBucketing.WEEKDAY_HOUR), reader
@@ -305,7 +319,8 @@ class ReportCanvasService:
             return figures
         count = await self._graph.match_count(pattern, reader, ceiling=self.BREAKDOWN_CAP)
         if count >= self.BREAKDOWN_CAP:
-            figures.note = "Too many items to break down here. Narrow the dates or choose a count."
+            # An item block has no dates (review S7): it is never told to narrow them.
+            figures.note = "Too many items to break down here. Choose a count."
             return figures
         matched = await self._graph.match(pattern, reader)
         nodes = [n for n in matched.nodes if n.type == block.kind]
@@ -322,7 +337,8 @@ class ReportCanvasService:
                 for label, n in sorted(values.items(), key=lambda kv: (-kv[1], kv[0]))
             ]
         else:
-            figures.rows = [[display_name(n), n.type] for n in nodes[:20]]
+            figures.rows = [[display_name(n), n.type] for n in nodes[: self.TABLE_ROWS]]
+            figures.cut = _cut(len(figures.rows), len(nodes))
         return figures
 
     async def _count_marking(
