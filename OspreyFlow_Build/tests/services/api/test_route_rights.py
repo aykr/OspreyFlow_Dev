@@ -239,6 +239,8 @@ ROUTE_RIGHTS = {
     "entity_picture_file_route": "investigate",
     "extract_document_route": "extract_files",
     "reject_document_candidate_route": "extract_files",
+    # FC10 (R94; C-0529): a finding placed on the placer's board is a board write (`_DRAWS`, as `declare_drawn_item`).
+    "place_document_finding_route": "submit_data",
     "ask_question_route": "ask_model",
     # ADR-098 Amendment 7: what a question would read, and the engine that would answer it.
     "will_read_route": "ask_model",

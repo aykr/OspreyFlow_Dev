@@ -23,6 +23,7 @@ by the routes.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal
@@ -39,6 +40,7 @@ from ports.model import ModelPort
 from ports.recognise import RecognisePort, RecogniserUnavailableError
 from schemas.domain import (
     EdgeWrite,
+    Grading,
     Handling,
     Node,
     NodeWrite,
@@ -48,13 +50,17 @@ from schemas.domain import (
     ProvenanceState,
     SourceRef,
 )
+from schemas.boards import DrawnItemInput, DrawnItemMade
 from schemas.model import TranscribeRequest, VisionRequest
 
 from .dataset_scope import refuse_in_a_composite_case
 from .email_extraction import _edge_from_write, _node_from_write
 from .link_ids import as_stored
 from .review import (
+    CandidateNotPendingError,
+    CandidateStatus,
     DocumentNotFoundError,
+    ExtractionCandidateNotFoundError,
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
     reject_candidate,
@@ -66,6 +72,58 @@ from .working_set.service import WorkingSetService
 
 DOCUMENT_TYPE = "Document"
 HOLDS = "HOLDS"
+
+#: FC10: how much of a finding's words its drawn item's source note quotes.
+_QUOTE_MAX = 300
+#: FC10: the properties a placed finding is named by, first that is set (`evidence_brief`'s order).
+_LABEL_PROPERTIES = ("name", "account_number", "value_normalised", "family_name", "title")
+
+
+def finding_label(entity_type: str, properties: dict[str, object]) -> str:
+    """What a finding is called on the board: a person's given and family names, else the first
+    name-like property set, else its type."""
+    for key in _LABEL_PROPERTIES:
+        value = properties.get(key)
+        if isinstance(value, str) and " ".join(value.split()):
+            if key == "family_name":
+                given = properties.get("given_names")
+                if isinstance(given, str) and given.strip():
+                    return " ".join(f"{given} {value}".split())[:200]
+            return " ".join(value.split())[:200]
+    return entity_type
+
+
+def _drawn_from(
+    record: ExtractionCandidateRecord,
+    document: Node,
+    quote: str | None,
+    marking: str,
+    grading: Grading,
+) -> DrawnItemInput:
+    """The drawn item a finding becomes (FC10; C-0529): its type and properties, its name, the
+    Document as its evidence, and a source note that says where its words are and who found them.
+    The marking and the grading are the placer's, as for any item drawn."""
+    title = document.properties.get("title")
+    where = f'the document "{title}"' if isinstance(title, str) and title.strip() else "a document"
+    found = (
+        "marked by hand in it"
+        if record.model.startswith("analyst:")
+        else f"found by a model or the recogniser ({record.model}) as a suggestion"
+    )
+    said = f' The words: "{quote}".' if quote else ""
+    note = (
+        f"From {where}, {found}; placed on the board by a person, and checked as any submitted "
+        f"item.{said}"
+    )
+    return DrawnItemInput(
+        label=finding_label(record.entity_type, record.properties),
+        type=record.entity_type,
+        properties=dict(record.properties),
+        marking=marking,
+        grading=grading,
+        source_note=note,
+        source_document=record.document_id,
+    )
 
 #: What the vision model is asked of an image, and the shape of its answer.
 VISION_PROMPT = (
@@ -345,11 +403,77 @@ class DocumentContentService:
         return DocumentUploadResult(document_id=document_id, delta=delta)
 
     async def reject(
-        self, investigation_id: str, document_id: str, candidate_id: str, principal: Principal
+        self,
+        investigation_id: str,
+        document_id: str,
+        candidate_id: str,
+        principal: Principal,
+        *,
+        reason: str | None = None,
     ) -> None:
-        """One finding rejected (owner, 6 October 2026): marked so, and nothing written."""
+        """One finding dismissed (owner, 6 October 2026; FC10's word): marked so, with who and, if
+        given, why; nothing written."""
         await self._held_document(investigation_id, document_id, principal)
         record = await self._candidates.get_authorized(candidate_id, principal)
         if record.document_id != document_id:
             raise DocumentNotFoundError(document_id)
-        await reject_candidate(self._candidates, candidate_id, principal)
+        await reject_candidate(self._candidates, candidate_id, principal, reason=reason)
+
+    async def suggestion(
+        self,
+        investigation_id: str,
+        document_id: str,
+        candidate_id: str,
+        principal: Principal,
+        *,
+        marking: str,
+        grading: Grading,
+    ) -> tuple[ExtractionCandidateRecord, DrawnItemInput]:
+        """FC10 (R94; C-0529): a pending finding of a Document the reader may see, and the drawn
+        item it would be (`marking` and `grading` the caller's to set). A Document they may not see,
+        a finding not theirs to read or of another Document is the missing thing's answer (rules 3
+        and 4); a finding no longer a suggestion is `CandidateNotPendingError`."""
+        node, _ref = await self._held_document(investigation_id, document_id, principal)
+        record = await self._candidates.get_authorized(candidate_id, principal)
+        if record.document_id != document_id:
+            raise ExtractionCandidateNotFoundError(candidate_id)
+        if record.status is not CandidateStatus.PENDING:
+            raise CandidateNotPendingError(candidate_id)
+        quote = await self._quote(record, principal)
+        return record, _drawn_from(record, node, quote, marking, grading)
+
+    async def _quote(self, record: ExtractionCandidateRecord, principal: Principal) -> str | None:
+        """The finding's own words in the Document's kept text, by its locator; `None` without one."""
+        try:
+            text = await self._candidates.get_document_text(record.document_id, principal)
+        except DocumentNotFoundError:
+            return None
+        span = record.locator.removeprefix("char span ").split("-")
+        try:
+            start, end = int(span[0]), int(span[1])
+        except (ValueError, IndexError):
+            return None
+        words = " ".join(text[start:end].split())
+        return words[:_QUOTE_MAX] if words else None
+
+    async def place(
+        self,
+        record: ExtractionCandidateRecord,
+        principal: Principal,
+        *,
+        board_id: str,
+        draw: Callable[[], Awaitable[DrawnItemMade]],
+    ) -> DrawnItemMade:
+        """FC10: the finding claimed for `board_id` (only from pending: of two places at once one
+        claims, the other is `CandidateNotPendingError`), drawn by `draw` (the board's own
+        `declare`, as the placer), then marked with the item it became. A drawing refused or
+        failed gives the claim back, so the finding is a suggestion again (rule 2: never *placed*
+        with nothing on the board)."""
+        await self._candidates.claim_placement(record.id, principal, board_id=board_id)
+        try:
+            made = await draw()
+        except BaseException:
+            await self._candidates.give_back_placement(record.id)
+            raise
+        await self._candidates.set_placed_item(record.id, made.item_id)
+        return made

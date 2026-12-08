@@ -141,8 +141,11 @@ def test_placing_draws_the_finding_on_the_placers_board_as_added(placed: SimpleN
     item = placed.submissions.items[made["item_id"]]
     assert (item.state, item.added_by, item.verified_by) == ("added", "alice", None)
     # The Document is its evidence, and its source note says whose finding it was and quotes the words.
-    (source,) = [s for s in write.provenance.sources if s.document_id == DOC]
-    note = write.provenance.source_note or ""
+    assert [s.document_id for s in write.provenance.sources] == [DOC]
+    drawn = write.provenance.drawn
+    assert drawn is not None and (drawn.asserted_by, drawn.source_document) == ("alice", DOC)
+    assert write.provenance.state.value == "asserted"
+    note = drawn.source_note or ""
     assert "Callum PRICE" in note and "found by a model" in note
     # The finding is placed, once, by Alice, with the item it became.
     record = placed.candidates.records[finding]
@@ -168,15 +171,20 @@ def test_a_finding_is_placed_once(placed: SimpleNamespace) -> None:
 
 
 def test_a_refused_drawing_gives_the_finding_back(placed: SimpleNamespace) -> None:
-    """The board refuses a marking above the case's ceiling in its own words; nothing is drawn and
-    the finding is a suggestion still, placeable again."""
+    """The board refuses a marking above the case's ceiling in its own words, as its item route does;
+    nothing is drawn and the finding is a suggestion still, placeable again."""
     board = _board("alice")
     finding = _finding(placed)
+    as_items = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{board}/items",
+        json={"label": "x", "type": "Person", "marking": "SECRET", "grading": GRADE, "source_note": "n",
+              "properties": {"family_name": "PRICE"}},  # fmt: skip
+    )
     writes = len(placed.world.graph.node_writes)
 
     refused = _place(finding, board, marking="SECRET")
 
-    assert refused.status_code in (403, 422), refused.text
+    assert (refused.status_code, refused.json()) == (as_items.status_code, as_items.json())
     assert len(placed.world.graph.node_writes) == writes
     record = placed.candidates.records[finding]
     assert record.status is CandidateStatus.PENDING

@@ -156,7 +156,7 @@ from ports.analytics import (
     TrendLimitExceeded,
 )
 from ports.compute import ComputePort
-from ports.graph import GraphPort
+from ports.graph import FindLimitExceeded, GraphPort
 from ports.media import MediaStore
 from ports.model import ModelPort
 from ports.recognise import RecogniserRefusedError, RecogniserUnavailableError
@@ -1083,6 +1083,10 @@ from .resolution_job_status import ResolutionJobStatus
 from .resolution_trigger import ResolveNowAccepted
 from .review import (
     CandidateNotPendingError,
+    CandidateStatus,
+    DismissBody,
+    DocumentFinding,
+    PlaceFindingBody,
     DocumentNotFoundError,
     EngineOnlyPropertyError,
     ExtractionCandidateNotFoundError,
@@ -7597,18 +7601,40 @@ async def run_extraction_route(
     dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
 )
 async def list_extraction_candidates_route(
+    request: Request,
     investigation: InvestigationViewerDep,
     document_id: str,
     principal: PrincipalDep,
     graph: GraphDep,
+    ontology: OntologyDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
-) -> list[ExtractionCandidateRecord]:
+) -> list[DocumentFinding]:
     """A document's findings, only where the caller can read its Document in the case (the review
     of 5 December 2026, M1): read through the graph adapter as the caller first, so one they cannot
-    read is the 404 of a document that does not exist, before any finding is read."""
+    read is the 404 of a document that does not exist, before any finding is read.
+
+    FC10 (R94; C-0529): each says who placed or dismissed it, by name; a suggestion says whether an
+    item of its type holding one of its identifiers is already in the case's datasets, read as the
+    caller, whom `get_principal` scopes to them (ADR-099; Q2 (a): exact; rule 3: never of what they
+    may not read)."""
     await document_reader_module.held_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
+    people = sorted({r.reviewed_by for r in records if r.reviewed_by})
+    directory = getattr(request.app.state, "principal_names", None)
+    names = (await directory.display_names(people) or {}) if directory and people else {}
+    findings = [
+        DocumentFinding(
+            **r.model_dump(),
+            reviewed_by_name=None if r.reviewed_by is None else names.get(r.reviewed_by, r.reviewed_by),
+            in_dataset=(
+                await _already_in_dataset(graph, ontology, r, principal)
+                if r.status is CandidateStatus.PENDING
+                else None
+            ),
+        )
+        for r in records
+    ]
     await audit.record(
         principal=principal,
         action="list_extraction_candidates",
@@ -7616,7 +7642,25 @@ async def list_extraction_candidates_route(
         resolved_query={"document_id": document_id},
         result_cardinality=len(records),
     )
-    return records
+    return findings
+
+
+async def _already_in_dataset(
+    graph: GraphPort, ontology: OntologySchema, finding: ExtractionCandidateRecord, reader: Principal
+) -> bool:
+    """C-0529 Q2 (a): an item of the finding's type holding one of its identifiers, exactly, that
+    `reader` (scoped to the case's datasets) may read; more than one is "yes" too."""
+    entity = ontology.entity_type(finding.entity_type)
+    for field_name in entity.identifiers if entity is not None else []:
+        value = finding.properties.get(field_name)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        try:
+            if await graph.find_node(finding.entity_type, field_name, value, reader) is not None:
+                return True
+        except FindLimitExceeded:
+            return True
+    return False
 
 
 @app.post(
@@ -9634,9 +9678,17 @@ async def reject_document_candidate_route(
     principal: PrincipalDep,
     document_content: DocumentContentDep,
     audit: AuditDep,
+    body: DismissBody | None = None,
 ) -> RejectedResponse:
-    """Rejects one finding from a held Document (owner, 6 October 2026): nothing is written."""
-    await document_content.reject(investigation.id, document_id, candidate_id, principal)
+    """Dismisses one finding from a held Document (owner, 6 October 2026; FC10's *Dismiss*), with
+    the person's reason if given: nothing is written."""
+    await document_content.reject(
+        investigation.id,
+        document_id,
+        candidate_id,
+        principal,
+        reason=body.reason if body is not None else None,
+    )
     await audit.record(
         principal=principal,
         action="reject_document_candidate",
@@ -9645,6 +9697,57 @@ async def reject_document_candidate_route(
         result_cardinality=1,
     )
     return RejectedResponse()
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/place",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def place_document_finding_route(
+    investigation: InvestigationEditorDep,
+    document_id: str,
+    candidate_id: str,
+    body: PlaceFindingBody,
+    principal: PrincipalDep,
+    document_content: DocumentContentDep,
+    boards: BoardsDep,
+    grading: GradingSettingsDep,
+    audit: AuditDep,
+) -> DrawnItemMade:
+    """FC10 (R94; the conductor's C-0529): *Place on the board*. A document's finding drawn on the
+    placer's own board through the board's own `declare`, as any item: Added, asserted by the
+    placer, the Document its evidence, the finding's words and who found them in its source note;
+    then *placed*, once. Rule 5: nothing a model made becomes data but by this act, and it is
+    confirmed only by another's Verify and a third's Merge.
+
+    In order: the Document as the caller (404), the finding (the missing finding's 404 for one
+    not theirs or of another Document), its state (409 once placed or dismissed), the board as the
+    items route asks it (`own_board`), the grade, then the claim and the drawing; a drawing refused
+    gives the claim back."""
+    record, given = await document_content.suggestion(
+        investigation.id, document_id, candidate_id, principal,
+        marking=body.marking, grading=body.grading,
+    )  # fmt: skip
+    board = await boards.own_board(investigation.id, body.board_id, principal.id)
+    _graded_in_the_deployments_scheme(body.grading, grading)
+    made = await document_content.place(
+        record, principal, board_id=body.board_id,
+        draw=lambda: boards.declare(board, given, principal),
+    )  # fmt: skip
+    await audit.record(
+        principal=principal,
+        action="place_document_finding",
+        investigation_id=investigation.id,
+        resolved_query={
+            "document_id": document_id,
+            "candidate_id": candidate_id,
+            "board_id": body.board_id,
+            "item_id": made.item_id,
+        },
+        result_cardinality=1,
+    )
+    return made
 
 
 @app.post(

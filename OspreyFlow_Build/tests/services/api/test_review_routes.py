@@ -177,11 +177,13 @@ class _FakeExtractionCandidates:
         *,
         status: CandidateStatus,
         node_id: str | None,
+        reason: str | None = None,
     ) -> None:
         record = self.records[candidate_id]
         self.records[candidate_id] = record.model_copy(
-            update={"status": status, "reviewed_by": principal.id, "node_id": node_id}
-        )
+            update={"status": status, "reviewed_by": principal.id, "node_id": node_id,
+                    "review_reason": reason}
+        )  # fmt: skip
 
 
 class _FakeGraphPort:

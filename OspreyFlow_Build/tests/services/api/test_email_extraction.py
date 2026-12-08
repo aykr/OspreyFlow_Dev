@@ -281,13 +281,52 @@ class InMemoryCandidates:
         *,
         status: CandidateStatus,
         node_id: str | None = None,
+        reason: str | None = None,
     ) -> None:
         record = await self.get_authorized(candidate_id, principal)
         if record.status is not CandidateStatus.PENDING:
             raise CandidateNotPendingError(candidate_id)
         self.records[candidate_id] = record.model_copy(
-            update={"status": status, "node_id": node_id, "reviewed_by": principal.id}
+            update={
+                "status": status,
+                "node_id": node_id,
+                "reviewed_by": principal.id,
+                "reviewed_at": datetime.now(UTC),
+                "review_reason": reason,
+            }
         )
+
+    # FC10 (R94; C-0529): as the Postgres store's placement (`test_review_store.py` its twin): a claim
+    # only from pending, an item set once, a claim given back only while nothing is drawn.
+    async def claim_placement(self, candidate_id: str, principal: Principal, *, board_id: str) -> None:
+        record = self.records.get(candidate_id)
+        if record is None or record.status is not CandidateStatus.PENDING:
+            raise CandidateNotPendingError(candidate_id)
+        self.records[candidate_id] = record.model_copy(
+            update={
+                "status": CandidateStatus.PLACED,
+                "reviewed_by": principal.id,
+                "reviewed_at": datetime.now(UTC),
+                "placed_board_id": board_id,
+            }
+        )
+
+    async def set_placed_item(self, candidate_id: str, item_id: str) -> None:
+        record = self.records[candidate_id]
+        if record.status is CandidateStatus.PLACED and record.placed_item_id is None:
+            self.records[candidate_id] = record.model_copy(update={"placed_item_id": item_id})
+
+    async def give_back_placement(self, candidate_id: str) -> None:
+        record = self.records[candidate_id]
+        if record.status is CandidateStatus.PLACED and record.placed_item_id is None:
+            self.records[candidate_id] = record.model_copy(
+                update={
+                    "status": CandidateStatus.PENDING,
+                    "reviewed_by": None,
+                    "reviewed_at": None,
+                    "placed_board_id": None,
+                }
+            )
 
 
 class FixedModel:

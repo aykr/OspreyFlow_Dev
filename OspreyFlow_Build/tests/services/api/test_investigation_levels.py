@@ -156,6 +156,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/accept"): E,
     # Owner, 6 October 2026: a finding rejected writes nothing, but changes the case's review list.
     ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/reject"): E,
+    # FC10 (R94; C-0529): a finding placed on the placer's own board, as a board item is drawn.
+    ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/place"): E,
     ("POST", P + "/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/reject"): E,
     # ADR-098: adds links to the case's working set.
     ("POST", P + "/links-among"): E,
