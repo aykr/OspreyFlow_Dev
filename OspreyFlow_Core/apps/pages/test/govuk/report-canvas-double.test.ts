@@ -12,6 +12,9 @@
  *  - Tidy: two to a row, half the width each, four high, as `tidied` lays them                                           -> RD4
  *  - The words offer, for each source, only views the route takes (`VIEWS_OF`): "On the map" is for events alone         -> RD5
  *  - An item block posted on the map is refused by the page itself, so nothing is sent to the Conduit                    -> RD6
+ *  - A dossier block the reader may not read is hidden as the real service hides it: not read, not counted (the list, the cap), not
+ *    laid out by Tidy, not Move's neighbour, `block_not_found` to Place, a change and Remove; a dossier block naming one they may
+ *    not read and one naming none are the same 422 (the re-clearing's N1, its review's M1, M2 and S6; rule 3)            -> RD7
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,8 +33,8 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { CASE } from "./dossiersConduit.js";
-import { reportCanvasConduit } from "./reportCanvasConduit.js";
-import type { CanvasConduit } from "./reportCanvasConduit.js";
+import { canvasWorld, reportCanvasConduit } from "./reportCanvasConduit.js";
+import type { CanvasConduit, CanvasWorld } from "./reportCanvasConduit.js";
 
 const SERVICES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "services", "api");
 const REPORT_PY = readFileSync(join(SERVICES, "report_canvas.py"), "utf8");
@@ -42,10 +45,10 @@ afterEach(async () => {
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
 
-/** The double, and a caller signed in as Alex Morgan, an Editor. */
-async function double(): Promise<{ conduit: CanvasConduit; call: (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }> }> {
+/** The double, and a caller signed in as Alex Morgan, an Editor cleared to OFFICIAL. */
+async function double(world?: CanvasWorld): Promise<{ conduit: CanvasConduit; call: (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }> }> {
   const token = bearer();
-  const conduit = await reportCanvasConduit([{ token, key: "alex" }]);
+  const conduit = await reportCanvasConduit([{ token, key: "alex" }], world);
   conduits.push(conduit);
   return {
     conduit,
@@ -90,7 +93,8 @@ describe("the report canvas's Conduit double refuses what the real routes refuse
     const VIEW_WORDS: Record<string, string> = { count: "a count", table: "a table", breakdown: "a breakdown by a property", over_time: "over time", day_hour: "by day and hour", map: "on the map", summary: "a summary" };
     for (const [source, takes] of Object.entries(sources)) {
       for (const view of Object.keys(VIEW_WORDS).filter((v) => !takes.includes(v))) {
-        const refused = await call("POST", `${C}/r-calls/blocks`, { source, kind: "X", view, property: "p" });
+        // A dossier block names a dossier the reader may read, so it is its view that is refused (one naming none is refused first).
+        const refused = await call("POST", `${C}/r-calls/blocks`, { source, kind: source === "dossier" ? "d-open" : "X", view, property: "p" });
         expect([source, view, refused.status, refused.json], `${source} cannot be shown ${view}`).toEqual([source, view, 422, REFUSED(`${SOURCE_WORDS[source]} cannot be shown ${VIEW_WORDS[view]}.`)]);
       }
     }
@@ -141,7 +145,8 @@ describe("the report canvas's Conduit double refuses what the real routes refuse
     const { call } = await double();
     for (const [source, takes] of Object.entries(viewsOf())) {
       for (const view of takes) {
-        const made = await call("POST", `${C}/r-calls/blocks`, { source, kind: "X", view, property: view === "breakdown" ? "wing" : null });
+        // A dossier block names a dossier the reader may read (the real route refuses one naming none, the N-fixes review's M1).
+        const made = await call("POST", `${C}/r-calls/blocks`, { source, kind: source === "dossier" ? "d-open" : "X", view, property: view === "breakdown" ? "wing" : null });
         expect([source, view, made.status]).toEqual([source, view, 201]);
         const placed = made.json.blocks.at(-1).block;
         expect([placed.x, placed.y, placed.w, placed.h]).toEqual([0, 0, 6, 4]);
@@ -165,6 +170,43 @@ describe("the report canvas's Conduit double refuses what the real routes refuse
     expect(tidied.json.blocks.map((b: any) => [b.block.x, b.block.y, b.block.w, b.block.h])).toEqual([
       [0, 0, 6, 4], [6, 0, 6, 4], [0, 4, 6, 4], [6, 4, 6, 4], [0, 8, 6, 4],
     ]);
+  });
+});
+
+describe("the double hides a dossier block its reader may not read, as the real service does (the N-fixes review's S6)", () => {
+  it("RD7: a hidden dossier block is not read, counted, tidied, moved past or found, and naming one is refused as naming none", async () => {
+    // Version 2 of r-calls holds a block naming d-source, SECRET, at (6, 0): Alex, cleared to OFFICIAL, may not read it.
+    const world = canvasWorld();
+    const v2 = world.reports[0]!.versions[1]!;
+    v2.blocks.push({ id: "b-hidden", source: "dossier", kind: "d-source", view: "summary", property: null, date_from: null, date_to: null, x: 6, y: 0, w: 6, h: 4 });
+    const { conduit, call } = await double(world);
+    const ids = (json: any): string[] => json.blocks.map((b: any) => b.block.id);
+    expect(ids((await call("GET", `${C}/r-calls`)).json)).toEqual(["b-count", "b-week"]);
+    expect((await call("GET", C)).json.reports[0].blocks).toBe(2);
+    for (const [method, tail, body] of [["PUT", "/place", { x: 0, y: 8, w: 6, h: 4 }], ["PUT", "", { view: "summary" }], ["DELETE", "", undefined]] as const) {
+      const hidden = await call(method, `${C}/r-calls/blocks/b-hidden${tail}`, body);
+      const none = await call(method, `${C}/r-calls/blocks/b-none${tail}`, body);
+      expect([method, tail, hidden.status, hidden.json]).toEqual([method, tail, 404, none.json]);
+    }
+    const secret = await call("POST", `${C}/r-calls/blocks`, { source: "dossier", kind: "d-source", view: "summary" });
+    const absent = await call("POST", `${C}/r-calls/blocks`, { source: "dossier", kind: "d-none", view: "summary" });
+    expect([secret.status, secret.json]).toEqual([422, REFUSED("That dossier is not in this case.")]);
+    expect(absent.json).toEqual(secret.json);
+    expect((await call("POST", `${C}/r-calls/blocks`, { source: "dossier", kind: "d-open", view: "summary" })).status).toBe(201);
+    // Move down from b-count changes places with b-week, the next block Alex is shown, never the hidden one.
+    const moved = await call("POST", `${C}/r-calls/blocks/b-count/order`, { direction: "down" });
+    expect(moved.status).toBe(200);
+    const held = (): Record<string, number[]> => Object.fromEntries(conduit.world.reports[0]!.versions.at(-1)!.blocks.map((b) => [b.id, [b.x, b.y]]));
+    expect(held()["b-hidden"]).toEqual([6, 0]);
+    // Tidy lays out Alex's three as if no other were there; the hidden block keeps its place.
+    const tidy = await call("POST", `${C}/r-calls/tidy`);
+    expect(tidy.json.blocks.map((b: any) => [b.block.x, b.block.y])).toEqual([[0, 0], [6, 0], [0, 4]]);
+    expect(held()["b-hidden"]).toEqual([6, 0]);
+    // The cap counts the three Alex is shown: twenty-one more are taken, the next refused, though the report holds twenty-five.
+    for (let n = 0; n < 21; n += 1) expect((await call("POST", `${C}/r-calls/blocks`, event("count"))).status).toBe(201);
+    const full = await call("POST", `${C}/r-calls/blocks`, event("count"));
+    expect([full.status, full.json]).toEqual([422, REFUSED("A report can hold at most 24 blocks.")]);
+    expect(conduit.world.reports[0]!.versions.at(-1)!.blocks).toHaveLength(25);
   });
 });
 

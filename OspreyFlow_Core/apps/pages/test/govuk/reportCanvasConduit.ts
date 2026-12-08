@@ -2,12 +2,17 @@
  * A Conduit for the report canvas's pages (FS6; R99, R100), refusing what the real routes refuse (rule 15): the route table's rights and
  * levels (`services/api/app.py`'s `…/canvas-reports` routes: a draft read with `investigate` at Viewer, changed with
  * `record_assessment` at Editor; `…/published/reports` with `read_reports`), the missing case's 404 for no level, a report not in the
- * case `report_not_found`, a block not on it `block_not_found`, a Move past an end `block_at_end` (409), an empty or over-long title, a block its source cannot show, a breakdown with no property, dates the wrong way round, a 25th block or a place off the grid the route's 422 `report_refused`, a body not the route's FastAPI's 422 with a detail list, an empty reason the dossiers' 422 `invalid_dossier_text`, a
+ * case `report_not_found`, a block not on it `block_not_found`, a Move past an end `block_at_end` (409), an empty or over-long title, a block its source cannot show, a breakdown with no property, dates the wrong way round, a 25th block of those the adder is shown, a dossier block naming a dossier the adder may not read or none (one sentence for both) or a place off the grid the route's 422 `report_refused`, a body not the route's FastAPI's 422 with a detail list, an empty reason the dossiers' 422 `invalid_dossier_text`, a
  * version published twice `already_published` (409), a withdrawn one `publication_not_found`.
  *
  * Figures are computed for each reader when read, as `ReportCanvasService` does: an event block counts the calls the reader may see and
  * says `withheld` when any is above them (`any_withheld`); its marking is the highest it counted. The world's people are
  * `dossiersConduit.ts`'s.
+ *
+ * A dossier block whose dossier the reader may not read (its marking above their clearance, or no such dossier) is hidden as the real
+ * service hides it (`ReportCanvasService._shown`; rule 3; the F2/C4 re-clearing's N1 and its review's M1, M2 and S6): left out of the read,
+ * not counted in the list or by the 24-block cap, not laid out by Tidy, never the neighbour of a Move, and `block_not_found` to Move,
+ * Place, a change and Remove, word for word a block that is not there.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -87,11 +92,20 @@ function blockRefusal(b: { source: string; view: string; property: string | null
   return undefined;
 }
 
-/** `report_canvas.tidied`: the blocks in their order, two to a row, each half the width and four high. */
-export function tidied(blocks: CanvasBlock[]): CanvasBlock[] {
+/** `report_canvas.tidied`: the blocks the person is shown (`shown`, their ids), in their order, two to a row, each half the width and four
+ * high; a block they are not shown keeps its place (the re-clearing's N1). */
+export function tidied(blocks: CanvasBlock[], shown: ReadonlySet<string>): CanvasBlock[] {
   const half = GRID_COLUMNS / 2;
-  return blocks.map((b, n) => ({ ...b, x: (n % 2) * half, y: Math.floor(n / 2) * 4, w: half, h: 4 }));
+  let n = 0;
+  return blocks.map((b) => {
+    if (!shown.has(b.id)) return b;
+    const at = n++;
+    return { ...b, x: (at % 2) * half, y: Math.floor(at / 2) * 4, w: half, h: 4 };
+  });
 }
+
+/** `report_canvas.NO_SUCH_DOSSIER`: the one answer to a dossier block naming a dossier the adder may not read, or none. */
+export const NO_SUCH_DOSSIER = "That dossier is not in this case.";
 
 export interface CanvasBlock {
   id: string;
@@ -129,6 +143,8 @@ export interface CanvasWorld {
   reports: CanvasReport[];
   /** The case's calls: when, and the classification of their source. */
   calls: { at: string; marking: string }[];
+  /** The case's dossiers a block may name, each with the marking a reader must be cleared for to read it. */
+  dossiers?: { id: string; marking: string }[];
 }
 
 export function canvasWorld(): CanvasWorld {
@@ -145,6 +161,7 @@ export function canvasWorld(): CanvasWorld {
       ...[2, 3, 4, 5].map((d) => ({ at: `2026-03-0${d}T09:00:00Z`, marking: "OFFICIAL" })),
       { at: "2026-03-09T22:00:00Z", marking: "SECRET" },
     ],
+    dossiers: [{ id: "d-open", marking: "OFFICIAL" }, { id: "d-source", marking: "SECRET" }],
   };
 }
 
@@ -165,6 +182,13 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
   let ids = 0;
 
   const latest = (r: CanvasReport): CanvasVersion => r.versions[r.versions.length - 1]!;
+  // As `ReportCanvasService._shown`: every event and item block, and a dossier block whose dossier the reader may read.
+  const readable = (who: Person): Set<string> => new Set((world.dossiers ?? []).filter((d) => sees(who, d.marking)).map((d) => d.id));
+  const shownOf = (who: Person, blocks: CanvasBlock[]): CanvasBlock[] => {
+    const mine = readable(who);
+    return blocks.filter((b) => b.source !== "dossier" || mine.has(b.kind));
+  };
+  const shownIds = (who: Person, blocks: CanvasBlock[]): Set<string> => new Set(shownOf(who, blocks).map((b) => b.id));
   const figures = (who: Person, b: CanvasBlock): Record<string, unknown> => {
     const seen = world.calls.filter((c) => sees(who, c.marking));
     const marks = seen.map((c) => c.marking);
@@ -175,7 +199,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
     return { block: b, title, total: seen.length, points, rows: [], withheld, marking, note: null, status: null, confidence: null };
   };
   const view = (who: Person, r: CanvasReport, v: CanvasVersion, frozen = false): Record<string, unknown> => {
-    const blocks = v.blocks.map((b) => figures(who, b));
+    const blocks = shownOf(who, v.blocks).map((b) => figures(who, b));
     const marks = blocks.map((b) => String(b["marking"]));
     return { id: r.id, version: v.version, latest_version: frozen ? v.version : latest(r).version, title: v.title,
       marking: marks.reduce((top, m) => (RANK.indexOf(m) > RANK.indexOf(top) ? m : top), "OFFICIAL"), blocks,
@@ -250,7 +274,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
       };
 
       if (rest === "/canvas-reports" && method === "GET")
-        return send(200, { reports: world.reports.map((r) => { const v = latest(r); return { id: r.id, title: v.title, blocks: v.blocks.length, version: v.version,
+        return send(200, { reports: world.reports.map((r) => { const v = latest(r); return { id: r.id, title: v.title, blocks: shownOf(who, v.blocks).length, version: v.version,
           published: r.published.length > 0, last_by: v.made_by, last_by_name: nameOf(v.made_by), last_at: v.made_at }; }) });
       if (rest === "/canvas-reports" && method === "POST") {
         if (refuse(titleRefusal(String(body?.["title"])))) return;
@@ -289,7 +313,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         send(tail === "/blocks" ? 201 : 200, view(who, report, latest(report)));
       };
       const bm = /^\/blocks\/([^/]+)(\/place|\/order)?$/.exec(tail);
-      if (bm !== null && !now.blocks.some((b) => b.id === bm[1])) return send(404, { error: "block_not_found", detail: "That block is not on this report." });
+      if (bm !== null && !shownIds(who, now.blocks).has(bm[1]!)) return send(404, { error: "block_not_found", detail: "That block is not on this report." });
       if (tail === "/title") {
         if (refuse(titleRefusal(String(body?.["title"])))) return;
         const title = String(body?.["title"]).trim();
@@ -300,7 +324,8 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         const b: CanvasBlock = { id: `b-new-${++ids}`, source: body?.["source"] as CanvasBlock["source"], kind: String(body?.["kind"]), view: String(body?.["view"]),
           property: (body?.["property"] as string | null) ?? null, date_from: (body?.["date_from"] as string | null) ?? null, date_to: (body?.["date_to"] as string | null) ?? null,
           x: 0, y: 0, w: 6, h: 4 };
-        if (now.blocks.length >= MAX_BLOCKS) return void refuse(`A report can hold at most ${MAX_BLOCKS} blocks.`);
+        if (b.source === "dossier" && !readable(who).has(b.kind)) return void refuse(NO_SUCH_DOSSIER);
+        if (shownOf(who, now.blocks).length >= MAX_BLOCKS) return void refuse(`A report can hold at most ${MAX_BLOCKS} blocks.`);
         if (refuse(blockRefusal(b))) return;
         return next((v) => ({ ...v, blocks: [...v.blocks, b] }));
       }
@@ -310,7 +335,8 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         // else the block and its neighbour in reading order exchange places (with sizes) and positions in the list, in one version.
         const direction = body?.["direction"];
         if (direction !== "up" && direction !== "down") return send(422, { detail: [{ loc: ["body", "direction"], msg: "Input should be 'up' or 'down'" }] });
-        const order = now.blocks.map((b, i) => ({ b, i })).sort((a, z) => a.b.y - z.b.y || a.b.x - z.b.x || a.i - z.i).map((e) => e.i);
+        const seen = shownIds(who, now.blocks);
+        const order = now.blocks.map((b, i) => ({ b, i })).filter((e) => seen.has(e.b.id)).sort((a, z) => a.b.y - z.b.y || a.b.x - z.b.x || a.i - z.i).map((e) => e.i);
         const n = now.blocks.findIndex((b) => b.id === bm[1]);
         const at = order.indexOf(n) + (direction === "up" ? -1 : 1);
         if (at < 0 || at >= order.length) return send(409, { error: "block_at_end", detail: "That block is already at that end of the report." });
@@ -333,7 +359,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         if (refuse(blockRefusal(changed))) return;
         return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? changed : b)) }));
       }
-      if (tail === "/tidy") return next((v) => ({ ...v, blocks: tidied(v.blocks) }));
+      if (tail === "/tidy") return next((v) => ({ ...v, blocks: tidied(v.blocks, shownIds(who, v.blocks)) }));
       if (tail === "/publish") {
         if (report.published.includes(now.version)) return send(409, { error: "already_published", detail: "That version is already published." });
         report.published.push(now.version);
