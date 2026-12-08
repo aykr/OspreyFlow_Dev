@@ -69,10 +69,10 @@ _RANK = {"viewer": 1, "editor": 2, "author": 3}
 #: The recordings that say no rights (`GET /v1/me/rights`), read for none of the checks: each a refusal or a page reading no rights.
 #: A new recording without a rights answer is a decision, not a silent skip (the hold review's S1).
 UNREAD = frozenset({
-    "ask-no-case", "ask-no-investigate", "b4-new-rule-case-level", "b4-new-rule-no-right", "b4-refused-alert-missing",
-    "b4-refused-alert-place", "b4-refused-changes-right", "b4-refused-queue-rows", "b4-refused-rule-place", "b4-refused-rules-place",
-    "b4-refused-watches-right",
+    "ask-no-case", "b4-new-rule-case-level", "b4-new-rule-no-right", "b4-refused-alert-missing", "b4-refused-alert-place",
+    "b4-refused-changes-right", "b4-refused-queue-rows", "b4-refused-rule-place", "b4-refused-rules-place", "b4-refused-watches-right",
 })
+#: ask-no-investigate left it in the F2/C4 landing: the way back from its refusal reads the person's rights (R153).
 
 
 def _passes_gate(rights: set[str]) -> bool:
