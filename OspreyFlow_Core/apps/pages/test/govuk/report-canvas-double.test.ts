@@ -17,6 +17,8 @@
  *    not read and one naming none are the same 422 (the re-clearing's N1, its review's M1, M2 and S6; rule 3)            -> RD7
  *  - A write to a dossier or a canvas report asks `investigate` as well as `record_assessment`, as the real routes do: each double
  *    refuses edna, an Editor holding the one without the other, 403 `right_required` naming it (the second round's review S3) -> RD8
+ *  - A write to the purpose or the brief asks `investigate` as well as `work_cases`, as the real routes do: the dossiers double's purpose
+ *    write and the brief double's writes refuse someone holding the one without the other (the third review's S2)           -> RD9
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,6 +37,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { CASE, dossiersConduit } from "./dossiersConduit.js";
+import { briefConduit } from "./caseBriefConduit.js";
 import { canvasWorld, reportCanvasConduit } from "./reportCanvasConduit.js";
 import type { CanvasConduit, CanvasWorld } from "./reportCanvasConduit.js";
 
@@ -228,6 +231,34 @@ describe("a write asks investigate as well as record_assessment, in each double 
       [canvas.url, "PUT", `${C}/r-calls/title`, { title: "Renamed" }],
       [canvas.url, "POST", `${C}/r-calls/blocks`, event("count")],
       [dossiers.url, "POST", `/v1/investigations/${CASE}/dossiers`, { hypothesis: "Another" }],
+    ];
+    for (const [base, method, path, body] of writes) {
+      const answer = await send(base, method, path, body);
+      expect([method, path, answer.status, answer.json]).toEqual([method, path, 403, refused]);
+    }
+  });
+});
+
+describe("a purpose or brief write asks investigate as well as work_cases, in each double as in the real routes (the third review's S2)", () => {
+  it("RD9: an Author holding work_cases without investigate is refused a purpose write and each brief write, naming investigate", async () => {
+    const token = bearer();
+    const dossiers = await dossiersConduit([{ token, key: "wren" }]);
+    const brief = await briefConduit({ readers: [{ token, key: "noInvestigate" }] });
+    conduits.push(dossiers as unknown as CanvasConduit, brief as unknown as CanvasConduit);
+    const send = async (base: string, method: string, path: string, body: unknown): Promise<{ status: number; json: any }> => {
+      const res = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return { status: res.status, json: JSON.parse(await res.text()) };
+    };
+    const refused = { detail: { error: "right_required", right: "investigate" } };
+    const B = "/v1/investigations/c-pier/brief";
+    const writes: [string, string, string, unknown][] = [
+      [dossiers.url, "PUT", `/v1/investigations/${CASE}/purpose/questions/q-1/status`, { status: "answered", dossiers: ["d-1"] }],
+      [brief.url, "PUT", `${B}/priority`, { text: "A priority" }],
+      [brief.url, "POST", `${B}/requirements`, { text: "A requirement" }],
+      [brief.url, "PUT", `${B}/requirements/r-berth`, { text: "Changed" }],
+      [brief.url, "DELETE", `${B}/requirements/r-berth`, undefined],
+      [brief.url, "PUT", `${B}/requirements/r-berth/status`, { status: "answered" }],
+      [brief.url, "POST", `${B}/requirements/r-berth/attachments`, { kind: "trend", id: "t1" }],
     ];
     for (const [base, method, path, body] of writes) {
       const answer = await send(base, method, path, body);

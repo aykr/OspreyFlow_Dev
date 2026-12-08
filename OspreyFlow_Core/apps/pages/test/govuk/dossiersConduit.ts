@@ -47,6 +47,8 @@ export const PEOPLE: Record<string, Person> = {
   // The F2/C4 re-clearing's N4: an Editor of the case who holds the right to record assessments but not investigate, so may change no draft
   // they cannot read; Published offers them no Edit the draft.
   edna: { id: "acct-edna", name: "Edna Editor", level: "editor", rights: ["record_assessment", "read_reports"], clearance: "OFFICIAL" },
+  // The F2/C4 third review's S2: an Author holding the right to work on cases but not investigate (only a custom role could give this).
+  wren: { id: "acct-wren", name: "Wren Worker", level: "author", rights: ["work_cases", "read_reports"], clearance: "OFFICIAL" },
   stranger: { id: "acct-x", name: "Sam Stranger", level: undefined, rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
   demo: { id: "acct-demo", name: "Demo Analyst", level: undefined, rights: [], clearance: "OFFICIAL" },
 };
@@ -386,7 +388,8 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       const held = who.rights.includes(right) || (caseRead && who.rights.includes("read_cases"));
       if (!held) return send(403, { detail: { error: "right_required", right } });
       // A write asks `investigate` as well, after `record_assessment` (`app.py`'s `_CHANGE_DOSSIERS`; the F2/C4 second round's review S3).
-      if (right === "record_assessment" && !who.rights.includes("investigate")) return send(403, { detail: { error: "right_required", right: "investigate" } });
+      // The purpose's write too (`_CHANGE_PURPOSE`; the third review's S2).
+      if ((right === "record_assessment" || right === "work_cases") && !who.rights.includes("investigate")) return send(403, { detail: { error: "right_required", right: "investigate" } });
       if (caseId !== CASE || who.level === undefined) return send(404, { error: "investigation_not_found" });
       const order = ["viewer", "editor", "author"];
       if (order.indexOf(who.level) < order.indexOf(needs)) return send(403, { detail: `This needs ${needs} access to the case.` });

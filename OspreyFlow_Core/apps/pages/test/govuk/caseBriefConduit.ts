@@ -288,6 +288,8 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     // The route's right, before the case's gate.
     const needs = writing ? "work_cases" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
     if (needs !== undefined && !reader.rights.includes(needs)) return send(403, { detail: { error: "right_required", right: needs } });
+    // A brief write asks `investigate` as well, after `work_cases` (`app.py`'s `_CHANGE_BRIEF`: each answers with the whole brief).
+    if (writing && !reader.rights.includes("investigate")) return send(403, { detail: { error: "right_required", right: "investigate" } });
     const found = world.cases.find((c) => c.id === caseId);
     const level = found === undefined ? undefined : levelOf(found);
     if (found === undefined || level === undefined) return send(404, { error: "investigation_not_found" });
