@@ -193,4 +193,30 @@ test.describe("Admin › Models with scripts", () => {
       await expect(page.getByRole("main")).toContainText("local-larger-synthetic is now the default for Ask.");
     });
   });
+
+  test("MO54: by keyboard alone, from a model's own page, Make this the default for Ask leads to the confirm step and the default is made (landing M's S4; rule 13)", async ({ page }) => {
+    // The second way into the action: the model's name on the section page, then its own page's link, each reached by Tab, never by `.focus()`.
+    const tabTo = async (role: "link" | "button", name: string): Promise<void> => {
+      const target = page.getByRole(role, { name, exact: true });
+      for (let stops = 0; stops < 80; stops += 1) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      }
+      throw new Error(`Tab never reached the ${role} "${name}"`);
+    };
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await tabTo("link", "local-larger-synthetic");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("local-larger-synthetic");
+      await tabTo("link", "Make this the default for Ask");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make local-larger-synthetic the default for Ask?");
+      await tabTo("button", "Make it the default");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
+      await expect(page.getByRole("main")).toContainText("local-larger-synthetic is now the default for Ask.");
+    });
+  });
 });
