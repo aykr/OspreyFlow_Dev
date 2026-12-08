@@ -396,7 +396,15 @@ class ReportCanvasService:
             held = found
         return await self._view(case_id, held, latest.version, reader)
 
-    async def list_reports(self, case_id: str) -> list[ReportSummary]:
+    def _shown(self, content: ReportContent, readable: set[str]) -> set[str]:
+        """The ids of the blocks this reader is shown: every event and item block, and a dossier
+        block whose dossier they may read (rule 3; the F2/C4 clearing review's M4)."""
+        return {b.id for b in content.blocks if b.source != "dossier" or b.kind in readable}
+
+    async def list_reports(self, case_id: str, reader: Principal) -> list[ReportSummary]:
+        """Each report's newest version, its blocks counted as this reader is shown them: a
+        dossier block they may not read is not counted (review M4)."""
+        readable = (await self._dossiers.seen_by(case_id, reader)).readable
         live = {
             p.report_id for p in await self.store.publications(case_id) if p.withdrawn_at is None
         }
@@ -406,7 +414,7 @@ class ReportCanvasService:
             ReportSummary(
                 id=r.report_id,
                 title=r.content.title,
-                blocks=len(r.content.blocks),
+                blocks=len(self._shown(r.content, readable)),
                 version=r.version,
                 published=r.report_id in live,
                 last_by=r.made_by,
@@ -511,9 +519,12 @@ class ReportCanvasService:
         self, case_id: str, report_id: str, principal: Principal, block_id: str,
         direction: Literal["up", "down"],
     ) -> ReportView:  # fmt: skip
+        # Review M4: the neighbour is the next block the mover is shown; a hidden one stays.
+        readable = (await self._dossiers.seen_by(case_id, principal)).readable
         return await self._change(
-            case_id, report_id, principal, lambda c: with_block_reordered(c, block_id, direction)
-        )
+            case_id, report_id, principal,
+            lambda c: with_block_reordered(c, block_id, direction, self._shown(c, readable)),
+        )  # fmt: skip
 
     async def tidy(self, case_id: str, report_id: str, principal: Principal) -> ReportView:
         return await self._change(case_id, report_id, principal, tidied)

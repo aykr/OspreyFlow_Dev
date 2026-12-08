@@ -10204,10 +10204,11 @@ async def _report_changed(
 
 @app.get(_REPORTS, dependencies=_READ_DOSSIERS)
 async def list_reports_route(
-    investigation: InvestigationViewerDep, reports: ReportCanvasDep
+    investigation: InvestigationViewerDep, principal: PrincipalDep, reports: ReportCanvasDep
 ) -> ReportList:
-    """The case's reports, each its newest version."""
-    return ReportList(reports=await reports.list_reports(investigation.id))
+    """The case's reports, each its newest version, its blocks counted as this reader is shown
+    them (the F2/C4 clearing review's M4; rule 3)."""
+    return ReportList(reports=await reports.list_reports(investigation.id, principal))
 
 
 @app.post(_REPORTS, status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
@@ -10263,8 +10264,12 @@ async def add_report_block_route(
     block = ReportBlock(id=f"b-{new_id()}", **body.model_dump())
     held = await reports.add_block(investigation.id, report_id, principal, block)
     await _report_changed(
-        audit, principal, investigation.id, "report_block_add",
-        report_id=report_id, block_id=block.id,
+        audit,
+        principal,
+        investigation.id,
+        "report_block_add",
+        report_id=report_id,
+        block_id=block.id,
     )
     return held
 
@@ -10282,8 +10287,12 @@ async def change_report_block_route(
     changes = body.model_dump(exclude_unset=True)
     held = await reports.change_block(investigation.id, report_id, principal, block_id, **changes)
     await _report_changed(
-        audit, principal, investigation.id, "report_block_change",
-        report_id=report_id, block_id=block_id,
+        audit,
+        principal,
+        investigation.id,
+        "report_block_change",
+        report_id=report_id,
+        block_id=block_id,
     )
     return held
 
@@ -10302,8 +10311,12 @@ async def move_report_block_route(
         investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h
     )
     await _report_changed(
-        audit, principal, investigation.id, "report_block_move",
-        report_id=report_id, block_id=block_id,
+        audit,
+        principal,
+        investigation.id,
+        "report_block_move",
+        report_id=report_id,
+        block_id=block_id,
     )
     return held
 
@@ -10325,8 +10338,12 @@ async def order_report_block_route(
         investigation.id, report_id, principal, block_id, body.direction
     )
     await _report_changed(
-        audit, principal, investigation.id, "report_block_move",
-        report_id=report_id, block_id=block_id,
+        audit,
+        principal,
+        investigation.id,
+        "report_block_move",
+        report_id=report_id,
+        block_id=block_id,
     )
     return held
 
@@ -10342,8 +10359,12 @@ async def remove_report_block_route(
 ) -> ReportView:
     held = await reports.remove_block(investigation.id, report_id, principal, block_id)
     await _report_changed(
-        audit, principal, investigation.id, "report_block_remove",
-        report_id=report_id, block_id=block_id,
+        audit,
+        principal,
+        investigation.id,
+        "report_block_remove",
+        report_id=report_id,
+        block_id=block_id,
     )
     return held
 
@@ -10372,8 +10393,12 @@ async def publish_report_route(
     """R99: the report's newest version, published and frozen for Reports > Published."""
     made = await reports.publish(investigation.id, report_id, principal)
     await _report_changed(
-        audit, principal, investigation.id, "report_publish",
-        report_id=report_id, version=made.version,
+        audit,
+        principal,
+        investigation.id,
+        "report_publish",
+        report_id=report_id,
+        version=made.version,
     )
     return made
 
@@ -10391,8 +10416,12 @@ async def withdraw_report_version_route(
     """Gone from Reports > Published; the version and its publication stay in the case record."""
     gone = await reports.withdraw(investigation.id, report_id, version, principal, body.reason)
     await _report_changed(
-        audit, principal, investigation.id, "report_withdraw",
-        report_id=report_id, version=version,
+        audit,
+        principal,
+        investigation.id,
+        "report_withdraw",
+        report_id=report_id,
+        version=version,
     )
     return gone
 
@@ -13395,6 +13424,7 @@ async def add_dataset_gazetteer_route(
         resolved_query={"dataset_id": dataset_id, "gazetteer": gazetteer_id},
         result_cardinality=1,
     )
+
     async def on_raised(node_ids: Sequence[str]) -> None:
         await _refresh_submissions_resting_on(graph, scheme, node_ids)
 

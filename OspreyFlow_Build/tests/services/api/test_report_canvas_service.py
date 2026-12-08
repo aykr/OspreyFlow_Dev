@@ -289,3 +289,25 @@ async def test_an_item_count_and_an_event_tables_ends_set_the_blocks_marking() -
     assert shown.marking == "SECRET"
     hidden = (await service.read(CASE, table.id, OLU)).blocks[0]
     assert (hidden.rows[0][2], hidden.marking) == ("An item", "OFFICIAL")
+
+
+async def test_a_hidden_dossier_block_leaves_no_trace_in_the_count_or_a_move() -> None:
+    """The F2/C4 clearing review's M4 (rule 3): with a dossier block OLU may not read between two blocks they may, the case's list
+    counts the blocks OLU is shown, and *Move down* changes places with the next block OLU is shown, the hidden one keeping its
+    place. Red before: the list counted three, and the move swapped OLU's block with the hidden one, which OLU saw as no change."""
+    service, _, _, dossiers = _world()
+    hidden = await dossiers.start(CASE, PRIYA, "A source names the supplier")
+    await dossiers.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
+    report = await service.start(CASE, PRIYA, "Supply")
+    first = Block(id="b-first", source="event", kind="CALLED", view="count", x=0, y=0)
+    secret = Block(id=hidden.id, source="dossier", kind=hidden.id, view="summary", x=0, y=4)
+    last = Block(id="b-last", source="event", kind="CALLED", view="over_time", x=0, y=8)
+    for block in (first, secret, last):
+        await service.add_block(CASE, report.id, PRIYA, block)
+    (row,) = await service.list_reports(CASE, OLU)
+    assert row.blocks == 2
+    assert (await service.list_reports(CASE, PRIYA))[0].blocks == 3
+    moved = await service.reorder_block(CASE, report.id, OLU, "b-first", "down")
+    assert [b.block.id for b in moved.blocks] == ["b-last", "b-first"]
+    held = {b.id: (b.x, b.y) for b in (await service.store.latest(CASE, report.id)).content.blocks}  # type: ignore[union-attr]
+    assert held == {"b-first": (0, 8), hidden.id: (0, 4), "b-last": (0, 0)}

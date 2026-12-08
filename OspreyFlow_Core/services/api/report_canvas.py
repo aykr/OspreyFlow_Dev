@@ -16,7 +16,7 @@ withdrawing hides it, once, and keeps it in the case record.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from datetime import date, datetime
 from typing import Literal, Protocol
 
@@ -255,17 +255,29 @@ def with_block_moved(
 
 
 def with_block_reordered(
-    content: ReportContent, block_id: str, direction: Literal["up", "down"]
+    content: ReportContent,
+    block_id: str,
+    direction: Literal["up", "down"],
+    shown: Collection[str] | None = None,
 ) -> ReportContent:
     """*Move up* and *Move down* (R99: every drag of the prototype is a button): the block changes
     places with the one before or after it in reading order (top to bottom, then left to right,
     then as listed, as a page draws them). The two exchange their places on the grid, each taking
     the other's size with the place, and their positions in the list, so the order changes even
     where the two sat at the same place, and every other block keeps its own place and order. At
-    an end it is refused (409 `block_at_end`)."""
+    an end it is refused (409 `block_at_end`).
+
+    `shown`, the ids of the blocks the mover is shown (the F2/C4 clearing review's M4; rule 3):
+    the neighbour is the next of those, so a block the mover may not see keeps its place and is
+    never the one changed with, and a block not among them is not found."""
     n = _index(content, block_id)
+    if shown is not None and block_id not in shown:
+        raise BlockNotFoundError
     blocks = list(content.blocks)
-    order = sorted(range(len(blocks)), key=lambda i: (blocks[i].y, blocks[i].x, i))
+    order = sorted(
+        (i for i in range(len(blocks)) if shown is None or blocks[i].id in shown),
+        key=lambda i: (blocks[i].y, blocks[i].x, i),
+    )
     at = order.index(n) + (-1 if direction == "up" else 1)
     if not 0 <= at < len(order):
         raise BlockAtEndError
