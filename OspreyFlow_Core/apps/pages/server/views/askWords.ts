@@ -95,7 +95,7 @@ export const CENSUS = {
   // a Try link's address alone, as the Analyse panel's own form carries its items' ids: never in words (rule 7).
   QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id"], left: ["author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
-  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
+  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"] },
   GraphCitation: { drawn: ["label", "about"], left: ["number", "node_ids", "link_ids"] },
   SearchCitation: { drawn: ["label", "name", "type", "why"], left: ["number", "node_ids"] },
   ReadSummary: { drawn: ["read_from", "documents", "documents_without_text", "items", "links", "events", "found", "passages", "limited_reason", "counts_exact", "more"], left: ["selected", "first_selected"] },
@@ -105,7 +105,7 @@ type Model = keyof typeof CENSUS;
 
 // The values each closed field may take: the models' own (`CandidateStatus`, `ReadSummary.read_from`), which
 // `tests/glass_trees/test_govuk_ask_scenario.py` holds these lists to.
-export const STATUSES = ["pending", "accepted", "rejected"] as const;
+export const STATUSES = ["pending", "accepted", "rejected", "placed"] as const;
 export const READ_FROM = ["selection", "graph", "case"] as const;
 
 // ---------------------------------------------------------------------------------------------------- the strict reader
@@ -136,6 +136,7 @@ const isCandidate = shaped<"ExtractionCandidateRecord">({
   id: isText, document_id: isText, entity_type: isText, properties: isObject, confidence: isNumber, model: isText, locator: isText,
   excerpt_hash: isText, handling: isObject, status: oneOf(STATUSES), owning_unit: isText, created_by: isText, created_at: isTime,
   reviewed_by: orNull(isText), reviewed_at: orNull(isTime), node_id: orNull(isText), dataset_id: orNull(isText), view_id: orNull(isText),
+  placed_board_id: orNull(isText), placed_item_id: orNull(isText), review_reason: orNull(isText),
 });
 const isGraphCitation = shaped<"GraphCitation">({ number: isCount, label: isText, node_ids: isTexts, link_ids: isTexts, about: isText });
 const isSearchCitation = shaped<"SearchCitation">({ number: isCount, label: isText, name: isText, type: isText, why: isText, node_ids: isTexts });
