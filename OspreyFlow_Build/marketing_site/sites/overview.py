@@ -175,7 +175,7 @@ def a3():
     dpath = 'M' + ' L'.join(f'{x} {y}' for x, y in pts)
     o.append(f'<path d="{dpath}" pathLength="1" class="a-draw" {st(2.8, fill="none", stroke=K["azure"], stroke_width=3, stroke_linecap="round", animation_duration="1.8s")}></path>')
     for i, (x, y) in enumerate(pts[1:-1]): o.append(f'<circle cx="{x}" cy="{y}" r="4" class="a-pop" {st(round(3.2 + i * .2, 2), fill=K["azure"])}></circle>')
-    return ('Brief the people you report to', 'Trends and report packs for analysts, and dashboards for the people who read the figures, drawn from the same data the analysts work with.',
+    return ('Brief the people you report to', 'Trends and published dossiers for analysts, and dashboards for the people who read the figures, drawn from the same data the analysts work with.',
             svg('A dashboard with three figures, a bar chart of alerts by rule and a rising weekly trend line', ''.join(o)))
 
 # ---------------------------------------------------------------- developer
@@ -343,7 +343,7 @@ def m3():
         y = 150 + i * 52; d = round(1.0 + i * .5, 2)
         o.append(f'<g class="a-rise" {st(d)}>' + rect(36, y, 1128, 42, K['raised'], K['bSub'], rx=6) + text(52, y + 27, t, 14, K['t2'], mono=True) + text(150, y + 27, who, 14, K['t1'], 600) + text(330, y + 27, what, 15, K['t1']) + '</g>')
     o.append(text(44, 446, "Where your own read of a record would not show its words, the entry says so. The database does not yet refuse a change to an entry.", 14, K['t2'], d=4.2))
-    return ('A record of who changed what', 'Who did what and when: loads and promotions, people and roles, datasets, and a refused attempt to open a case. Report, assessment and pack exports are in an export ledger, and reference reads are outside the audit.',
+    return ('A record of who changed what', 'Who did what and when: loads and promotions, people and roles, datasets, and a refused attempt to open a case. Report, assessment and feed exports are in an export ledger, and reference reads are outside the audit.',
             svg('An audit log with five entries, each with a time, a person and an action', ''.join(o)))
 
 
