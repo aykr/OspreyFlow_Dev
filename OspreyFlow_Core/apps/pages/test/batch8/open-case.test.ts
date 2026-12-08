@@ -216,13 +216,14 @@ describe("opening a case goes to its graph (R54)", () => {
     await checkPage(list);
   });
 
-  it("B8O9: on the graph, a reader without the right to investigate is offered no About this case, and told which right", async () => {
-    // FC1 (C-0154 Q1): the graph is R103's page for them, on its rights read (as it was on the views read the real Conduit refused them).
+  it("B8O9: on the graph, a reader without the right to investigate is offered no About this case, and is given the case's 404 page (R151)", async () => {
+    // R151 (superseding R103 here): the graph is the case's 404 page for them, on its rights read, with no word of the right.
     const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE] }, QUAY()) });
-    expect(graph.status).toBe(403);
+    expect(graph.status).toBe(404);
     // Neither the case bar's link nor the graph's own way to the case's page.
     expect(aboutLinks(graph.html)).toEqual([]);
-    expect(words(doc(graph.html).querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
+    expect(words(doc(graph.html).querySelector("main"))).toContain("That page could not be found.");
+    expect(words(doc(graph.html).querySelector("main"))).not.toMatch(/investigate|right/i);
     await checkPage(graph);
     // The holder of the right is offered it, in the bar and below the graph.
     const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
@@ -309,12 +310,14 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(holder.text).not.toContain(TOOLS_NEED_RIGHT);
     // Without the right: none of the four, the right named beside the tools, and no link to About this case anywhere on the page, the
     // timeline's own refusal included.
-    // FC1 (C-0154 Q1): the graph is R103's page for them (its rights read): none of the tools, the right said, no way to About this case.
+    // R151 (superseding R103 here): the graph is the case's 404 page for them (its rights read): none of the tools, no word of the
+    // right, no way to About this case.
     const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE, HISTOGRAM_NO_RIGHT] }, QUAY()) });
-    expect(graph.status).toBe(403);
+    expect(graph.status).toBe(404);
     const hrefs = Array.from(doc(graph.html).querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     for (const href of [...needs, "/cases/views?case=c-quay"]) expect(hrefs).not.toContain(href);
-    expect(words(doc(graph.html).querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
+    expect(words(doc(graph.html).querySelector("main"))).toContain("That page could not be found.");
+    expect(words(doc(graph.html).querySelector("main"))).not.toMatch(/investigate|right/i);
     expect(toAbout(graph.html, "c-quay")).toEqual([]);
     await checkPage(graph);
     // Rights that cannot be read: none of the four, and said so.

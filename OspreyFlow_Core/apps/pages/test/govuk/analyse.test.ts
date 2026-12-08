@@ -216,21 +216,22 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect((await open(w, `${GRAPH}&analyse=elsewhere`)).status).toBe(404);
   });
 
-  it("AN5: a reader without the right to investigate, the paths route's only right, is told which right (the graph's R103 page); no form, nothing asked", async () => {
+  it("AN5: a reader without the right to investigate, the paths route's only right, is given the case's 404 page (R151); no form, nothing asked", async () => {
     // The review of FC2, M2: the paths route declares `require_right(Right.INVESTIGATE)` alone (`app.py`), and the members route
     // `CASE_GRAPH_READS` (investigate, R103). An Editor by their role holding no right; a Viewer holding `read_cases` alone; and a
     // Reports viewer with the role's own rights (R100, R103, R121): each is refused by both routes, so each is told the right.
     for (const [rights, level] of [[[], "editor"], [["read_cases"], "viewer"], [REPORTS_VIEWER_RIGHTS, "viewer"]] as const) {
       const w = await world([...rights], level);
-      // FC1 (C-0154 Q1): the graph itself is R103's page for them (its rights read, as the views read was), which the real Conduit has
-      // answered since R103; the panel is never drawn, and nothing of the graph is asked.
+      // R151 (superseding R103 here): the graph itself is the case's 404 page for them (its rights read), with no word of the right;
+      // the panel is never drawn, and nothing of the graph is asked.
       const { status, d } = await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`);
-      expect(status, rights.join(",")).toBe(403);
-      expect(words(d.querySelector("main")), rights.join(",")).toContain("You need the right “Investigate” to open the case's graph.");
+      expect(status, rights.join(",")).toBe(404);
+      expect(words(d.querySelector("main")), rights.join(",")).toContain("That page could not be found.");
+      expect(words(d.querySelector("main")), rights.join(",")).not.toMatch(/investigate|right/i);
       expect(d.querySelector("form#analyse-connected"), rights.join(",")).toBeNull();
       expect(pathCalls(w), rights.join(",")).toEqual([]);
       const metrics = await open(w, `${GRAPH}&analyse=metrics`);
-      expect(metrics.status, rights.join(",")).toBe(403);
+      expect(metrics.status, rights.join(",")).toBe(404);
       expect(metrics.d.querySelector("[data-analyse-most]"), rights.join(",")).toBeNull();
     }
   });
@@ -407,9 +408,9 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
       expect(words(panel?.querySelector("[data-analyse-problem]")), String(status)).not.toBe("");
       expect(panel?.querySelector("[data-analyse-via]"), String(status)).toBeNull();
     }
-    // A reader without investigate is told the right, as without via.
+    // A reader without investigate is given the case's 404 page, as without via (R151).
     const viewer = await open(await world(["read_cases"]), `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`);
-    expect(viewer.status).toBe(403);
+    expect(viewer.status).toBe(404);
     expect(viewer.d.querySelector("[data-analyse-via]")).toBeNull();
   });
 

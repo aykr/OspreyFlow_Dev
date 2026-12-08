@@ -89,12 +89,13 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     expect(hrefs.filter((h) => h.startsWith("/cases/views"))).toEqual([]);
     // Each address once: Find paths, Explore and the history are the case's own links already, not again.
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    // A reader without the right to investigate: the graph is R103's page for them (its rights read; FC1, C-0154 Q1), which says the
-    // right and offers none of the tools.
+    // A reader without the right to investigate: the graph is the case's 404 page for them (R151, superseding R103 here; its rights
+    // read), with no word of the right and none of the tools.
     const without = await openPage(GRAPH, { recording: withRights() });
-    expect(without.status).toBe(403);
+    expect(without.status).toBe(404);
     const theirs = docOf(without.html);
-    expect(words(theirs.querySelector("main"))).toContain("You need the right “Investigate” to open the case's graph.");
+    expect(words(theirs.querySelector("main"))).toContain("That page could not be found.");
+    expect(words(theirs.querySelector("main"))).not.toMatch(/investigate|right/i);
     const theirHrefs = Array.from(theirs.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     for (const asks of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour", "/cases/views?case=c-harbour"]) expect(theirHrefs).not.toContain(asks);
   });

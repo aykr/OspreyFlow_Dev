@@ -306,13 +306,15 @@ describe("the live graph page (scenario GW)", () => {
     expect(LIVE_MODULE_WORDS.unreachable).toContain("the case's map");
   });
 
-  // R103 (REQ-044) on the rights read (FC1, C-0154 Q1): a reader without the right to investigate is told the right, with the way Home,
-  // and nothing more of the case is asked; rights that cannot be read are the page's could-not-be-read, never a missing right (rule 4).
-  it("GW8b: without the right to investigate, the right and the way Home, nothing more asked; rights unread, the graph drawn and no right said missing", async () => {
+  // R151 (superseding R103 here) on the rights read (FC1, C-0154 Q1): a reader without the right to investigate is given the case's
+  // 404 page, with no word of the right, and nothing more of the case is asked; rights that cannot be read are the page's
+  // could-not-be-read, never a missing right (rule 4).
+  it("GW8b: without the right to investigate, the case's 404 page (R151), nothing more asked; rights unread, the graph drawn and no right said missing", async () => {
     const w = await world({ rights: ["read_cases"] });
     const res = await getAs(w, `${PATH}?case=${CASE}`);
-    expect(res.status).toBe(403);
-    expect(mainText(res.text)).toContain("You need the right “Investigate” to open the case's graph.");
+    expect(res.status).toBe(404);
+    expect(mainText(res.text)).toContain("That page could not be found.");
+    expect(mainText(res.text)).not.toMatch(/investigate|right/i);
     expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights"]);
     const unread = await world({ rights_answer: { status: 500, body: { detail: "boom" } } });
     const broken = await getAs(unread, `${PATH}?case=${CASE}`);
