@@ -43,6 +43,7 @@ from services.api.alerts import (
     purge_remarked_copies,
     remark_alerts,
 )
+from services.api.audit import AuditWriter
 from services.api.config import PostgresConfig, ValkeyConfig
 from services.api.working_set.service import WorkingSetService
 from services.api.working_set.wiring import open_working_set_record
@@ -102,14 +103,17 @@ async def _main(argv: list[str] | None = None) -> int:
     valkey_config = ValkeyConfig.from_env()
     valkey = Valkey(**valkey_config.client_kwargs())
     graph = GraphArcadeDBAdapter(client, scheme)
+    # A cold case this run rebuilds is audited as the Conduit's rebuild is (C-0956b; C2 review S2).
+    audit = await AuditWriter.connect(PostgresConfig.from_env().dsn)
     try:
-        store = recorded.store(valkey, graph=graph, scheme=scheme, audit=None)
+        store = recorded.store(valkey, graph=graph, scheme=scheme, audit=audit)
         working_set = WorkingSetService(graph, store, scheme, valkey=valkey)
         report = await remark(graph, alerts, scheme, dry_run=args.dry_run, working_set=working_set)
     finally:
         await client.aclose()
         await alerts.close()
         await recorded.close()
+        await audit.close()
         await valkey.aclose()
     verb = "would be re-marked" if args.dry_run else "re-marked"
     print(f"{report.checked} alert node(s) checked; {len(report.remarked)} {verb}.")

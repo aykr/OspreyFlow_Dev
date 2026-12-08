@@ -15,6 +15,7 @@ What a mistake here would do, and the case that catches it (rule 12):
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 from typing import Any
@@ -44,9 +45,14 @@ READS_OR_REWRITES_IN_PLACE = {
     "scripts/bench_reader_view_previews.py",
     # Reads a deployment's sets to move saved branches to views; writes no set.
     "scripts/migrate_branches_to_views.py",
-    # Rewrite stored bodies in place (`rewrite_edges_if_unchanged`): ids kept, so the record holds
-    # the same; a cold cache is rebuilt from the graph, which holds the rewritten bodies.
+    # Re-adds, with `add_nodes` and `add_edges`, exactly the ids it read from the case's cache
+    # (`source_fidelity_nodes`/`_edges`), with their datasets stamped: no id added that the cache did
+    # not hold, none removed, so the record already holds them all; a cold cache is rebuilt from the
+    # graph's bodies, and a stamped copy of an element the graph no longer holds is counted there,
+    # never read (ADR-007 Amendment 1, Cost).
     "scripts/stamp_datasets.py",
+    # Rewrites stored links in place (`rewrite_edges_if_unchanged`): ids kept, so the record holds
+    # the same; a cold cache is rebuilt from the graph, which holds the rewritten bodies.
     "scripts/strip_change_provenance.py",
 }
 
@@ -88,6 +94,45 @@ def test_no_writer_of_a_working_set_builds_the_valkey_store_bare(
         encoding="utf-8",
     )
     assert _builders(tmp_path) == ["scripts/revert_load.py"]
+
+
+_FACTORIES = {"valkey_recorded_store", "recorded_working_store"}
+
+
+def _unaudited(root: Path) -> list[str]:
+    """Each build of the recorded store (the factory, or an opened record's `.store`) whose `audit`
+    is missing or `None`: a cold case it rebuilds would leave no `working_set_rebuilt` entry."""
+    found: list[str] = []
+    for top in ("services", "scripts"):
+        for path in sorted((root / top).rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for call in ast.walk(tree):
+                if not isinstance(call, ast.Call):
+                    continue
+                f = call.func
+                named = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+                if named not in _FACTORIES and not (
+                    named == "store" and isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name)
+                    and f.value.id == "recorded"
+                ):
+                    continue
+                audit = next((k.value for k in call.keywords if k.arg == "audit"), None)
+                if audit is None or (isinstance(audit, ast.Constant) and audit.value is None):
+                    found.append(f"{path.relative_to(root).as_posix()}:{call.lineno}")
+    return found
+
+
+def test_every_build_of_the_recorded_store_is_given_an_audit(tmp_path: Path) -> None:
+    """The C2 clearing review's S2: a script's rebuild of a cold case is audited as the Conduit's is."""
+    assert _unaudited(CORE) == []
+    # The plant (rule 15): the script's own shape before the fix.
+    planted = tmp_path / "scripts"
+    planted.mkdir()
+    (tmp_path / "services").mkdir()
+    (planted / "remark_alert_nodes.py").write_text(
+        "store = recorded.store(valkey, graph=graph, scheme=scheme, audit=None)\n", encoding="utf-8"
+    )
+    assert _unaudited(tmp_path) == ["scripts/remark_alert_nodes.py:1"]
 
 
 async def test_the_rebuild_asks_the_declared_units_when_it_runs() -> None:
