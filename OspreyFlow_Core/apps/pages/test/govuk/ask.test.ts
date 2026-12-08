@@ -455,6 +455,7 @@ const OTHER: Record<Model, Record<string, unknown>> = {
     model: "stanza:9", locator: "char span 5-9", excerpt_hash: "b".repeat(64), handling: { classification: "TOP SECRET" }, status: "rejected",
     owning_unit: "another-unit", created_by: "acct-other", created_at: "2025-01-03T04:05:00Z", reviewed_by: "acct-other",
     reviewed_at: "2025-01-03T04:05:00Z", node_id: "n-renamed", dataset_id: "ds-renamed", view_id: "v-renamed",
+    placed_board_id: "b-renamed", placed_item_id: "i-renamed", review_reason: "another reason",
   },
   GraphCitation: { number: 7, label: "[G-7]", node_ids: ["n-renamed"], link_ids: ["l-renamed"], about: "Something else" },
   SearchCitation: { number: 7, label: "[S-7]", name: "Another record", type: "Vessel", why: "Another reason", node_ids: ["n-renamed"] },
@@ -469,7 +470,7 @@ const OTHER: Record<Model, Record<string, unknown>> = {
 const NULLABLE: Record<Model, string[]> = {
   QuestionAnswer: ["author_name", "engine", "model", "read"],
   Citation: ["title"],
-  ExtractionCandidateRecord: ["reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"],
+  ExtractionCandidateRecord: ["reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"],
   GraphCitation: [],
   SearchCitation: [],
   ReadSummary: ["first_selected", "limited_reason"],
@@ -701,7 +702,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
         tried += 1;
       }
     }
-    expect(tried).toBe(14 + 2 + 18 + 5 + 6 + 13);
+    expect(tried).toBe(14 + 2 + 21 + 5 + 6 + 13);
     const wrong: [Model, string, unknown][] = [
       ["QuestionAnswer", "created_at", "yesterday"],
       ["QuestionAnswer", "unplaced", 1.5],
