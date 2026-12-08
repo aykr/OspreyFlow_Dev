@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { PNG } from "../documentConduit.js";
-import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, PHOTO_TAB_ORDER, markByKeyboard, findingsByKeyboard, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
+import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, PHOTO_TAB_ORDER, markByKeyboard, findingsByKeyboard, scanByKeyboard, placeByKeyboard, showByKeyboard, dismissByKeyboard, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -83,8 +83,30 @@ test.describe("the reader page with scripts switched off", () => {
       await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
     });
   });
-  test("DO9 (DR48, DR62): words marked as an entity, and a document's findings scanned, accepted and rejected, by keyboard alone with scripts off", async ({ page }) => {
+  test("DO9 (DR48, DR62): words marked as a suggestion, and a document's findings scanned, placed on the board, shown on it and dismissed, by keyboard alone with scripts off", async ({ page }) => {
     await withDocuments(assets, (base) => markByKeyboard(page, base));
     await withDocuments(assets, (base) => findingsByKeyboard(page, base));
+  });
+
+  test("DO10 (DR52, DR62): Place on the board by keyboard alone with scripts off: the board, the marking and each part of the grading chosen by Space, Enter places it", async ({ page }) => {
+    await withDocuments(assets, async (base) => {
+      await scanByKeyboard(page, base);
+      await placeByKeyboard(page);
+    });
+  });
+
+  test("DO11 (DR52, DR62): Show on the board by keyboard alone with scripts off: Enter on the link opens the board the finding was placed on", async ({ page }) => {
+    await withDocuments(assets, async (base) => {
+      await scanByKeyboard(page, base);
+      await placeByKeyboard(page);
+      await showByKeyboard(page, base);
+    });
+  });
+
+  test("DO12 (DR55, DR62): Dismiss by keyboard alone with scripts off: the reason typed, Enter dismisses it, saying who and why", async ({ page }) => {
+    await withDocuments(assets, async (base) => {
+      await scanByKeyboard(page, base);
+      await dismissByKeyboard(page);
+    });
   });
 });

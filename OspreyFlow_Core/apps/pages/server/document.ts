@@ -141,12 +141,10 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? documentView(caseId, documentId, reply.json) : undefined;
   if (view === undefined) return unreadable();
-  // A file just added as this document, or words just marked in it: said once, as its page is drawn.
+  // A file just added as this document: said once, as its page is drawn. (Words marked in it are a suggestion, said on the mark page, FC10.)
   const added = req.session.documentAdded === documentId;
   if (added) delete req.session.documentAdded;
-  const marked = req.session.documentMarked?.document === documentId ? req.session.documentMarked : undefined;
-  if (marked !== undefined) delete req.session.documentMarked;
-  const notice = added ? ADD_WORDS.added : marked !== undefined ? MARK_WORDS.marked(marked.type) : undefined;
+  const notice = added ? ADD_WORDS.added : undefined;
   // The way to mark words in it (slice GG3f1): an offer, for a document with text; the mark page says who may.
   // And its findings (slice GG3f2): an offer to every reader; the findings page says who may see them.
   const marking = { markHref: `${documentHref(caseId, documentId)}&mark=1`, markLink: MARK_WORDS.link, findingsHref: findingsHref(caseId, documentId), findingsLink: FINDINGS_WORDS.link };

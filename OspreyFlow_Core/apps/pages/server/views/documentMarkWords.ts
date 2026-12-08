@@ -18,14 +18,13 @@ export const MAX_WORDS = 500;
 /** How many characters of the text are said either side of a place offered. */
 const CONTEXT = 40;
 
-/** Each type as the notice of a mark says it (`MARK_WORDS.marked`). */
-const MARK_TYPE_NOUNS: Readonly<Record<string, string>> = { Person: "a person", Organisation: "an organisation", Location: "a location", Endpoint: "a phone number or address" };
 
 export const MARK_WORDS = {
   link: "Mark words as an entity",
   title: "Mark words as an entity",
   // REQ-058: "asserted" was the provenance's code; the sentence says what it means.
-  lede: "Type or paste the words as they are in the document, and say what they are. They are marked in the document and added to the case as marked by you.",
+  // FC10 (R94): a mark is the person's own suggestion, kept with the document's findings; it becomes data only by being placed on a board.
+  lede: "Type or paste the words as they are in the document, and say what they are. They become a suggestion of yours, listed with the document's findings: nothing is added to the case until you place it on a board.",
   wordsLabel: "Words",
   wordsHint: "As they are in the document's text, at most 500 characters.",
   typeLegend: "What the words are",
@@ -41,7 +40,9 @@ export const MARK_WORDS = {
   rightDoing: "mark words in a document",
   editorOnly: "Only an editor of this case can mark words in its documents. Ask the case's author to make you an editor.",
   rightsUnread: "Your rights could not be read just now, so no form is offered.",
-  marked: (type: string): string => `The words are marked as ${MARK_TYPE_NOUNS[type] ?? "an entity"}.`,
+  suggested: (words: string): string => `${words} is a suggestion now.`,
+  noticeTitle: "Success",
+  toFindings: "See it among the findings",
   errorTitle: "There is a problem",
   errorPrefix: "Error:",
   enterWords: "Enter the words to mark.",

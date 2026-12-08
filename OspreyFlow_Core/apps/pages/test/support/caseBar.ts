@@ -77,13 +77,15 @@ export const CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE = CASE_BAR_STOPS_LEVEL_ALONE;
  * but the page's own (`current`, said and not linked), then This case's links the reader's rights open (Where to start and Case settings
  * ask investigate, Reports read_reports: R54), then More tools' summary.
  */
-export function caseNavStops(current: "Graph" | "Map" | "Timeline" | "Board" | null, rights: { investigate?: boolean; reports?: boolean; analyse?: boolean } = {}): string[] {
+export function caseNavStops(current: "Graph" | "Map" | "Timeline" | "Board" | null, rights: { investigate?: boolean; reports?: boolean; analyse?: boolean; submitted?: boolean } = {}): string[] {
   // `analyse`: FC2's Analyse (`caseTabs.ts`, `needs: "investigate"`), drawn wherever the graph is served to a reader whose rights are
   // read and hold investigate: so, as Where to start, with investigate unless a page's app serves no graph.
   const { investigate = true, reports = false } = rights;
   const analyse = rights.analyse ?? investigate;
   return [
     ...["Graph", "Map", "Timeline", "Board"].filter((v) => v !== current).map((v) => `a: ${v}`),
+    // FC10: a reader who holds `submit_data` (the place form's right) is offered the case's Submitted data too, after the views.
+    ...(rights.submitted === true ? ["a: Submitted data"] : []),
     ...(investigate ? ["a: Where to start"] : []),
     ...(analyse ? ["a: Analyse"] : []),
     ...(reports ? ["a: Reports"] : []),

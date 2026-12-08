@@ -54,7 +54,8 @@
       "body": {
         "rights": [
           "extract_files",
-          "investigate"
+          "investigate",
+          "submit_data"
         ]
       }
     },
@@ -71,8 +72,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "pending"
+          "locator": "char span 0-10",
+          "status": "pending",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": null,
+          "reviewed_at": null,
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": null,
+          "reviewed_by_name": null,
+          "in_dataset": false
         },
         {
           "id": "f-num",
@@ -83,8 +101,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "pending"
+          "locator": "char span 18-30",
+          "status": "pending",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": null,
+          "reviewed_at": null,
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": null,
+          "reviewed_by_name": null,
+          "in_dataset": false
         },
         {
           "id": "f-hf",
@@ -95,8 +130,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "accepted"
+          "locator": "char span 37-52",
+          "status": "placed",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": "acct-reviewer",
+          "reviewed_at": "2026-11-03T09:00:00Z",
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": "b-gate",
+          "placed_item_id": "i-gate",
+          "review_reason": null,
+          "reviewed_by_name": "Priya Shah",
+          "in_dataset": null
         },
         {
           "id": "f-old",
@@ -107,8 +159,25 @@
           },
           "confidence": 0.8,
           "model": "recogniser-1",
-          "locator": "char span 0-1",
-          "status": "rejected"
+          "locator": "char span 55-65",
+          "status": "rejected",
+          "excerpt_hash": "",
+          "handling": {
+            "classification": "OFFICIAL"
+          },
+          "owning_unit": "unit-quay",
+          "created_by": "acct-scanner",
+          "created_at": "2026-11-02T09:00:00Z",
+          "reviewed_by": "acct-reviewer",
+          "reviewed_at": "2026-11-03T09:00:00Z",
+          "node_id": null,
+          "dataset_id": null,
+          "view_id": null,
+          "placed_board_id": null,
+          "placed_item_id": null,
+          "review_reason": "Not at the quay",
+          "reviewed_by_name": "Alex Morgan",
+          "in_dataset": null
         }
       ]
     },

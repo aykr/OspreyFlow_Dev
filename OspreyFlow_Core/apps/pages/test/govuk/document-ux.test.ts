@@ -135,7 +135,7 @@ describe("the document reader and adding a file, and the UX rows (batch 3, slice
 /**
  * Marking words as an entity (slice D2). Which test fails if this is broken:
  *  - a state of the form, its problems or its places that breaks an every-page rule or a review rule   -> DY1
- *  - "asserted" or "Endpoint" on the form; the notice of a mark that reads "as a Organisation"        -> DY2
+ *  - "asserted" or "Endpoint" on the form; the notice of a mark that is not "<words> is a suggestion now" -> DY2
  *  - no extract_files, or the route's 403 right_required, said without the right; a Viewer told nothing of the level -> DY3
  *  - marking, or choosing among the places, that needs a script                                       -> DY4
  *  - the template still in tree-govuk/                                                                -> DY5
@@ -163,12 +163,13 @@ describe("marking words in a document, and the UX rows (batch 3, slice D2)", () 
     await checkPageWithGroups(unchosen);
   });
 
-  it("DY2: no internal name on the form, and the mark's notice names the type in words", async () => {
+  it("DY2: no internal name on the form, and the mark's notice says the words are a suggestion now, on the mark page", async () => {
     const form = await openPage(MARK, { recording: "document-mark" });
     expect(form.text).not.toMatch(/\basserted\b|\bEndpoint\b/i);
     const done = await submit(form, { button: MARK_WORDS.find }, { words: "Harbour Freight", type: "Organisation" });
-    expect(done.url).toBe(READER);
-    expect(done.text).toContain("The words are marked as an organisation.");
+    expect(done.url).toBe(MARK);
+    expect(done.text).toContain(MARK_WORDS.suggested("Harbour Freight"));
+    expect(done.text).not.toMatch(/marked as/);
   });
 
   it("DY3: without extract_files, or refused it by the route, the right is named; a Viewer is told an editor marks words", async () => {
@@ -189,8 +190,8 @@ describe("marking words in a document, and the UX rows (batch 3, slice D2)", () 
     const places = await submit(form, { button: MARK_WORDS.find }, { words: "Harbour", type: "Location" });
     expect(places.text).toContain(MARK_WORDS.placesLede(2));
     const done = await submit(places, { button: MARK_WORDS.markPlace }, { place: "2" });
-    expect(done.url).toBe(READER);
-    expect(done.text).toContain("The words are marked as a location.");
+    expect(done.url).toBe(MARK);
+    expect(done.text).toContain(MARK_WORDS.suggested("Harbour"));
   });
 
   it("DY5: the template is in views/, on the pack's components", () => {
@@ -200,56 +201,76 @@ describe("marking words in a document, and the UX rows (batch 3, slice D2)", () 
 });
 
 /**
- * A document's findings (slice D3). Which test fails if this is broken:
- *  - a state of the findings that breaks an every-page rule or a review rule                            -> DZ1
- *  - Accept and Reject not the same kind of control, or a control that does not say which finding        -> DZ2 (REQ-073)
- *  - a finding's type as its code, the tools named, "inferred", or a refused finding in the route's words  -> DZ3 (REQ-058)
- *  - no extract_files, or the route's 403 right_required, said without the right                          -> DZ4 (REQ-044)
- *  - a document with no findings that offers no next step                                                 -> DZ5 (REQ-040)
- *  - a finding decided by someone else said in an error summary linked to no field                        -> DZ6 (REQ-008, REQ-044)
- *  - accepting, rejecting, accepting all or scanning that needs a script                                  -> DZ7
- *  - the template still in tree-govuk/                                                                    -> DZ8
+ * A document's findings (slice D3; FC10 step 3: they are suggestions, placed on the board or dismissed, never accepted). Which test fails
+ * if this is broken:
+ *  - a state of the findings, or of the place or dismiss form, that breaks an every-page rule or a review rule  -> DZ1
+ *  - Place, Dismiss and Show not each saying which finding it is for, or not the same kind of control          -> DZ2 (REQ-073)
+ *  - a finding's type as its code, the tools named, "inferred", or the route's own words                        -> DZ3 (REQ-058)
+ *  - no extract_files, or the route's 403 right_required, said without the right                                -> DZ4 (REQ-044)
+ *  - a document with no findings that offers no next step                                                      -> DZ5 (REQ-040)
+ *  - a finding someone else decided first said in an error summary linked to no field                           -> DZ6 (REQ-008, REQ-044)
+ *  - placing, dismissing or scanning that needs a script                                                        -> DZ7
+ *  - the template still in tree-govuk/                                                                          -> DZ8
  */
 const FINDINGS = `${READER}&findings=1`;
+/** What a person chooses on the place form: a board, a marking and a grading, each one of the form's own. */
+const PLACED_AS = { board: "b-gate", marking: "OFFICIAL-SENSITIVE", "grade.source": "A", "grade.intelligence": "2", "grade.handling": "3" };
 
-describe("a document's findings, and the UX rows (batch 3, slice D3)", () => {
-  it("DZ1: every state of the findings keeps the every-page rows and the review's rules", async () => {
+describe("a document's findings, and the UX rows (batch 3, slice D3; FC10)", () => {
+  it("DZ1: every state of the findings, and of the place and dismiss forms, keeps the every-page rows and the review's rules", async () => {
     for (const recording of ["document-findings", "document-findings-none", "document-findings-viewer", "document-findings-no-right"]) {
       const page = await openPage(FINDINGS, { recording });
       await checkPage(page);
       checkForms(page);
     }
     const page = await openPage(FINDINGS, { recording: "document-findings" });
-    for (const button of [W.accept, W.reject, W.acceptAll(2), W.quick]) {
-      const done = await submit(page, { button }, {});
-      expect(done.status, button).toBe(200);
+    const place = await follow(page, `${W.place} Ada Volkov`);
+    expect(place.status).toBe(200);
+    await checkPageWithGroups(place);
+    checkForms(place);
+    const unchosen = await submit(place, { button: W.place }, {});
+    expect(unchosen.status).toBe(422);
+    await checkPageWithGroups(unchosen);
+    const dismiss = await follow(page, `${W.dismiss} Ada Volkov`);
+    expect(dismiss.status).toBe(200);
+    await checkPage(dismiss);
+    checkForms(dismiss);
+    for (const done of [await submit(place, { button: W.place }, PLACED_AS), await submit(dismiss, { button: W.dismiss }, { reason: "Not at the quay" }), await submit(page, { button: W.quick }, {})]) {
+      expect(done.status).toBe(200);
       await checkPage(done);
       checkForms(done);
     }
     for (const recording of ["document-findings-decided", "document-findings-refused"]) {
       const at = await openPage(FINDINGS, { recording });
-      const done = await submit(at, { button: recording.endsWith("decided") ? W.accept : W.quick }, {});
+      const done = recording.endsWith("decided") ? await submit(await follow(at, `${W.place} Ada Volkov`), { button: W.place }, PLACED_AS) : await submit(at, { button: W.quick }, {});
       await checkPage(done);
       checkForms(done);
     }
   });
 
-  it("DZ2: Accept and Reject are the same kind of control, each saying which finding it is for", async () => {
+  it("DZ2: Place, Dismiss and Show on the board each say which finding they are for", async () => {
     const doc = dom((await openPage(FINDINGS, { recording: "document-findings" })).html);
-    const controls = Array.from(doc.querySelectorAll("main table button"));
-    expect(controls.map((b) => (b.textContent ?? "").trim())).toEqual([W.accept, W.reject, W.accept, W.reject]);
-    for (const b of controls) expect(b.className, b.textContent ?? "").toMatch(/\bgovuk-button--secondary\b/);
-    expect(controls.map((b) => b.getAttribute("aria-label"))).toEqual(["Accept Ada Volkov (Person)", "Reject Ada Volkov (Person)", "Accept 07700 900123 (Phone number)", "Reject 07700 900123 (Phone number)"]);
+    const controls = Array.from(doc.querySelectorAll("main table a")).map((a) => (a.textContent ?? "").replace(/\s+/g, " ").trim());
+    expect(controls).toEqual([`${W.place} Ada Volkov`, `${W.dismiss} Ada Volkov`, `${W.place} 07700 900123`, `${W.dismiss} 07700 900123`, `${W.show} Harbour Freight`]);
+    // The finding's name is in the link's own words, hidden from the eye but not from a screen reader: the visible words are the same for each.
+    expect(Array.from(doc.querySelectorAll("main table a")).map((a) => (a.firstChild?.textContent ?? "").trim())).toEqual([W.place, W.dismiss, W.place, W.dismiss, W.show]);
+    expect(doc.querySelectorAll("main table a .visually-hidden")).toHaveLength(5);
+    // The buttons of the forms are named for what they do.
+    const place = await follow(await openPage(FINDINGS, { recording: "document-findings" }), `${W.place} Ada Volkov`);
+    expect(Array.from(dom(place.html).querySelectorAll("main form button")).map((b) => (b.textContent ?? "").trim())).toEqual([W.place]);
   });
 
-  it("DZ3: findings, their states and a refused one are said in words, with no tool or code named", async () => {
+  it("DZ3: findings, their states and the types are said in words, with no tool, code or id named", async () => {
     const page = await openPage(FINDINGS, { recording: "document-findings" });
-    const heads = Array.from(dom(page.html).querySelectorAll("main table tbody th")).map((th) => (th.textContent ?? "").trim());
-    expect(heads).toEqual(["Ada Volkov (Person)", "07700 900123 (Phone number)", "Harbour Freight (Organisation)", "Pier 4 (Location)"]);
-    expect(page.text).not.toMatch(/recogniser|language model|\binferred\b|msisdn|·/i);
-    const bulk = await submit(page, { button: W.acceptAll(2) }, {});
-    expect(bulk.text).toContain("07700 900123 (Phone number): it has already been reviewed, or you may not review it.");
-    expect(bulk.text).not.toMatch(/principal|no such pending finding/);
+    const rows = Array.from(dom(page.html).querySelectorAll("main table tbody tr")).map((tr) => Array.from(tr.querySelectorAll("th, td")).slice(0, 4).map((c) => (c.textContent ?? "").replace(/\s+/g, " ").trim()));
+    expect(rows).toEqual([
+      ["Ada Volkov", "Person", "“Ada Volkov”", "Suggestion"],
+      ["07700 900123", "Phone number", "“07700 900123”", "Suggestion"],
+      ["Harbour Freight", "Organisation", "“Harbour Freight”", "On the board, by Priya Shah"],
+      ["Pier 4", "Location", "“late berth”", "Dismissed by Alex Morgan: Not at the quay"],
+    ]);
+    expect(page.text).not.toMatch(/recogniser|language model|\binferred\b|msisdn|·|\bAccept/i);
+    expect(page.text).not.toMatch(/\b(f-ada|f-num|f-hf|f-old|b-gate|i-gate|acct-[a-z]+)\b/);
   });
 
   it("DZ4: without extract_files, or refused it by the route, the right is named", async () => {
@@ -271,8 +292,9 @@ describe("a document's findings, and the UX rows (batch 3, slice D3)", () => {
     expect(doc.querySelector(`main ${next?.getAttribute("href") ?? "#none"}`)?.textContent).toBe(W.scanHeading);
   });
 
-  it("DZ6: a finding someone else decided first is said in plain words with what to do, not as an error of a field", async () => {
-    const done = await submit(await openPage(FINDINGS, { recording: "document-findings-decided" }), { button: W.accept }, {});
+  it("DZ6: a finding someone else placed or dismissed first is said in plain words with what to do, not as an error of a field", async () => {
+    const place = await follow(await openPage(FINDINGS, { recording: "document-findings-decided" }), `${W.place} Ada Volkov`);
+    const done = await submit(place, { button: W.place }, PLACED_AS);
     expect(done.status).toBe(409);
     const alert = dom(done.html).querySelector("main [role=alert]");
     expect(alert?.textContent).toContain(W.notPending);
@@ -280,12 +302,13 @@ describe("a document's findings, and the UX rows (batch 3, slice D3)", () => {
     expect(dom(done.html).querySelector(".govuk-error-summary")).toBeNull();
   });
 
-  it("DZ7: with scripts off, a finding is accepted and rejected, all accepted, and the document scanned", async () => {
+  it("DZ7: with scripts off, a finding is placed and dismissed, and the document scanned", async () => {
     const page = await openPage(FINDINGS, { recording: "document-findings" });
-    expect((await submit(page, { button: W.accept }, {})).text).toContain(W.done.accepted);
-    expect((await submit(page, { button: W.reject }, {})).text).toContain(W.done.rejected);
+    const placed = await submit(await follow(page, `${W.place} Ada Volkov`), { button: W.place }, PLACED_AS);
+    expect(placed.text).toContain(W.done.placed("Ada Volkov"));
+    const dismissed = await submit(await follow(page, `${W.dismiss} 07700 900123`), { button: W.dismiss }, { reason: "Not at the quay" });
+    expect(dismissed.text).toContain(W.done.dismissed("07700 900123"));
     expect((await submit(page, { button: W.quick }, {})).text).toContain(W.done.scanned);
-    expect((await submit(page, { button: W.acceptAll(2) }, {})).text).toContain(W.done.acceptedAll(1));
   });
 
   it("DZ8: the template is in views/, on the pack's components", () => {
