@@ -1,12 +1,17 @@
 model_list:
-- model_name: qwen2.5:7b-instruct
+- model_name: granite4:tiny-h
   litellm_params:
-    model: ollama_chat/qwen2.5:7b-instruct
+    model: ollama_chat/granite4:tiny-h
     api_base: http://ollama:11434
     num_ctx: 32768
-- model_name: qwen2.5:0.5b-instruct
+- model_name: granite4:micro
   litellm_params:
-    model: ollama_chat/qwen2.5:0.5b-instruct
+    model: ollama_chat/granite4:micro
+    api_base: http://ollama:11434
+    num_ctx: 32768
+- model_name: granite4:1b
+  litellm_params:
+    model: ollama_chat/granite4:1b
     api_base: http://ollama:11434
 - model_name: all-minilm:22m-l6-v2-fp16
   litellm_params:
