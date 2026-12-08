@@ -1625,15 +1625,34 @@ async def test_a_valkey_restarted_from_an_older_snapshot_is_not_trusted_and_the_
         return subprocess.run([docker, *args], check=True, capture_output=True, text=True).stdout.strip()
 
     name = f"ws-rollback-{uuid_module.uuid4().hex[:10]}"
-    run("run", "-d", "--name", name, "valkey/valkey:8.0", "valkey-server", "--maxmemory-policy", "noeviction")
+    run("run", "-d", "--name", name, "-p", "127.0.0.1::6379", "valkey/valkey:8.0",
+        "valkey-server", "--maxmemory-policy", "noeviction")  # fmt: skip
 
-    def address() -> str:
-        # The container's own address on its network, reached from the host in CI and from inside the rootless
-        # namespace here, where a published port is not.
-        return run("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
+    def address() -> tuple[str, int]:
+        """The published port on localhost, as CI reaches the containers it starts; where that is not reachable (inside
+        a rootless namespace), the container's own address on its network."""
+        import time
+
+        from valkey import Valkey as Answering
+
+        published = int(run("port", name, "6379/tcp").splitlines()[0].rsplit(":", 1)[1])
+        own = run("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
+        for _ in range(50):
+            for host, port in (("127.0.0.1", published), (own, 6379)):
+                probe = Answering(host=host, port=port, socket_timeout=0.3, socket_connect_timeout=0.3)
+                try:
+                    if probe.ping():  # an answer, not only an accepted connection
+                        return host, port
+                except Exception:  # noqa: BLE001, S112 - not this address, or not up yet
+                    continue
+                finally:
+                    probe.close()
+            time.sleep(0.1)
+        raise AssertionError("the test's own Valkey could not be reached")
 
     try:
-        client = Valkey(host=address(), port=6379, db=0)
+        host, port = address()
+        client = Valkey(host=host, port=port, db=0)
         await _until_up(client)
         cache = ValkeyWorkingSetStore(client)
         record = InMemoryWorkingSetRecord()
@@ -1656,8 +1675,12 @@ async def test_a_valkey_restarted_from_an_older_snapshot_is_not_trusted_and_the_
         run("kill", name)  # SIGKILL: an unclean stop, nothing saved since the dump
         run("start", name)
         # The same client reconnects; if the restart moved the server, the pool is pointed at it, as a failover's would be.
-        client.connection_pool.connection_kwargs["host"] = address()
-        await client.connection_pool.disconnect()
+        host, port = address()
+        pool = client.connection_pool
+        pool.connection_kwargs.update(host=host, port=port)
+        for held in (*pool._available_connections, *pool._in_use_connections):  # each keeps its own address
+            held.host, held.port = host, port
+        await pool.disconnect()
         await _until_up(client)
         recorded = await record.ids(case)
         assert recorded == ({"n-a", "n-c"}, set())
