@@ -44,6 +44,9 @@ export const PEOPLE: Record<string, Person> = {
   reports: { id: "acct-rv", name: "Rae Viewer", level: "viewer", rights: ["read_cases", "read_reports"], clearance: "OFFICIAL" },
   // Review S1 (R124): a Viewer of the case who holds the right to record assessments: the route refuses them a change by level.
   vic: { id: "acct-vic", name: "Vic Viewer", level: "viewer", rights: ["investigate", "record_assessment", "read_reports"], clearance: "OFFICIAL" },
+  // The F2/C4 re-clearing's N4: an Editor of the case who holds the right to record assessments but not investigate, so may change no draft
+  // they cannot read; Published offers them no Edit the draft.
+  edna: { id: "acct-edna", name: "Edna Editor", level: "editor", rights: ["record_assessment", "read_reports"], clearance: "OFFICIAL" },
   stranger: { id: "acct-x", name: "Sam Stranger", level: undefined, rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
   demo: { id: "acct-demo", name: "Demo Analyst", level: undefined, rights: [], clearance: "OFFICIAL" },
 };

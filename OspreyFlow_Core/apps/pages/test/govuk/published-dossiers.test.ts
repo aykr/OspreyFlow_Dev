@@ -28,6 +28,7 @@
  *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PU11
  *  - half a list: one list unreadable (a 500 or a body not its shape) and the other drawn alone (rule 2)                    -> PU12
  *  - a published report's way to its draft offered to a Reports viewer, or not to an editor (R155, Published 2 (a))         -> PU14
+ *  - the same offered to a Viewer holding both rights, or to an Editor without investigate (each half by itself; N4)       -> PU14
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -312,6 +313,20 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(read.text).not.toContain("Edit the draft");
     expect(read.text).not.toContain("/reports/canvas");
   });
+
+  // The F2/C4 re-clearing's N4: each half of the condition pinned by itself. A Viewer holding investigate and record_assessment is offered
+  // nothing (the level half: a draft is changed at Editor or above), and an Editor holding record_assessment without investigate is offered
+  // nothing (the investigate half: a draft is read only with it).
+  for (const [who, half] of [["vic", "a Viewer holding investigate and record_assessment"], ["edna", "an Editor holding record_assessment without investigate"]] as const) {
+    it(`PU14: ${half} reading a published report is offered no Edit the draft (the re-clearing's N4)`, async () => {
+      const w = await signedIn(who, publishedWorld(), reportPublished());
+      const read = await follow(await open(w, LIST), "Calls around the throw-overs");
+      expect(read.status).toBe(200);
+      expect(read.text).toContain("Report · Version 2 · Published, so frozen");
+      expect(read.text).not.toContain("Edit the draft");
+      expect(read.text).not.toContain("/reports/canvas");
+    });
+  }
 
   it("PU11: a report withdrawn by form alone: a reason is asked for; once withdrawn it leaves the list", async () => {
     const w = await signedIn("alex", dossiersWorld(), reportPublished());
