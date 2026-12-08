@@ -43766,6 +43766,18 @@ storage of a case's items, with Valkey kept as their cache.
    that check sees it. **A call is never answered from an unchecked cache** (rule 2): one that
    cannot see the case checked within 30 seconds, or whose own three checks each lose the case, is
    refused with `WorkingSetNotReady`, answered 503 `working_set_not_ready` with `Retry-After`.
+   **A mark counts only on the server run it was made on** (the owner's R161). The ready mark holds
+   `INFO server`'s `run_id`, written in the same script step that takes the pending mark away, so a
+   mark and its run are never apart. The Conduit reads the current run once, and again on every new
+   connection to Valkey before that connection's first command (a connect hook on the client's pool,
+   set also on the connections the pool already held), never with an `INFO` on a call. A Valkey
+   restarted from an older dump (an unclean stop), restored by an operator from a snapshot, or a
+   failover's new primary is a new run: every connection to it is new, the run changes under the
+   running Conduit on the first of them, and every case's mark from before is not trusted, so each
+   case is checked once on its next use. The check puts back what the record holds and the cache
+   lacks, takes out what the cache holds and an adopted case's record does not (`drop_checked`,
+   guarded as the writes are), and puts back the record's threshold. A server that answers no
+   `run_id`, or whose scripts may not call `INFO`, has no mark trusted: every call checks its case.
 4. **Restricted items are read unit by unit** (C-1010). The first read holds no restricted code.
    Then, for each unit the deployment declares (`OrgUnitStore.names()`, read when the rebuild runs),
    the same identity of that unit, holding every restricted code of the scheme, is asked for only
@@ -43796,9 +43808,12 @@ projection. Valkey still serves every read.
 **Cost.**
 - **Writes.** A second write on every change to a case's set, and two tables that grow with the
   sets.
-- **Reads.** One Valkey `EXISTS` on every call on a case, for the ready mark. The record is read
-  only when the mark is missing: once per case after each loss of Valkey's data, and once per case
-  at the first start of this version.
+- **Reads.** One Valkey `GET` on every call on a case, for the ready mark and its server run (where
+  an `EXISTS` was), and one `INFO server` on each new connection. The record is read only when the
+  mark is missing or of another run: once per case after each loss of Valkey's data, each restart
+  from a dump, each restore and each failover, and once per case at the first start of this
+  version. A server that answers no `run_id` (none known here; ElastiCache and Azure Cache for Redis
+  were not tried, since no cloud account has run this) would have the record read on every call.
 - **Rebuilds.** A rebuilt case costs one read per declared unit when it holds a restricted item.
   What a rebuild cannot read back (below) is asked for again at each check, that is once per loss.
   A second Conduit that finds a case unmarked while another checks it waits for that check
@@ -43819,13 +43834,15 @@ projection. Valkey still serves every read.
   under memory pressure, while its mark survived. The harness and compose run Valkey without evicting
   any key (`--maxmemory-policy noeviction`, in `harness/render.py` and `deploy/compose/dev.yaml`), so
   none is evicted there. The cluster profile's managed Valkey is the provider's, and the harness does
-  not set its eviction policy, so `noeviction` holds there only if the operator sets it. Nor does the
-  mark see a rollback: a Valkey restarted from an older snapshot after an unclean stop, or a managed
-  one failed over to a replica that lagged, keeps the mark it had then while losing later writes, so
-  the case's cache can lack what the record holds, or hold what it removed, and no check runs until
-  the next loss (the re-check's S7). And a write that passed the mark just before a loss, while
-  another call's check rebuilt the case across that write's two steps, can leave the cache holding an
-  item the write removed, until the next loss: the window is the write's own two steps.
+  not set its eviction policy, so `noeviction` holds there only if the operator sets it: the
+  administration guide (§6a.8) tells the operator to set it in the managed Valkey's parameter group
+  (R160). A rollback is seen (R161): a Valkey restarted from an older dump after an unclean stop,
+  restored from a snapshot, or failed over to a replica is a new server run, and no mark made before
+  it is trusted, so each case is checked against the record and comes back equal to it; the guide's
+  *Valkey and a backup* says flushing and restoring are then both safe for the working sets. A write
+  that passed the mark just before a loss, while another call's check rebuilt the case across that
+  write's two steps, can still leave the cache holding an item the write removed, until the next
+  loss or new run: the window is the write's own two steps.
 
 **Tests that would fail** (rules 1, 4, 12 and 15):
 - `tests/services/api/working_set/test_working_set_record.py`: the record's contract suite, run

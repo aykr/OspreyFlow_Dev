@@ -1707,7 +1707,15 @@ one real token from the organisation's development tenant is to settle each:
 ### 6a.8 Backups and restore
 
 The managed stores (PostgreSQL on RDS, Valkey on ElastiCache, the media and staging buckets) are the
-platform's, under its own snapshots and versioning. **The deployment backs up what it runs itself**
+platform's, under its own snapshots and versioning. **Give the managed Valkey
+`maxmemory-policy noeviction`** (ElastiCache: in its parameter group; Azure Cache for Redis: its
+`maxmemory-policy` setting): the install cannot set it, and a key evicted on its own would leave a
+case's working set short of its index, which nothing sees; with `noeviction` a full Valkey refuses a
+write instead, which you can see (ADR-124 Amendment 4; R160). A failover to another node is a new
+server run, so each case's working set is checked against PostgreSQL once, on its next use. The
+Conduit trusts a case's check only on the run it was made on (`INFO server`'s `run_id`): a managed
+service that answered no `run_id` would have every call check its case against PostgreSQL, which is
+right but slower. **The deployment backs up what it runs itself**
 (ADR-148 Amendments 7 and 13): ArcadeDB, ClickHouse and the claims part. **The claims part holds, in
 every shape, the shared volume's folders the deployment cannot make again**: the published
 pipelines (`data/recipes`), the model settings (`model-settings`) and the map settings
@@ -3003,9 +3011,19 @@ records, the accounts, the audit log), `<project>_arcadedb-databases` and `<proj
 `deployment.name` you gave; `docker volume ls` lists them. They outlive a stopped, recreated or
 removed container, so a restart, `ospreyflow apply`, an update and `uninstall --keep-data` keep them;
 `ospreyflow uninstall` without `--keep-data` removes them.  A backup reads each store through its own
-running server, so it is the same wherever the data is kept. **Not in a backup:** Valkey's working
-sets and queues, and OpenSearch's search index, which is rebuilt from the graph instead: a restore's
-last step, once the graph and the texts are back, runs `python -m scripts.rebuild_search_index` in the
+running server, so it is the same wherever the data is kept. **Valkey and a backup.** Valkey's data is
+not in a backup set: the job queues, the corpus change stream, the pages' sign-in sessions, and the
+bodies of each case's working set. What each working set holds is in the backup all the same: its
+items' ids and its threshold are recorded in PostgreSQL (ADR-007 Amendment 1), and the Conduit checks
+each case against that record the first time it is used after Valkey changed under it, putting back
+what the record holds and taking out what it does not, read from the graph by the Conduit's own
+identity. **After a restore, or to recover Valkey, either flush it or restore it from a snapshot:**
+the working sets are right either way, since a Valkey started from a snapshot (or after an unclean
+stop, or a failover) is a new server run, and no case's earlier check is trusted on it (the owner's
+rulings R160 and R161). The rest of what Valkey holds is not checked against anything: a snapshot
+brings back the queues, the change stream and the sessions as they were when it was taken, and a
+flush empties them. **Not in a backup either:** OpenSearch's search index, which is rebuilt from the
+graph instead: a restore's last step, once the graph and the texts are back, runs `python -m scripts.rebuild_search_index` in the
 Conduit's container, in a deployment that runs an OpenSearch (`components.search: opensearch`, the
 default). With `postgres-fulltext` there is no index to rebuild.
 
