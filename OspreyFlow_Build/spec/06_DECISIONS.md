@@ -43041,6 +43041,64 @@ Tests that would fail: `scripts/same_drawing_versions_check.mjs` (I20); `apps/wo
 `smallest-node-picking.spec.ts`, `export-links.spec.ts`, `link-labels.spec.ts` and `sigma-settings.spec.ts`; the canvas-look
 comparison (`npm run test:canvas-compare`), which runs on the references' own renderer only and is not in CI.
 
+### ADR-152, Amendment 7 (6 December 2026) — dossiers publish a closed version; the report canvas computes each reader's own figures and says "withheld" by a yes or no — DRAFT for the owner (filed by lane B6 at the F2/C4 landing, from what is ruled and built; not accepted until the owner accepts it)
+
+**Where this text comes from.** The adviser's draft of this amendment is in the owner's outbox
+(`build/adr_drafts/ADR-152_Amendment_7_DRAFT.md`), which no lane can read. The code, its tests and
+spec 08 cite it as "the draft ADR-152 Amendment 7", so the F2/C4 clearing review (S12) found nothing
+in this file to cite. This entry records only what the owner and the conductor have ruled and what
+is built (FS4, FS6; the rulings R98, R99 and R100; the conductor's ruling of 6 December 2026, 14:42),
+in the decisions the code names (2 and 5). It is for the adviser to reconcile with their own text,
+which governs where the two differ.
+
+**Decision 2 (FS4; R98): a dossier publishes a closed version.** Publishing freezes a closed version
+for Reports viewers, once (`AlreadyPublishedError`); a publication is withdrawn once, with who, when
+and a reason, and stays in the case's record; *Reopen* makes the dossier working again as a new
+version, and what was published stays as it was. Who reads a publication is decided by the
+published version and the versions before it, never a later one (R131). On Published, a dossier
+with no live publication the reader may read (a draft, one they may not read, none at all) is one
+answer, `publication_not_found` (the F2/C4 review's S2). A published dossier's marking, in the list
+and for each dossier it cites, is the frozen read's own (review M3 (a)).
+
+**Decision 5 (FS6; R99, R100): the report canvas.** A report is a title and blocks over the case's
+own data, each a kind of item or event (or a dossier), a way of showing it, its own dates (events),
+and its place on a twelve-column grid; every change is a version, and Publish freezes one for
+Reports viewers. A report stores no figure: each block's is computed when read, as the reader,
+through the ports' own access-filtered reads (rule 3), over the case's datasets (the route's
+principal is scoped to the case).
+
+- **A figure whose source is above the reader's clearance is withheld and the block says so; it is
+  never shown as zero** (R99).
+- **How "withheld" is decided** (the conductor's ruling of 6 December 2026, 14:42; B5's text):
+  `AnalyticsPort.any_withheld(WithheldRequest(filter), principal) -> bool`, decided in the adapter's
+  own query, the block's filter and the negated access predicate in one `WHERE` (one `EXISTS` on
+  DuckDB, one `LIMIT 1` on ClickHouse). A yes or no only, per block, for the case's events: no
+  count, no bucket, no id, no answer about items (ADR-134 decision 4's accepted trace). An event the
+  filter does not name never counts as withheld. Conformance first
+  (`tests/conformance/analytics_port/test_suite_withheld.py`, DuckDB and ClickHouse, with plants).
+- **A dossier block** the reader may not read is left out entirely, counted nowhere and never moved
+  past (review M4). On a published read it is the dossier's newest live publication made at or
+  before the report's own, frozen; a dossier with none is left out (review M2).
+- **Markings floor at what is shown** (review M3 (b)): an event block at the highest classification
+  counted, a table also at the ends it names; an item count at the highest it counted (past the
+  breakdown's cap, the reader's clearance); a report at the highest of its blocks.
+- **Never cut** (rule 2): a breakdown past its cap says so in words; a table drawing its first 20
+  rows says "The first 20 of N" (review S7); an event block over more weeks than a trend draws says
+  so, its marking taken from a monthly count (review M5).
+- **A change is audited as soon as it is stored**, before its figures are worked out (review M5).
+
+**The owner's question with this amendment** (the review's S12): how fine-grained a block's
+`any_withheld` may be. Today it is one yes or no per block, over the block's own filter (its kind of
+event and its dates). A block narrowed to one day, or to a rare kind, tells a reader that an event
+they may not see falls there; that is the accepted trace of ADR-134 decision 4 at the grain the
+reader chooses. Whether a narrower block than some floor (a day, a kind) should say nothing is the
+owner's to rule.
+
+**Tests that would fail:** `test_dossier_service.py`, `test_dossier_routes.py`,
+`test_dossier_store.py` (decision 2); `test_report_canvas_service.py`, `test_report_canvas_routes.py`,
+`test_report_canvas_store.py`, `tests/conformance/analytics_port/test_suite_withheld.py` (decision
+5); each case named in those files' own headers.
+
 ### ADR-141, Amendment 3 (24 November 2026) — the dataset's run order, stored: "runs after" links, versioned, edited on the dataset map, carried in a release; the cover for a scheduled load is deferred to the owner with options — Proposed, for the owner's approval
 
 Status: proposed. It records the owner's rulings of 24 November 2026 on the IS6 draft ("My rulings on the drafts"), items 1 to 6 and
