@@ -13,6 +13,8 @@ What a mistake would do, and the case that catches it:
   (`test_the_chosen_model_routes_ask_with_no_restart_and_is_kept`);
 - a model that is not installed chosen, so Ask asks the model server for weights it never pulled
   (`test_a_model_not_installed_is_refused_with_nothing_changed`);
+- the value refused repeated in the answer, the audit or the history, so a key pasted into the field is kept and
+  shown for good (ruling 22; `test_a_refused_model_is_never_repeated_back`);
 - a choice left standing after its model was removed (`test_a_choice_no_longer_installed_reads_as_not_chosen`);
 - the change unaudited, or audited without who or what (`test_the_choice_is_audited_from_and_to`);
 - the route open to a principal without `manage_models` (rule 4: `test_the_route_needs_manage_models`);
@@ -184,6 +186,36 @@ def test_a_choice_no_longer_installed_reads_as_not_chosen(
         "runs_on": MICRO,
         "default": MICRO,
     }
+
+
+#: Synthetic, shaped as a hosted engine's key pasted into the model field by mistake (the clearing
+#: review's M1): it must be repeated in none of the answer, the audit or the history.
+PASTED_KEY = "sk-proj-" + "Zq7vXw2Lm9Tn4Rb8Kc1Hd6Gf3Js5Yp0Ua"
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [PASTED_KEY, f"{PASTED_KEY}:latest", PASTED_KEY * 100],
+    ids=["key", "tag-shaped", "long"],
+)
+def test_a_refused_model_is_never_repeated_back(
+    world: World, client: TestClient, typed: str
+) -> None:
+    """Ruling 22 (`06_DECISIONS.md`: "a typed model name is never echoed"): the refusal names no
+    value, so a key pasted into the field is kept in no audit row and shown to no administrator."""
+    secret = PASTED_KEY
+    answer = client.put("/v1/admin/models/ask", json={"model": typed})
+    assert answer.status_code == 409, answer.text
+    assert secret not in answer.text
+    # The installed models, which are safe to name, are still listed.
+    assert "That model is not installed" in answer.json()["detail"]["detail"]
+    assert all(m in answer.json()["detail"]["detail"] for m in (TINY, MICRO, SMALL_H))
+    entries = [e for e in world.audit.entries if e.action == "ask_model_changed"]
+    assert len(entries) == 1 and entries[0].outcome.startswith("refused")
+    assert all(secret not in e.model_dump_json() for e in world.audit.entries)
+    history = client.get("/v1/admin/models/history")
+    assert history.status_code == 200 and "not installed" in history.text
+    assert secret not in history.text
 
 
 def test_the_choice_is_audited_from_and_to(world: World, client: TestClient) -> None:
