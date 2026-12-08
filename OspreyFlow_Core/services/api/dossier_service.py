@@ -931,7 +931,15 @@ class DossierService:
     async def restore(
         self, case_id: str, dossier_id: str, principal: Principal, version: int
     ) -> DossierView:
-        await self._readable_latest(case_id, dossier_id, principal)
+        _, seen = await self._readable_latest(case_id, dossier_id, principal)
+        # The F2/C4 clearing review's S1: a restore is checked as citing is (`cite`): a version
+        # citing a dossier this person may not read now is refused, and nothing is written.
+        then = await self.store.version(case_id, dossier_id, version)
+        if then is not None and any(
+            e.kind == "dossier" and e.ref != dossier_id and e.ref not in seen.readable
+            for e in then.content.entries
+        ):
+            raise CitedDossierNotFoundError
         held = await self.store.restore(case_id, dossier_id, version, principal.id, self._now())
         return await self._view(case_id, held, held.version, await self._seen(case_id, principal))
 

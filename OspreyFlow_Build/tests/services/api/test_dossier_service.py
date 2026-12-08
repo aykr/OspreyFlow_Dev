@@ -516,3 +516,20 @@ async def test_a_published_rows_marking_is_the_frozen_reads_own() -> None:
     assert read.marking == "OFFICIAL-SENSITIVE"
     (row,) = await service.published(CASE, reader)
     assert row.marking == read.marking
+
+
+async def test_a_restore_cannot_bring_back_a_citation_the_restorer_may_not_cite() -> None:
+    """The F2/C4 clearing review's S1: restoring a version is checked as citing is. A version that cites a dossier the restorer
+    may not read now is refused (`CitedDossierNotFoundError`), as citing it would be, and nothing is written. Red before: the
+    restore brought the citation back."""
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    a = await service.start(CASE, PRIYA, "Vance runs the supply")
+    b = await service.start(CASE, PRIYA, "The supplier pays the wing")
+    cited = await service.cite(CASE, a.id, PRIYA, b.id, 1, "for", "")  # A v2 cites B v1
+    await service.take_out(CASE, a.id, PRIYA, cited.entries[0].id)  # A v3
+    await service.add_item(CASE, b.id, PRIYA, "node-source", "for", "")  # B: no longer OLU's to read
+    with pytest.raises(CitedDossierNotFoundError):
+        await service.restore(CASE, a.id, OFFICIAL_READER, 2)
+    assert (await service.read(CASE, a.id, PRIYA)).version == 3
+    # PRIYA may read B, so PRIYA's restore stands.
+    assert [e.ref for e in (await service.restore(CASE, a.id, PRIYA, 2)).entries] == [b.id]
