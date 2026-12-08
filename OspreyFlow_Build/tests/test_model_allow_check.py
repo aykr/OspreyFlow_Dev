@@ -17,7 +17,12 @@ What a mistake in the check would be, and the case that catches it (rule 12):
 - an unread seat passed as though read (`test_an_unread_seat_is_unconfirmed_and_refused_at_release`), or
   allowed with nothing to read (`test_a_seat_neither_read_nor_owed_is_refused`);
 - the catalogue and the register drifting apart (`test_a_catalogue_party_unlike_its_register_rows_is_refused`,
-  `test_a_catalogued_model_with_no_register_row_is_refused`).
+  `test_a_catalogued_model_with_no_register_row_is_refused`);
+- an unconfirmed row that writes a licence passed at release, or a confirmed row with none taken for unconfirmed
+  (`test_an_unconfirmed_licence_holds_a_release_whatever_licence_it_writes`,
+  `test_a_confirmed_row_with_no_licence_is_refused`: the clearing review's S5);
+- every plant passing on synthetic rows while the real register's shape goes unread
+  (`test_a_seat_off_the_list_in_the_real_register_is_refused`, on the register's own rows: S6).
 """
 
 from __future__ import annotations
@@ -414,6 +419,82 @@ def test_a_release_waits_for_a_register_with_no_parties_as_it_stands_before_the_
         and "granite4:micro" in refusal
         and "no publisher" in refusal
     ), refusal
+
+
+def test_an_unconfirmed_licence_holds_a_release_whatever_licence_it_writes(
+    tmp_path: Path,
+) -> None:
+    """The clearing review's S5: `status: unconfirmed` is unconfirmed whether or not the row writes a
+    licence, so `--release` refuses it as the docstring says. (The register's own gate refuses that
+    row's shape as well; this check runs in its own CI job and holds it alone.)"""
+    catalogue, register = _clean()
+    _all_read(catalogue, register)
+    _row(register, "granite4:tiny-h")["status"] = "unconfirmed"
+    assert _row(register, "granite4:tiny-h")["licence"] == "Apache-2.0"
+    result = _run(tmp_path, catalogue, register)
+    assert any("granite4:tiny-h" in u and "licence" in u for u in result.unconfirmed), (
+        result
+    )
+    paths = _write(tmp_path, catalogue, register)
+    argv = ["--catalogue", str(paths[0]), "--register", str(paths[1])]
+    assert model_allow_check.main(argv) == 0
+    assert model_allow_check.main([*argv, "--release"]) == 1
+
+
+def test_a_confirmed_row_with_no_licence_is_refused(tmp_path: Path) -> None:
+    """S5's related gap: a confirmed row that writes no licence is refused, not taken for unconfirmed
+    (a register-only row, so the catalogue's own licence cannot be what refuses it)."""
+    catalogue, register = _clean()
+    _row(register, "stanza:en")["licence"] = None
+    result = _run(tmp_path, catalogue, register)
+    assert any("stanza:en" in r and "licence None" in r for r in result.refused), result
+    assert not any("stanza:en" in u for u in result.unconfirmed), result
+
+
+def _real_rows_with_parties() -> list[dict[str, Any]]:
+    """The register's real weight rows. A party the owner's diff has written is kept as written; one it
+    has not yet (the tree before that diff) is filled, for a catalogued model from the catalogue's own
+    party, else as a planted US seat, so the plant below is the only seat off the list either way."""
+    from tools import licence_register
+
+    by_name = {
+        m["name"]: m
+        for m in yaml.safe_load(CATALOGUE.read_text(encoding="utf-8"))["models"]
+    }
+    rows = copy.deepcopy(licence_register.load_register())
+    for row in rows:
+        if row.get("kind") != "weight":
+            continue
+        for role in ("publisher", "origin"):
+            if row.get(role) is None:
+                party = by_name.get(row["name"], {}).get(role) or {
+                    "name": "Planted",
+                    "country": "US",
+                }
+                row[role] = _party(party["name"], party["country"], register=True)
+    return rows
+
+
+def test_a_seat_off_the_list_in_the_real_register_is_refused() -> None:
+    """The clearing review's S6: one plant on the register's own rows, not the synthetic ones. W8b (the
+    transformers recogniser's weights, a row the catalogue does not hold) has its origin read as CN."""
+    from tools import licence_register
+
+    rows = _real_rows_with_parties()
+    w8b = next(r for r in rows if r.get("id") == "W8b")
+    clean = model_allow_check.release_lines(rows, CATALOGUE)
+    assert not any("W8b" in line and "refused" in line for line in clean), clean
+    w8b["origin"] = {"name": "Planted", "country": "CN", "read": "planted"}
+    lines = model_allow_check.release_lines(rows, CATALOGUE)
+    assert any(
+        line.startswith("refused")
+        and "W8b" in line
+        and "origin" in line
+        and "CN" in line
+        for line in lines
+    ), lines
+    refusal = licence_register.release_refusal(rows, held=frozenset())
+    assert refusal is not None and "W8b" in refusal and "CN" in refusal, refusal
 
 
 #: The European Union's members, by ISO 3166-1 alpha-2, as the EU lists its 27 countries.
