@@ -289,14 +289,22 @@ def test_the_developer_stack_is_the_catalogues() -> None:
 
 
 def _ci_model_problems(workflow: str, gateway_routes: list[str]) -> list[str]:
-    """What is wrong with CI's model step (`conformance-model`): each model it pulls is catalogued at
-    its pin, the catalogue's conformance model among them, and the CI gateway routes it."""
+    """What is wrong with CI's model step, read from the `conformance-model` job alone: each model it
+    pulls is catalogued at its pin; it pulls the model its suite calls and the embed model; and CI's
+    gateway routes that model. Which model the suite calls follows CO3g's setting on that job
+    (`tests/conformance/model_port/model_setting.py`; R172): with `OSPREY_CONFORMANCE_SETTING: ci`
+    the catalogue's CI pipeline model, without it the catalogue's conformance model."""
     import re
 
     catalogue = load_catalogue()
     pins = {m.name: m.digest for m in catalogue.models}
+    job = (yaml.safe_load(workflow).get("jobs") or {}).get("conformance-model")
+    if not isinstance(job, dict):
+        return ["CI has no conformance-model job"]
+    setting = str((job.get("env") or {}).get("OSPREY_CONFORMANCE_SETTING", ""))
+    runs = "\n".join(str(step.get("run", "")) for step in job.get("steps") or [])
     pulled = re.findall(
-        r"^\s*pull_and_verify ([\w.:/-]+) ([0-9a-f]{12})\s*$", workflow, re.MULTILINE
+        r"^\s*pull_and_verify ([\w.:/-]+) ([0-9a-f]{12})\s*$", runs, re.MULTILINE
     )
     found = [] if pulled else ["CI pulls no model: the pattern no longer reads it"]
     found += [
@@ -304,11 +312,20 @@ def _ci_model_problems(workflow: str, gateway_routes: list[str]) -> list[str]:
         for name, pin in pulled
         if pins.get(name) != pin
     ]
-    conformance = catalogue.defaults["conformance"]
-    if conformance not in {name for name, _ in pulled}:
-        found.append(f"CI does not pull the conformance model {conformance}")
-    if conformance not in gateway_routes:
-        found.append(f"CI's gateway does not route the conformance model {conformance}")
+    if setting == "ci":
+        wanted, words = catalogue.defaults["ci_pipeline"], "the CI pipeline model"
+    elif setting == "":
+        wanted, words = catalogue.defaults["conformance"], "the conformance model"
+    else:
+        return [*found, f"OSPREY_CONFORMANCE_SETTING={setting!r} is not a setting"]
+    names = {name for name, _ in pulled}
+    if wanted not in names:
+        found.append(f"CI does not pull {words} {wanted}, which its suite calls")
+    embed = catalogue.defaults["embedding"]
+    if embed not in names:
+        found.append(f"CI does not pull the embed model {embed}")
+    if wanted not in gateway_routes:
+        found.append(f"CI's gateway does not route {words} {wanted}")
     return found
 
 
@@ -327,44 +344,114 @@ def _ci_inputs() -> tuple[str, list[str]]:
 def test_ci_pulls_and_routes_the_catalogues_conformance_model_at_its_pin() -> None:
     """FIX_M_PROBE cause 8: CI's model step still pulled qwen2.5:0.5b-instruct after the catalogue
     moved the conformance model to granite4:1b, so the gateway answered 404 for it, and nothing
-    tested the workflow against the catalogue (rule 12). Red until the owner's CI diff
-    (`2026-12-08_1500_b7-M-ci-combined-owner-r2.diff`) is applied."""
+    tested the workflow against the catalogue (rule 12). Red until the owner's combined CI diff
+    (landing C2+RE+M) is applied; it follows CO3g's setting once that is applied too (R172)."""
     assert _ci_model_problems(*_ci_inputs()) == []
 
 
+GRANITE_1B = "pull_and_verify granite4:1b 26e4cb132798"
+SMOLLM = "pull_and_verify smollm2:360m 297281b699fc"
+MINILM = "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db"
+ROUTES = ["granite4:1b", "smollm2:360m", "all-minilm:22m-l6-v2-fp16"]
+
+
+def _workflow(
+    setting: str | None, pulls: list[str], *, elsewhere: list[str] = ()
+) -> str:
+    """A workflow in `ci.yml`'s own shape: the `conformance-model` job, its `env` (with CO3g's
+    setting when given) and its pulls in a step's `run: |` block; and another job's pulls."""
+    env = "      VALKEY_HOST: localhost\n" + (
+        f"      OSPREY_CONFORMANCE_SETTING: {setting}\n" if setting is not None else ""
+    )
+    run = "".join(f"          {line}\n" for line in pulls)
+    other = "".join(f"          {line}\n" for line in elsewhere)
+    return (
+        "name: ci\njobs:\n"
+        "  conformance-model:\n    runs-on: [self-hosted]\n    env:\n"
+        + env
+        + "    steps:\n"
+        "      - name: Start Ollama and pull this job's pinned models\n        run: |\n"
+        + run
+        + "  another-job:\n    runs-on: [self-hosted]\n    steps:\n"
+        "      - name: something else\n        run: |\n          true\n" + other
+    )
+
+
 @pytest.mark.parametrize(
-    ("line", "expected"),
+    ("setting", "pulls"),
+    [(None, [GRANITE_1B, MINILM]), ("ci", [SMOLLM, MINILM])],
+    ids=["no-setting-conformance-model", "ci-setting-ci-pipeline-model"],
+)
+def test_the_ci_model_check_passes_each_settings_own_shape(
+    setting: str | None, pulls: list[str]
+) -> None:
+    """R172: without CO3g's setting the job pulls the conformance model and the embed model; with
+    `OSPREY_CONFORMANCE_SETTING: ci` it pulls the CI pipeline model and the embed model."""
+    assert _ci_model_problems(_workflow(setting, pulls), ROUTES) == []
+
+
+@pytest.mark.parametrize(
+    ("setting", "pulls", "expected"),
     [
+        # The wrong model for each setting (R172 item 2).
+        (None, [SMOLLM, MINILM], "does not pull the conformance model granite4:1b"),
         (
-            "pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701",
-            "not a catalogued model",
+            "ci",
+            [GRANITE_1B, MINILM],
+            "does not pull the CI pipeline model smollm2:360m",
         ),
+        # The embed model missing, under each.
+        (None, [GRANITE_1B], "does not pull the embed model"),
+        ("ci", [SMOLLM], "does not pull the embed model"),
+        # Off the catalogue, or off its pin.
         (
-            "pull_and_verify granite4:1b 000000000000",
-            "not a catalogued model at its pin",
+            None,
+            ["pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701", MINILM],
+            "not a catalogued",
         ),
-        (
-            "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db",
-            "does not pull the conformance",
-        ),
+        ("ci", ["pull_and_verify smollm2:360m 000000000000", MINILM], "at its pin"),
+        # A setting CO3g never gives.
+        ("small", [SMOLLM, MINILM], "is not a setting"),
     ],
-    ids=["the-old-model", "a-moved-pin", "no-conformance-model"],
+    ids=[
+        "no-setting-ci-model",
+        "ci-setting-conformance-model",
+        "no-setting-no-embed",
+        "ci-setting-no-embed",
+        "the-old-model",
+        "a-moved-pin",
+        "an-unknown-setting",
+    ],
 )
 def test_the_ci_model_check_fails_for_each_planted_fault(
-    line: str, expected: str
+    setting: str | None, pulls: list[str], expected: str
 ) -> None:
-    """Each fault in the workflow's own line shape (its `run:` block's indentation), beside a clean
-    copy that passes, so each red is the plant's."""
-    routes = ["granite4:1b", "all-minilm:22m-l6-v2-fp16"]
-    clean = (
-        "          pull_and_verify granite4:1b 26e4cb132798\n"
-        "          pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db\n"
+    """Each fault in the workflow's own shape, beside the clean shape for the same setting (the test
+    above), so each red is the plant's (rule 15)."""
+    found = _ci_model_problems(_workflow(setting, pulls), ROUTES)
+    assert any(expected in p for p in found), found
+
+
+@pytest.mark.parametrize(
+    ("setting", "pulls", "model"),
+    [
+        (None, [GRANITE_1B, MINILM], "granite4:1b"),
+        ("ci", [SMOLLM, MINILM], "smollm2:360m"),
+    ],
+    ids=["no-setting", "ci-setting"],
+)
+def test_the_ci_model_check_wants_the_job_s_model_routed_and_pulled_in_that_job(
+    setting: str | None, pulls: list[str], model: str
+) -> None:
+    unrouted = _ci_model_problems(
+        _workflow(setting, pulls), [r for r in ROUTES if r != model]
     )
-    assert _ci_model_problems(clean, routes) == []
-    planted = _ci_model_problems(f"          {line}\n", routes)
-    assert any(expected in p for p in planted), planted
-    unrouted = _ci_model_problems(clean, ["all-minilm:22m-l6-v2-fp16"])
-    assert any("does not route" in p for p in unrouted), unrouted
+    assert any("does not route" in p and model in p for p in unrouted), unrouted
+    # Pulled by another job only: the job that runs the suite does not have it.
+    moved = _ci_model_problems(
+        _workflow(setting, pulls[1:], elsewhere=pulls[:1]), ROUTES
+    )
+    assert any(model in p and "does not pull" in p for p in moved), moved
 
 
 def test_the_catalogue_is_r129s() -> None:
