@@ -21,16 +21,13 @@ export function formatDay(iso: string): string {
   return Number.isNaN(when.getTime()) ? iso : DAY.format(when);
 }
 
-/** That some of the pack's items are not shown to this reader, said once, with no number and never
+/** That some items are not shown to this reader, said once, with no number and never
  * which (ADR-124 decision 9). Two reasons put an item out of sight, and the sentence names both without
  * saying which applies: the reader may not see something it rests on, or something it cites has since
  * been taken back for everyone (a load's revert takes back the alerts its rules raised: build order
  * step 15, where "withheld from you" told an analyst she had been denied her own item). */
 export const WITHHELD_ITEMS_SENTENCE =
-  "Some items of this pack are not shown to you: you may not see something they rest on, or it has since been taken back.";
-
-/** A publication refused because the draft holds such an item. */
-export const WITHHELD_REFUSAL_SENTENCE = "Some items of this pack are not shown to you, so you cannot publish it.";
+  "Some items are not shown to you: you may not see something they rest on, or it has since been taken back.";
 
 export const KIND_LABEL: Record<PackItem["kind"], string> = {
   trend: "Trend",

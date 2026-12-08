@@ -23,11 +23,17 @@ const VIEWS = fileURLToPath(new URL("../../views/", import.meta.url));
 const TREE = fileURLToPath(new URL("../../tree-govuk/", import.meta.url));
 const SHARED = fileURLToPath(new URL("../../../../packages/glass-shared/src/", import.meta.url));
 /** Every source a page draws words from, with the label a finding is named by. */
-const SOURCES: [string, string][] = [[SERVER, "server/"], [VIEWS, "views/"], [TREE, "tree-govuk/"], [SHARED, "glass-shared/src/"]];
+const MODULES = fileURLToPath(new URL("../../modules/", import.meta.url));
+const THEME = fileURLToPath(new URL("../../../../packages/themes/govuk/", import.meta.url));
+const SOURCES: [string, string][] = [
+  [SERVER, "server/"], [VIEWS, "views/"], [TREE, "tree-govuk/"], [SHARED, "glass-shared/src/"], [MODULES, "modules/"], [THEME, "themes/govuk/"],
+];
 /** Words that name a report pack, as a page would draw them. */
-const PACK_WORDS = /\b(report packs?|Packs\b|a pack\b|the pack\b|pack's|Add to pack|Create pack|Published packs)/;
+const PACK_WORDS = /\b(report packs?|Packs?\b|packs\b|this pack\b|a pack\b|the pack\b|pack's|Add to pack|Create pack|Published packs)/;
+/** A string with no space in it is a key, a path or a class name, not words a page draws: only the capitalised word is read there. */
+const isWordsAboutPacks = (q: string): boolean => PACK_WORDS.test(q) && (/\s/.test(q.replace(/^["`']|["`']$/g, "")) || /Packs?\b/.test(q));
 /** Other things of the same word: the case's domain packs (ADR-126), Admin's demo packs, and the design system's pack. */
-const OTHER_PACKS = /domain packs?|demo packs?|starter packs?|design[- ]system/i;
+const OTHER_PACKS = /domain packs?|demo[- ]packs?|starter packs?|tile packs?|design[- ]system|GOV\.UK pack|POLE core|packs: \{\}|\.packs\b|panelPacks|modelInWords|v1\/ingest\/packs|view\.kind/i;
 
 /** The model pages' "Packs" are the dataset's domain packs (ADR-126), another thing of the same word. */
 const OTHER_PACK_FILES = new Set(["views/modelLiveWords.ts", "views/modelPanels.ts"]);
@@ -73,7 +79,7 @@ describe("report packs removed (R124)", () => {
         text.split("\n").forEach((line, i) => {
           if (/^\s*(\*|\/\/|\/\*\*|\{#)/.test(line)) return;
           const drawn = template ? [line.replace(/\{#.*?#\}/g, "")] : (line.match(/"[^"]*"|`[^`]*`|'[^']*'/g) ?? []);
-          if (drawn.some((q) => PACK_WORDS.test(q) && !OTHER_PACKS.test(q))) said.push(`${label}${file.slice(root.length)}:${i + 1}`);
+          if (drawn.some((q) => isWordsAboutPacks(q) && !OTHER_PACKS.test(q))) said.push(`${label}${file.slice(root.length)}:${i + 1}`);
         });
       }
     }
@@ -84,6 +90,18 @@ describe("report packs removed (R124)", () => {
     const home = "build trends and report packs.";
     expect(PACK_WORDS.test(`"${home}"`) && !OTHER_PACKS.test(`"${home}"`)).toBe(true);
     expect(PACK_WORDS.test("<p>Add to pack</p>")).toBe(true);
+    // The sentences the first widening found, as the code holds them (a quoted string), and the other spellings.
+    const drawn = (text: string): boolean => isWordsAboutPacks(`"${text}"`) && !OTHER_PACKS.test(text);
+    expect(drawn("Some items of this pack are not included in this export.")).toBe(true);
+    expect(drawn("Some items of this pack are not shown to you, so you cannot publish it.")).toBe(true);
+    expect(drawn("Open the packs for this case.")).toBe(true);
+    expect(drawn("Pack")).toBe(true);
+    // Other things of the same word stay unflagged, in the shapes the code holds them.
+    expect(drawn("Choose the domain packs for this case.")).toBe(false);
+    expect(drawn("Load a demo pack into a case.")).toBe(false);
+    expect(drawn("demo-packs")).toBe(false);
+    expect(drawn("packs")).toBe(false);
+    expect(SOURCES.map(([, label]) => label)).toEqual(expect.arrayContaining(["modules/", "themes/govuk/"]));
     expect(PACK_WORDS.test("`the case's domain packs`") && !OTHER_PACKS.test("`the case's domain packs`")).toBe(false);
   });
 });
