@@ -1221,7 +1221,12 @@ PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks   choose the 
   one (`PUT …/rules/{rule_id}/draft`, `PUT …/rules/{rule_id}/draft/pattern` and `POST …/rules/{rule_id}/change`),
   with `409 private_rule_cannot_be_shared` and the words "A private rule can't be shared. Make a new rule
   for the case." and nothing else of the rule; nothing is written (no draft, version, drawn pattern or
-  audit entry). Its owner makes a new rule for the case instead.
+  audit entry). Its owner makes a new rule for the case instead. A sentence's alerts go by its scope, the
+  `just_me` column read only for a rule that is no sentence (`sentence_rules.sentence_alert_fields`), so
+  any sentence not scoped "just me" shares a private rule of either shape; a draft that is no sentence (a
+  drawn pattern's) keeps a rule private by its column, and shares one private by its sentence alone
+  (`typology_rules.would_widen`). The store checks it again under the rule's lock, at a save, a change
+  and Make live, so a draft saved before the rule turned private never goes live.
 
 **Screening lists as managed sources (ADR-133 stage (c)).** A list is subscribed through a connector,
 a Knowledge Adapter with golden files (`packages/knowledge_adapters/screening_lists.py`: OFAC SDN, OFSI

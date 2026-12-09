@@ -28,7 +28,11 @@ shared rule's included.
 when it is saved, on every route that saves one (the rule editor's sentence and pattern drafts, and the older form's change of a
 sentence), with "A private rule can't be shared. Make a new rule for the case." and nothing else; nothing is written: no draft, no
 version, no drawn pattern, no audit entry. Before, the draft was saved, and then neither its owner (who wrote it) nor anyone else
-(to whom the rule does not exist) could make it live.
+(to whom the rule does not exist) could make it live. That holds for a rule private by its just_me column too (the opus review of
+1474f2a0d, S1-1): a sentence is alerted by its scope, the column read only for a rule that is no sentence
+(`sentence_rules.sentence_alert_fields`), so its sentence draft not scoped just_me shared it, and its owner made it live alone. Only
+a draft that is no sentence (a drawn pattern's) keeps a column-private rule private. The check is made again under the rule's lock,
+and at make-live (S1-2).
 
 **Versions (R208).** A live rule with an open draft is retired (its version numbered from the highest kept, not the rule's own + 1,
 which collided with the draft's: a 500); an older draft never goes live over a newer change (it would move the version back and revert
@@ -350,9 +354,10 @@ def widening_saves(world: dict[str, str]) -> dict[str, tuple[str, str, Any]]:
     }
 
 
-def _everything_kept(client: TestClient, key: rsa.RSAPrivateKey, world: dict[str, str]) -> dict[str, Any]:
+def _everything_kept(client: TestClient, key: rsa.RSAPrivateKey, world: dict[str, str], rule_id: str | None = None) -> dict[str, Any]:
     """What a save could write: the rule, its versions and draft, its owner's saved patterns, and the case's rule audit."""
-    rule = f"/v1/investigations/{world['case']}/rules/{world['rule']}"
+    rule_id = rule_id or world["rule"]
+    rule = f"/v1/investigations/{world['case']}/rules/{rule_id}"
 
     async def patterns() -> list[str]:
         store = await PatternStore.connect(PostgresConfig.from_env().dsn)
@@ -364,7 +369,7 @@ def _everything_kept(client: TestClient, key: rsa.RSAPrivateKey, world: dict[str
     audit = _call(client, key, OWNER.id, "GET", f"/v1/investigations/{world['case']}/rules/audit")
     assert audit.status_code == 200, audit.text
     return {
-        "rule": _owners_rule(client, key, world, world["rule"]),
+        "rule": _owners_rule(client, key, world, rule_id),
         "versions": _call(client, key, OWNER.id, "GET", f"{rule}/versions").json(),
         "draft": _call(client, key, OWNER.id, "GET", f"{rule}/draft").json(),
         "patterns": asyncio.run(patterns()),
@@ -380,6 +385,102 @@ def test_a_draft_widening_a_private_rule_is_refused_at_save(world: tuple[TestCli
     answer = _call(client, key, OWNER.id, method, f"/v1/investigations/{made['case']}{path}", body)
     assert (answer.status_code, answer.json()) == (409, SHARE_REFUSED), answer.text
     assert _everything_kept(client, key, made) == before
+
+
+def _column_private_rule(client: TestClient, key: rsa.RSAPrivateKey, world: dict[str, str]) -> str:
+    """A template rule kept just for its owner by the just_me column (the older form, `POST …/rules`)."""
+    made = client.post(f"/v1/investigations/{world['case']}/rules", headers=_token(key, OWNER.id), json={
+        "name": "COLUMN PRIVATE RULE", "trigger": "post_commit", "just_me": True,
+        "params": {"typology": "structuring", "threshold": 10000, "window_days": 7, "minimum_count": 3}})  # fmt: skip
+    assert made.status_code == 201, made.text
+    assert made.json()["just_me"] is True, made.json()
+    return str(made.json()["id"])
+
+
+@pytest.mark.parametrize("scope", ["the case", "a team"])
+def test_a_column_private_rules_sentence_draft_never_shares_it(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], scope: str) -> None:
+    """The opus review of 1474f2a0d, S1-1: red before, saved (200); and its owner then made it live alone, its findings to the case."""
+    client, key, made = world
+    rule_id = _column_private_rule(client, key, made)
+    body = _sentence(made, "Column rule widened", "this_case")
+    if scope == "a team":
+        body["sentence"]["team"] = "my_team"
+    before = _everything_kept(client, key, made, rule_id)
+    answer = _call(client, key, OWNER.id, "PUT", f"/v1/investigations/{made['case']}/rules/{rule_id}/draft", body)
+    assert (answer.status_code, answer.json()) == (409, SHARE_REFUSED), answer.text
+    assert _everything_kept(client, key, made, rule_id) == before
+
+
+def test_a_column_private_rules_pattern_draft_keeps_it_private(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:
+    """S1-1's control: a draft that is no sentence keeps a column-private rule private (its alerts its owner's, by the column)."""
+    client, key, made = world
+    rule_id = _column_private_rule(client, key, made)
+    body = {"name": "Column rule, a pattern", "dataset_id": made["dataset"], "pattern_id": made["owners_pattern"]}
+    answer = _call(client, key, OWNER.id, "PUT", f"/v1/investigations/{made['case']}/rules/{rule_id}/draft/pattern", body)
+    assert answer.status_code == 200, answer.text
+
+
+def test_make_live_never_shares_a_private_rule(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:
+    """S1-2, make-live's backstop: a draft scoped to the case on a rule made private since it was saved (here by its just_me column,
+    set as a concurrent change would leave it) never goes live; before, its owner made it live alone (both sides "private")."""
+    import asyncpg
+
+    client, key, made = world
+    rule = f"/v1/investigations/{made['case']}/rules/{made['shared']}"
+    _drafted_and_tested(client, key, OWNER.id, rule, _sentence(made, "Shared draft, to the case", "this_case"))
+
+    async def made_private() -> None:
+        raw = await asyncpg.connect(PostgresConfig.from_env().dsn)
+        try:
+            await raw.execute("UPDATE typology_rules SET just_me = true WHERE id = $1", made["shared"])
+        finally:
+            await raw.close()
+
+    asyncio.run(made_private())
+    before = _owners_rule(client, key, made, made["shared"])
+    answer = _call(client, key, OWNER.id, "POST", f"{rule}/make-live")
+    assert (answer.status_code, answer.json()) == (409, SHARE_REFUSED), answer.text
+    assert _owners_rule(client, key, made, made["shared"]) == before
+
+
+@pytest.mark.parametrize("who", ["its owner", "another Author"])
+def test_a_draft_saved_as_the_rule_turns_private_is_checked_under_its_lock(
+    world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], who: str
+) -> None:
+    """S1-2: the store's own read before its lock found the rule shared; under the lock it is private (a make-live of a just-me
+    draft between the two, here its just_me column set). A draft scoped to the case is refused there: its owner's as sharing it,
+    another Author's as not theirs. The store is called as the route calls it, its first read the stale one."""
+    import asyncpg
+    from services.api.typology_rules import NotTheRulesOwner, PrivateRuleNotShared, TypologyRuleInput, TypologyRuleStore
+
+    _, _, made = world
+    writer = OWNER if who == "its owner" else Principal(id=OTHER, clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+
+    async def race() -> BaseException | None:
+        store = await TypologyRuleStore.connect(PostgresConfig.from_env().dsn)
+        raw = await asyncpg.connect(PostgresConfig.from_env().dsn)
+        try:
+            stale = await store.get_to_write(made["shared"], made["case"], writer)
+            await raw.execute("UPDATE typology_rules SET just_me = true WHERE id = $1", made["shared"])
+
+            async def read_before_the_lock(*_: Any) -> Any:
+                return stale
+
+            store.get_to_write = read_before_the_lock  # type: ignore[method-assign]
+            spec = TypologyRuleInput(name="Saved over a rule now private", params=stale.params, trigger=stale.trigger,
+                                     budget_ms=stale.budget_ms)  # fmt: skip
+            try:
+                await store.save_draft(writer, made["case"], spec, dataset_id=str(stale.dataset_id), files=None, rule_id=made["shared"])
+            except (PrivateRuleNotShared, NotTheRulesOwner) as refused:
+                return refused
+            return None
+        finally:
+            await raw.close()
+            await store.close()
+
+    refused = asyncio.run(race())
+    expected = PrivateRuleNotShared if who == "its owner" else NotTheRulesOwner
+    assert isinstance(refused, expected), refused
 
 
 def test_its_owner_still_saves_a_private_draft_and_another_author_a_shared_one(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:
