@@ -43,6 +43,8 @@ JUST_ME = TypologyRule(id="r-mine", investigation_id=CASE, owner_id=OWNER, name=
                        dataset_id="ds-1", params=SentenceRuleParams(pattern_id="p", sentence=RuleSentence.model_validate({"subject": "Vehicle", "scope": "just_me", "runs": "schedule", "schedule": {"every": "daily", "hour": 5}})))  # fmt: skip
 ROUTED = TypologyRule(id="r-team", investigation_id=CASE, owner_id=OWNER, name="Team's", created_at=NOW, trigger="schedule",
                       dataset_id="ds-1", params=SentenceRuleParams(pattern_id="p", sentence=RuleSentence.model_validate({"subject": "Vehicle", "team": "team", "team_id": "team-7", "runs": "schedule", "schedule": {"every": "daily", "hour": 5}})))  # fmt: skip
+#: The owner's second just-me rule, which has never fired (the review of landing R, M1): read by anyone else exactly as r-mine is.
+QUIET_ME = JUST_ME.model_copy(update={"id": "r-quiet", "name": "Quiet"})
 RUNS = {
     "r-mine": [RuleRun(id="run-1", rule_id="r-mine", rule_version=1, slot=NOW, ran_at=NOW, run_as=OWNER, outcome="ran", alerts=3,
                        words="Ran as analyst-1 over the last day: 3 alert(s) raised.")],
@@ -60,14 +62,21 @@ AUDIT_ENTRIES = [
                    detail={"alert_id": "j-1", "rule_id": "r-mine", "words": MINE_WORDS, "node_ids": ["n-a"], "edge_ids": [], "event_ids": []}),
     RuleAuditEntry(recorded_at=NOW.replace(minute=1), principal_id="sweeper", action="rule_evaluated", result_cardinality=1,
                    detail={"rule_id": "r-mine", "findings": 1}),
+    # M1: never-fired rules, a just-me one and the team's, each evaluated and counting nothing.
+    RuleAuditEntry(recorded_at=NOW.replace(minute=2), principal_id="sweeper", action="rule_evaluated", result_cardinality=0,
+                   detail={"rule_id": "r-quiet", "findings": 0}),
+    RuleAuditEntry(recorded_at=NOW.replace(minute=3), principal_id="sweeper", action="rule_evaluated", result_cardinality=0,
+                   detail={"rule_id": "r-team", "findings": 0}),
 ]  # fmt: skip
-#: What this reader may not see, as the answers would say it: the runs' counts, another's test count, the just-me firing and its count.
-HIDDEN_COUNTS = ('"alerts": 3', '"alerts": 4', "3 alert(s)", "4 alert(s)", '"would_raise": 5', MINE_WORDS, '"findings": 1')
+#: What this reader may not see, as the answers would say it: the runs' counts, another's test count, the just-me firing and its count,
+#: and (M1) a never-fired just-me or team rule's count of none, which told the reader it had never fired.
+HIDDEN_COUNTS = ('"alerts": 3', '"alerts": 4', "3 alert(s)", "4 alert(s)", '"would_raise": 5', MINE_WORDS, '"findings": 1',
+                 '"findings": 0')
 
 
 class _Rules:
     async def list_for_case(self, investigation_id: str, principal: Principal) -> list[TypologyRule]:
-        return [JUST_ME, ROUTED]
+        return [JUST_ME, ROUTED, QUIET_ME]
 
     async def get_listed(self, rule_id: str, investigation_id: str, principal: Principal) -> TypologyRule:
         return next(r for r in (JUST_ME, ROUTED) if r.id == rule_id)
@@ -222,3 +231,17 @@ def test_the_owner_reads_their_firing_in_the_rule_audit_through_the_route() -> N
         who["as"] = owner
         status, text = ask(client, "GET", "/rules/audit", "-")
     assert status == 200 and MINE_WORDS in text, text
+
+
+def test_a_fired_and_a_never_fired_rule_read_alike_through_the_route() -> None:
+    """The review of landing R (M1) and the owner's team ruling, at the route: an Author who is neither the just-me rules' owner nor in
+    the team reads each rule's evaluation the same, fired (r-mine) or never fired (r-quiet, r-team). Red with the count decided from
+    firings alone (`rule_holds.readable_rule_audit`)."""
+    reader = custom_reader({"read_rule_audit", "read_alert_queue", "author_rules"})
+    with rule_routes() as (client, who):
+        who["as"] = reader
+        status, text = ask(client, "GET", "/rules/audit", "-")
+    assert status == 200, text
+    evaluations = {e["detail"]["rule_id"]: ({k: v for k, v in e["detail"].items() if k != "rule_id"}, e["result_cardinality"])
+                   for e in json.loads(text)["entries"] if e["action"] == "rule_evaluated"}  # fmt: skip
+    assert evaluations == {r: ({"findings_withheld": True}, 0) for r in ("r-mine", "r-quiet", "r-team")}, evaluations

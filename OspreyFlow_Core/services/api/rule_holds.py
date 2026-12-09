@@ -37,13 +37,14 @@ from .alerts import (
     evidence_node_ids,
     raiser_reads_admitting,
     read_evidence_ids,
+    reader_teams,
     settle_repoints,
 )
 from .audit import AuditWriter
 from .kyc_sweep import FAILED_WORDS_WITHOUT_COUNTS
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
 from .screening import ListClearance, ScreeningListStore
-from .sentence_rules import is_just_me
+from .sentence_rules import is_just_me, routed_team_of
 from .studio_publish import LoadSink, load_with_rules, post_commit_notes
 
 
@@ -83,6 +84,17 @@ def _owners_alone(alert: Alert) -> bool:
         and alert.team is None
         and not alert.rule_id.startswith(("analyst:", "drawn_watch:"))
     )
+
+
+def _shared_with(rule: TypologyRule, reader: Principal) -> bool:
+    """Whether `rule`'s counts are `reader`'s to read (the review of landing R, M1, and the owner's
+    ruling on team rules): a just-me rule is its owner's alone; a rule routed to a team is that
+    team's members' (`reader_teams`, the lookup the alert routes use, `_routed_sql`); any other is
+    the case's. Decided from the rule, so whether it has fired is never told to anyone else."""
+    if is_just_me(rule):
+        return rule.owner_id == reader.id
+    team = routed_team_of(rule)
+    return team is None or team in reader_teams(reader)
 
 
 async def readable_rule_audit(
@@ -188,8 +200,9 @@ async def readable_rule_audit(
         for e, ok in zip(entries, shown, strict=True)
         if not ok and e.action in _ABOUT_AN_ALERT
     }
-    # M1: counted only for a rule in the reader's own list that is not someone else's just-me rule.
-    counted_rules = {r.id for r in rules if not (is_just_me(r) and r.owner_id != reader.id)}
+    # M1 and the owner's team ruling: counted only for a rule in the reader's own list that is
+    # shared with them, decided from the rule, never from whether it has fired.
+    counted_rules = {r.id for r in rules if _shared_with(r, reader)}
     kept: list[RuleAuditEntry] = []
     for entry, ok in zip(entries, shown, strict=True):
         if not ok:
