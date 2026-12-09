@@ -40,16 +40,16 @@ real, over HTTP, through the exact route the reader page calls (`place_document_
 that is the step this scenario needs proven (a pending candidate becoming a real, visible node),
 not the extraction call ahead of it.
 
-**B9's own honest mechanics, stated rather than glossed over.** A manual link (B11) writes a
+**B9's own honest mechanics, stated rather than glossed over.** A manual "same as" (B11) writes a
 `SAME_AS` edge with `score=1.0` (`01_DOMAIN_MODEL.md` §4) — which exceeds every valid τ
-(`SetThresholdRequest.threshold` is bounded `[0.0, 1.0]`). `_manual_assertion` (`services/api/
-working_set/service.py`) reprojects at the investigation's *current* τ inside the same call that
-writes the edge, so the merge and its change summary (`DeltaReproject.merged`) appear in **B11's
-own response**, before B9's threshold call ever runs — not a bug, the literal point of a manual
-override being threshold-independent. B9's own subsequent `PUT` in this scenario therefore reports
-a truthfully empty change (`merged=0`) — nothing left to newly merge — and this test asserts that
-honestly rather than engineering a second, contrived pair just to force a non-zero count on that
-specific call. What B9's step actually proves here is what matters for this composed story: the
+(`SetThresholdRequest.threshold` is bounded `[0.0, 1.0]`). Since FC8 (R94; C-0529) B11 draws it
+with the board's Same as… (`Boards.same_as`), which writes the edge at once into the case's layer
+and answers the item's id, with no resolution delta: the reader's clusters read the edge as the
+reader, so B11 now proves the two are one cluster through the explanation, not a delta count. (The
+retired `POST …/resolution/link` reprojected in the same call and answered `merged=1`.) B9's own
+subsequent `PUT` in this scenario reports a truthfully empty change (`merged=0`) — the pair is already
+one cluster, nothing left to newly merge — and this test asserts that honestly rather than
+engineering a second, contrived pair just to force a non-zero count on that specific call. What B9's step actually proves here is what matters for this composed story: the
 threshold mechanism runs for real (a real reprojection, a real persisted τ) against a state B11
 already produced, and that state survives the move unchanged — the same "a manual assertion is
 stable under a subsequent resolution move" property `test_phase6_exit_criterion_end_to_end`'s own
