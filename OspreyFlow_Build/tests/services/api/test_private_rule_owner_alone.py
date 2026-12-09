@@ -144,3 +144,42 @@ def test_a_shared_rules_draft_is_still_saved_by_another_author(world: tuple[Test
     path = f"/v1/investigations/{made['case']}/rules/{made['shared']}/draft"
     answer = client.put(path, headers=_token(key, OTHER), json=_sentence(made, "Shared, changed", "this_case"))
     assert answer.status_code == 200, answer.text
+
+
+def test_a_non_owners_test_runs_nothing(
+    world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The review's S3: the store's `record_test` refuses a non-owner only after the test has run, so the route's own read through
+    `get_to_write` is what keeps the evaluation from running on another's private rule. Each evaluation the route can reach (a
+    sentence's `preview_sentence`, a drawn pattern's `judge_pattern`) is watched: a non-owner's test reaches none, the rule holding a
+    draft to test; the owner's reaches the sentence's (so the watch is live)."""
+    from services.api import app as app_module
+
+    client, key, made = world
+    ran: list[str] = []
+    for name in ("preview_sentence", "judge_pattern"):
+        real = getattr(app_module, name)
+
+        async def watched(*args: Any, _real: Any = real, _name: str = name, **kwargs: Any) -> Any:
+            ran.append(_name)
+            return await _real(*args, **kwargs)
+
+        monkeypatch.setattr(app_module, name, watched)
+    rule = f"/v1/investigations/{made['case']}/rules/{made['rule']}"
+    # A draft to test first, so that without the route's own check the evaluation would run (and the store refuse only after).
+    saved = client.put(f"{rule}/draft", headers=_token(key, OWNER.id), json=_sentence(made, RULE_NAME, "just_me"))
+    assert saved.status_code == 200, saved.text
+    refused = client.post(f"{rule}/test", headers=_token(key, OTHER))
+    assert (refused.status_code, refused.json().get("error")) == (403, "not_the_rules_owner"), refused.text
+    assert ran == [], "a non-owner's test ran the rule before it was refused"
+    tested = client.post(f"{rule}/test", headers=_token(key, OWNER.id))
+    assert tested.status_code == 200, tested.text
+    assert ran == ["preview_sentence"], ran
+
+
+def test_a_shared_rule_is_still_retired_by_another_author(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:
+    """The review's S4: the refusal is for a private rule alone; another Author holding deploy_rules still retires a shared one."""
+    client, key, made = world
+    answer = client.post(f"/v1/investigations/{made['case']}/rules/{made['shared']}/retire", headers=_token(key, OTHER))
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "retired"
