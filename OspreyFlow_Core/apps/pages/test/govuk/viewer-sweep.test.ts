@@ -189,8 +189,9 @@ describe("FE12: a Reports viewer is shown no write on any page they can open (R1
     expect(gates.length).toBeGreaterThan(GATES_FLOOR);
     const asks = (method: string, path: string): string[] | undefined => gates.find((g) => g.method === method && g.path.test(path))?.rights;
     expect(asks("GET", "/v1/investigations/c/dossiers")).toEqual(["investigate"]);
-    expect(asks("POST", "/v1/investigations/c/dossiers/d/publications/2/withdraw")).toEqual(["record_assessment"]);
-    expect(asks("POST", "/v1/investigations/c/canvas-reports/r/publications/2/withdraw")).toEqual(["record_assessment"]);
+    // The F2/C4 sweep (R162(3)): a dossier write asks investigate after its own right.
+    expect(asks("POST", "/v1/investigations/c/dossiers/d/publications/2/withdraw")).toEqual(["record_assessment", "investigate"]);
+    expect(asks("POST", "/v1/investigations/c/canvas-reports/r/publications/2/withdraw")).toEqual(["record_assessment", "investigate"]);
     expect(asks("GET", "/v1/investigations/c/published/reports")).toEqual(["read_reports"]);
   });
 

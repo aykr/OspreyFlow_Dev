@@ -198,7 +198,7 @@ export const EXPLAINER_WORDS: {
     heading: "Words used",
     head: ["Word", "What it means here"],
     rows: [
-      ["Organisation", "Who runs this OspreyFlow service. There is one per service."],
+      ["Organisation", "Who runs this service. There is one per service."],
       ["Unit", "A part of the organisation, and a wall: people see only their own units' datasets and cases. A person can be in several units. Units are the list in Admin."],
       ["Dataset", "The data a unit works on, loaded by data engineers. It belongs to one unit."],
       ["Case", "A piece of work on one dataset. It belongs to the dataset's unit. The person who made it is its Author."],

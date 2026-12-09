@@ -12,6 +12,7 @@ import { loadConfig } from "../../server/config.js";
 import { ALL_PAGES } from "../../server/allPages.js";
 import { WALKTHROUGH, WALKTHROUGH_WORDS, walkthroughFor } from "../../server/walkthrough.js";
 import { openPage } from "../kit/page.js";
+import { generateSecret } from "../support/secret.js";
 import { cookieFrom, request } from "../support/http.js";
 
 const ON = { frame: { phase: "beta" as const, demoWalkthrough: true } };
@@ -26,7 +27,7 @@ describe("the demo walkthrough (WP-DEMO; R183 item 3)", () => {
     const off = await openPage(SITES, { recording: "sites-list" });
     expect(off.status).toBe(200);
     expect(panelOf(off.html)).toBeNull();
-    const base = { OSPREY_PAGES_SESSION_SECRET: "s".repeat(48) };
+    const base = { OSPREY_PAGES_SESSION_SECRET: generateSecret(48) };
     expect(loadConfig(base).frame.demoWalkthrough).toBeUndefined();
     expect(loadConfig({ ...base, OSPREY_PAGES_DEMO_WALKTHROUGH: "1" }).frame.demoWalkthrough).toBe(true);
     expect(() => loadConfig({ ...base, OSPREY_PAGES_DEMO_WALKTHROUGH: "yes" })).toThrow(/OSPREY_PAGES_DEMO_WALKTHROUGH/);
