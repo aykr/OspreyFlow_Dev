@@ -165,7 +165,8 @@ class _Acquire:
 
 
 class _Pool:
-    """Stands in for the `asyncpg` pool: `list_steps` only acquires and fetches rows."""
+    """Stands in for the `asyncpg` pool: `list_steps` only acquires and fetches rows, each with every column the real query selects
+    (`list_steps_by`: id, label, created_at, created_by), so a row the database would never return is never given (rule 15)."""
 
     def __init__(self, rows: list[dict[str, object]]) -> None:
         self.conn = _Conn(rows)
@@ -192,7 +193,7 @@ async def test_list_steps_returns_a_label_that_is_not_fixed_as_changed() -> None
         "Showed links among the view",
         "Changed",
     ]
-    rows = [{"id": f"s{i}", "label": label, "created_at": when} for i, label in enumerate(stored)]
+    rows = [{"id": f"s{i}", "label": label, "created_at": when, "created_by": "acct-step"} for i, label in enumerate(stored)]
     store = InvestigationHistoryStore(_Pool(rows))  # type: ignore[arg-type]
 
     listed = await store.list_steps("case-1")
@@ -243,9 +244,9 @@ async def test_list_steps_marks_a_brief_edit_as_not_restorable_and_the_rest_rest
 
     when = datetime(2026, 1, 1, tzinfo=UTC)
     rows = [
-        {"id": "a", "label": "Seeded", "created_at": when},
-        {"id": "b", "label": "Edited the brief", "created_at": when},
-        {"id": "c", "label": "Changed", "created_at": when},
+        {"id": "a", "label": "Seeded", "created_at": when, "created_by": "acct-step"},
+        {"id": "b", "label": "Edited the brief", "created_at": when, "created_by": "acct-step"},
+        {"id": "c", "label": "Changed", "created_at": when, "created_by": "acct-step"},
     ]
     store = InvestigationHistoryStore(_Pool(rows))  # type: ignore[arg-type]
     listed = await store.list_steps("case-1")

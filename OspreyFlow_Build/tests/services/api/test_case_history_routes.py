@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
+    get_handling_scheme,
     app,
     get_audit,
     get_dossiers,
@@ -93,6 +94,8 @@ class _Rig:
         app.dependency_overrides[get_dossiers] = lambda: self.dossiers
         app.dependency_overrides[get_submissions] = lambda: self.submissions
         app.dependency_overrides[get_principal_names] = lambda: _Names()
+        # The scheme the case's history reads its submitted items by, as a Conduit holds it (who may view each, `submissions.of_case`).
+        app.dependency_overrides[get_handling_scheme] = load_uk_le_scheme
 
     def as_(self, principal: Principal) -> _Rig:
         self.principal = principal
@@ -134,7 +137,8 @@ def test_no_level_is_missing_and_a_reports_viewer_is_refused(rig: _Rig) -> None:
 async def test_what_the_reader_may_not_see_is_not_there(rig: _Rig) -> None:
     hidden = rig.as_(CLEARED).client.post(f"{C}/dossiers", json={"hypothesis": "A source names the supplier"}).json()["id"]
     rig.client.post(f"{C}/dossiers/{hidden}/items", json={"node_id": "node-source", "side": "for"})
-    await rig.submissions.add("node-source", case_id="inv-1", dataset_id="ds-1", by="editor-1")
+    # The item's own handling, as a drawing records it (`SubmissionStore.add`): with none, the store shows it to no one.
+    await rig.submissions.add("node-source", case_id="inv-1", dataset_id="ds-1", by="editor-1", handlings=[SECRET_SOURCE.handling])
     shown = rig.as_(VIEWER).client.get(f"{C}/case-history").json()
     assert shown["counts"]["dossier"] == 0 and shown["counts"]["data"] == 0
     assert "Source 41" not in str(shown) and "A source names" not in str(shown)
