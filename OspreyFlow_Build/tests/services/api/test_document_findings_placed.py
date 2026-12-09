@@ -49,6 +49,9 @@ from .test_email_extraction import HANDLING, InMemoryCandidates
 from .working_set.fakes import FakeWorkingSetStore
 
 DOC = "img-1"
+#: A second photo, marked above Bob and under a conditional handling code: an item placed from it is
+#: marked as it at least, and carries its code (the clearance's M1; rule 3).
+SENSITIVE = "img-sensitive"
 TEXT = "Seen at the gate: Callum PRICE, NI number AB123456C, with a second man."
 PLACE = f"/v1/investigations/{K}/documents/{DOC}/candidates/{{c}}/place"
 REJECT = f"/v1/investigations/{K}/documents/{DOC}/candidates/{{c}}/reject"
@@ -65,8 +68,18 @@ def placed(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[
     submission store; answers the candidates' fake, the submissions and the world."""
     candidates = InMemoryCandidates()
     submissions = InMemorySubmissionStore()
+    image = world.graph._graph_nodes[DOC]
+    world.graph._graph_nodes[SENSITIVE] = image.model_copy(
+        update={
+            "id": SENSITIVE,
+            "properties": {**image.properties, "title": "Gate camera, night"},
+            "handling": image.handling.model_copy(
+                update={"classification": "OFFICIAL-SENSITIVE", "handling_code": "C"}
+            ),
+        }
+    )
     working = FakeWorkingSetStore()
-    asyncio.run(working.add_nodes(K, [world.graph._graph_nodes[DOC]]))
+    asyncio.run(working.add_nodes(K, [world.graph._graph_nodes[DOC], world.graph._graph_nodes[SENSITIVE]]))
     service = DocumentContentService(
         WorkingSetService(world.graph, working, SCHEME),
         world.graph,
@@ -83,6 +96,7 @@ def placed(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[
     monkeypatch.setattr(app.state, "document_content", service, raising=False)
     monkeypatch.setattr(app.state, "submissions", submissions, raising=False)
     candidates.texts[DOC] = (TEXT, UNIT)
+    candidates.texts[SENSITIVE] = (TEXT, UNIT)
     yield SimpleNamespace(candidates=candidates, submissions=submissions, world=world)
 
 
@@ -117,9 +131,9 @@ def _finding(
     return record.id
 
 
-def _place(finding: str, board: str, who: str = "alice", **body: Any) -> Any:
+def _place(finding: str, board: str, who: str = "alice", *, document: str = DOC, **body: Any) -> Any:
     return _as(who).post(
-        PLACE.format(c=finding),
+        PLACE.format(c=finding).replace(f"/documents/{DOC}/", f"/documents/{document}/"),
         json={"board_id": board, "marking": "OFFICIAL", "grading": GRADE, **body},
     )
 
@@ -297,3 +311,31 @@ def test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads
         "rejected", "Duplicate", "alice",
     )  # fmt: skip
     assert alice[to_place]["in_dataset"] is None
+
+
+def test_a_placed_finding_is_marked_as_its_document_at_least_and_carries_its_code(placed: SimpleNamespace) -> None:
+    """The clearance's M1 (rule 3): the drawn item holds the Document's words (its properties, and the source
+    note's quote and title), so it is never marked below the Document, and it carries the Document's handling
+    code; never its legal basis (ADR-094 Amendment 2). A reader cleared below the Document reads neither."""
+    board = _board("alice")
+    finding = _finding(placed, document=SENSITIVE)
+    writes = len(placed.world.graph.node_writes)
+
+    below = _place(finding, board, document=SENSITIVE, marking="OFFICIAL")
+
+    assert below.status_code == 422, below.text
+    assert below.json()["error"] == "below_the_document"
+    assert "Callum" not in below.text and "Gate camera" not in below.text
+    assert len(placed.world.graph.node_writes) == writes
+    assert placed.candidates.records[finding].status is CandidateStatus.PENDING
+
+    made = _place(finding, board, document=SENSITIVE, marking="OFFICIAL-SENSITIVE")
+    assert made.status_code == 201, made.text
+    (write,) = placed.world.graph.node_writes[writes:]
+    assert (write.handling.classification, write.handling.handling_code) == ("OFFICIAL-SENSITIVE", "C")
+    assert write.handling.legal_basis is None
+    # Bob, cleared to OFFICIAL, reads the item no more than he reads the Document.
+    element = made.json()["element_id"]
+    bob = PEOPLE["bob"]
+    assert asyncio.run(placed.world.graph.get_nodes([SENSITIVE], bob)) == []
+    assert asyncio.run(placed.world.graph.get_nodes([element], bob)) == []
