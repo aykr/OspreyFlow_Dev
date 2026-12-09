@@ -673,30 +673,34 @@ async def set_chapter_12_watches(
     return said
 
 
-def release_chapter_12(root: Path) -> str:
-    """Chapter 12: copies the cameras, the vehicles and the reads from `incoming/` into the listed
-    folder, in that order. A file copy only, so the Conduit stays up. Refuses, before copying
-    anything, when the seed has not written one."""
-    for file in CHAPTER_12_FILES:
+def release_files(root: Path, files: Sequence[str]) -> str:
+    """The one release of files out of `incoming/` into the listed folder, where a run reads them:
+    a user's chapter 9 and chapter 12 steps (`--release-batch-2`, `--release-chapter-12`) and the
+    seed's own withdrawal stage (`ready_to_run`) all go through it (R198 condition 2: the seed
+    releases as a user does, never by a move of its own). A file copy only, so the Conduit stays up.
+    Refuses, before copying anything, when the seed has not written one; says so of a file there
+    already. The user's commands guard it with `require_resolution_off` (Amendment 34), a
+    rehearsal's reset guard; the seed's own stage is no rehearsal step and runs with resolution as
+    the deployment has it, on by default."""
+    for file in files:
         if not (incoming_folder(root) / file).is_file():
             raise SeedRefusal(
                 f"{file} is not at {incoming_folder(root) / file}: seed the dataset first "
                 "(`ospreyflow demo add prison-intelligence`)"
             )
-    return "\n".join(_release_one(root, file) for file in CHAPTER_12_FILES)
+    return "\n".join(_release_one(root, file) for file in files)
+
+
+def release_chapter_12(root: Path) -> str:
+    """Chapter 12: copies the cameras, the vehicles and the reads from `incoming/` into the listed
+    folder, in that order (`release_files`)."""
+    return release_files(root, CHAPTER_12_FILES)
 
 
 def release_batch_2(root: Path) -> str:
     """Chapter 9: copies batch 2, and the two monitoring batches after it (ADR-127 Amendment 41),
-    from `incoming/` into the listed folder. A file copy only, so the Conduit stays up. Refuses,
-    before copying anything, when the seed has not written one; says so of a file there already."""
-    for file in CHAPTER_9_FILES:
-        if not (incoming_folder(root) / file).is_file():
-            raise SeedRefusal(
-                f"{file} is not at {incoming_folder(root) / file}: seed the dataset first "
-                "(`ospreyflow demo add prison-intelligence`)"
-            )
-    return "\n".join(_release_one(root, file) for file in CHAPTER_9_FILES)
+    from `incoming/` into the listed folder (`release_files`)."""
+    return release_files(root, CHAPTER_9_FILES)
 
 
 # --- the recipes ---------------------------------------------------------------------------------
@@ -817,7 +821,7 @@ def ready_to_run(item: Resolved, root: Path) -> None:
     as chapter 9's files are released; refused by name when the file is not waiting. Every other
     stage's file was written where it is read, so nothing is moved for it."""
     if isinstance(item.stage, SeedRefresh):
-        _release_one(root, item.stage.file)
+        release_files(root, [item.stage.file])
 
 
 def run_arguments(item: Resolved) -> dict[str, Any]:

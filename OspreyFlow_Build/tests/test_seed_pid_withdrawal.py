@@ -148,7 +148,8 @@ def test_the_seed_releases_its_refresh_through_the_users_own_chapter_9_release(
 
     def watched(at: Path, files: Any) -> str:
         called.append(tuple(files))
-        return real(at, files)
+        # The refresh is released for real; chapter 9's and 12's files are not written in this world, and only the call is asked.
+        return real(at, files) if tuple(files) == (pid_files.OWNERS_REFRESH,) else ""
 
     monkeypatch.setattr(seed_pid, "release_files", watched)
     seed_pid.ready_to_run(seed_pid.resolve(_refresh(), root), root)
