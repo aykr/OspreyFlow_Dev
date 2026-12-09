@@ -443,15 +443,23 @@ def test_make_live_never_shares_a_private_rule(world: tuple[TestClient, rsa.RSAP
     assert _owners_rule(client, key, made, made["shared"]) == before
 
 
+@pytest.mark.parametrize("write", ["save_draft", "propose_change"])
 @pytest.mark.parametrize("who", ["its owner", "another Author"])
 def test_a_draft_saved_as_the_rule_turns_private_is_checked_under_its_lock(
-    world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], who: str
+    world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], who: str, write: str
 ) -> None:
     """S1-2: the store's own read before its lock found the rule shared; under the lock it is private (a make-live of a just-me
-    draft between the two, here its just_me column set). A draft scoped to the case is refused there: its owner's as sharing it,
-    another Author's as not theirs. The store is called as the route calls it, its first read the stale one."""
+    draft between the two, here its just_me column set). A draft (or a change) scoped to the case is refused there: its owner's as
+    sharing it; another Author's as a rule that does not exist (the last round on c55b2b053, rule 3: the steady-state answer, never
+    a refusal that says the rule is private). The store is called as the route calls it, its first read the stale one."""
     import asyncpg
-    from services.api.typology_rules import NotTheRulesOwner, PrivateRuleNotShared, TypologyRuleInput, TypologyRuleStore
+    from services.api.typology_rules import (
+        NotTheRulesOwner,
+        PrivateRuleNotShared,
+        TypologyRuleInput,
+        TypologyRuleNotFoundError,
+        TypologyRuleStore,
+    )
 
     _, _, made = world
     writer = OWNER if who == "its owner" else Principal(id=OTHER, clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
@@ -470,8 +478,12 @@ def test_a_draft_saved_as_the_rule_turns_private_is_checked_under_its_lock(
             spec = TypologyRuleInput(name="Saved over a rule now private", params=stale.params, trigger=stale.trigger,
                                      budget_ms=stale.budget_ms)  # fmt: skip
             try:
-                await store.save_draft(writer, made["case"], spec, dataset_id=str(stale.dataset_id), files=None, rule_id=made["shared"])
-            except (PrivateRuleNotShared, NotTheRulesOwner) as refused:
+                if write == "save_draft":
+                    await store.save_draft(writer, made["case"], spec, dataset_id=str(stale.dataset_id), files=None,
+                                           rule_id=made["shared"])  # fmt: skip
+                else:
+                    await store.propose_change(made["shared"], made["case"], writer, spec)
+            except (PrivateRuleNotShared, NotTheRulesOwner, TypologyRuleNotFoundError) as refused:
                 return refused
             return None
         finally:
@@ -479,8 +491,48 @@ def test_a_draft_saved_as_the_rule_turns_private_is_checked_under_its_lock(
             await store.close()
 
     refused = asyncio.run(race())
-    expected = PrivateRuleNotShared if who == "its owner" else NotTheRulesOwner
-    assert isinstance(refused, expected), refused
+    expected = PrivateRuleNotShared if who == "its owner" else TypologyRuleNotFoundError
+    assert type(refused) is expected, refused
+
+
+def test_make_live_locks_the_rule_before_its_draft(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:
+    """The last round on c55b2b053 (4): save_draft locks the rule's row, then its draft's; make-live locked the draft's first, then
+    the rule's, so the two could deadlock (40P01, a 500). Here the draft's row is held by another transaction while the owner's
+    make-live runs: it must already hold the rule's row while it waits for the draft's (one order, so no cycle). Red before: the
+    rule's row was free while make-live waited."""
+    import asyncpg
+    from services.api.typology_rules import TypologyRuleStore
+
+    client, key, made = world
+    rule = f"/v1/investigations/{made['case']}/rules/{made['rule']}"
+    _drafted_and_tested(client, key, OWNER.id, rule, _sentence(made, "Locked in order", "just_me"))
+
+    async def order() -> tuple[bool, str]:
+        store = await TypologyRuleStore.connect(PostgresConfig.from_env().dsn)
+        holder = await asyncpg.connect(PostgresConfig.from_env().dsn)
+        probe = await asyncpg.connect(PostgresConfig.from_env().dsn)
+        try:
+            held = holder.transaction()
+            await held.start()
+            await holder.execute("SELECT 1 FROM typology_rule_versions WHERE rule_id = $1 AND status = 'draft' FOR UPDATE", made["rule"])
+            live = asyncio.create_task(store.make_live(made["rule"], made["case"], OWNER))
+            await asyncio.sleep(1.0)
+            try:
+                await probe.execute("SELECT 1 FROM typology_rules WHERE id = $1 FOR UPDATE NOWAIT", made["rule"])
+                rule_free = True
+            except asyncpg.LockNotAvailableError:
+                rule_free = False
+            await held.rollback()
+            went = await asyncio.wait_for(live, timeout=10)
+            return rule_free, went.name
+        finally:
+            await probe.close()
+            await holder.close()
+            await store.close()
+
+    rule_free, name = asyncio.run(order())
+    assert rule_free is False, "make-live waited for the draft's row without holding the rule's"
+    assert name == "Locked in order"
 
 
 def test_its_owner_still_saves_a_private_draft_and_another_author_a_shared_one(world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]]) -> None:

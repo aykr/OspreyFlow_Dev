@@ -1226,7 +1226,13 @@ PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks   choose the 
   any sentence not scoped "just me" shares a private rule of either shape; a draft that is no sentence (a
   drawn pattern's) keeps a rule private by its column, and shares one private by its sentence alone
   (`typology_rules.would_widen`). The store checks it again under the rule's lock, at a save, a change
-  and Make live, so a draft saved before the rule turned private never goes live.
+  and Make live, so a draft saved before the rule turned private never goes live: `POST
+  …/rules/{rule_id}/make-live` answers the same `409 private_rule_cannot_be_shared`. Another person's
+  rule found private under that lock is answered as one that does not exist (`404 rule_not_found`), as
+  their every read of it is. The alert writer fails safe: a rule private by its column raises its alerts
+  for its owner alone whatever its sentence's scope (`sentence_alert_fields`; a rule live before S1 may
+  hold a case sentence), so the store's word for a private rule and its alerts' audience agree for
+  every rule and draft shape (`test_private_rule_shapes.py`).
 
 **Screening lists as managed sources (ADR-133 stage (c)).** A list is subscribed through a connector,
 a Knowledge Adapter with golden files (`packages/knowledge_adapters/screening_lists.py`: OFAC SDN, OFSI

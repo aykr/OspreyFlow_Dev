@@ -87,3 +87,23 @@ async def test_owners_alone_says_what_the_queues_own_query_says_of_every_alert_a
     assert differ == {}, differ
     # Both kinds are among the shapes, so the comparison is of something: an owner's-alone alert and one that is not.
     assert {rows[i].audience == "owner" for i in made} == {True, False}
+
+
+async def test_a_column_private_rule_holding_a_case_sentence_raises_an_owner_only_alert(store: AlertStore) -> None:
+    """The last round on c55b2b053 (rule 3, existing data): a store from before S1 can hold a live rule private by its just_me column
+    whose sentence says the case (S1 refuses that draft now, but one may already be live). Its alert is its owner's alone, as the
+    store reads the rule (`kept_just_for_its_owner`): made by the writer itself and read back through the queue, its audience is the
+    owner. Red before: `sentence_alert_fields` read the column for a rule that is no sentence alone, so it went to the case."""
+    case = f"case-{new_id()}"
+    rule = TypologyRule(id=f"r-{new_id()}", name="Column private, a case sentence", investigation_id=case, owner_id=OWNER.id,
+                        created_at=_MADE, dataset_id="ds-s1", just_me=True, params=_sentence())  # fmt: skip
+    finding = SimpleNamespace(rule=rule, deployer=OWNER, typology="structuring", node_ids=["n-s1"], words="w", edge_ids=[],
+                              events=[], window=None, citations=[])  # fmt: skip
+    alert = alert_row(finding, None, case)  # type: ignore[arg-type]  # the writer's own maker, at its call site
+    try:
+        await store.save(alert)
+        (row,) = [r for r in await store.list_queue(case, OWNER) if r.alert.id == alert.id]
+    finally:
+        async with store._pool.acquire() as conn:  # noqa: SLF001 - the test's own clean-up
+            await conn.execute("DELETE FROM alerts WHERE investigation_id = $1", case)
+    assert (row.audience, alert.typology, alert.team, alert.rule_id) == ("owner", None, None, f"monitor:sentence:{rule.id}"), row
