@@ -1095,6 +1095,7 @@ from .review import (
     PlaceFindingBody,
     RejectedResponse,
     RunExtractionRequest,
+    as_read_by,
 )
 from .risk import NeighbourhoodTooLarge
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
@@ -7623,19 +7624,12 @@ async def list_extraction_candidates_route(
     people = sorted({r.reviewed_by for r in records if r.reviewed_by})
     directory = getattr(request.app.state, "principal_names", None)
     names = (await directory.display_names(people) or {}) if directory and people else {}
-    # The clearance's M2 (rules 3, 4): a board is its maker's own, so the board and the item a
-    # finding became go to its placer alone. S2: who acted is the directory's name, never an
-    # account id, and nothing where the directory has none.
+    # The clearance's M2 and its re-check (rules 3, 4, 7): the board, the item and the account go
+    # to the placer alone (`as_read_by`). S2: who acted is the directory's name, never an account
+    # id, and nothing where the directory has none.
     findings = [
         DocumentFinding(
-            **{
-                **r.model_dump(),
-                **(
-                    {}
-                    if r.reviewed_by == principal.id
-                    else {"placed_board_id": None, "placed_item_id": None}
-                ),
-            },
+            **as_read_by(r, principal).model_dump(),
             reviewed_by_name=None if r.reviewed_by is None else names.get(r.reviewed_by),
             in_dataset=(
                 await _already_in_dataset(graph, ontology, r, principal)

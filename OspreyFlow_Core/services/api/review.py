@@ -237,6 +237,19 @@ class ExtractionCandidateRecord(ExtractionCandidate):
     review_reason: str | None = None
 
 
+def as_read_by(record: ExtractionCandidateRecord, reader: Principal) -> ExtractionCandidateRecord:
+    """A finding as it leaves the Conduit for `reader` (landing C3's clearance, M2 and its re-check;
+    rules 3 and 7): a board is its maker's own, so the board and the item a placed finding became go
+    to its placer alone, and the account that placed or dismissed it to that person alone (a page
+    says who by the directory's name). Every route that sends a finding sends it through this: the
+    findings list and the conversation of questions."""
+    if record.reviewed_by == reader.id:
+        return record
+    return record.model_copy(
+        update={"placed_board_id": None, "placed_item_id": None, "reviewed_by": None}
+    )
+
+
 class DismissBody(BaseModel):
     """FC10: Dismiss, with the person's reason if they give one."""
 
@@ -747,6 +760,7 @@ __all__ = [
     "RejectedResponse",
     "RunExtractionRequest",
     "accept_candidate",
+    "as_read_by",
     "reject_candidate",
     "run_extraction",
     "run_recognition",

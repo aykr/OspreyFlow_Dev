@@ -96,6 +96,7 @@ from .review import (
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
     accept_candidate,
+    as_read_by,
     reject_candidate,
 )
 from .working_set.models import DeltaAdd, NarrowingFilter
@@ -1401,7 +1402,14 @@ class QuestionsService:
             records: list[ExtractionCandidateRecord] = []
             for candidate_id in entry.candidate_ids:
                 try:
-                    records.append(await self._candidates.get_authorized(candidate_id, principal))
+                    # Landing C3's re-check (rules 3, 7): a placed proposal's board, item and placer
+                    # go to its placer alone, as the findings list sends them (`as_read_by`).
+                    records.append(
+                        as_read_by(
+                            await self._candidates.get_authorized(candidate_id, principal),
+                            principal,
+                        )
+                    )
                 except ExtractionCandidateNotFoundError:
                     continue
             out.append(
