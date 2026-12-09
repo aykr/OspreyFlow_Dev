@@ -84,7 +84,8 @@ def test_start_build_rebuilds_last_and_the_guide_says_so() -> None:
     text = guide("administration")
     assert "`start --build` does not rebuild" not in text
     assert ("Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as "
-            "its last step, as `install` and `update` do. If the rebuild fails it says so: the stack is up, search is "
+            "its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to "
+            "answer after the restart. If the rebuild fails it says so: the stack is up, search is "
             "limited to exact identifiers, and running `start --build` again rebuilds it") in text  # fmt: skip
 
 
