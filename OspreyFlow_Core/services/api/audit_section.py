@@ -57,6 +57,25 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "link_note_edit",
         "link_note_remove",
         "judgement_save",
+        # The R131 re-check's S-R1: what an analyst asserts in a dossier, and its publishing.
+        "dossier_gap_add",
+        "dossier_gap_remove",
+        "dossier_conclusion_set",
+        "dossier_close",
+        "dossier_item_add",
+        "dossier_cite",
+        "dossier_publish",
+        "dossier_withdraw",
+        # FS6 (R99): a report's blocks and its publishing, as a dossier's.
+        "report_start",
+        "report_title_set",
+        "report_block_add",
+        "report_block_change",
+        "report_block_move",
+        "report_block_remove",
+        "report_tidy",
+        "report_publish",
+        "report_withdraw",
         "assumption_save",
         "gap_save",
         "designate_in_document",
@@ -300,6 +319,14 @@ READS_AND_OTHER: tuple[str, ...] = (
     # R97 (FS5): the case's purpose and questions, with the brief's.
     "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
     "case_question_answered", "case_question_reopened",
+    # FS6 (R99, R100): Published's two reads of reports, as the dossiers' are.
+    "list_published_reports", "read_published_report",
+    # FS2 to FS7 (R96 to R98, R131): the case's dossiers' working steps, saved results and History,
+    # each by id; Published's two reads (review M2 of R124, as the published packs' were).
+    "case_dossiers_seed", "dossier_cite_result", "dossier_comment_set",
+    "dossier_entry_take_out", "dossier_pin_moved", "dossier_question_set", "dossier_reopen",
+    "dossier_restore", "dossier_start", "get_case_history", "list_published_dossiers",
+    "read_published_dossier", "result_save",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
     # C-0137b: a held PDF plan's page chosen, and drawn (Add a site, step 2).
@@ -364,9 +391,13 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: cases). The same check leaves these alone, and holds that nothing writes them. The places the
 #: frame shows (`places_shown_change`) went with Admin › Places and views, retired for Admin ›
 #: Menu (B2's FC13, R101), whose changes are `menu_order_change`.
-RETIRED_ACTIONS: frozenset[str] = frozenset(
-    {"grant_access", "revoke_access", "places_shown_change"}
-)
+RETIRED_ACTIONS: frozenset[str] = frozenset({
+    "grant_access", "revoke_access", "places_shown_change",
+    # R124 (ADR-113 Amendment 6): the report pack routes are gone; their rows keep their kind.
+    "add_pack_item", "create_pack", "export_pack", "list_published_packs", "publish_pack",
+    "read_pack", "read_published_pack", "refresh_pack_item", "remove_pack_item", "reorder_pack",
+    "withdraw_pack",
+})  # fmt: skip
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {

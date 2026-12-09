@@ -58,20 +58,11 @@ export interface ExportManifest {
   withheld: boolean | null;
 }
 
-/** The pack's own sentence: the flag on a pack export means some of the pack's items are left out
- * of this export (its handling, a stale or superseded item, a dataset), which is not what the
- * case's standing sentence says. */
-export const PACK_WITHHELD_SENTENCE = "Some items of this pack are not included in this export.";
-
-/** What every renderer of an export's manifest says, for a case export (`"case"`, the default: the
- * status bar's standing sentence) or a pack export (`"pack"`): its sentence while the flag is true
- * and the deployment discloses it, otherwise nothing. */
-export function manifestSentence(
-  manifest: { policy: "disclose" | "omit"; withheld?: boolean | null },
-  kind: "case" | "pack" = "case",
-): string | null {
+/** What every renderer of an export's manifest says: the case's standing sentence while the flag is true and the deployment
+ * discloses it, otherwise nothing. (Report packs, which had a sentence of their own, were removed by R124.) */
+export function manifestSentence(manifest: { policy: "disclose" | "omit"; withheld?: boolean | null }): string | null {
   if (manifest.policy !== "disclose" || manifest.withheld !== true) return null;
-  return kind === "pack" ? PACK_WITHHELD_SENTENCE : WITHHELD_SENTENCE;
+  return WITHHELD_SENTENCE;
 }
 
 export interface ExportResult {

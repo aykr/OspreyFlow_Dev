@@ -24,25 +24,20 @@ PLACE_RIGHTS: dict[str, frozenset[Right]] = {
     "glass": frozenset(
         {
             # The case map's site plans (ADR-112 Amendment 11, M1): their routes are the Glass's.
+            # The F2/C4 sweep: a right whose every route here also asks `investigate` opens nothing
+            # alone and is not listed: ask_model, confirm_inferred, edit_graph, export,
+            # extract_files, propose_types, record_assessment, trace_ownership.
             R.ADD_SITE_PLANS,
-            R.ASK_MODEL,
-            R.CONFIRM_INFERRED,
             R.CREATE_CASE,
-            R.EDIT_GRAPH,
-            R.EXPORT,
-            R.EXTRACT_FILES,
             R.INVESTIGATE,
             R.MANAGE_STRENGTH_INFLUENCERS,
-            R.PROPOSE_TYPES,
             R.READ_ALERT_QUEUE,
             R.READ_DATA_FEEDS,
             R.READ_REPORT_FEED,
             R.READ_REPORTS,
-            R.RECORD_ASSESSMENT,
             R.REMOVE_CASE,
             R.RESOLVE_ENTITIES,
             R.RUN_ANALYSIS,
-            R.TRACE_OWNERSHIP,
             R.WORK_CASES,
         }
     ),

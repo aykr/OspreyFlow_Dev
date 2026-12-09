@@ -111,9 +111,12 @@ from scripts.revert_load import build_revert_deps
 from services.api.audit import AuditWriter
 from services.api.case_brief import CaseBriefService, CaseBriefStore
 from services.api.config import ApiConfig, PostgresConfig
+from services.api.connections import find_connections
 from services.api.dataset_scope import scope_to_case, scope_to_dataset
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
 from services.api.document_content import UploadRefusedError
+from services.api.dossier_service import DossierService
+from services.api.dossiers import DossierStore
 from services.api.entity_pictures import EntityPictureService
 from services.api.history import InvestigationHistoryStore
 from services.api.ingest_sources import UPLOAD_SUBDIR, ingest_root
@@ -127,6 +130,8 @@ from services.api.jobs import JobQueue
 from services.api.recipe_run import RecipeRunDeps, run_recipe_as
 from services.api.recipe_runs import RecipeRunStore
 from services.api.run_resources import build_run_resources
+from services.api.saved_result_service import SavedResultService
+from services.api.saved_results import SavedResultStore
 from services.api.search import SearchRequest, search
 from services.api.site_images import object_key_for, site_image_storage_config, write_site_image
 from services.api.sites import ControlPointRecord, Site, SiteStore
@@ -186,7 +191,15 @@ from geo.geotiff import Placed as PlacedFromFile
 from geo.site_plan_file import read_plan
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
-from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
+from ontology.yardstick import load_phia_yardstick
+from schemas.domain import (
+    ConnectionsRequest,
+    ExpandRequest,
+    Node,
+    PatternQuery,
+    Principal,
+    Subgraph,
+)
 from schemas.ingest import (
     LoadRecord,
     LoadReport,
@@ -1485,6 +1498,115 @@ def brief_lines(summary: BriefSummary, author_id: str) -> list[str]:
     ]
 
 
+# --- the case's dossiers (FS2; R96, R97; WP-DEMO) -----------------------------------------------
+#
+# The final prototype's three dossiers, so the case's Dossiers page is populated on the Preview the
+# day it lands: written through the dossier service as the case's Author (the brief's author), with
+# the plan's own people as their evidence, found by reference as the pictures' subjects are. Every
+# item is found before anything is written, so a missing one writes nothing and fails the step by
+# name. Only a case holding no dossier is written to: a second seed writes nothing, and an
+# analyst's own dossier is never touched. The seed marks no question answered and names no question
+# (rule 5; the purpose and questions replace the brief with FE11).
+
+#: (plan key, side, comment) for each dossier's items, in the prototype's order.
+DOSSIER_SEED: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    (
+        "Ryan Vance runs the handset supply on Wing F",
+        (
+            ("brother", "for", "The handset was found in his cell, two days after the throw-over."),
+            ("relay_2", "against", "Also on Wing F and named in the throw-over: he may be the "
+             "receiver, not Vance."),
+        ),
+    ),
+    (
+        "Callum Vance throws the packages himself",
+        (
+            ("principal", "for", "Named by two prisoners as the thrower."),
+            ("relay_2", "against", "Was seen at the fence on both nights instead."),
+        ),
+    ),
+    (
+        "A family network on Wing F organises the throw-overs",
+        (
+            ("principal", "for", ""),
+            ("brother", "for", ""),
+        ),
+    ),
+)  # fmt: skip
+DOSSIER_GAP = "No forensic report on the handset yet."
+DOSSIER_CONCLUSION = ("The phone records place him elsewhere on two of the nights.", "unlikely")
+
+
+@dataclass
+class DossierSummary:
+    #: How many dossiers the step wrote (0: the case already held one, or an item was not found).
+    written: int = 0
+    #: Plan keys no reference found.
+    missing: list[str] = field(default_factory=list)
+    #: The case already held a dossier, so nothing was written.
+    left_alone: bool = False
+    #: Saved results written and cited (FS3).
+    results: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing
+
+
+async def seed_dossiers(
+    service: Any,
+    case_id: str,
+    author: Principal,
+    *,
+    find: Callable[[str], Awaitable[Any]],
+    results: Any = None,
+) -> DossierSummary:
+    """Writes the prototype's dossiers when the case holds none (`DossierService`); given the saved
+    results' service, also saves a "How are these connected?" answer between Ryan Vance and Dominic
+    Fairlop as the Author and cites it in the first dossier (FS3: Analysis cited)."""
+    if await service.list_dossiers(case_id, author):
+        return DossierSummary(left_alone=True)
+    keys = sorted({key for _, items in DOSSIER_SEED for key, _, _ in items})
+    found = {key: await find(key) for key in keys}
+    missing = [key for key in keys if found[key] is None]
+    if missing:
+        return DossierSummary(missing=missing)
+    made: list[str] = []
+    for hypothesis, items in DOSSIER_SEED:
+        dossier = await service.start(case_id, author, hypothesis)
+        for key, side, comment in items:
+            await service.add_item(case_id, dossier.id, author, found[key].id, side, comment)
+        made.append(dossier.id)
+    handset, callum, family = made
+    await service.add_gap(case_id, handset, author, DOSSIER_GAP)
+    text, confidence = DOSSIER_CONCLUSION
+    await service.conclude(case_id, callum, author, text, confidence)
+    await service.close(case_id, callum, author, "not_supported")
+    await service.publish(case_id, callum, author)  # FS4: Reports > Published holds a dossier
+    saved_results = 0
+    if results is not None:
+        request = ConnectionsRequest(source=found["brother"].id, target=found["relay_2"].id)
+        saved = await results.save_connections(case_id, author, request)
+        await service.cite_result(case_id, handset, author, saved.id, "for", "")
+        saved_results = 1
+    latest = await service.read(case_id, handset, author)
+    await service.cite(case_id, family, author, handset, latest.version, "for", "")
+    return DossierSummary(written=len(made), results=saved_results)
+
+
+def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
+    if summary.left_alone:
+        said = "dossiers: the case already holds dossiers, left alone"
+    elif summary.missing:
+        said = f"dossiers: none written, since no reference found {', '.join(summary.missing)}"
+    else:
+        said = (
+            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed "
+            f"and published, {summary.results} saved result cited; no question marked"
+        )
+    return [said, f"check {'ok' if summary.ok else 'FAILED'}: the case's dossiers are there"]
+
+
 # --- the site plans (SITE-STEP2 step 8, ADR-010 Amendment 3) -------------------------------------
 #
 # The case's two plans, `pid_site_plan_files.SEED_PLANS`: Fenwick Moor's PDF, pinned from the plan's
@@ -2099,10 +2221,13 @@ def exit_code(
     demo_ok: bool,
     brief_ok: bool = True,
     sites_ok: bool = True,
+    dossiers_ok: bool = True,
 ) -> int:
     """0 only when every file was read whole, every picture found, every demo number held, and the
-    case's brief and its site plans are there."""
-    return 0 if files_ok and pictures_ok and demo_ok and brief_ok and sites_ok else 1
+    case's brief, its site plans and its dossiers are there."""
+    return (
+        0 if files_ok and pictures_ok and demo_ok and brief_ok and sites_ok and dossiers_ok else 1
+    )
 
 
 # --- the seed ------------------------------------------------------------------------------------
@@ -2720,6 +2845,50 @@ async def _seed_brief_into(case_id: str, author: Principal, audit: AuditWriter) 
     return summary
 
 
+async def _seed_dossiers_into(
+    case_id: str, author: Principal, resources: Any, plan: pid_plan.Plan
+) -> DossierSummary:
+    """Writes the prototype's dossiers through the dossier service as the case's Author, each item
+    found by reference in the graph as that account, and audits the step when it wrote."""
+    store = await DossierStore.connect(PostgresConfig.from_env().dsn)
+
+    async def no_questions(_case: str) -> set[str]:
+        return set()
+
+    async def find(key: str) -> Any:
+        return await resources.graph.find_node(*identity_of(plan, key), author)
+
+    async def connections(case: str, request: ConnectionsRequest, who: Principal) -> Any:
+        return await find_connections(resources.graph, request, who)
+
+    results_store = await SavedResultStore.connect(PostgresConfig.from_env().dsn)
+    results = SavedResultService(
+        results_store, resources.graph, resources.handling_scheme, connections=connections
+    )
+    try:
+        service = DossierService(
+            store,
+            resources.graph,
+            resources.handling_scheme,
+            load_phia_yardstick().labels(),
+            questions=no_questions,
+            results=results.readable,
+        )
+        summary = await seed_dossiers(service, case_id, author, find=find, results=results)
+    finally:
+        await store.close()
+        await results_store.close()
+    if summary.written:
+        await resources.audit.record(
+            principal=author,
+            action="case_dossiers_seed",
+            investigation_id=case_id,
+            resolved_query={},
+            result_cardinality=summary.written,
+        )
+    return summary
+
+
 async def _seed_sites_into(
     case_id: str, author: Principal, audit: AuditWriter, scheme: HandlingScheme
 ) -> SitesSummary:
@@ -2903,6 +3072,7 @@ async def _seed_into(
         watches=watches,
     )
     brief = await _seed_brief_into(case_id, author, resources.audit)
+    dossiers = await _seed_dossiers_into(case_id, author, resources, plan)
     # WP-DEMO: the demo case's graph opens drawn (STARTING_GRAPH).
     starting = await seed_starting_graph(
         plan,
@@ -2930,6 +3100,8 @@ async def _seed_into(
         print(line)
     for line in sites_lines(plans, author.id):
         print(line)
+    for line in dossier_lines(dossiers, author.id):
+        print(line)
     file_lines, files_ok = check_lines(results, rows)
     for line in file_lines:
         print(line)
@@ -2953,6 +3125,7 @@ async def _seed_into(
         demo_ok=demo_ok,
         brief_ok=brief.ok,
         sites_ok=plans.ok,
+        dossiers_ok=dossiers.ok,
     )
 
 

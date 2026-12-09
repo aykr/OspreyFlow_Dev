@@ -1,12 +1,13 @@
 /**
  * The Reports pages' tree (slice GR3c; 0.7.5 batch 9, part T): every Reports page draws Rules and alerts' one tree
- * (`views/rulesAndAlertsNav.ts`), its own leaf current, its Reports leaves as batch 4 drew the Reports places: Figures, Trends, Packs,
- * Published, Data feeds and Dashboards, in React's order and words (`apps/workspace/src/reports/ReportsPlace.tsx`), each with the case.
+ * (`views/rulesAndAlertsNav.ts`), its own leaf current, its Reports leaves as FC12 draws the Reports places (relay 14:41, Q-F2):
+ * Reports (the canvas list), Figures, Trends, Published, Data feeds and Dashboards, in the final prototype's order and words, each with
+ * the case. No pack is named anywhere (R124: report packs are gone).
  *
  * **Presentation only, never a gate.** A Reports leaf is drawn when its page is in the service's page list for this tree (so a later
  * part that adds a place's page adds no line here) **and** the person's rights (`GET /v1/me/rights`) hold the place's right, as
- * React's tabs do (`apps/workspace/src/rights/visibility.ts`: `canBuildTrends`, `canAssemblePacks`, `canReadPublished`,
- * `canReadDataFeeds`). Every place's route still asks its own right ("Not a gate", `services/api/app.py`, `my_rights_route`).
+ * React's tabs did (`apps/workspace/src/rights/visibility.ts`: `canBuildTrends`, `canReadPublished`, `canReadDataFeeds`); Reports
+ * asks `investigate`, as its route does. Every place's route still asks its own right ("Not a gate", `services/api/app.py`, `my_rights_route`).
  * Figures is always drawn. Rights that cannot be read are no rights: Figures alone (the brief's question 3 (a)), where React
  * offers every tab while its rights are unknown; a page offers nothing it may be refused. The tree's Alert rules and Alerts leaves are
  * drawn where their pages are served, as on every page of the place.

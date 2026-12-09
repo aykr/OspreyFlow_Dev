@@ -53,6 +53,10 @@ GROUP_3 = "open to a Reports viewer at group 3, the same check as now"
 R90_FS8 = (
     "refused at group 3 (share_case); opened by FS8 under R90, ADR-052 Amendment 13"
 )
+#: A dossier's published versions (Reports > Published; R98, R100, FS4): `read_reports` and a Viewer's level, the same
+#: check as the published packs they replace, whose two routes went with R124 (ADR-113 Amendment 6).
+R124_PUBLISHED = "the published dossiers, in place of the published packs (R98, R100, R124; ADR-113 Amendment 6)"
+
 
 #: The case routes open to a Reports viewer, by method and path, each with its reason.
 OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
@@ -63,8 +67,11 @@ OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
     ("GET", "/v1/investigations/{investigation_id}/data-feeds"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/datasets"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/models/engines"): GROUP_3,
-    ("GET", "/v1/investigations/{investigation_id}/packs/{pack_id}/published"): GROUP_3,
-    ("GET", "/v1/investigations/{investigation_id}/published"): GROUP_3,
+    ("GET", "/v1/investigations/{investigation_id}/published/dossiers"): R124_PUBLISHED,
+    ("GET", "/v1/investigations/{investigation_id}/published/dossiers/{dossier_id}"): R124_PUBLISHED,
+    # FS6 (R99, R100): the published reports, read as the published dossiers are.
+    ("GET", "/v1/investigations/{investigation_id}/published/reports"): R124_PUBLISHED,
+    ("GET", "/v1/investigations/{investigation_id}/published/reports/{report_id}"): R124_PUBLISHED,
     ("GET", "/v1/investigations/{investigation_id}/reports"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/reports/feed"): GROUP_3,
     ("PUT", "/v1/investigations/{investigation_id}/tab"): GROUP_3,

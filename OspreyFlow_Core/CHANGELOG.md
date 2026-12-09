@@ -16,6 +16,9 @@ Towards 0.7.5. The foundation is built; the pages are converted in batches that 
 
 - **The server-rendered pages are the front end, on every install** (a laptop, Small and the cluster). There is no switch: the
   `pages.enabled` setting is gone, and a `pages:` key in `osprey.yaml` is refused.
+- **Report packs are gone** (R124, ADR-113 Amendment 6). The Packs page, trends shown together, the Packs tab and the `/v1/investigations/{id}/packs…` routes
+  are removed, with no migration: no deployment held a pack, and 0.7.5 installs fresh. Dossiers replace them. "Publish a closed version" stays a
+  dossier feature, and Reports › Published lists the published dossiers.
 - **React is removed** from the product: the React workspace, its image and its service are deleted, and so is the guided install
   page with its option, `ospreyflow install --gui`, which is now refused as an unknown option. Every install is answered in the
   terminal: at the prompts, by flags, or from an answers file (`--config install.yaml --yes`). A release no longer carries an

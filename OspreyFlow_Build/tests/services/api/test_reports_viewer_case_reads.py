@@ -92,8 +92,9 @@ def test_the_classes_hold_the_reads_r90_names() -> None:
     working set or a batch expansion; never a write, a drawing aid or a promotion."""
     opened, refused = _classes()
     names = {r.endpoint.__name__ for _, r in opened}
-    for read in ("get_investigation", "read_case_report", "read_published_pack",
-                 "get_investigation_access"):
+    # R124: a case's published dossiers stand where its published packs stood.
+    for read in ("get_investigation", "read_case_report", "list_published_dossiers_route",
+                 "read_published_dossier_route", "get_investigation_access"):
         assert read in names, read  # fmt: skip
     for kept in ("save_case_view", "share_case_view", "delete_case_view", "board_match_suggestions",
                  "list_board_promotions", "preview_trend", "list_packs", "seed_route", "search_route",

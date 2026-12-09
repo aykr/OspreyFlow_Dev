@@ -74,18 +74,45 @@ class Handler:
     node: _Fn = dataclasses.field(compare=False, repr=False)
 
 
+def _module_strings(tree: ast.AST) -> dict[str, str]:
+    """The module's own `NAME = "..."` constants, for a path written as one of them plus the rest
+    (the dossier routes' `_DOSSIER + "/publish"`)."""
+    body = tree.body if isinstance(tree, ast.Module) else []
+    return {
+        target.id: node.value.value
+        for node in body
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }  # fmt: skip
+
+
+def _path_of(arg: ast.expr, strings: dict[str, str]) -> str | None:
+    """A decorator's path: a string, or a module constant and a string joined by `+`."""
+    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+        return arg.value
+    if isinstance(arg, ast.Name):
+        return strings.get(arg.id)
+    if isinstance(arg, ast.BinOp) and isinstance(arg.op, ast.Add):
+        left, right = _path_of(arg.left, strings), _path_of(arg.right, strings)
+        return None if left is None or right is None else left + right
+    return None
+
+
 def handlers_in(tree: ast.AST, file: str) -> list[Handler]:
     found: list[Handler] = []
+    strings = _module_strings(tree)
     for node in ast.walk(tree):
         if not isinstance(node, _Fn):
             continue
         for dec in node.decorator_list:
-            if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
-                    and dec.func.attr in _METHODS and dec.args
-                    and isinstance(dec.args[0], ast.Constant)
-                    and isinstance(dec.args[0].value, str)
-                    and dec.args[0].value.startswith("/")):  # fmt: skip
-                found.append(Handler(file, node.name, dec.func.attr, dec.args[0].value, node))
+            if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
+                    and dec.func.attr in _METHODS and dec.args):  # fmt: skip
+                continue
+            path = _path_of(dec.args[0], strings)
+            if path is not None and path.startswith("/"):
+                found.append(Handler(file, node.name, dec.func.attr, path, node))
     return found
 
 
@@ -238,13 +265,6 @@ EXPORT_ROUTES: dict[str, Export] = {
         CASE,
         CASE,
         "the gated chart, subgraph or report with its mark (ADR-045 to 047)",
-    ),
-    "export_pack_route": Export(
-        "report_pack",
-        "pack",
-        PACK,
-        CASE,
-        "a published pack's manifest, through the same gate (ADR-113 decision 6)",
     ),
     "read_report_feed": Export(
         "report_feed",
@@ -697,25 +717,6 @@ def _handling() -> Any:
                     owning_unit="unit-1")  # fmt: skip
 
 
-class _Packs:
-    async def get(self, case_id: str, pack_id: str) -> Any:
-        from schemas.packs import ReportPack
-
-        return ReportPack(id=PACK, investigation_id=CASE, title=f"Pack {SECRET}", created_by="ed",
-                          created_at=NOW, updated_at=NOW)  # fmt: skip
-
-    async def readable_version(self, pack_id: str, principal: Principal, scheme: Any) -> Any:
-        from services.api.packs import PackVersion, StoredPackItem
-
-        item = StoredPackItem(
-            id="i1", kind="note", marking="OFFICIAL", added_by="ed", added_at=NOW,
-            note=f"note {SECRET}",
-            handlings=[_handling()],
-        )  # fmt: skip
-        return PackVersion(pack_id=PACK, version=2, published_at=NOW, published_by="ed",
-                           items=[item]), [item], False  # fmt: skip
-
-
 class _NoAlerts:
     async def cited_by_ids(self, ids: Any) -> dict[str, Any]:
         return {}
@@ -810,21 +811,6 @@ def _cases() -> dict[str, Case]:
                 ],
             },
             artefact_word="mark",
-        ),  # fmt: skip
-        "export_pack_route": Case(
-            "POST",
-            f"/v1/investigations/{CASE}/packs/{PACK}/export",
-            {
-                **base,
-                "get_pack_store": _Packs(),
-                "get_graph": _NoGraph(),
-                "get_alerts_store": _NoAlerts(),
-                "get_analytics": object(),
-                "get_principal_names": _Names(),
-                "get_config": config,
-            },
-            body={},
-            artefact_word="items",
         ),  # fmt: skip
         "read_report_feed": Case(
             "GET",

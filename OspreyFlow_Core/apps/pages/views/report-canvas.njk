@@ -1,0 +1,146 @@
+{#- Reports › Reports, the report canvas (FS6, FC12; R99, R100; the final prototype's `reports` screen's Reports tab and `reportcanvas`
+    screen), drawn on the server and whole without a script. The list; Start a report; one report read, each block's figures as the
+    route computed them for this reader, in the blocks' order on the grid, "withheld" said in words and never as zero (R99); and, for an
+    editor on the edit view, its forms: the title, Add a block, each block's Move up, Move down and Remove, Tidy, and Publish this
+    version (every drag of the prototype a button: R99). Every form is a POST with this session's anti-forgery token; a problem is in the
+    error summary, linked to its field, and said at the field (REQ-008). The words are `server/views/reportCanvasWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem as rightProblem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/sideNav.njk" import sideNav %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textField.njk" import textField %}
+{% macro token(action) %}<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% block content %}
+{% if said %}
+<div role="alert" aria-labelledby="canvas-banner-title">
+<h2 id="canvas-banner-title">{{ words.saidTitle }}</h2>
+<p>{{ said }}</p>
+</div>
+{% endif %}
+{% if view.problem %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.problem.text, href: "#" + view.problem.field }] }) }}
+{% endif %}
+{% if view.kind == "list" %}
+{#- FC12's tab row (relay 14:41, Q-F2): Reports current, above the list, as the other Reports places draw it. -#}
+{% call sideNav(view.places) %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.lede if view.mayChange else words.ledeViewer }}</p>
+{% if view.mayChange %}<p>{{ button({ text: words.start, href: view.startHref }) }}</p>
+{% endif %}
+{% if view.rows.length %}
+{% set rows = [] %}
+{% for r in view.rows %}
+{% set reportHtml %}<a href="{{ r.href }}">{{ r.title }}</a> {{ tag({ text: words.publishedTag if r.published else words.notPublishedTag, kind: "good" if r.published else "neutral" }) }}{% endset %}
+{% set lastHtml %}{{ r.by }}<br>
+<span>{{ r.day }}</span>{% endset %}
+{% set actionHtml %}<a href="{{ r.href }}">{{ words.view }}<span class="visually-hidden"> {{ r.title }}</span></a>{% if view.mayChange %}<br>
+<a href="{{ r.editHref }}">{{ words.edit }}<span class="visually-hidden"> {{ r.title }}</span></a>{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: reportHtml }, { text: r.blocks, numeric: true }, { text: r.version, numeric: true }, { html: lastHtml }, { html: actionHtml }]), rows) %}
+{% endfor %}
+<div id="reports-table">{{ table({ head: [{ text: words.reportHead }, { text: words.blocksHead, numeric: true }, { text: words.versionHead, numeric: true }, { text: words.lastHead }, { text: words.actionHead }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}
+{{ emptyState({ text: words.noReports }) }}
+{% endif %}
+{% endcall %}
+{% elif view.kind == "start" %}
+<h1>{{ words.startTitle }}</h1>
+<form method="post" action="{{ view.action }}" novalidate>
+{{ token("start") }}
+{{ textField({ id: "title", name: "title", label: words.titleLabel, value: view.typed.title, error: (view.problem.text if (view.problem and view.problem.field == "title") else none), attributes: { maxlength: "200" } }) }}
+{{ button({ text: words.startButton }) }}
+</form>
+<p><a href="{{ view.cancel }}">{{ words.toList }}</a></p>
+{% elif view.kind == "report" %}
+<h1>{{ view.report.title }}</h1>
+<p>{{ view.report.line }}</p>
+{% if view.mayChange %}
+<p><a href="{{ view.doneHref }}">{{ words.done }}</a></p>
+<form method="post" action="{{ view.action }}" novalidate>
+{{ token("title") }}
+{{ textField({ id: "title", name: "title", label: words.changeTitle, value: view.typed.title or view.report.title, error: (view.problem.text if (view.problem and view.problem.field == "title") else none), attributes: { maxlength: "200" } }) }}
+{{ button({ text: words.changeTitle, kind: "secondary" }) }}
+</form>
+{% endif %}
+{% for b in view.report.blocks %}
+<section class="report-block" aria-labelledby="block-{{ b.id }}">
+<h2 id="block-{{ b.id }}">{{ b.title }}</h2>
+{% if b.note %}<p>{{ b.note }}</p>
+{% else %}
+{% if b.total %}<p><strong>{{ b.total }}</strong></p>
+{% endif %}
+{% if b.withheld %}<p>{{ words.withheld }}</p>
+{% endif %}
+{% if b.points.length %}
+{% set rows = [] %}{% for p in b.points %}{% set rows = (rows.push([{ text: p.label }, { text: p.value, numeric: true }]), rows) %}{% endfor %}
+{{ table({ caption: b.title, head: [{ text: words.periodHead }, { text: words.countHead, numeric: true }], rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% if b.rows.length %}
+{{ table({ caption: b.title, rows: b.rows, firstCellIsHeader: true }) }}
+{% if b.cut %}<p>{{ b.cut }}</p>
+{% endif %}
+{% endif %}
+{% endif %}
+{% if view.mayChange %}
+{% if not loop.first %}<form method="post" action="{{ view.action }}" novalidate>
+{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}"><input type="hidden" name="direction" value="up">
+{{ button({ text: words.moveUp(b.title), kind: "secondary" }) }}
+</form>
+{% endif %}{% if not loop.last %}<form method="post" action="{{ view.action }}" novalidate>
+{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}"><input type="hidden" name="direction" value="down">
+{{ button({ text: words.moveDown(b.title), kind: "secondary" }) }}
+</form>
+{% endif %}<form method="post" action="{{ view.action }}" novalidate>
+{{ token("remove") }}<input type="hidden" name="block" value="{{ b.id }}">
+{{ button({ text: words.remove(b.title), kind: "warning" }) }}
+</form>
+{% endif %}
+</section>
+{% else %}
+<p>{{ words.noBlocks }}</p>
+{% endfor %}
+{% if view.mayChange %}
+<h2 id="add-a-block">{{ words.addHeading }}</h2>
+<form method="post" action="{{ view.action }}" novalidate>
+{{ token("add") }}
+{% set sources = [] %}{% for s in words.sourceItems %}{% set sources = (sources.push({ value: s.value, text: s.text, checked: loop.first }), sources) %}{% endfor %}
+{{ radios({ name: "source", id: "source", legend: words.source, items: sources }) }}
+{{ textField({ id: "kind", name: "kind", label: words.kindLabel, value: view.typed.kind, error: (view.problem.text if (view.problem and view.problem.field == "kind") else none), attributes: { maxlength: "100" } }) }}
+{% set views = [] %}{% for v in words.viewItems %}{% set views = (views.push({ value: v.value, text: v.text, hint: v.hint, checked: loop.first }), views) %}{% endfor %}
+{{ radios({ name: "view", id: "view", legend: words.viewLabel, items: views, error: (view.problem.text if (view.problem and view.problem.field == "view") else none) }) }}
+{{ textField({ id: "property", name: "property", label: words.propertyLabel, value: view.typed.property, attributes: { maxlength: "100" } }) }}
+{{ textField({ id: "date_from", name: "date_from", label: words.fromLabel, value: view.typed.date_from, attributes: { maxlength: "10" } }) }}
+{{ textField({ id: "date_to", name: "date_to", label: words.toLabel, value: view.typed.date_to, attributes: { maxlength: "10" } }) }}
+{{ button({ text: words.addButton }) }}
+</form>
+<form method="post" action="{{ view.action }}" novalidate>
+{{ token("tidy") }}{{ button({ text: words.tidy, kind: "secondary" }) }}
+</form>
+<form method="post" action="{{ view.action }}" novalidate>
+{{ token("publish") }}{{ button({ text: words.publish }) }}
+</form>
+{% endif %}
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ rightProblem(view.needed) }}
+{% elif view.kind == "cannot" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.cannotChange }}</p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.ended }}</p>
+{% elif view.kind == "write-failed" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.writeFailed }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

@@ -77,7 +77,7 @@ session, so that right is for people cleared for all of it (administration guide
 list and map tiles, are outside it, and so is deployment metadata. What holds it: case reads, refusals of
 access to a case and changes are written to an audit table, with who, when and what, and a failed
 write fails the request. The export ledger records who, when, which case, the handling level and whether
-anything was withheld, for report, assessment, pack and feed exports. What does not yet: model calls are
+anything was withheld, for report, assessment and feed exports. What does not yet: model calls are
 recorded with the person and the case for some jobs (asking, extraction and document designation), not for
 all, and asking does not record the engine, so one record of every model call, with who asked, for which
 case and to which engine, is coming; sign-in events are not recorded by the platform, and recording them
@@ -98,10 +98,11 @@ its own.
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.18** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.19** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.19 | 2026-12-08 | The ledger's exports are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6). Version set at merge. |
 | 1.18 | 2026-12-07 | *Nothing is cut silently*: a result over the working set's limit is refused with two choices, filter first or run it as a batch job, whose result is kept with the job; there are no saved views in 0.7.5 (the owner's ruling R146). |
 | 1.17 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.16 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
@@ -290,7 +291,7 @@ person confirms it. No confidence threshold promotes it on anyone's behalf.
   every read and write of case data. The reference reads that carry none, the type list and map tiles,
   are outside it.
 - **Exports are recorded in a ledger.** It holds who, when, which case, the handling level and a
-  withheld flag for report, assessment, pack and feed exports.
+  withheld flag for report, assessment and feed exports.
 - **What is not audited, by design:** deployment metadata (the ontology, map providers, ingest
   connectors, packs and transforms, the tile proxy), some reads on a case (link types, promotable
   items, link history and the case brief) and the export ledger's own listing. Refusals other than

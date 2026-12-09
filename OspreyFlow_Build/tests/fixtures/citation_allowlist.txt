@@ -441,3 +441,11 @@ tests/harness/test_refresh_silent_sign_in_keycloak.py
 # 2371ad568 (R146, C-0154 Q2 (b)): the cap offers no saved view, so viewOverCap.ts went; the slice line's GG2f3 away
 # report names it, and is history that stays as written.
 apps/pages/server/viewOverCap.ts
+
+# R124 (ADR-113 Amendment 6, 6 December 2026): the report pack pages, their scenario test, the pack export's route test and the
+# packs' migration were removed. Earlier decisions and the GR4b to GR5b away reports cite them, and are history that stays as written.
+apps/pages/server/packTrends.ts
+apps/pages/server/packs.ts
+tests/glass_trees/test_govuk_packs_scenario.py
+tests/services/api/test_pack_export.py
+services/api/pack_migration.py

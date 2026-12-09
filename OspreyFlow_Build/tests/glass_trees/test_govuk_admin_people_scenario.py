@@ -78,7 +78,7 @@ PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
 LIFECYCLE_TEST = PAGES / "test" / "govuk" / "admin-person-lifecycle.test.ts"
 #: Who can sign in: the reset, the arrivals and their join, the guests and the add by object id (slice AD3e3: AP51 to AP64).
 SIGN_IN_TEST = PAGES / "test" / "govuk" / "admin-person-sign-in.test.ts"
-EXPECTED_FUNCTIONS = 66  # GR1e2: case-history; GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
+EXPECTED_FUNCTIONS = 65  # FS6: reports-canvas; R124: reports-packs and reports-trends-shown-together gone; GR1e2: case-history; GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {

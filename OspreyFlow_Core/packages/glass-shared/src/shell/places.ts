@@ -59,7 +59,7 @@ export const YOU_ARE_IN: Record<PlaceId, string> = {
  * front ends' Home say it alike). Load data's and Admin's sentences are the owner's sketch's (ruling R18, 2 December 2026). */
 export const HOME_CARD_WORDS: Record<PlaceId, { who: string; what: string }> = {
   glass: { who: "For analysts",
-           what: "Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs." },
+           what: "Work a case on the graph, map and timeline. Record assessments with their evidence, build trends, and publish dossiers." },
   ingest: { who: "For data engineers",
             what: "Declare the domain model and the sources, then build pipelines on the dataset map. Each pipeline is tested before it loads." },
   rules: { who: "For analysts and rule authors",

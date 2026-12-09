@@ -126,19 +126,42 @@
       "status": 200
     },
     {
-      "body": [
-        {
-          "created_at": "2026-11-01T09:00:00Z",
-          "created_by": "someone-synthetic",
-          "id": "pack-trends-target",
-          "investigation_id": "case-estuary",
-          "title": "Harbour review",
-          "updated_at": "2026-11-01T09:00:00Z",
-          "versions": []
-        }
-      ],
+      "body": {
+        "dossiers": [
+          {
+            "against_count": 0,
+            "for_count": 0,
+            "hypothesis": "Callum throws them himself",
+            "id": "dossier-closed",
+            "last_at": "2026-11-01T09:00:00Z",
+            "last_by": "trend-reader-official",
+            "last_by_name": null,
+            "question_id": null,
+            "started_at": "2026-11-01T09:00:00Z",
+            "started_by": "trend-reader-official",
+            "started_by_name": null,
+            "status": "not_supported",
+            "versions": 1
+          },
+          {
+            "against_count": 0,
+            "for_count": 0,
+            "hypothesis": "Ferries carry the parcels",
+            "id": "dossier-harbour",
+            "last_at": "2026-11-01T09:00:00Z",
+            "last_by": "trend-reader-official",
+            "last_by_name": null,
+            "question_id": null,
+            "started_at": "2026-11-01T09:00:00Z",
+            "started_by": "trend-reader-official",
+            "started_by_name": null,
+            "status": "working",
+            "versions": 1
+          }
+        ]
+      },
       "method": "GET",
-      "path": "/v1/investigations/case-estuary/packs",
+      "path": "/v1/investigations/case-estuary/dossiers",
       "query": {},
       "status": 200
     },
@@ -160,7 +183,21 @@
         "trend_id": "trend-ferry"
       },
       "method": "POST",
-      "path": "/v1/investigations/case-estuary/packs/pack-trends-target/items",
+      "path": "/v1/investigations/case-estuary/results",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": "case-estuary"
+      },
+      "json": {
+        "comment": "",
+        "result_id": "result-cite-1",
+        "side": "against"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/dossiers/dossier-harbour/results",
       "query": {},
       "status": 403
     }

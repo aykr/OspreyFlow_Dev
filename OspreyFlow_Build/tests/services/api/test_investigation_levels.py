@@ -130,6 +130,56 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/purpose/questions/{question_id}"): A,
     ("DELETE", P + "/purpose/questions/{question_id}"): A,
     ("PUT", P + "/purpose/questions/{question_id}/status"): A,
+    # The case's dossiers (R96, R97, FS2): read at Viewer (with `investigate`); every change at
+    # Editor (with `record_assessment`), as the assessments they fold in.
+    ("GET", P + "/dossiers"): V,
+    ("POST", P + "/dossiers"): E,
+    ("GET", P + "/dossiers/{dossier_id}"): V,
+    ("GET", P + "/dossiers/{dossier_id}/versions"): V,
+    ("GET", P + "/dossiers/{dossier_id}/compare"): V,
+    ("POST", P + "/dossiers/{dossier_id}/items"): E,
+    ("POST", P + "/dossiers/{dossier_id}/citations"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/entries/{entry_id}/comment"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/entries/{entry_id}/version"): E,
+    ("DELETE", P + "/dossiers/{dossier_id}/entries/{entry_id}"): E,
+    ("POST", P + "/dossiers/{dossier_id}/gaps"): E,
+    ("DELETE", P + "/dossiers/{dossier_id}/gaps/{gap_id}"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/conclusion"): E,
+    ("POST", P + "/dossiers/{dossier_id}/close"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/question"): E,
+    ("POST", P + "/dossiers/{dossier_id}/restore"): E,
+    # Saved results (R96, R97, FS3): read at Viewer (with `investigate`); saved, and cited in a
+    # dossier, at Editor (with `record_assessment`).
+    ("GET", P + "/results"): V,
+    ("POST", P + "/results"): E,
+    ("GET", P + "/results/{result_id}"): V,
+    ("POST", P + "/dossiers/{dossier_id}/results"): E,
+    # Publishing a closed dossier's version (R98, FS4): published, withdrawn and reopened at Editor (with
+    # `record_assessment`); what was published read at Viewer with `read_reports`, as packs' are.
+    ("POST", P + "/dossiers/{dossier_id}/publish"): E,
+    ("POST", P + "/dossiers/{dossier_id}/publications/{version}/withdraw"): E,
+    ("POST", P + "/dossiers/{dossier_id}/reopen"): E,
+    ("GET", P + "/published/dossiers"): V,
+    ("GET", P + "/published/dossiers/{dossier_id}"): V,
+    # The report canvas (FS6; R99, R100), as the dossiers: drafts read at Viewer and changed at Editor; what was
+    # published read at Viewer with `read_reports`.
+    ("GET", P + "/canvas-reports"): V,
+    ("POST", P + "/canvas-reports"): E,
+    ("GET", P + "/canvas-reports/{report_id}"): V,
+    ("PUT", P + "/canvas-reports/{report_id}/title"): E,
+    ("POST", P + "/canvas-reports/{report_id}/blocks"): E,
+    ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
+    ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}/place"): E,
+    ("POST", P + "/canvas-reports/{report_id}/blocks/{block_id}/order"): E,
+    ("DELETE", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
+    ("POST", P + "/canvas-reports/{report_id}/tidy"): E,
+    ("POST", P + "/canvas-reports/{report_id}/publish"): E,
+    ("POST", P + "/canvas-reports/{report_id}/publications/{version}/withdraw"): E,
+    ("GET", P + "/published/reports"): V,
+    ("GET", P + "/published/reports/{report_id}"): V,
+    # The case's History (R96, FS7): case steps, dossier versions, data events and case events, read at
+    # Viewer with `investigate`, as the step history is.
+    ("GET", P + "/case-history"): V,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
@@ -319,19 +369,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/trends"): V,
     ("GET", P + "/trends/{trend_id}/figures"): V,
     ("DELETE", P + "/trends/{trend_id}"): E,
-    ("POST", P + "/packs"): E,
-    ("GET", P + "/packs"): V,
-    ("GET", P + "/packs/{pack_id}"): V,
-    ("POST", P + "/packs/{pack_id}/items"): E,
-    ("DELETE", P + "/packs/{pack_id}/items/{item_id}"): E,
-    ("PUT", P + "/packs/{pack_id}/order"): E,
-    ("POST", P + "/packs/{pack_id}/items/{item_id}/refresh"): E,
-    ("GET", P + "/packs/{pack_id}/history"): V,
-    ("POST", P + "/packs/{pack_id}/publish"): E,
-    ("POST", P + "/packs/{pack_id}/versions/{version}/withdraw"): E,
-    ("POST", P + "/packs/{pack_id}/export"): E,
-    ("GET", P + "/packs/{pack_id}/published"): V,
-    ("GET", P + "/published"): V,
 }
 
 

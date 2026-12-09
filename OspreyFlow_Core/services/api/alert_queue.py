@@ -37,6 +37,7 @@ from schemas.domain import (
     SUPPRESS_DAYS_MAX,
     Alert,
     AlertExplanation,
+    AlertGraphWithheld,
     AlertMode,
     Edge,
     ExplainedTransaction,
@@ -380,6 +381,48 @@ async def explain_with_evidence(
         team=(alert.routed_team or alert.team) if row.audience == "team" else None,
     )
     return explanation, cited_events
+
+
+def summary_without_graph(alert: Alert) -> str:
+    """The finding in words that name no entity: from its rule alone (a typology's name, or what
+    kind of watch matched), never from its stored words, which carry the entities' ids."""
+    if alert.rule_id.startswith("analyst:"):
+        return "Raised by an analyst"
+    if alert.rule_id.startswith("hotlist:"):
+        if alert.mode is AlertMode.NOTIFY_STUB:
+            return "A hotlisted identifier matched data you cannot see."
+        return "A hotlisted identifier appeared"
+    if alert.rule_id.startswith("monitor:"):
+        return "A watched pattern matched"
+    return alert.typology or "Alert"
+
+
+def without_its_graph(explanation: AlertExplanation) -> AlertExplanation:
+    """The owner's ruling of 9 December 2026: a reader without `investigate` (a Rule author, or a
+    custom role holding the queue's rights and not it) is given the alert, its rule and its counts,
+    never the graph: no entity, link or transaction, by id, label or property. So the lists go, and
+    with them the alert's own references (its referents, links, events and node), its words and its
+    citations' (which name entities and listed parties), the span its transactions cover, and a
+    watch alert's *what fired it* and hotlist entry. The counts are the lengths of the lists given
+    to a holder, read as this reader (`AlertGraphWithheld`, rule 3)."""
+    alert = explanation.alert
+    counts = AlertGraphWithheld(
+        entities=sum(1 for n in explanation.nodes if n.id != alert.alert_node_id),
+        links=len(explanation.edges),
+        transactions=len(explanation.transactions),
+    )
+    shown = alert.model_copy(
+        update={
+            "referent_node_ids": [], "edge_ids": [], "event_ids": [], "alert_node_id": None,
+            "words": None, "citations": [], "window": None,
+        }  # fmt: skip
+    )
+    return explanation.model_copy(
+        update={
+            "alert": shown, "summary": summary_without_graph(alert), "nodes": [], "edges": [],
+            "transactions": [], "fired_on": None, "hotlist": None, "graph_withheld": counts,
+        }  # fmt: skip
+    )
 
 
 def _number(value: object) -> float | None:

@@ -2686,6 +2686,13 @@ def _wire_the_seed(
         log.append(("brief", author.id))
         return brief_outcome[0]
 
+    # FS2: the dossiers step's own store (Postgres) is replaced; its logic is `test_seed_pid_dossiers.py`.
+    async def seed_dossiers_into(
+        case_id: str, author: Principal, resources: Any, plan: Any
+    ) -> seed_pid.DossierSummary:
+        log.append(("dossiers", author.id))
+        return seed_pid.DossierSummary(written=3)
+
     # SITE-STEP2 step 8: the site-plan step's own stores (Postgres, the image bucket) are replaced;
     # its logic, against a real `SiteStore`, is `services/api/test_seed_pid_sites_store.py`.
     sites_outcome: list[seed_pid.SitesSummary] = [
@@ -2703,6 +2710,7 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "_seed_sites_into", seed_sites_into)
     monkeypatch.setattr(seed_pid, "_require_author_of", require_author_of)
     monkeypatch.setattr(seed_pid, "_seed_brief_into", seed_brief_into)
+    monkeypatch.setattr(seed_pid, "_seed_dossiers_into", seed_dossiers_into)
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope_to_case)
     monkeypatch.setattr(seed_pid, "scope_to_dataset", scope_to_dataset, raising=False)
@@ -2758,6 +2766,7 @@ async def test_the_seed_runs_end_to_end_over_fakes_and_prints_its_checks(
         "every picture is attached with the edit right"
     )
     assert "pictures:" in out and "check ok: J1" in out and "check not run: Ch5" in out
+    assert "dossiers: 3 written" in out and "check ok: the case's dossiers are there" in out
     assert "Take a backup now" in out and seed_pid.BACKUP_COMMAND in out, "advice, with the command"
     assert seed_pid.RESTORE_COMMAND in out
     assert "check FAILED" not in out and "at the seed moment" in out

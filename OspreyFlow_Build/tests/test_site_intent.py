@@ -296,11 +296,11 @@ def downloads_without_the_rest(root: Path) -> list[str]:
     return found
 
 
-#: Round 6. Which exports are in the export ledger: DC1a, "Constraint 4 in detail", is report and assessment exports, pack
-#: exports and the report feed. A dataset release export, a rule file export and a source file read write an audit row only;
+#: Round 6. Which exports are in the export ledger: DC1a, "Constraint 4 in detail", is report and assessment exports and the report feed
+#: (report packs, which it also named, were removed by R124). A dataset release export, a rule file export and a source file read write an audit row only;
 #: a platform backup and an object transfer write neither. So wherever a sentence ties an export to the ledger or the audit
 #: (or speaks of the ledger at all), it names the kinds. Found by the words, in any plural, singular or word order.
-EXPORT_SCOPE = "report, assessment and pack"
+EXPORT_SCOPE = "report, assessment and feed"
 EXPORT_WORDS = re.compile(r"\bexport(?:s|ed|ing)?\b")
 RECORD_WORDS = re.compile(r"\bledger\b|\baudit(?:ed)?\b|\bon the record\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])['\"]?\s+")
@@ -339,10 +339,10 @@ def export_scope_violations_in_sources(folder: Path = SITES) -> list[str]:
 
 #: Where the ledger is named it is named with its scope: the pages and the words that must be there (a page that drops the
 #: scoped sentence is flagged), and both Homes' audit scene, whose sub line is drawn from `overview.py`.
-LEDGER_SCOPED = "report, assessment and pack exports are in an export ledger"
+LEDGER_SCOPED = "report, assessment and feed exports are in an export ledger"
 LEDGER_PAGES = ["org/index.html", "org/features.html", "org/public-sector.html", "net/index.html"]
 AUDIT_SCENE_SUB = ("who did what and when: loads and promotions, people and roles, datasets, and a refused attempt to open a case. "
-                   "report, assessment and pack exports are in an export ledger, and reference reads are outside the audit.")
+                   "report, assessment and feed exports are in an export ledger, and reference reads are outside the audit.")
 
 
 def export_required_violations(root: Path) -> list[str]:
@@ -712,7 +712,7 @@ def test_an_unscoped_export_claim_is_flagged_in_a_source(tmp_path: Path, claim: 
     assert any(v.startswith("overview.py") for v in export_scope_violations_in_sources(folder)), claim
 
 
-@pytest.mark.parametrize("claim", ["Report, assessment and pack exports are in an export ledger.", "An export ledger holds report, assessment and pack exports."])
+@pytest.mark.parametrize("claim", ["Report, assessment and feed exports are in an export ledger.", "An export ledger holds report, assessment and feed exports."])
 def test_a_scoped_export_claim_is_not_flagged(sites: Path, claim: str) -> None:
     _plant(sites / "net" / "services.html", f"<p>{claim}</p>")
     assert export_scope_violations(sites) == []
@@ -723,8 +723,8 @@ def test_the_audit_scene_sub_line_unscoped_is_flagged_on_each_home(sites: Path, 
     """The very sentence round 5 wrote, planted back in the built Home: the scene's own check and the scope check both fail."""
     page = sites / home
     source = page.read_text(encoding="utf-8")
-    assert "Report, assessment and pack exports are in an export ledger, and reference reads" in source
-    page.write_text(source.replace("Report, assessment and pack exports are in an export ledger, and reference reads",
+    assert "Report, assessment and feed exports are in an export ledger, and reference reads" in source
+    page.write_text(source.replace("Report, assessment and feed exports are in an export ledger, and reference reads",
                                    "Exports are in a ledger of their own, and reference reads", 1), encoding="utf-8")
     assert any(v.startswith(home) for v in export_scope_violations(sites))
     assert any(v.startswith(home) and "audit scene" in v for v in export_required_violations(sites))
@@ -746,7 +746,7 @@ def test_the_scene_constant_in_overview_py_is_flagged_when_planted_back(tmp_path
         shutil.copy(SITES / name, folder / name)
     path = folder / "overview.py"
     source = path.read_text(encoding="utf-8")
-    old = "Report, assessment and pack exports are in an export ledger, and reference reads"
+    old = "Report, assessment and feed exports are in an export ledger, and reference reads"
     assert old in source
     path.write_text(source.replace(old, "Exports are in a ledger of their own, and reference reads", 1), encoding="utf-8")
     assert any(v.startswith("overview.py") for v in export_scope_violations_in_sources(folder))
