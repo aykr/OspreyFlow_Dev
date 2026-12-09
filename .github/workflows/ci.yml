@@ -909,6 +909,9 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           ../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
+          ../OspreyFlow_Build/tests/services/api/test_dossier_store.py
+          ../OspreyFlow_Build/tests/services/api/test_saved_result_store.py
+          ../OspreyFlow_Build/tests/services/api/test_report_canvas_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_type_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_changes_store.py
           ../OspreyFlow_Build/tests/services/api/test_entity_pictures.py
@@ -928,7 +931,6 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_datasets_store.py
           ../OspreyFlow_Build/tests/services/api/test_explore_whats_new.py
           ../OspreyFlow_Build/tests/services/api/test_object_transfer.py
-          ../OspreyFlow_Build/tests/services/api/test_pack_export.py
           ../OspreyFlow_Build/tests/services/api/test_pack_store.py
           ../OspreyFlow_Build/tests/services/api/test_packs.py
           ../OspreyFlow_Build/tests/services/api/test_postgres_dsn.py
@@ -953,7 +955,6 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_monitoring_routes.py
           ../OspreyFlow_Build/tests/services/api/test_monitoring_settings.py
           ../OspreyFlow_Build/tests/services/api/test_alert_facts.py
-          ../OspreyFlow_Build/tests/services/api/test_pack_alert_item.py
           ../OspreyFlow_Build/tests/services/api/test_pack_store_query.py
           ../OspreyFlow_Build/tests/services/api/test_monitoring_dashboard.py
           ../OspreyFlow_Build/tests/services/api/test_case_queue_reads.py
@@ -1414,6 +1415,9 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_dossier_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_saved_result_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_report_canvas_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_type_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_changes_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_entity_pictures.py
@@ -1440,7 +1444,6 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_datasets_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_explore_whats_new.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_object_transfer.py
-          --ignore=../OspreyFlow_Build/tests/services/api/test_pack_export.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_pack_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_packs.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_postgres_dsn.py
@@ -1464,7 +1467,6 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_monitoring_routes.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_monitoring_settings.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_alert_facts.py
-          --ignore=../OspreyFlow_Build/tests/services/api/test_pack_alert_item.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_pack_store_query.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_monitoring_dashboard.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_queue_reads.py
