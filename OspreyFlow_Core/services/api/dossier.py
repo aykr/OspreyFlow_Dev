@@ -20,11 +20,17 @@ pattern.
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 
 from pydantic import BaseModel
 from services.api.access import narrow_to_visible
 from services.api.evidence_brief import display_name
-from services.api.review import CandidateStatus, DocumentNotFoundError, ExtractionCandidateStore
+from services.api.review import (
+    CandidateStatus,
+    DocumentNotFoundError,
+    ExtractionCandidateRecord,
+    ExtractionCandidateStore,
+)
 
 from ontology.handling import sources_within_case
 from ports.graph import GraphPort
@@ -63,26 +69,44 @@ def _parse_char_span(locator: str) -> tuple[int, int] | None:
     return int(match.group(1)), int(match.group(2))
 
 
+#: The node a board's item became, by the item's id (`BoardItemStore.get(case, item).element_id`);
+#: None when the item is gone.
+PlacedNode = Callable[[str], Awaitable[str | None]]
+
+
 async def get_document_view(
     candidates: ExtractionCandidateStore,
     graph: GraphPort,
     document_id: str,
     principal: Principal,
+    *,
+    placed_node: PlacedNode | None = None,
 ) -> DocumentView:
+    """The document's text and its findings' spans, each at the node the finding became, among those
+    the reader may read (rule 3). A finding accepted before FC10 has its node; one placed on a board
+    since (FC10, C-0529) has the node its board item became, found by `placed_node` through the
+    board's own registry: internal alone, so no board, item or placer is ever sent. A reader who may
+    not read a placed node is given the view a never-placed finding gives; a placement whose item or
+    node is gone gives no span, and no error (the review of land-f2c4-c3 r2, item 4)."""
     text = await candidates.get_document_text(document_id, principal)
     records = await candidates.list_for_document(document_id, principal)
-    accepted = [
-        record
+    found: list[tuple[ExtractionCandidateRecord, str]] = [
+        (record, record.node_id)
         for record in records
         if record.status is CandidateStatus.ACCEPTED and record.node_id is not None
     ]
+    if placed_node is not None:
+        for record in records:
+            if record.status is CandidateStatus.PLACED and record.placed_item_id is not None:
+                node_id = await placed_node(record.placed_item_id)
+                if node_id is not None:
+                    found.append((record, node_id))
 
-    node_ids = [record.node_id for record in accepted if record.node_id is not None]
-    result = await narrow_to_visible(graph, node_ids, principal)
+    result = await narrow_to_visible(graph, [node_id for _, node_id in found], principal)
 
     spans: list[MessageSpan] = []
-    for record in accepted:
-        node = result.nodes.get(record.node_id) if record.node_id else None
+    for record, node_id in found:
+        node = result.nodes.get(node_id)
         if node is None:
             continue
         parsed = _parse_char_span(record.locator)
@@ -120,6 +144,8 @@ async def readable_document_view(
     graph: GraphPort,
     document_id: str,
     principal: Principal,
+    *,
+    placed_node: PlacedNode | None = None,
 ) -> DocumentView:
     """`GET .../dossier/documents/{document_id}` (A12, the owner's ruling (a) of 5 December 2026):
     the document's text only where the caller can read a Document node for it in the case, read
@@ -128,7 +154,9 @@ async def readable_document_view(
     node, or whose node is no Document is `DocumentNotFoundError` before any text is read: the
     answer for a document that does not exist."""
     await readable_document(graph, document_id, principal)
-    return await get_document_view(candidates, graph, document_id, principal)
+    return await get_document_view(
+        candidates, graph, document_id, principal, placed_node=placed_node
+    )
 
 
 class ItemRef(BaseModel):
@@ -164,6 +192,8 @@ async def item_documents(
     graph: GraphPort,
     node_id: str,
     principal: Principal,
+    *,
+    placed_node: PlacedNode | None = None,
 ) -> ItemDocuments:
     """One item's documents, each judged in the graph adapter as the caller (rule 3), never by the
     unit-only text store alone (A12).
@@ -195,7 +225,9 @@ async def item_documents(
     for document in ordered[:ITEM_DOCUMENTS_CAP]:
         title = document.properties.get("title")
         try:
-            view = await get_document_view(candidates, graph, document.id, principal)
+            view = await get_document_view(
+                candidates, graph, document.id, principal, placed_node=placed_node
+            )
             text, spans = view.text, view.spans
         except DocumentNotFoundError:
             text, spans = "", []

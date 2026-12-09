@@ -44,7 +44,7 @@ from schemas.domain import (
 )
 
 from .dataset_scope import analyst_writes_into, with_the_layer
-from .dossier import MessageSpan, get_document_view
+from .dossier import MessageSpan, PlacedNode, get_document_view
 from .event_scope import CaseRecords, own_events_only
 from .review import DocumentNotFoundError, ExtractionCandidateStore
 from .working_set.service import WorkingSetService
@@ -115,7 +115,12 @@ class DocumentReaderService:
         self._media = media
 
     async def read(
-        self, investigation_id: str, document_id: str, principal: Principal
+        self,
+        investigation_id: str,
+        document_id: str,
+        principal: Principal,
+        *,
+        placed_node: PlacedNode | None = None,
     ) -> DocumentReaderView:
         node = await self._working_set.visible_node(investigation_id, document_id, principal)
         if node is None or node.type != DOCUMENT_TYPE:
@@ -160,7 +165,9 @@ class DocumentReaderService:
                     view.edge_id, view.event_id = event.edge_id, event.event_id
 
         try:
-            stored = await get_document_view(self._candidates, self._graph, node.id, principal)
+            stored = await get_document_view(
+                self._candidates, self._graph, node.id, principal, placed_node=placed_node
+            )
         except DocumentNotFoundError:
             return view
         view.text, view.spans = stored.text, stored.spans

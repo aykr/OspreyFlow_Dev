@@ -7806,6 +7806,21 @@ async def reject_extraction_candidate_route(
 # store's own `owning_unit` clause stays beneath it.
 
 
+def _placed_node(items: BoardItemStore, case_id: str) -> dossier_module.PlacedNode:
+    """The node a document finding placed on a board became (FC10), by its board item, from the
+    board's own registry in this case: internal to the document views alone, which never send the
+    board, the item or the placer. A withdrawn item, or one that is no node, gives none (the review
+    of land-f2c4-c3 r2, item 4: the regression FC10 left in the document views' spans)."""
+
+    async def node_of(item_id: str) -> str | None:
+        item = await items.get(case_id, item_id)
+        if item is None or item.withdrawn_at is not None or item.kind != "node":
+            return None
+        return item.element_id
+
+    return node_of
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/dossier/documents/{document_id}",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -7817,13 +7832,15 @@ async def get_dossier_document_route(
     graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
+    board_items: BoardItemsDep,
 ) -> DocumentView:
     """A document's text and spans, only where the caller can read a Document node for it in
     this case (A12, the owner's ruling (a): `readable_document_view`, in the graph adapter, rule
     3); otherwise the 404 for a document that does not exist."""
     view = await dossier_module.readable_document_view(
-        extraction_candidates, graph, document_id, principal
-    )
+        extraction_candidates, graph, document_id, principal,
+        placed_node=_placed_node(board_items, investigation.id),
+    )  # fmt: skip
     await audit.record(
         principal=principal,
         action="get_dossier_document",
@@ -7844,6 +7861,7 @@ async def item_documents_route(
     principal: PrincipalDep,
     graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
+    board_items: BoardItemsDep,
 ) -> dossier_module.ItemDocuments:
     """One item's documents, for the dossier page (security batch S6; release gate F1; scenario
     DS): the item and each document it cites read through the graph adapter as the caller, in
@@ -7851,7 +7869,10 @@ async def item_documents_route(
     document they may not read is left out with nothing to say it was there. Not audited, like the
     other case reads here."""
     try:
-        return await dossier_module.item_documents(extraction_candidates, graph, node_id, principal)
+        return await dossier_module.item_documents(
+            extraction_candidates, graph, node_id, principal,
+            placed_node=_placed_node(board_items, investigation.id),
+        )  # fmt: skip
     except dossier_module.ItemNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
 
@@ -9476,11 +9497,15 @@ async def read_document_route(
     principal: PrincipalDep,
     document_reader: DocumentReaderDep,
     audit: AuditDep,
+    board_items: BoardItemsDep,
 ) -> DocumentReaderView:
     """A Document's full text to read, with the entities accepted from it marked (ADR-092): only
     to someone who can see the Document in the case; one that cannot be seen answers as one that
     does not exist. Audited, as the Dossier's document read is."""
-    view = await document_reader.read(investigation.id, document_id, principal)
+    view = await document_reader.read(
+        investigation.id, document_id, principal,
+        placed_node=_placed_node(board_items, investigation.id),
+    )  # fmt: skip
     await audit.record(
         principal=principal,
         action="read_document",
