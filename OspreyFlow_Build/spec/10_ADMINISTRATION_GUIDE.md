@@ -386,7 +386,9 @@ made, and one plain line as each stage starts and one as it ends with the time i
 rendered, the checks, each image built (`build 2 of 6`), the start, the model download (with its size,
 or "size not known"), the demo accounts, the search rebuild and each demo pack loaded. It is plain
 text, so it reads the same in a pipe or a log. Add **`--quiet`** for none of it: each step's output is
-kept and shown only if the step fails, which is what scripts and CI want.
+kept and shown only if the step fails, which is what scripts and CI want. A map download that is
+refused, skipped or broken off is still said under `--quiet` (section 10a), since it changes what you
+must do.
 
 **Without questions**: `ospreyflow install --mode lite --yes` takes every default;
 `--config install.yaml` takes the answers from a file (section 7). **Building anyway**: `--build`

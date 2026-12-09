@@ -46,12 +46,13 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.68** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
+**Version 2.69** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.69 | 2026-12-09 | §4 and the 2.67 row: `--quiet` keeps the deployment's own steps' output as it was, and the map downloads' lines (refused, skipped, broken off) are still said under it (the final review of landing R, S6). Version set at merge. |
 | 2.68 | 2026-12-09 | §10a: the install's two downloads give up alike: one that gets no answer within 60 seconds, or is still downloading after 30 minutes, is skipped and said, as an unreachable one is; one that breaks off before it is whole is said as that, never as a refusal of a release that is not the pinned one, and nothing is written; a copy that fails after the checksum leaves nothing behind (the review of landing R, S2 and S7). Version set at merge. |
-| 2.67 | 2026-12-09 | §4 and §5.2: the install shows its progress (R191): Docker's build and start output as it is made, and one line as each stage starts and one as it ends with the time it took; `--quiet` keeps today's output, for scripts and CI, and the server's first boot passes it. §8 and §10a: the install fetches the map fonts and planetiler (hash-checked, never in an image, skipped and said when offline), `map build`'s default unit is the one the install recorded in `osprey.yaml` (`deployment.map_unit`), a refused unit names the units that hold a case, and the install ends by naming the `map build` command (R207). §9.4: a rule that holds rows is shown as having fired to those who work in Load data, and in the audit (R192; the wider questions are 0.7.6's). Version set at merge. |
+| 2.67 | 2026-12-09 | §4 and §5.2: the install shows its progress (R191): Docker's build and start output as it is made, and one line as each stage starts and one as it ends with the time it took; `--quiet` keeps the deployment's own steps' output as it was (each kept and shown only if it fails), for scripts and CI, and the server's first boot passes it; the map downloads' lines (refused, skipped, broken off) are still said under it. §8 and §10a: the install fetches the map fonts and planetiler (hash-checked, never in an image, skipped and said when offline), `map build`'s default unit is the one the install recorded in `osprey.yaml` (`deployment.map_unit`), a refused unit names the units that hold a case, and the install ends by naming the `map build` command (R207). §9.4: a rule that holds rows is shown as having fired to those who work in Load data, and in the audit (R192; the wider questions are 0.7.6's). Version set at merge. |
 | 2.66 | 2026-12-08 | §1 and §9.11: exports in a ledger are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6), and §11 says a demo pack's case where it said a pack's. Version set at merge. |
 | 2.65 | 2026-12-08 | Backup and restore: *Valkey and a backup* says what Valkey holds, that each case's working set is recorded in PostgreSQL and so in the backup (ADR-007 Amendment 1), and that flushing Valkey and restoring it from a snapshot are both safe for the working sets, a snapshot bringing back the queues, change stream and sessions as they were (the owner's rulings R160 and R161). §6a.8: the managed Valkey is to be given `maxmemory-policy noeviction` by its operator, and a failover checks each case once. Level with spec/10. PDF made again. |
 | 2.64 | 2026-12-07 | §10.1, *Admin › Models* as built (ADR-135 Amendment 18): On this service, each model that runs here with its own page; Choose the default for Ask and its confirm step; Subscriptions; Each job's model at the engine it really runs on; the warning before a first change for a key given only in deployment.env. |
@@ -645,7 +646,9 @@ made, and one plain line as each stage starts and one as it ends with the time i
 rendered, the checks, each image built (`build 2 of 6`), the start, the model download (with its size,
 or "size not known"), the demo accounts, the search rebuild and each demo pack loaded. It is plain
 text, so it reads the same in a pipe or a log. Add **`--quiet`** for none of it: each step's output is
-kept and shown only if the step fails, which is what scripts and CI want.
+kept and shown only if the step fails, which is what scripts and CI want. A map download that is
+refused, skipped or broken off is still said under `--quiet` (section 10a), since it changes what you
+must do.
 
 **Without questions**: `ospreyflow install --mode lite --yes` takes every default;
 `--config install.yaml` takes the answers from a file (section 7). **Building anyway**: `--build`
