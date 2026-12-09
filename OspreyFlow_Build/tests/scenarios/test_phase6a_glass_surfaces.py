@@ -245,7 +245,9 @@ def test_phase6a_exit_criterion_end_to_end(
         # === findings' accept: a finding is now a suggestion a person places on their own board,
         # === drawn there as Added, asserted by them, the Document its evidence, never promoted on
         # === their behalf (rule 5). So the criterion now shows a placed suggestion, not a published
-        # === node; every step after this preamble is as it was.
+        # === node. Every step after this preamble is as it was except B6's: its spans now read
+        # === `asserted`, not `inferred` (the placed item is the placer's own assertion, Added, never
+        # === promoted), and it checks the item is Added.
         # A finding is placed from its Document as the reader's page shows it: on the case
         # (`DocumentContentService` reads it in the case's working set), so it is seeded first.
         on_case = client.post(

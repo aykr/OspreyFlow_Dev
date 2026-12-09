@@ -23,6 +23,7 @@ from services.api.app import (
     app,
     get_analytics,
     get_audit,
+    get_board_items,
     get_datasets,
     get_extraction_candidates,
     get_graph,
@@ -32,6 +33,7 @@ from services.api.app import (
     get_ontology,
     get_principal,
 )
+from services.api.board_store import InMemoryBoardItemStore, new_item
 from services.api.config import PostgresConfig
 from services.api.dataset_scope import DatasetStampingGraph
 from services.api.dossier import get_document_view
@@ -755,3 +757,77 @@ async def test_a_placed_finding_is_spanned_only_for_a_reader_who_may_read_its_no
             assert not any(word in sent for word in ("item-", "board-of-the-placer", SECRET.id)), sent
         state = {span.node_id: span.provenance_state for span in secret.spans}
         assert state[visible_id] == visible_write.provenance.state and state[hidden_id] == hidden_write.provenance.state
+
+
+async def _placed_spans(route: str, graph: Any, candidates: ExtractionCandidateStore, items: InMemoryBoardItemStore,
+                        document_id: str, node_id: str) -> list[str]:  # fmt: skip
+    """The span node ids one request gives READER, over the real route and so the real `_placed_node`
+    (`app.py`) over `items`: the dossier's document view, or the item-documents route (the node's
+    own document list). The route must answer 200, whatever the placement."""
+    app.dependency_overrides.update({
+        get_principal: lambda: READER, get_investigations: lambda: Cases(CASE), get_audit: lambda: Audit(),
+        get_graph: lambda: graph, get_extraction_candidates: lambda: candidates, get_board_items: lambda: items,
+    })  # fmt: skip
+    path = f"/dossier/documents/{document_id}" if route == "dossier" else f"/nodes/{node_id}/documents"
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+            got = await client.get(f"/v1/investigations/{CASE}{path}")
+    finally:
+        app.dependency_overrides.clear()
+    assert got.status_code == 200, got.text
+    view = got.json() if route == "dossier" else got.json()["documents"][0]
+    return [span["node_id"] for span in view["spans"]]
+
+
+def _readable_person(document_id: str) -> NodeWrite:
+    """A Person READER may read in the case, citing the document, so every route can reach it."""
+    return _node_write("OFFICIAL", "Dana").model_copy(update={
+        "datasets": [HERE],
+        "provenance": Provenance(
+            state=ProvenanceState.ASSERTED, first_seen=datetime.now(UTC),
+            sources=[SourceRef(document_id=document_id, locator="p.1", excerpt_hash="a" * 64)],
+        ),
+    })  # fmt: skip
+
+
+#: What each placement is, as the board's registry holds it: (case, kind, withdrawn). The control is
+#: a live node of this case; each of the others is one thing the real `_placed_node` must refuse.
+PLACEMENTS = {
+    "control": (CASE, "node", False),
+    "withdrawn": (CASE, "node", True),
+    "not-a-node": (CASE, "link", False),
+    "another-case": ("c-elsewhere", "node", False),
+}
+
+
+@pytest.mark.parametrize("route", ["dossier", "item-documents"])
+@pytest.mark.parametrize("placement", PLACEMENTS)
+async def test_a_placed_finding_is_spanned_only_for_a_live_node_item_of_this_case_through_the_real_lookup(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore, placement: str, route: str
+) -> None:
+    """The review of land-f2c4-c3 r2, M1 (rule 12): `_placed_node` (`app.py`) gives no span for a
+    withdrawn item, an item that is no node, or an item of another case; the dossier's and the
+    item-documents routes are driven over the real helper and a board registry that, like
+    `board_store.get`, answers only for the case asked. The element each refused item names is a node
+    READER can read, so a deleted check shows as a span, not as nothing. The control is spanned."""
+    case, kind, withdrawn = PLACEMENTS[placement]
+    document_id = f"doc-{new_id().lower()}"
+    async with factory.context() as graph:
+        person = _readable_person(document_id)
+        tx = await graph.begin_transaction()
+        await graph.upsert_nodes([_document_write(document_id), person], tx)
+        await graph.commit_transaction(tx)
+        await candidates.store_document_text(document_id, MESSAGE_TEXT, OFFICIAL)
+        (finding,) = await candidates.store([_candidate(document_id, DANA_LOCATOR)], OFFICIAL)
+        await candidates.claim_placement(finding.id, READER, board_id="board-of-the-placer")
+        await candidates.set_placed_item(finding.id, "item-1")
+
+        items = InMemoryBoardItemStore()
+        item = new_item(board_id="b-1", case_id=case, kind=kind, element_id=person.id,  # type: ignore[arg-type]
+                        author="analyst-1", dataset_id=HERE, item_id="item-1")  # fmt: skip
+        await items.add(item, None)
+        if withdrawn:
+            await items.withdraw(case, ["item-1"], "analyst-1", now_utc())
+
+        spans = await _placed_spans(route, graph, candidates, items, document_id, person.id)
+        assert spans == ([person.id] if placement == "control" else []), (placement, spans)
