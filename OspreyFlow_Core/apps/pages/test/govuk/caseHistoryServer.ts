@@ -22,9 +22,9 @@ const RESTORE = "Restore the step Started the graph from an item, 2 Oct 2026 09:
 
 /** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
 // The frame's stops as every GOV.UK walk lists them since the 0.7.5 foundation (stale here until batch 2).
-export const HISTORY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { submitted: true }), `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The asking page's: the button, then *Cancel*. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
+export const ASK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { submitted: true }), "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
 
 /** The focused element as `tabOrder` names it. */
 const focusedStop = (page: Page): Promise<string> =>

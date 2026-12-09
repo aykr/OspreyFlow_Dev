@@ -39,7 +39,7 @@ const kindStops = (n: number): string[] => [...Array.from({ length: n }, () => "
 const KINDS = kindStops(2);
 /** FC6 part 5: Save as a trend, where the page has a length to count back over: the title, then Save as a trend. */
 const TREND = ["input: ", "button: Save as a trend"];
-const TOP = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline")];
+const TOP = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline", { submitted: true })];
 const FOOT = ["a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 // FC6: List is the third view; on the count over time, Show one week at a time follows the window form.
 export const TIME_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, ...KINDS, "a: Show one week at a time", ...TREND, ...FOOT];

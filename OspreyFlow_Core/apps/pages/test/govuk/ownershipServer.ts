@@ -25,7 +25,7 @@ import { CASE_BAR_STOPS_LEVEL_ALONE, NAV_SEARCH_STOPS, caseNavStops } from "../s
 
 /** The frame's stops before the page's own: the reader's place, the sign-out and the account link (HM2, SI1). */
 // The Ownership pages need `trace_ownership`, not investigate: their bar offers no About this case (R54 review M1).
-const FRAME_TOP = [...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, ...caseNavStops(null)];
+const FRAME_TOP = [...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, ...caseNavStops(null, { submitted: true })];
 
 const WORLD = ownershipWorld();
 export const CASE_ID = WORLD.case_id;
