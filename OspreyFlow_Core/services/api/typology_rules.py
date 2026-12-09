@@ -230,6 +230,11 @@ class NotTheRulesOwner(Exception):
     the refusal."""
 
 
+class PrivateRuleNotShared(Exception):
+    """S1 (the owner, 9 December 2026): a private rule's draft that would share it (with the case,
+    or a team) is refused when it is saved, before anything is written. Says nothing of the rule."""
+
+
 def private_rule_sql(alias: str = "") -> str:
     """R208 (3) and (4): a private rule, in SQL, on the row (`kept_just_for_its_owner`'s test): the
     just_me column, or a sentence scoped just_me. COALESCE, so a rule with no sentence is not
@@ -256,6 +261,24 @@ def kept_just_for_its_owner(rule: TypologyRule) -> bool:
     if rule.just_me:
         return True
     return isinstance(rule.params, SentenceRuleParams) and rule.params.sentence.scope == "just_me"
+
+
+def would_widen(rule: TypologyRule, scope: str | None) -> bool:
+    """S1: whether a draft whose sentence is scoped `scope` (None for a draft that is no sentence, a
+    drawn pattern's) would share `rule`, a private rule. Any sentence not scoped just_me shares it,
+    in either shape: a sentence's alerts go by its scope, and the just_me column is read only for a
+    rule that is no sentence (`sentence_rules.sentence_alert_fields`; the opus review of
+    1474f2a0d, S1-1). A draft that is no sentence keeps a column-private rule private, and shares
+    one private by its sentence alone."""
+    if not kept_just_for_its_owner(rule):
+        return False
+    if scope is None:
+        return not rule.just_me
+    return scope != "just_me"
+
+
+def _scope_of(params: TypologyParams) -> str | None:
+    return params.sentence.scope if isinstance(params, SentenceRuleParams) else None
 
 
 class OwnChangeRefused(RuleChangeRefused):
@@ -424,6 +447,35 @@ class TypologyRuleStore:
             by if status == "applied" else None, at if status == "applied" else None, words,
         )  # fmt: skip
 
+    @staticmethod
+    async def _held_to_write(
+        conn: asyncpg.Connection, rule_id: str, principal: Principal
+    ) -> TypologyRule:
+        """The rule read again under its row's lock, in the write's own transaction (the opus review
+        of 1474f2a0d, S1-2): a make-live of a just-me draft between the first read and the lock may
+        have made it private since. Another person's private rule is then a rule that does not
+        exist, as their every read of it answers (the last round on c55b2b053, rule 3: never a
+        refusal that says it is private). Save, change and Make live lock the rule's row here
+        before its draft's (one order among them, so no deadlock between them). Approve and reject
+        lock their pending version's row first, then write the rule's row; none of save, change or
+        Make live waits on a pending version's row (save reads it unlocked), so no cycle. The
+        caller checks its draft (`_refuse_sharing`)."""
+        row = await conn.fetchrow(
+            f"SELECT {_READ} FROM typology_rules WHERE id = $1 FOR UPDATE", rule_id
+        )
+        if row is None:
+            raise TypologyRuleNotFoundError(rule_id)
+        held = _row_to_rule(row)
+        if kept_just_for_its_owner(held) and held.owner_id != principal.id:
+            raise TypologyRuleNotFoundError(rule_id)
+        return held
+
+    @staticmethod
+    def _refuse_sharing(held: TypologyRule, params: TypologyParams) -> None:
+        """S1, under the lock: a draft (or change) that would share the rule as it stands now."""
+        if would_widen(held, _scope_of(params)):
+            raise PrivateRuleNotShared(held.id)
+
     async def _read(self, rule_id: str) -> TypologyRule:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(f"SELECT {_READ} FROM typology_rules WHERE id = $1", rule_id)
@@ -543,6 +595,8 @@ class TypologyRuleStore:
         applied at once. Either way it is kept, and the rule then runs as `principal`, who wrote
         it."""
         rule = await self.get_to_write(rule_id, investigation_id, principal)
+        if would_widen(rule, _scope_of(spec.params)):
+            raise PrivateRuleNotShared(rule.id)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.pending_action is not None:
@@ -552,6 +606,7 @@ class TypologyRuleStore:
         now = datetime.now(UTC)
         wide = _deployment_wide(_as_input(rule)) or _deployment_wide(spec)
         async with self._pool.acquire() as conn, conn.transaction():
+            self._refuse_sharing(await self._held_to_write(conn, rule.id, principal), spec.params)
             version = await self._next_version(conn, rule.id)
             await self._keep_version(
                 conn, rule.id, version, "change", spec, principal.id, now,
@@ -705,6 +760,8 @@ class TypologyRuleStore:
                 await self._keep_files(conn, rule.id, 1, files)
             return await self._read(rule.id)
         rule = await self.get_to_write(rule_id, investigation_id, principal)
+        if would_widen(rule, _scope_of(spec.params)):
+            raise PrivateRuleNotShared(rule.id)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.dataset_id != dataset_id:
@@ -718,7 +775,9 @@ class TypologyRuleStore:
                 # The rule's row locked first, and what was checked above checked again under it, so
                 # a Make live (or a second save) between the two cannot be passed over (the
                 # lane-reviewer's L2.11 item 9).
-                await conn.execute("SELECT 1 FROM typology_rules WHERE id = $1 FOR UPDATE", rule.id)
+                self._refuse_sharing(
+                    await self._held_to_write(conn, rule.id, principal), spec.params
+                )
                 if await conn.fetchval(
                     "SELECT 1 FROM typology_rule_versions "
                     "WHERE rule_id = $1 AND status = 'pending'",
@@ -836,6 +895,9 @@ class TypologyRuleStore:
             raise RuleChangeRefused("a retired rule cannot be made live")
         now = datetime.now(UTC)
         async with self._pool.acquire() as conn, conn.transaction():
+            # The rule's row first, then its draft's, the order save_draft takes them in (the last
+            # round on c55b2b053: the other order could deadlock with a save).
+            rule = await self._held_to_write(conn, rule.id, principal)
             row = await conn.fetchrow(
                 f"SELECT {_VERSION_READ} FROM typology_rule_versions "
                 "WHERE rule_id = $1 AND status = 'draft' FOR UPDATE",
@@ -844,6 +906,9 @@ class TypologyRuleStore:
             if row is None:
                 raise RuleChangeRefused("this rule has no draft to make live")
             draft = _row_to_version(row)
+            # S1-2's backstop: a draft that would share the rule as it stands now, under its lock
+            # (one saved before S1, or before the rule turned private), never goes live.
+            self._refuse_sharing(rule, draft.params)
             if rule.version is not None and draft.version < rule.version:
                 raise RuleChangeRefused(
                     "a newer change to this rule went live after this draft was written; save the "

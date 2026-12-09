@@ -120,7 +120,10 @@ def sentence_alert_fields(finding: Finding) -> dict[str, Any]:
     # A deployment-wide rule's alert belongs to the dataset of the case whose load raised it.
     dataset = made_in(finding.deployer) if sentence.scope == "deployment" else rule.dataset_id
     team = finding.deployer.org_unit if sentence.team == "my_team" else None
-    if sentence.scope == "just_me":
+    if sentence.scope == "just_me" or rule.just_me:
+        # The last round on c55b2b053 (rule 3, existing data): the just_me column keeps a sentence's
+        # alerts its owner's too, whatever its scope says (a rule live before S1 may hold a case
+        # sentence), as the store reads it (`kept_just_for_its_owner`): failing safe, to the owner.
         return {"rule_id": f"monitor:sentence:{rule.id}", "typology": None,
                 "severity": sentence.severity, "team": None, "dataset_id": dataset}  # fmt: skip
     return {"rule_id": f"typology:{rule.id}", "typology": "sentence",
