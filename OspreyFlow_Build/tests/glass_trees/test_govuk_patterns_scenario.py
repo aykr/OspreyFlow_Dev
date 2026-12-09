@@ -1041,8 +1041,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not {ROW_SCENARIO!r}: this part changes no row")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if len(data["functions"]) != 66:  # GG4h ownership, and since: GG5e1 site-plans, GG4g find-connections, GG4g2 pathfinder, GR1e2 case-history, and the eight main added (GG2b to GR4d1)
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 66: this part adds none")
+    if len(data["functions"]) != 65:  # GG4h ownership, and since: GG5e1 site-plans, GG4g find-connections, GG4g2 pathfinder, GR1e2 case-history, the eight main added (GG2b to GR4d1) and FS6 reports-canvas; R124 took out the packs and trends shown together
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 65: this part adds none")
     return found
 
 
@@ -1431,7 +1431,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a path that is not a file", _in_section('`services/api/patterns.py` "the honest difference"', '`services/api/pattern.py` "the honest difference"'), citation_problems, "which is not a file"),
     ("the row routed while GG4i is not whole", _row(ROW, route=PATH), function_problems, "routed when GG4i4 merges"),
     ("the row's scenarios changed", _row(ROW, scenario=ROW_SCENARIO + ", PQ1"), function_problems, "changes no row"),
-    ("a row added", lambda d: d["functions"].append({**d["functions"][0], "id": "query-builder-page"}), function_problems, "not 66"),
+    ("a row added", lambda d: d["functions"].append({**d["functions"][0], "id": "query-builder-page"}), function_problems, "not 65"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/patterns"'), module_problems, "its path"),

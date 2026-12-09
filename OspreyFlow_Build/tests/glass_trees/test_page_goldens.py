@@ -39,7 +39,7 @@ from typing import Any
 import pytest
 
 from tests.glass_trees import page_goldens
-from tests.glass_trees.page_goldens import pack_routes, report_route
+from tests.glass_trees.page_goldens import report_route
 
 ROUTE = report_route.ROUTE_ID
 COMMAND = f"python -m scripts.page_goldens --write {ROUTE}"
@@ -616,117 +616,11 @@ def test_the_hotlist_check_fails_for_a_store_that_does_not_ask_the_owner(monkeyp
 
 
 # ------------------------------------------------------------------------------------------------ GR4b: the pack routes
-
-PACKS = pack_routes.ROUTE_ID
-
-
-@pytest.fixture(scope="module")
-def pack_answers() -> dict[str, str]:
-    return page_goldens.compute(PACKS)
+#
+# Gone with the routes (the owner's ruling R124 of 6 December 2026, ADR-113 Amendment 6): no route serves a report pack, so there are no
+# pack goldens to hold. The pack world (`page_goldens/pack_routes.py`) stays as the trend goldens' stand-ins until 0.7.6.
 
 
-def test_each_pack_golden_is_what_the_routes_answer_now(pack_answers: dict[str, str]) -> None:
-    disk = page_goldens.on_disk(PACKS)
-    assert page_goldens.drift(PACKS, pack_answers, disk) == [], f"run `python -m scripts.page_goldens --write {PACKS}`"
-    assert set(pack_answers) == set(disk) and len(disk) >= 9
-
-
-def test_a_pack_golden_edited_by_hand_is_drift(pack_answers: dict[str, str]) -> None:
-    """Rule 15: the order a write answered, edited by hand in the shape a hand edit leaves (two items swapped back), is named."""
-    disk = page_goldens.on_disk(PACKS)
-    name = "order.official-editor.json"
-    edited = json.loads(disk[name])
-    items = edited["answers"][1]["body"]["items"]
-    items[0], items[2] = items[2], items[0]
-    problems = page_goldens.drift(PACKS, pack_answers, {**disk, name: page_goldens.render(edited)})
-    assert any(name in p and "answers[1].body.items[0]" in p for p in problems), problems
-
-
-def pack_leaks(answers: dict[str, str]) -> list[str]:
-    """Every way the OFFICIAL editor's withheld world shows the note only the SECRET editor may see, or moves it (rule 4)."""
-    found: list[str] = []
-    official = answers["withheld.official-editor.json"]
-    if pack_routes.SECRET_NOTE in official:
-        found.append("the official editor's golden names the note only the secret editor may see")
-    first = json.loads(official)["answers"][0]["body"]
-    if first.get("withheld") is not True:
-        found.append("the official editor's read does not say that some items are withheld")
-    if json.loads(official)["answers"][1]["status"] != 200:
-        found.append("the official editor's move of the items they were sent was refused")
-    if pack_routes.SECRET_NOTE not in answers["withheld.secret-editor.json"]:
-        found.append("the secret editor's own read does not hold the secret note")
-    return found
-
-
-def test_the_official_editors_pack_golden_holds_only_what_they_may_see(pack_answers: dict[str, str]) -> None:
-    assert pack_leaks(pack_answers) == []
-    assert pack_leaks(page_goldens.on_disk(PACKS)) == []
-
-
-def test_the_withheld_item_keeps_its_place_in_the_store_after_the_move() -> None:
-    """Rule 4, in the store's world: the official editor moved harbour below ferry, and the secret note between them, which they were
-    never sent, is still in the middle (the real `packs.reorder_visible`)."""
-    page_goldens.compute(PACKS, only={"withheld.official-editor.json"})
-    store = pack_routes.STORES["withheld.official-editor.json"]
-    order = [i.id for i in store.packs[pack_routes.PACKS["withheld"]].items]
-    assert order == ["item-withheld-ferry", pack_routes.SECRET_NOTE, "item-withheld-harbour"]
-    assert pack_routes.AUDITS["withheld.official-editor.json"].actions.count("reorder_pack") == 1
-
-
-def test_the_pack_leak_check_fails_for_a_store_that_reads_one_identity_for_everyone(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rule 15, the fault rule 4 names: every item visible to every reader. Planted at the one rule both the store stand-in's read and the
-    route's own second line (`packs.readable`) ask, `packs.item_visible`: planted in the stand-in alone, the route's second line still
-    withholds the note (measured), which is the route doing its job, not this check finding a leak."""
-    from services.api import packs
-
-    monkeypatch.setattr(packs, "item_visible", lambda handlings, reader, scheme: True)
-    planted = page_goldens.compute(PACKS, only={"withheld.official-editor.json", "withheld.secret-editor.json"})
-    leaks = pack_leaks(planted)
-    assert any("names the note" in m for m in leaks) and any("withheld" in m for m in leaks), leaks
-
-
-def test_the_store_check_fails_for_an_order_that_moves_the_withheld_item(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rule 15: the store's order made from the reader's list alone, so the withheld item falls to the end."""
-
-    async def careless(self: Any, pack_id: str, reader: Any, scheme: Any, wanted: Any) -> None:
-        pack = self.packs[pack_id]
-        by_id = {i.id: i for i in pack.items}
-        hidden = [i for i in pack.items if i.id not in wanted]
-        pack.items = [by_id[i] for i in wanted] + hidden
-
-    monkeypatch.setattr(pack_routes.MemoryPacks, "reorder_visible", careless)
-    page_goldens.compute(PACKS, only={"withheld.official-editor.json"})
-    order = [i.id for i in pack_routes.STORES["withheld.official-editor.json"].packs[pack_routes.PACKS["withheld"]].items]
-    assert order != ["item-withheld-ferry", pack_routes.SECRET_NOTE, "item-withheld-harbour"]
-
-
-def test_the_order_route_refuses_a_viewer_and_a_stale_order_in_its_own_words(pack_answers: dict[str, str]) -> None:
-    viewer = json.loads(pack_answers["viewer.official-viewer.json"])["answers"][1]
-    assert viewer["status"] == 403
-    for name in ("changed.official-editor.json", "race.official-editor.json"):
-        refused = json.loads(pack_answers[name])["answers"][1]
-        assert (refused["status"], refused["body"]["error"]) == (422, "pack_refused"), name
-    outsider = json.loads(pack_answers["order.outsider.json"])["answers"]
-    assert [a["status"] for a in outsider] == [404, 404]
-
-
-def test_two_pack_runs_a_day_apart_write_the_same_bytes(pack_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The store's own `updated_at` after a move is the fixed clock's; left on the wall clock, the drift check names it (rule 15)."""
-    only = {"order.official-editor.json"}
-    import importlib
-    from datetime import datetime
-
-    class Later(datetime):
-        @classmethod
-        def now(cls, tz: Any = None) -> Any:
-            return datetime.now(tz) + timedelta(days=1)
-
-    for module in pack_routes.CLOCK_MODULES:
-        monkeypatch.setattr(importlib.import_module(module), "datetime", Later)
-    assert page_goldens.compute(PACKS, only=only) == {k: pack_answers[k] for k in only}
-    monkeypatch.setattr(pack_routes, "CLOCK_MODULES", ())
-    problems = page_goldens.drift(PACKS, page_goldens.compute(PACKS, only=only), {k: pack_answers[k] for k in only})
-    assert any("updated_at" in p for p in problems), problems
 # ------------------------------------------------------------------------------------------------ the alert queue's routes (slice RM1b)
 #
 # The queue page's goldens: `alert-queue-route` (`GET /v1/investigations/{id}/alert-queue`) and `case-list-route`
@@ -1692,39 +1586,8 @@ def test_the_form_check_fails_for_a_listing_of_a_case_the_reader_does_not_hold(m
 
 # ------------------------------------------------------------------------------------------------ the pack export (slice GR6a2)
 #
-from tests.glass_trees.page_goldens import export_routes  # noqa: E402
-
-# * an override exported by a reader without `export_override` (SE4b, the owner's R-O4 (a); rule 4), or a refused export that still wrote
-#   the export ledger                                         -> `test_an_override_without_the_right_is_refused_and_writes_nothing`
-#   (red at its real call site: the reader given the right, `rights_for` as the route asks it)
-
-
-def export_problems(answers: dict[str, str]) -> list[str]:
-    found: list[str] = []
-    byhand = [a for a in json.loads(answers["consult.export-no-override-2.json"])["answers"] if a["method"] == "POST"]
-    if not byhand or byhand[0]["status"] != 403 or '"right": "export_override"' not in json.dumps(byhand[0]["body"]):
-        found.append("an override by a reader without export_override is exported")
-    if export_routes.LEDGERS.get("consult.export-no-override-2.json") is not None and export_routes.LEDGERS["consult.export-no-override-2.json"].entries:
-        found.append("a refused override wrote the export ledger")
-    return found
-
-
-def test_an_override_without_the_right_is_refused_and_writes_nothing() -> None:
-    computed = page_goldens.compute(export_routes.ROUTE_ID, only={"consult.export-no-override-2.json"})
-    assert computed == {k: v for k, v in page_goldens.on_disk(export_routes.ROUTE_ID).items() if k in computed}
-    assert export_problems({**page_goldens.on_disk(export_routes.ROUTE_ID), **computed}) == []
-
-
-def test_the_export_check_fails_for_a_reader_given_the_override_right(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rule 15: the reader holds `export_override` where the route asks for it (`app.rights_for`), so the override goes through."""
-    from schemas.rights import Right
-    from services.api import app as app_module
-
-    real = app_module.rights_for
-    monkeypatch.setattr(app_module, "rights_for", lambda roles: real(roles) | {Right.EXPORT_OVERRIDE})
-    planted = page_goldens.compute(export_routes.ROUTE_ID, only={"consult.export-no-override-2.json"})
-    problems = export_problems({**page_goldens.on_disk(export_routes.ROUTE_ID), **planted})
-    assert any("is exported" in p for p in problems) and any("wrote the export ledger" in p for p in problems), problems
+# Gone with the pack export route (R124, ADR-113 Amendment 6). The override's own refusal is held by
+# `tests/services/api/test_export_override_right.py` over the one export route that takes it.
 
 
 # ------------------------------------------------------------------------------------------------ 12. Admin › People (slice AD3b)

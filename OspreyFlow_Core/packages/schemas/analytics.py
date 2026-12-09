@@ -445,6 +445,14 @@ class EventListRequest(BaseModel):
     limit: int = Field(default=50, ge=1, le=200)
 
 
+class WithheldRequest(BaseModel):
+    """FS6 (R99: "withheld figures are said, never shown as zero"; the draft ADR-152 Amendment 7,
+    decision 5): whether any event the filter names is one the reader may not see. The answer is a
+    yes or no, never how many (ADR-134 decision 4's accepted trace)."""
+
+    filter: EventFilter
+
+
 class EventListResult(BaseModel):
     total: int = Field(ge=0)
     events: list[EventRecord] = Field(default_factory=list)

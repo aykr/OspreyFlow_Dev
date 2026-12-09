@@ -52,7 +52,7 @@ describe("the case's Ask page says which right a refusal is for (slice A2)", () 
     expect(rightProblems(page, "Investigate", "investigate")).toEqual([]);
     await checkPage(page);
     // After the refused read nothing more is asked (the frame's own read of the handling scheme aside).
-    expect(page.calls.filter((c) => c !== "GET /v1/handling-scheme")).toEqual(["GET /v1/investigations/c-harbour/questions"]);
+    expect(page.calls.filter((c) => c !== "GET /v1/handling-scheme")).toEqual(["GET /v1/investigations/c-harbour/questions", "GET /v1/me/rights"]);
 
     // Rule 15: the check is red for the not-found page the page drew before, and for the right's code in place of its name.
     const notFound = await openPage("/nothing-is-served-here", { recording: "ask-no-investigate" });

@@ -1,8 +1,10 @@
-"""Scenario PB: published packs as a page of the GOV.UK tree (slice GR6a1; ADR-152 decisions 5, 6, 7, 10 and 12; the reports and alerts
-briefs of 28 November 2026, every question answered (a)).
+"""Scenario PU: Reports › Published as a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; ADR-152 decisions 5, 6,
+7, 10 and 12). It was the published packs (slice GR6a1) until R124 took report packs away (ADR-113 Amendment 6); it is now the case's
+published dossiers and, beside them, its published reports (FS6; Amendment 7 decision 5), one read as published, and a publication
+withdrawn.
 
-This file holds the document, the page test (`apps/pages/test/govuk/published.test.ts`), the page's own function row
-(`reports-published`), the route list and the page module in step, as `test_govuk_packs_scenario.py` does for scenario PK.
+This file holds the document, the page test (`apps/pages/test/govuk/published-dossiers.test.ts`), the page's own function row
+(`reports-published`), the route list and the page module in step.
 
 * a scenario row with no page test case, or a case with no row            -> `test_every_scenario_has_a_page_test_and_back`
 * a row whose cited words are not in the file it cites                    -> `test_every_row_cites_words_that_are_in_the_source`
@@ -10,19 +12,20 @@ This file holds the document, the page test (`apps/pages/test/govuk/published.te
   reads strictly, what it leaves out, and that it works with scripts off  -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * a field named as left out that no generated type has, or a list in the
   page test that is not the scenario's                                    -> `test_every_field_named_as_left_out_is_a_field_of_the_generated_types`
-* the `reports-published` row without its scenario ids, given a route
-  before GR6a2 makes the function whole, or on another slice              -> `test_the_pages_own_row_carries_the_scenario`
+* the `reports-published` row without its scenario ids, without its
+  route, or on another slice                                              -> `test_the_pages_own_row_carries_the_scenario`
 * the page's path not in the route list, or listed twice                  -> `test_the_route_list_holds_the_page_once`
 * the page module not the row's, at another path, for another tree,
-  answering more than GET, or not in the one table of pages               -> `test_the_page_module_is_its_own_rows_at_its_path`
-* the scenario out of its place (directly after Scenario PK)              -> `test_the_scenario_sits_directly_after_scenario_pk`
+  answering more than GET and POST, or not in the one table of pages      -> `test_the_page_module_is_its_own_rows_at_its_path`
+* the scenario out of its place (after Scenario C, before Scenario DM),
+  or Scenario PK or TS back                                               -> `test_the_scenario_sits_after_scenario_c_and_pk_and_ts_are_gone`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
-`apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/published.test.ts`, `apps/pages/test/govuk/keyboard/published.spec.ts`,
-`apps/pages/test/govuk/scripts-off/published.spec.ts`, `apps/pages/server/{published,pageList}.ts` and
-`packages/schemas/generated/{PublishedPack,PublishedPackSummary}.ts`.
+`apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/published-dossiers.test.ts`, `apps/pages/test/govuk/keyboard/published.spec.ts`,
+`apps/pages/test/govuk/scripts-off/published.spec.ts`, `apps/pages/server/{published,pageList}.ts`, `services/api/dossier_service.py` (`PublishedDossier`) and
+`services/api/report_canvas_service.py` (`PublishedReport`), models of the Conduit's own with no generated type.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same checks the real inputs pass.
 """
@@ -48,26 +51,30 @@ PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
-PAGE_TEST = PAGES / "test" / "govuk" / "published.test.ts"
-PART_TESTS: list[tuple[int, Path]] = [(13, PAGES / "test" / "govuk" / "published-export.test.ts")]
+PAGE_TEST = PAGES / "test" / "govuk" / "published-dossiers.test.ts"
+PART_TESTS: list[tuple[int, Path]] = []
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "published.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "published.spec.ts"
 PAGE_MODULE = PAGES / "server" / "published.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-GENERATED = CORE / "packages" / "schemas" / "generated"
+#: Each model the census walks, and the file that declares it.
+MODELS = {
+    "PublishedDossier": CORE / "services" / "api" / "dossier_service.py",
+    "PublishedReport": CORE / "services" / "api" / "report_canvas_service.py",
+}
 
-SECTION = "## Scenario PB "
-ID = re.compile(r"^PB\d+$")
-TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PB\d+): """)
-PAGE_TEST_NAME = "published.test.ts"
+SECTION = "## Scenario PU "
+ID = re.compile(r"^PU\d+$")
+TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PU\d+): """)
+PAGE_TEST_NAME = "published-dossiers.test.ts"
 PATH = "/reports/published"
 ROW = "reports-published"
-#: The rows of each part, in order: GR5a1's, then each later part's after them.
-EXPECTED_IDS = [f"PB{n}" for n in range(1, 26)]
-ROW_NAME = "Reports: published packs, read and exported"
-ROW_SLICE = "GR6a1"
-#: The types the census walks.
-CENSUS_TYPES = ("PublishedPack", "PublishedPackSummary")
+#: The rows, in order (FC12).
+EXPECTED_IDS = [f"PU{n}" for n in range(1, 15)]
+ROW_NAME = "Reports: published dossiers and reports, read and withdrawn"
+ROW_SLICE = "FC12"
+#: The models the census walks: the Conduit's own, in `dossier_service.py` and `report_canvas_service.py`.
+CENSUS_TYPES = ("PublishedDossier", "PublishedReport")
 
 
 def read(path: Path) -> str:
@@ -92,7 +99,7 @@ def section_of(spec: str) -> str:
 def rows_of(section: str) -> dict[str, list[str]]:
     rows: dict[str, list[str]] = {}
     for line in section.splitlines():
-        if line.startswith("| PB"):
+        if line.startswith("| PU"):
             cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
             if len(cells) == 5:
                 rows[cells[0]] = cells[1:]
@@ -110,8 +117,9 @@ def cited(cell: str) -> list[tuple[str, list[str]]]:
 
 
 def fields_of(text: str, name: str) -> list[str]:
-    found = re.search(rf"export interface {name} \{{\n(.*?)\n\}}", text, flags=re.DOTALL)
-    return re.findall(r"^  ([a-z_]+)\??: ", found.group(1), flags=re.MULTILINE) if found else []
+    """A Pydantic model's own fields, as its class body declares them."""
+    found = re.search(rf"^class {name}\(BaseModel\):\n(.*?)(?:\n\n\n|\Z)", text, flags=re.DOTALL | re.MULTILINE)
+    return re.findall(r"^    ([a-z_]+): ", found.group(1), flags=re.MULTILINE) if found else []
 
 
 def left_out(section: str) -> list[str]:
@@ -128,7 +136,7 @@ def inputs() -> dict[str, Any]:
         "part_tests": {path.name: (first, read(path)) for first, path in PART_TESTS},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
-        "generated": {name: read(GENERATED / f"{name}.ts") for name in CENSUS_TYPES},
+        "generated": {name: read(MODELS[name]) for name in CENSUS_TYPES},
     }
 
 
@@ -143,7 +151,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, (behaviour, read_from, page_test, tree) in rows.items():
         if not ID.match(row_id):
-            found.append(f"{row_id} is not an id of the form PB<number>")
+            found.append(f"{row_id} is not an id of the form PU<number>")
         if not behaviour or not read_from:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
@@ -180,8 +188,8 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("that it reads strictly", "**Reads strictly.**"),
         ("the fields left out", "**Left out, by field name**"),
         ("scripts off", "**Works with scripts off.**"),
-        ("the order sent", "in the order sent, by its kind"),
-        ("read-only but for its export", "It is read-only, but for Export PDF"),
+        ("the order sent", "in the order sent, newest first"),
+        ("read-only but for Withdraw", "It is read-only, but for Withdraw"),
         ("the refusal", "a 404 with the very same page as a path nothing serves"),
         ("the filtering rule", "filters nothing after the answer comes"),
         ("no id", "No id is drawn (rule 7)"),
@@ -216,7 +224,7 @@ def census_problems(data: dict[str, Any]) -> list[str]:
         if type_name not in CENSUS_TYPES:
             found.append(f"{key}: {type_name} is not a type the census walks")
         elif field not in fields_of(data["generated"][type_name], type_name):
-            found.append(f"{key}: the generated {type_name} has no field {field}")
+            found.append(f"{key}: the model {type_name} has no field {field}")
     if len(set(named)) != len(named):
         found.append("a field is named as left out twice")
     held = re.search(r"const LEFT_OUT = \[([^\]]*)\]", data["page_test"])
@@ -239,7 +247,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
     if row["route"] != PATH:
-        found.append(f"the {ROW} row has the route {row['route']!r}: GR6a2 made the function whole, so its route is {PATH}")
+        found.append(f"the {ROW} row has the route {row['route']!r}: the function is whole, so its route is {PATH}")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/published.ts" not in row["where"]:
@@ -257,7 +265,7 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 def module_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for label, needle in (("its id", f'id: "{ROW}"'), ("its path", f'path: "{PATH}"'), ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-                          ("GET and POST (GR6a2's Export PDF)", 'methods: ["GET", "POST"]')):  # fmt: skip
+                          ("GET and POST (the withdrawal's form)", 'methods: ["GET", "POST"]')):  # fmt: skip
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"^  publishedPage,$", data["page_list"], flags=re.MULTILINE) or 'import { publishedPage } from "./published.js";' not in data["page_list"]:
@@ -303,13 +311,13 @@ def test_the_page_module_is_its_own_rows_at_its_path() -> None:
     assert module_problems(inputs()) == []
 
 
-def test_the_scenario_sits_directly_after_scenario_pk() -> None:
+def test_the_scenario_sits_after_scenario_c_and_pk_and_ts_are_gone() -> None:
     spec = read(SPEC_08)
-    c = spec.find("## Scenario PK ")
-    pk = spec.find(SECTION)
-    after_c = spec.find("\n## ", c + 1)
-    assert c != -1 and pk == after_c + 1, "Scenario PB is the section directly after Scenario PK"
-    assert pk < spec.find("## Scenario DM "), "and before Scenario DM"
+    c = spec.find("## Scenario C ")
+    pb = spec.find(SECTION)
+    assert c != -1 and c < pb < spec.find("## Scenario DM "), "Scenario PU is after Scenario C and before Scenario DM"
+    # R124 (ADR-113 Amendment 6): the Packs page and trends shown together went with the report packs.
+    assert "## Scenario PK " not in spec and "## Scenario TS " not in spec
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -326,7 +334,7 @@ def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
 def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         section = section_of(data["spec_08"])
-        assert old in section, f"the plant's anchor {old!r} is not in the PB section"
+        assert old in section, f"the plant's anchor {old!r} is not in the PU section"
         data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new, 1), 1)
 
     return plant
@@ -347,17 +355,17 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 
 
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
-    ("a scenario row removed", _without_row("PB5"), scenario_problems, "titled PB5, which is no scenario"),
-    ("a case retitled", _replace("page_test", 'it("PB7: ', 'it("PB77: '), scenario_problems, "titled PB7"),
-    ("a row on the other tree", _in_section("| `published.test.ts` | GOV.UK |\n| PB2 ", "| `published.test.ts` | Default |\n| PB2 "), scenario_problems, "PB1 runs on"),
-    ("words a source does not hold", _in_section('`services/api/app.py` "this pack has no publication"', '`services/api/app.py` "this pack has no release"'), citation_problems, "does not hold"),
+    ("a scenario row removed", _without_row("PU5"), scenario_problems, "titled PU5, which is no scenario"),
+    ("a case retitled", _replace("page_test", 'it("PU7: ', 'it("PU77: '), scenario_problems, "titled PU7"),
+    ("a row on the other tree", _in_section("| `published-dossiers.test.ts` | GOV.UK |\n| PU2 ", "| `published-dossiers.test.ts` | Default |\n| PU2 "), scenario_problems, "PU1 runs on"),
+    ("words a source does not hold", _in_section('`services/api/app.py` "def withdraw_dossier_version_route("', '`services/api/app.py` "def withdraw_pack_route("'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
-    ("read-only left out", _in_section("It is read-only, but for Export PDF", "It reads, and exports"), prose_problems, "read-only"),
-    ("a left-out field the type does not have", _in_section("`PublishedPack.pack_id`", "`PublishedPack.colour`"), census_problems, "no field colour"),
-    ("a left-out field of a type the census does not walk", _in_section("`PublishedPack.pack_id`", "`PackDraft.marking`"), census_problems, "not a type"),
-    ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["PublishedPack.title", '), census_problems, "differ"),
+    ("read-only left out", _in_section("It is read-only, but for Withdraw", "It reads, and withdraws"), prose_problems, "read-only"),
+    ("a left-out field the model does not have", _in_section("`PublishedDossier.dossier_id`", "`PublishedDossier.colour`"), census_problems, "no field colour"),
+    ("a left-out field of a model the census does not walk", _in_section("`PublishedDossier.dossier_id`", "`DossierView.marking`"), census_problems, "not a type"),
+    ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["PublishedDossier.hypothesis", '), census_problems, "differ"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row's route emptied once the function is whole", _row(route=""), function_problems, "made the function whole"),
+    ("the row's route emptied once the function is whole", _row(route=""), function_problems, "the function is whole"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

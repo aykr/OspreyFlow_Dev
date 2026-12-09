@@ -62,7 +62,7 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
       expect(links, part.path).toContain(`${part.path}?case=${CASE}${part.also === undefined ? "" : `&${part.also}`}`);
     }
     // The pages F1 found unlinked, by name, so the list cannot quietly lose one of them.
-    for (const path of ["/cases/graph", "/cases/patterns", "/cases/search", "/cases/history", "/cases/ask", "/cases/timeline", "/cases/boards", "/rules", "/watches", "/reports", "/packs"]) {
+    for (const path of ["/cases/graph", "/cases/patterns", "/cases/search", "/cases/history", "/cases/ask", "/cases/timeline", "/cases/boards", "/rules", "/watches", "/reports", "/reports/published"]) {
       expect(links, path).toContain(`${path}?case=${CASE}`);
     }
     for (const part of parts.filter((x) => x.place === undefined)) expect(page.text).toContain(part.text);

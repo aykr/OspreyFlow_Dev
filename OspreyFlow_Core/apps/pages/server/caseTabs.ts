@@ -84,9 +84,9 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
     // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, How are these connected? first.
     // S6: marked where the reader is when the graph's address asks for the panel (`&analyse=…`).
     ...(served.has("/cases/graph") ? [{ text: "Analyse", href: `/cases/graph${q}&analyse=connected#analyse`, needs: "investigate", ...(analysing && path === "/cases/graph" ? { current: true } : {}) }] : []),
-    // R100: Reports before Dossiers. The case's Dossiers (FS2) join here once their page is served.
+    // R100: Reports before Dossiers. The case's Dossiers (FS2) are read with investigate (R100), so offered only to its holder (R54).
     ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports" }] : []),
-    ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}` }] : []),
+    ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}`, needs: "investigate" }] : []),
     ...(served.has("/cases") ? [{ text: "Case settings", href: `/cases${q}&settings=1`, needs: "investigate" }] : []),
   ];
   const more = MORE.filter((m) => served.has(m.path) && m.path !== path).map((m) => ({ text: m.text, href: `${m.path}${q}`, ...(m.needs ? { needs: m.needs } : {}) }));

@@ -8,7 +8,7 @@
  *    name), or the template not on the pack                                                                                     -> RTR1
  *  - a refusal for want of `run_analysis` said as not found, or the right not named (REQ-044)                                      -> RTR2
  *  - a case not there said as anything but not found (rule 3)                                                                     -> RTR3
- *  - no saved trend, or no pack to add a trend to, said with no next step and its link (REQ-040)                                   -> RTR4
+ *  - no saved trend, or no dossier to cite a trend in (FC7), said with no next step and its link (REQ-040)                                   -> RTR4
  *  - a problem of the builder not in a summary linked to its field, or the field without its own message (REQ-008); the period not
  *    checked as a number in a text field (REQ-007)                                                                                   -> RTR5
  *  - the places missing, or a link or a form that does not work with scripts off                                                   -> RTR6
@@ -83,9 +83,9 @@ describe("Trends against the UX rows (batch 4, R5)", () => {
     expect(isNotFound(page.html)).toBe(true);
   });
 
-  it("RTR4: no saved trend links to build one, and no pack to add a trend to links to make one", async () => {
+  it("RTR4: no saved trend links to build one, and no dossier to cite a trend in links to the Dossiers", async () => {
     expect(emptyNext((await openPage(list("case-quiet"), { recording: REC })).html, "No trends are saved in this case yet.")).toBe("/reports/trends?case=case-quiet&new=1");
-    expect(emptyNext((await openPage(trend("trend-ferry", "", "case-bare"), { recording: REC })).html, "Create a pack in the Packs place")).toBe("/packs?case=case-bare");
+    expect(emptyNext((await openPage(trend("trend-ferry", "", "case-bare"), { recording: REC })).html, "Start a dossier in this case's Dossiers")).toBe("/cases/dossiers?case=case-bare");
   });
 
   it("RTR5: the builder's problems are in a summary, each linked to its field, and said at the field; the period is a text field checked as a number", async () => {
@@ -104,9 +104,9 @@ describe("Trends against the UX rows (batch 4, R5)", () => {
   it("RTR6: the places are drawn, and a trend, its delete question and the builder's steps work with scripts off", async () => {
     const page = await openPage(list(), { recording: REC });
     expect(reportsPlaces(page.html).map((p) => [p.text, p.href])).toEqual([
+      ["Reports", "/reports/canvas?case=case-estuary"],
       ["Figures", "/reports?case=case-estuary"],
       ["Trends", null],
-      ["Packs", "/packs?case=case-estuary"],
       ["Published", "/reports/published?case=case-estuary"],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
       ["Dashboards", "/reports/dashboards?case=case-estuary"], // merged with the dashboards builder: its place, last

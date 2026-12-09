@@ -373,21 +373,11 @@ functions:
     slice: "GR3"
     scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11, AM12, AM13, AM14, AM15, AM16, AM17, AM18, AM19, AM20, AM21, AM22"
     # Closed by GR3d (empty from GR3c until here, the reports and alerts briefs' question O1 (a)). Trends, packs, published and data
-    # feeds are rows of their own (reports-trends, reports-packs, reports-published, reports-data-feeds).
+    # feeds are rows of their own (reports-trends, reports-published, reports-data-feeds; packs went with R124).
     route: "/reports"
     status: "planned"
-  # The row of the new page of ADR-152 decision 10 (slice GR4a), "Trends shown together", at `/packs/trends` in the GOV.UK tree. It has a row of
-  # its own because one id is one page in a tree (`server/pages.ts`), and `reports-figures` above is slice GR3a's page. The page is read-only;
-  # arranging the trends is a later slice's (the owner, 25 November 2026), so the function is not complete and its route stays empty.
-  - id: reports-trends-shown-together
-    name: "Reports: trends shown together, a pack's saved trends on one page, read-only"
-    where: "apps/workspace/src/reports/PackItemView.tsx (a pack item's trend, shown in the Packs tab); GOV.UK page apps/pages/server/packTrends.ts"
-    slice: "GR4a, GR4b"
-    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15, TS16, TS17, TS18, TS19, TS20, TS21, TS22, TS23, TS24, TS25, TS26, TS27, TS28, TS29, TS30, TS31, TS32"
-    route: "/packs/trends"
-    status: "planned"
-  # The Trends place (slice GR4d1; the reports and alerts briefs of 28 November 2026: one row is one page). GR4d1 reads, deletes and adds
-  # a saved trend to a pack; GR4d2 builds, previews and saves one, which makes the function whole: its route is written.
+  # The Trends place (slice GR4d1; the reports and alerts briefs of 28 November 2026: one row is one page). GR4d1 reads and deletes a
+  # saved trend, and FC7 cites one in a dossier (adding it to a pack went with R124); GR4d2 builds, previews and saves one, which makes the function whole: its route is written.
   - id: reports-trends
     name: "Reports: trends, built, previewed, saved, read and deleted"
     where: "apps/workspace/src/reports/TrendsTab.tsx; GOV.UK page apps/pages/server/trends.ts"
@@ -395,21 +385,23 @@ functions:
     scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32, TB33"
     route: "/reports/trends"
     status: "planned"
-  # The Packs place (slice GR5a1; the reports and alerts briefs of 28 November 2026: one row is one page, so each new path is a row of
-  # its own). Its route is written by GR5b, which makes the function whole.
-  - id: reports-packs
-    name: "Reports: packs, made, assembled, ordered, published and withdrawn"
-    where: "apps/workspace/src/reports/PacksTab.tsx; GOV.UK page apps/pages/server/packs.ts"
-    slice: "GR5a1, GR5a2, GR5a3, GR5b"
-    scenario: "PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, PK21, PK22, PK23, PK24, PK25, PK26, PK27, PK28, PK29, PK30, PK31, PK32, PK33, PK34, PK35, PK36, PK37, PK38, PK39, PK40, PK41, PK42, PK43, PK44, PK45, PK46, PK47, PK48, PK49, PK50, PK51, PK52, PK53, PK54, PK55, PK56, PK57, PK58, PK59, PK60, PK61, PK62"
-    route: "/packs"
+  # The report canvas (FS6, FC12; R99, R100): the case's reports, one read with each reader's own figures, and its forms for an
+  # editor, every drag a button. One row is one page.
+  - id: reports-canvas
+    name: "Reports: the report canvas, reports built from the case's data, read, changed and published"
+    where: "GOV.UK page apps/pages/server/reportCanvas.ts"
+    slice: "FS6"
+    scenario: "RC1, RC2, RC3, RC4, RC5, RC6, RC7"
+    route: "/reports/canvas"
     status: "planned"
-  # The Published place (slice GR6a1: one row is one page). Its route stays empty until GR6a2 (the export) makes the function whole.
+  # The Published place (slice GR6a1: one row is one page). Report packs went with R124 (ADR-113 Amendment 6), and with them the rows
+  # `reports-packs` and `reports-trends-shown-together`; Published lists the case's published dossiers (FC12) and, beside them, the reports
+  # built on the canvas (FS6; Amendment 7 decision 5).
   - id: reports-published
-    name: "Reports: published packs, read and exported"
-    where: "apps/workspace/src/reports/PublishedTab.tsx; GOV.UK page apps/pages/server/published.ts"
-    slice: "GR6a1"
-    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25"
+    name: "Reports: published dossiers and reports, read and withdrawn"
+    where: "GOV.UK page apps/pages/server/published.ts"
+    slice: "FC12"
+    scenario: "PU1, PU2, PU3, PU4, PU5, PU6, PU7, PU8, PU9, PU10, PU11, PU12, PU13, PU14"
     route: "/reports/published"
     status: "planned"
   # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the
@@ -532,7 +524,7 @@ functions:
     name: "Status bar (dimmed count, withheld sentence) and classification strip"
     where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count); GOV.UK strip apps/pages/server/markingStrip.ts, apps/pages/tree-govuk/layout.njk"
     slice: "none named; SB2; SB1"
-    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB10, SB11, SB12, SB13, SB14, SB15"
+    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB14"
     route: "/help"
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.

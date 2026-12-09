@@ -29,7 +29,6 @@ import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
 import { publishPage } from "./publish.js";
-import { packTrends } from "./packTrends.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
@@ -43,8 +42,8 @@ import { statementsPage } from "./statements.js";
 import { accountPage } from "./account.js";
 import { caseMapPage } from "./caseMap.js";
 import { sitePlansPage } from "./sitePlans.js";
-import { packsPage } from "./packs.js";
 import { publishedPage } from "./published.js";
+import { reportCanvasPage } from "./reportCanvas.js";
 import { rulesPage } from "./rules.js";
 import { watchesPage } from "./watches.js";
 import { strengthPage } from "./strength.js";
@@ -74,7 +73,6 @@ export const PAGES: readonly PageModule[] = [
   help,
   admin,
   alertMonitoring,
-  packTrends,
   casesPage,
   boardsPage,
   alertQueue,
@@ -93,8 +91,8 @@ export const PAGES: readonly PageModule[] = [
   sitePlansPage,
   dataFeeds,
   alertPage,
-  packsPage,
   publishedPage,
+  reportCanvasPage,
   rulesPage,
   watchesPage,
   strengthPage,

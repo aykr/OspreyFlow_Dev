@@ -898,7 +898,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const res = await getAs(unrighted, path);
       expect(res.status, path).toBe(403);
       expect(mainText(res.text), path).toContain("You need the right to investigate. Ask an administrator to give it to you.");
-      expect(calls(unrighted.conduit), path).toHaveLength(1);
+      // The refusal, then the way back's read of the person's rights (`wayBack.ts`; true whatever the case).
+      expect(calls(unrighted.conduit), path).toHaveLength(2);
     }
     for (const status of [403, 404, 409, 422]) {
       const w3 = await world({ list_answer: { status, body: { detail: "refused" } }, board_answer: { status, body: { error: "not_the_boards_creator" } } });

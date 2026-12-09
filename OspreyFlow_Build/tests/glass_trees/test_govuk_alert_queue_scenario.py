@@ -287,8 +287,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
         if r.get("route") and r["route"] != "/" and r["route"] not in data["routes"]:
             found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
-    if len(data["functions"]) != 66:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 66 (GR1e2, GG5e1, GG4g, GG4g2, GG4h, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 added rows since): this slice adds none")
+    if len(data["functions"]) != 65:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 65 (GR1e2, GG5e1, GG4g, GG4g2, GG4h, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 and FS6's reports-canvas added rows since; R124 took out two): this slice adds none")
     return found
 
 

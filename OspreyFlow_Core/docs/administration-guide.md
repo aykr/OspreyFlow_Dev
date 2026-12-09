@@ -37,7 +37,7 @@ fullest account, with what holds each constraint today and what is "coming".
   reporting store in their own session, so give that right only to people cleared for all of it
   (section 6a.7).
 - **Security management.** Case reads, refusals of access to a case and changes are audited
-  (section 9.11, *Operations and Audit*), and report, assessment, pack and feed exports go in a ledger.
+  (section 9.11, *Operations and Audit*), and report, assessment and feed exports go in a ledger.
   Some other exports write an audit row but no ledger row, and a platform backup writes neither; a ledger
   row for every export is coming, as is recording every model call and every sign-in.
 - **Analytical accountability.** Judgements carry their evidence and a probability band, and what a model
@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.65** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 2.66** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.66 | 2026-12-08 | §1 and §9.11: exports in a ledger are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6), and §11 says a demo pack's case where it said a pack's. Version set at merge. |
 | 2.65 | 2026-12-08 | Backup and restore: *Valkey and a backup* says what Valkey holds, that each case's working set is recorded in PostgreSQL and so in the backup (ADR-007 Amendment 1), and that flushing Valkey and restoring it from a snapshot are both safe for the working sets, a snapshot bringing back the queues, change stream and sessions as they were (the owner's rulings R160 and R161). §6a.8: the managed Valkey is to be given `maxmemory-policy noeviction` by its operator, and a failover checks each case once. Level with spec/10. PDF made again. |
 | 2.64 | 2026-12-07 | §10.1, *Admin › Models* as built (ADR-135 Amendment 18): On this service, each model that runs here with its own page; Choose the default for Ask and its confirm step; Subscriptions; Each job's model at the engine it really runs on; the warning before a first change for a key given only in deployment.env. |
 | 2.63 | 2026-12-07 | §8: `ospreyflow models add <name>` and `models remove <name>` (ADR-114 Amendment 51), a local model installed or removed by the server command, `osprey.yaml` changed in its one `models.local` line. |
@@ -2624,8 +2625,8 @@ and they see what that role allows.
 
 **The first administrator** (`admin`, on a deployment with no demo accounts) holds both the
 **Admin** and the **Analyst** roles from the start, whether or not demo packs are loaded. The Admin
-role alone does not open a case's graph, and the first administrator is the Author of every demo
-pack's case there. 
+role alone does not open a case's graph, and the first administrator is the Author of the case of every demo
+pack there. 
 
 ### 9.3 Inviting someone
 

@@ -471,22 +471,6 @@ from schemas.operations import (
     RunQuotaInput,
     RunQuotaUse,
 )
-from schemas.packs import (
-    AddPackItem,
-    PackDraft,
-    PackExport,
-    PackExportRequest,
-    PackHistory,
-    PackInput,
-    PackItem,
-    PackOrder,
-    PackVersionSummary,
-    PackWithdrawal,
-    PackWithheldBody,
-    PublishedPack,
-    PublishedPackSummary,
-    ReportPack,
-)
 from schemas.person_ownership import PersonOwnership
 from schemas.profile import SourceProfile
 from schemas.promotions import (
@@ -638,7 +622,6 @@ from .alerts import (
     AlertTriageConflict,
     QueueShow,
     purge_remarked_copies,
-    raiser_floor,
     supersede_journalled,
 )
 from .assessments import (
@@ -685,6 +668,7 @@ from .case_brief import (
     CaseBriefStore,
 )
 from .case_brief_resolvers import title_resolvers
+from .case_history import CaseHistory, CaseHistoryService
 from .case_purpose import (
     CasePurpose,
     CasePurposeError,
@@ -811,6 +795,27 @@ from .document_reader import (
     DocumentReaderView,
 )
 from .dossier import DocumentView
+from .dossier_service import (
+    AddItemBody,
+    CiteDossierBody,
+    CloseBody,
+    CommentBody,
+    ConclusionBody,
+    DossierCompare,
+    DossierHistory,
+    DossierList,
+    DossierService,
+    DossierView,
+    GapBody,
+    PinBody,
+    PublishedDossier,
+    PublishedDossierList,
+    QuestionBody,
+    RestoreBody,
+    StartDossierBody,
+    WithdrawBody,
+)
+from .dossiers import DossierError, DossierStore
 from .email_extraction import (
     EmailAcceptResult,
     EmailDocumentsResult,
@@ -998,21 +1003,6 @@ from .monitor_schedule import MonitorScheduleExecutor, monitor_matcher
 from .monitors import MonitorNotFoundError, MonitorStore
 from .notify import notify_channel, publish_delta
 from .operations_rollup import external_triggers, rollup_rows, scheduler_health
-from .packs import (
-    PackExportRefused,
-    PackHasWithheldItems,
-    PackItemRefused,
-    PackStore,
-    StoredPackItem,
-    alert_item,
-    assessment_item,
-    entity_item,
-    export_pack,
-    highest_marking,
-    note_item,
-    readable,
-    trend_item,
-)
 from .pattern_ask import (
     AskToSearchRequest,
     CouldNotExpress,
@@ -1075,6 +1065,9 @@ from .recipe_run import (
 from .recipe_runs import External, RecipeRun, RecipeRunStore, RunTrigger
 from .release_notice import read_update_notice
 from .release_version import deployment_version, release_version
+from .report_canvas import Block as ReportBlock
+from .report_canvas import ReportPublication, ReportRefusal, ReportStore
+from .report_canvas_service import PublishedReport, ReportCanvasService, ReportSummary, ReportView
 from .report_freshness import MartUnreachable, ReportFreshness
 from .reports import ReportLimitExceededError
 from .resolution import ManualAssertionRequest, SetThresholdRequest, ThresholdResponse
@@ -1124,6 +1117,15 @@ from .run_source import (
     identify,
     refuse_files_changed_since_test,
 )
+from .saved_result_service import (
+    CiteResultBody,
+    ResultRunners,
+    SavedResultList,
+    SavedResultService,
+    SavedResultView,
+    SaveResultBody,
+)
+from .saved_results import SavedResultStore
 from .scheduler import (
     DEFAULT_TIMEZONE,
     ScheduleExecutor,
@@ -1449,6 +1451,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # R97 (FS5): the case's purpose and questions. No start migrates the briefs: FE11 does, once, as
     # it removes the brief's writes (the conductor's ruling on the FS5 review, M3).
     case_purpose_store = await CasePurposeStore.connect(config.postgres.dsn)
+    # R96, R97 (FS2): the case's dossiers. Every assessment already held becomes a dossier with its
+    # id (R97 Decision 3), once; one saved afterwards is folded by its route.
+    dossier_store = await DossierStore.connect(config.postgres.dsn)
+    await dossier_store.fold_judgements()
+    # FS3: saved results, kept with their inputs, cited in dossiers.
+    saved_result_store = await SavedResultStore.connect(config.postgres.dsn)
+    # FS6 (R99, R100): the case's reports on the canvas; their figures are computed when read.
+    report_store = await ReportStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1459,7 +1469,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     report_freshness = await ReportFreshness.connect(config.postgres.dsn)
     # ADR-113: the saved trend definitions of each case.
     trend_store = await TrendStore.connect(config.postgres.dsn)
-    pack_store = await PackStore.connect(config.postgres.dsn)
     studio_recipes = await StudioRecipeStore.connect(config.postgres.dsn)
     # ADR-140 Amendment 4: connections and the sources registered on them, opened with the run's
     # resources, which a staged run reads each source's declared default marking through
@@ -1638,10 +1647,36 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         investigations=investigations,
     )
     app.state.case_brief = CaseBriefService(case_brief_store, brief_titles)
-    # R97 (FS5): a question's dossiers resolve through the assessments, each as its reader may read
-    # it, until FS2's dossier store lands (R97 Decision 3: an assessment becomes a dossier, its id
-    # kept).
-    app.state.case_purpose = CasePurposeService(case_purpose_store, brief_titles["assessment"])
+    # R96, R97 (FS2): the dossiers, each as its reader may read it (`dossier_service.py`). People
+    # are named by the directory the lifespan sets further on.
+    # FS3: the saved results, read as each reader may read them; a save brings its own analyses
+    # (`get_result_runners`).
+    app.state.saved_results = SavedResultService(
+        saved_result_store,
+        graph,
+        handling_scheme,
+        names=lambda who: app.state.principal_names.display_names(who),
+    )
+    app.state.dossiers = DossierService(
+        dossier_store,
+        graph,
+        handling_scheme,
+        yardstick.labels(),
+        questions=lambda case_id: _question_ids(case_purpose_store, case_id),
+        names=lambda who: app.state.principal_names.display_names(who),
+        results=app.state.saved_results.readable,
+    )
+    # R97 (FS5, swapped by FS2): a question's dossiers resolve through the dossiers, each as its
+    # reader may read it; an assessment named before FS2 is a dossier with its id (folded above).
+    app.state.case_purpose = CasePurposeService(case_purpose_store, app.state.dossiers.title)
+    app.state.report_canvas = ReportCanvasService(
+        report_store,
+        analytics,
+        graph,
+        handling_scheme,
+        dossiers=app.state.dossiers,
+        names=lambda who: app.state.principal_names.display_names(who),
+    )
     # ADR-090: the ontology in force is `default.yaml` plus every proposal, composed here and after
     # each proposal and decision, in place, so every service holding `ontology` sees it.
     app.state.link_types = LinkTypeService(
@@ -1727,7 +1762,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.export_ledger = export_ledger
     app.state.report_freshness = report_freshness
     app.state.trend_store = trend_store
-    app.state.pack_store = pack_store
     app.state.studio_recipes = studio_recipes
     app.state.sources = source_store
     app.state.list_store = list_store
@@ -2001,6 +2035,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await org_units.close()
         await case_brief_store.close()
         await case_purpose_store.close()
+        await dossier_store.close()
+        await report_store.close()
+        await saved_result_store.close()
         await link_changes_store.close()
         await link_type_store.close()
         await gaps_store.close()
@@ -2008,7 +2045,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await export_ledger.close()
         await report_freshness.close()
         await trend_store.close()
-        await pack_store.close()
         await studio_recipes.close()
         await questions_store.close()
         await app.state.principal_names.aclose()
@@ -2809,6 +2845,21 @@ def get_case_purpose(request: Request) -> CasePurposeService:
     return service
 
 
+async def _question_ids(store: CasePurposeStore, case_id: str) -> set[str]:
+    """FS2: the questions a dossier may address are its case's own (R97 Decision 2)."""
+    return {q.id for q in (await store.get(case_id)).questions}
+
+
+def get_report_canvas(request: Request) -> ReportCanvasService:
+    """FS6 (R99, R100). Set by the lifespan; a test app overrides it."""
+    return request.app.state.report_canvas  # type: ignore[no-any-return]
+
+
+def get_dossiers(request: Request) -> DossierService:
+    """R96, R97 (FS2). Set by the lifespan; a test app overrides it."""
+    return request.app.state.dossiers  # type: ignore[no-any-return]
+
+
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 PrincipalResolverDep = Annotated[PrincipalResolver, Depends(get_principal_resolver)]
 SitesDep = Annotated[SiteStore, Depends(get_sites)]
@@ -2950,6 +3001,16 @@ PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_pla
 OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
+DossiersDep = Annotated[DossierService, Depends(get_dossiers)]
+ReportCanvasDep = Annotated[ReportCanvasService, Depends(get_report_canvas)]
+
+
+def get_saved_results(request: Request) -> SavedResultService:
+    """FS3. Set by the lifespan; a test app overrides it."""
+    return request.app.state.saved_results  # type: ignore[no-any-return]
+
+
+SavedResultsDep = Annotated[SavedResultService, Depends(get_saved_results)]
 
 
 def get_document_content(request: Request) -> DocumentContentService:
@@ -3040,11 +3101,6 @@ def get_trend_store(request: Request) -> TrendStore:
 TrendStoreDep = Annotated[TrendStore, Depends(get_trend_store)]
 
 
-def get_pack_store(request: Request) -> PackStore:
-    return request.app.state.pack_store  # type: ignore[no-any-return]
-
-
-PackStoreDep = Annotated[PackStore, Depends(get_pack_store)]
 StudioRecipesDep = Annotated[StudioRecipeStore, Depends(get_studio_recipes)]
 ExtractionCandidatesDep = Annotated[ExtractionCandidateStore, Depends(get_extraction_candidates)]
 ModelDep = Annotated[ModelPort, Depends(get_model)]
@@ -3117,10 +3173,15 @@ def require_right(right: Right) -> Any:
 #: looked for; held by `test_case_route_rights_sweep.CLOSED_BY_R103`.
 CASE_GRAPH_READS: list[Any] = [Depends(require_right(Right.INVESTIGATE))]
 
+#: The F2/C4 sweep of 8 December 2026 (R162(3); rules 3 and 4): a case route whose answer, refusals
+#: or computation rest on what `investigate` guards (the graph, its documents and e-mails, its
+#: assessments, its analytics events, its link-type proposals and notes, its site plans) asks
+#: `investigate` after its own right, so a custom role holding the action without it reads nothing
+#: through the action. Each such route, and each case route left without it with its reason, is
+#: listed in `tests/services/api/test_case_writes_ask_investigate.py`.
 
-def refuse_override_without_the_right(
-    principal: Principal, body: ExportRequest | PackExportRequest
-) -> None:
+
+def refuse_override_without_the_right(principal: Principal, body: ExportRequest) -> None:
     """SE4b (the owner's ruling of 28 November 2026, R-O4 (a)): every export route that takes an
     override asks for `export_override` for it, beside `export` for the export itself. A request
     that sends a justification or an originator reference is an override attempt, whether or not
@@ -3975,6 +4036,23 @@ async def _resolution_link_handler(request: Request, exc: ResolutionLinkError) -
 async def _case_purpose_error_handler(request: Request, exc: CasePurposeError) -> JSONResponse:
     """R97 (FS5): each refusal of the purpose carries its own status, code and sentence, as the
     brief's. A dossier that does not exist and one the person may not read are one refusal."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
+    )
+
+
+@app.exception_handler(ReportRefusal)
+async def _report_refusal_handler(request: Request, exc: ReportRefusal) -> JSONResponse:
+    """FS6: each refusal of a report carries its own status, code and sentence."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
+    )
+
+
+@app.exception_handler(DossierError)
+async def _dossier_error_handler(request: Request, exc: DossierError) -> JSONResponse:
+    """R96, R97 (FS2): each refusal of a dossier carries its own status, code and sentence. A
+    dossier not in the case and one the person may not read are one refusal, in one body."""
     return JSONResponse(
         status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
     )
@@ -6841,7 +6919,10 @@ def _clean_reason(reason: str | None) -> str | None:
 
 @app.post(
     "/v1/investigations/{investigation_id}/resolution/link",
-    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
+    dependencies=[
+        Depends(require_right(Right.RESOLVE_ENTITIES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def link_resolution_route(
     investigation: InvestigationEditorDep,
@@ -6901,7 +6982,10 @@ async def link_resolution_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/resolution/split",
-    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
+    dependencies=[
+        Depends(require_right(Right.RESOLVE_ENTITIES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def split_resolution_route(
     investigation: InvestigationEditorDep,
@@ -6951,7 +7035,10 @@ async def explain_resolution_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/compute/{metric}",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def compute_metric_route(
     investigation: InvestigationViewerDep,
@@ -6998,7 +7085,11 @@ async def compute_metric_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES)), NoLoadingInACompositeCase],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+        NoLoadingInACompositeCase,
+    ],
 )
 async def run_extraction_route(
     investigation: InvestigationEditorDep,
@@ -7063,7 +7154,10 @@ async def run_extraction_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/ingest/candidates",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def list_extraction_candidates_route(
     investigation: InvestigationViewerDep,
@@ -7090,7 +7184,10 @@ async def list_extraction_candidates_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_extraction_candidate_route(
     investigation: InvestigationEditorDep,
@@ -7133,7 +7230,10 @@ async def accept_extraction_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_extraction_candidate_route(
     investigation: InvestigationEditorDep,
@@ -7267,7 +7367,10 @@ async def item_provenance_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/confirm",
-    dependencies=[Depends(require_right(Right.CONFIRM_INFERRED))],
+    dependencies=[
+        Depends(require_right(Right.CONFIRM_INFERRED)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def confirm_node_route(
     investigation: InvestigationEditorDep,
@@ -7356,7 +7459,10 @@ async def list_suppression_marks(
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/suppression-mark",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def mark_node_for_suppression(
     investigation: InvestigationEditorDep,
@@ -7394,7 +7500,10 @@ async def mark_node_for_suppression(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/suppression-mark",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def unmark_node_for_suppression(
     investigation: InvestigationEditorDep,
@@ -7424,7 +7533,10 @@ async def _node_not_visible_handler(request: Request, exc: NodeNotVisibleError) 
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/retract",
-    dependencies=[Depends(require_right(Right.CONFIRM_INFERRED))],
+    dependencies=[
+        Depends(require_right(Right.CONFIRM_INFERRED)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def retract_node_route(
     investigation: InvestigationEditorDep,
@@ -8185,7 +8297,10 @@ async def patterns_run_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/ask",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ask_to_search_route(
     investigation: InvestigationViewerDep,
@@ -8380,6 +8495,7 @@ async def _hotlist_value_refused_handler(request: Request, exc: ValueRefused) ->
     "/v1/investigations/{investigation_id}/hotlists/check",
     dependencies=[
         Depends(require_right(Right.KEEP_WATCHES)),
+        Depends(require_right(Right.INVESTIGATE)),
         Depends(require_rules_place),
     ],
 )
@@ -8473,7 +8589,10 @@ async def set_hotlist_audience_route(
 @app.post(
     "/v1/investigations/{investigation_id}/judgements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_judgement_route(
     investigation: InvestigationEditorDep,
@@ -8482,6 +8601,7 @@ async def save_judgement_route(
     judgements_store: JudgementsStoreDep,
     graph: GraphDep,
     audit: AuditDep,
+    dossiers: DossiersDep,
 ) -> Judgement:
     """`investigation.id` (path, `AuthorizedInvestigationDep`-verified), never `body.
     investigation_id` — `SaveJudgementRequest`'s own docstring states this is deliberate, the same
@@ -8497,6 +8617,9 @@ async def save_judgement_route(
         author=principal.id,
     )
     saved = await judgements_store.save(judgement, principal, graph)
+    # R97 Decision 3 (FS2): the assessment is a dossier too, with its id, so FS5's questions can
+    # name it; folded once, never again.
+    await dossiers.fold(saved)
     await audit.record(
         principal=principal,
         action="judgement_save",
@@ -8531,7 +8654,10 @@ async def list_judgements_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/change",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def change_link_route(
     investigation: InvestigationEditorDep,
@@ -8598,7 +8724,10 @@ async def case_link_types_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
+    dependencies=[
+        Depends(require_right(Right.PROPOSE_TYPES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def propose_link_type_route(
     investigation: InvestigationEditorDep,
@@ -8635,7 +8764,10 @@ async def propose_link_type_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/link-types/{proposal_id}/withdraw",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
+    dependencies=[
+        Depends(require_right(Right.PROPOSE_TYPES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def withdraw_link_type_route(
     investigation: InvestigationEditorDep,
@@ -8827,7 +8959,10 @@ async def list_link_events_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def extract_email_route(
     investigation: InvestigationEditorDep,
@@ -8892,7 +9027,10 @@ async def read_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/designations",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def designate_in_document_route(
     investigation: InvestigationEditorDep,
@@ -8920,7 +9058,11 @@ async def designate_in_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES)), NoLoadingInACompositeCase],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+        NoLoadingInACompositeCase,
+    ],
 )
 async def upload_document_route(
     investigation: InvestigationEditorDep,
@@ -9032,7 +9174,10 @@ class PicturesRequest(BaseModel):
 
 @app.put(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_entity_picture_route(
     investigation: InvestigationEditorDep,
@@ -9093,7 +9238,10 @@ async def set_entity_picture_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def remove_entity_picture_route(
     investigation: InvestigationEditorDep,
@@ -9170,7 +9318,10 @@ class ExtractDocumentRequest(BaseModel):
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def extract_document_route(
     investigation: InvestigationEditorDep,
@@ -9201,7 +9352,10 @@ async def extract_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_document_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9227,7 +9381,10 @@ async def accept_document_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_document_candidates_route(
     investigation: InvestigationEditorDep,
@@ -9262,7 +9419,10 @@ async def accept_document_candidates_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_document_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9286,7 +9446,10 @@ async def reject_document_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ask_question_route(
     investigation: InvestigationEditorDep,
@@ -9347,7 +9510,10 @@ async def ask_question_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/will-read",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def will_read_route(
     investigation: InvestigationEditorDep,
@@ -9438,7 +9604,10 @@ async def list_questions_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_question_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9469,7 +9638,10 @@ async def accept_question_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_question_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9504,7 +9676,10 @@ class EmailDocumentsRequest(BaseModel):
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/documents",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def show_emails_as_documents_route(
     investigation: InvestigationEditorDep,
@@ -9534,7 +9709,10 @@ async def show_emails_as_documents_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_email_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9565,7 +9743,10 @@ async def accept_email_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_email_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9623,6 +9804,16 @@ async def _purpose_changed(
         await _record_purpose_edit(history, case_id, principal)
 
 
+#: A change to the purpose asks `investigate` as well as `work_cases`: each write answers with the
+#: whole `CasePurpose`, which names the answering dossiers by their hypotheses, and the purpose is
+#: read with `investigate` (the F2/C4 third review's S2, an access leak; R162(3); rule 3). No
+#: built-in role holds `work_cases` without `investigate`; a custom role could.
+_CHANGE_PURPOSE = [
+    Depends(require_right(Right.WORK_CASES)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/purpose",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -9638,7 +9829,7 @@ async def get_case_purpose_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def set_case_purpose_route(
     investigation: InvestigationAuthorDep,
@@ -9657,7 +9848,7 @@ async def set_case_purpose_route(
 @app.post(
     "/v1/investigations/{investigation_id}/purpose/questions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def add_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9678,7 +9869,7 @@ async def add_case_question_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def edit_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9699,7 +9890,7 @@ async def edit_case_question_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def remove_case_question_route(
     investigation: InvestigationAuthorDep,
@@ -9719,7 +9910,7 @@ async def remove_case_question_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/purpose/questions/{question_id}/status",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_PURPOSE,
 )
 async def set_case_question_status_route(
     investigation: InvestigationAuthorDep,
@@ -9747,6 +9938,920 @@ async def set_case_question_status_route(
     return held
 
 
+# --- the case's dossiers (R96, R97; FS2) ------------------------------------------------------
+#
+# Read at Viewer with `investigate` (a Reports viewer reads published versions only, R100); every
+# change at Editor with `record_assessment`, as the assessments the dossiers fold in. The service's
+# docstrings have the rules: a dossier is shown only to a reader shown every item it has cited, in
+# any version (rule 3, in the store's query, then the graph as the reader); a cited dossier the
+# reader may not read is left out entirely; every change is a version. Each change is audited by
+# id, never by its words. The versions are the dossier's own history; the case's History shows them
+# with FS7.
+
+_DOSSIER = "/v1/investigations/{investigation_id}/dossiers/{dossier_id}"
+_READ_DOSSIERS = [Depends(require_right(Right.INVESTIGATE))]
+#: A change, to a dossier or a canvas report, asks `investigate` as well as `record_assessment`:
+#: every write answers with the draft's whole view, and a draft is read with `investigate`, so a
+#: custom role holding the one without the other would read drafts through its writes (the F2/C4
+#: second round's review S3, an access leak; R162(3); rule 3). Both are refused 403 before the
+#: case is looked for, `record_assessment` first.
+_CHANGE_DOSSIERS = [
+    Depends(require_right(Right.RECORD_ASSESSMENT)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
+
+
+async def _dossier_changed(
+    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: Any
+) -> None:
+    await audit.record(
+        principal=principal,
+        action=action,
+        investigation_id=case_id,
+        resolved_query=query,
+        result_cardinality=1,
+    )
+
+
+@app.get("/v1/investigations/{investigation_id}/dossiers", dependencies=_READ_DOSSIERS)
+async def list_dossiers_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, dossiers: DossiersDep
+) -> DossierList:
+    """The case's dossiers this reader is shown, each with counts of what they are shown."""
+    return DossierList(dossiers=await dossiers.list_dossiers(investigation.id, principal))
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/dossiers",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_CHANGE_DOSSIERS,
+)
+async def start_dossier_route(
+    investigation: InvestigationEditorDep,
+    body: StartDossierBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Start a dossier: its hypothesis, and the case question it addresses, if any."""
+    made = await dossiers.start(investigation.id, principal, body.hypothesis, body.question_id)
+    await _dossier_changed(audit, principal, investigation.id, "dossier_start", dossier_id=made.id)
+    return made
+
+
+@app.get(_DOSSIER, dependencies=_READ_DOSSIERS)
+async def read_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    version: int | None = None,
+) -> DossierView:
+    """The dossier now, or at `version`, as this reader is shown it."""
+    return await dossiers.read(investigation.id, dossier_id, principal, version)
+
+
+@app.get(_DOSSIER + "/versions", dependencies=_READ_DOSSIERS)
+async def dossier_versions_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+) -> DossierHistory:
+    """Every version, each saying what changed in words naming only what this reader is shown."""
+    return DossierHistory(versions=await dossiers.history(investigation.id, dossier_id, principal))
+
+
+@app.get(_DOSSIER + "/compare", dependencies=_READ_DOSSIERS)
+async def compare_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    version: int,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+) -> DossierCompare:
+    """`version` beside now, row by row."""
+    rows = await dossiers.compare(investigation.id, dossier_id, principal, version)
+    now = await dossiers.read(investigation.id, dossier_id, principal)
+    return DossierCompare(version=version, now=now.version, rows=rows)
+
+
+@app.post(_DOSSIER + "/items", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_dossier_item_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: AddItemBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """An item for or against, read as the person adding it: one they may not see is not there."""
+    held = await dossiers.add_item(
+        investigation.id, dossier_id, principal, body.node_id, body.side, body.comment
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_item_add", dossier_id=dossier_id,
+        node_id=body.node_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(
+    _DOSSIER + "/citations", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS
+)
+async def cite_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CiteDossierBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Another dossier of this case the person may read, pinned to a version, never a loop."""
+    held = await dossiers.cite(
+        investigation.id, dossier_id, principal, body.dossier_id, body.version, body.side,
+        body.comment,
+    )  # fmt: skip
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_cite", dossier_id=dossier_id,
+        cited_id=body.dossier_id, version=body.version,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/entries/{entry_id}/comment", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_comment_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    body: CommentBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.comment(investigation.id, dossier_id, principal, entry_id, body.comment)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_comment_set", dossier_id=dossier_id,
+        entry_id=entry_id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/entries/{entry_id}/version", dependencies=_CHANGE_DOSSIERS)
+async def use_dossier_version_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    body: PinBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Use version N": a cited dossier's pin moves only when the person moves
+    it."""
+    held = await dossiers.use_version(
+        investigation.id, dossier_id, principal, entry_id, body.version
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_pin_moved", dossier_id=dossier_id,
+        entry_id=entry_id, version=body.version,
+    )  # fmt: skip
+    return held
+
+
+@app.delete(_DOSSIER + "/entries/{entry_id}", dependencies=_CHANGE_DOSSIERS)
+async def take_out_dossier_entry_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Take out": from this version on; the versions before keep it."""
+    held = await dossiers.take_out(investigation.id, dossier_id, principal, entry_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_entry_take_out", dossier_id=dossier_id,
+        entry_id=entry_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(_DOSSIER + "/gaps", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_dossier_gap_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: GapBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.add_gap(investigation.id, dossier_id, principal, body.text)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_gap_add", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.delete(_DOSSIER + "/gaps/{gap_id}", dependencies=_CHANGE_DOSSIERS)
+async def remove_dossier_gap_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    gap_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.remove_gap(investigation.id, dossier_id, principal, gap_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_gap_remove", dossier_id=dossier_id,
+        gap_id=gap_id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/conclusion", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_conclusion_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: ConclusionBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The conclusion and a word from the yardstick; a person's, never a model's (rule 5)."""
+    held = await dossiers.conclude(
+        investigation.id, dossier_id, principal, body.text, body.confidence
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_conclusion_set", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.post(_DOSSIER + "/close", dependencies=_CHANGE_DOSSIERS)
+async def close_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CloseBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Supported or Not supported: needs a conclusion and a confidence; read-only from then on."""
+    held = await dossiers.close(investigation.id, dossier_id, principal, body.status)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_close", dossier_id=dossier_id,
+        status=body.status,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/question", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_question_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: QuestionBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The case question it addresses (one of this case's), or none."""
+    held = await dossiers.set_question(investigation.id, dossier_id, principal, body.question_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_question_set", dossier_id=dossier_id,
+        question_id=body.question_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(_DOSSIER + "/restore", dependencies=_CHANGE_DOSSIERS)
+async def restore_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: RestoreBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """An earlier version brought back as a new one; nothing is lost."""
+    held = await dossiers.restore(investigation.id, dossier_id, principal, body.version)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_restore", dossier_id=dossier_id,
+        version=body.version,
+    )  # fmt: skip
+    return held
+
+
+@app.post(_DOSSIER + "/publish", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def publish_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> PublishedDossier:
+    """R98: the dossier's current version, which must be closed, published and frozen for Reports >
+    Published; 409 `dossier_not_closed` or `already_published` otherwise."""
+    made = await dossiers.publish(investigation.id, dossier_id, principal)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_publish", dossier_id=dossier_id,
+        version=made.version,
+    )  # fmt: skip
+    return made
+
+
+@app.post(_DOSSIER + "/publications/{version}/withdraw", dependencies=_CHANGE_DOSSIERS)
+async def withdraw_dossier_version_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    version: int,
+    body: WithdrawBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> PublishedDossier:
+    """Gone from Reports > Published; the version and its publication stay in the case record. The
+    reason is audited by the publication, never its words."""
+    gone = await dossiers.withdraw(investigation.id, dossier_id, version, principal, body.reason)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_withdraw", dossier_id=dossier_id,
+        version=version,
+    )  # fmt: skip
+    return gone
+
+
+@app.post(_DOSSIER + "/reopen", dependencies=_CHANGE_DOSSIERS)
+async def reopen_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Reopen": working again as a new version; what was published stays."""
+    held = await dossiers.reopen(investigation.id, dossier_id, principal)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_reopen", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/dossiers",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def list_published_dossiers_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> PublishedDossierList:
+    """Reports > Published's dossiers: each live publication of one this reader may read. Every
+    read is audited by the count it sent (ADR-113 decision 5, as the published packs' was)."""
+    found = await dossiers.published(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="list_published_dossiers",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(found),
+    )
+    return PublishedDossierList(published=found)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/dossiers/{dossier_id}",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def read_published_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The newest published version not withdrawn, frozen, as this reader is shown it. Every read
+    is audited by its dossier and version, never its words (ADR-113 decision 5)."""
+    read = await dossiers.read_published(investigation.id, dossier_id, principal)
+    await audit.record(
+        principal=principal,
+        action="read_published_dossier",
+        investigation_id=investigation.id,
+        resolved_query={"dossier_id": dossier_id, "version": read.version},
+        result_cardinality=1,
+    )
+    return read
+
+
+# --- the report canvas (FS6; R99, R100; the draft ADR-152 Amendment 7, decision 5) -----------
+#
+# A report's blocks over the case's own data, its figures computed for each reader when read
+# (`report_canvas_service.py`). As the dossiers' (R100): a draft is read at Viewer with
+# `investigate` and changed at Editor with `record_assessment`; a published version is read at
+# Viewer with `read_reports`. Every change and every published read is audited by id, never words.
+
+_REPORTS = "/v1/investigations/{investigation_id}/canvas-reports"
+_REPORT = "/v1/investigations/{investigation_id}/canvas-reports/{report_id}"
+ReportViewKind = Literal["count", "table", "breakdown", "over_time", "day_hour", "map", "summary"]
+
+
+class ReportList(BaseModel):
+    reports: list[ReportSummary] = Field(default_factory=list)
+
+
+class PublishedReportList(BaseModel):
+    published: list[PublishedReport] = Field(default_factory=list)
+
+
+class ReportTitleBody(BaseModel):
+    title: str
+
+
+class ReportBlockBody(BaseModel):
+    source: Literal["item", "event", "dossier"]
+    kind: str
+    view: ReportViewKind
+    property: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class ReportBlockChange(BaseModel):
+    kind: str | None = None
+    view: ReportViewKind | None = None
+    property: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class ReportPlaceBody(BaseModel):
+    x: int = Field(ge=0, le=11)
+    y: int = Field(ge=0, le=999)
+    w: int = Field(ge=1, le=12)
+    h: int = Field(ge=1, le=24)
+
+
+class ReportOrderBody(BaseModel):
+    direction: Literal["up", "down"]
+
+
+class ReportWithdrawBody(BaseModel):
+    reason: str
+
+
+async def _report_changed(
+    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: object
+) -> None:
+    """A report change's audit. Each route hands the service it as its `written` callback, which the
+    service calls as soon as the change is stored and before its figures are worked out, so a change
+    whose figures then fail is still recorded (the F2/C4 clearing review's M5). Each route names its
+    own action as a literal, so Admin > Audit's scan (`test_audit_kinds.py`) can read it."""
+    await audit.record(
+        principal=principal, action=action, investigation_id=case_id,
+        resolved_query=dict(query), result_cardinality=1,
+    )  # fmt: skip
+
+
+@app.get(_REPORTS, dependencies=_READ_DOSSIERS)
+async def list_reports_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, reports: ReportCanvasDep
+) -> ReportList:
+    """The case's reports, each its newest version, its blocks counted as this reader is shown
+    them (the F2/C4 clearing review's M4; rule 3)."""
+    return ReportList(reports=await reports.list_reports(investigation.id, principal))
+
+
+@app.post(_REPORTS, status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def start_report_route(
+    investigation: InvestigationEditorDep,
+    body: ReportTitleBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    return await reports.start(
+        investigation.id, principal, body.title,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_start", report_id=held.report_id
+        ),
+    )  # fmt: skip
+
+
+@app.get(_REPORT, dependencies=_READ_DOSSIERS)
+async def read_report_route(
+    investigation: InvestigationViewerDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    version: int | None = None,
+) -> ReportView:
+    """A version of the report, its figures computed for this reader now (rule 3)."""
+    return await reports.read(investigation.id, report_id, principal, version)
+
+
+@app.put(_REPORT + "/title", dependencies=_CHANGE_DOSSIERS)
+async def set_report_title_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    body: ReportTitleBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    return await reports.set_title(
+        investigation.id, report_id, principal, body.title,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_title_set", report_id=held.report_id
+        ),
+    )  # fmt: skip
+
+
+@app.post(_REPORT + "/blocks", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    body: ReportBlockBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    block = ReportBlock(id=f"b-{new_id()}", **body.model_dump())
+    return await reports.add_block(
+        investigation.id, report_id, principal, block,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_add",
+            report_id=held.report_id, block_id=block.id
+        ),
+    )  # fmt: skip
+
+
+@app.put(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
+async def change_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportBlockChange,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    changes = body.model_dump(exclude_unset=True)
+    return await reports.change_block(
+        investigation.id, report_id, principal, block_id,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_change",
+            report_id=held.report_id, block_id=block_id
+        ),
+        **changes,
+    )  # fmt: skip
+
+
+@app.put(_REPORT + "/blocks/{block_id}/place", dependencies=_CHANGE_DOSSIERS)
+async def move_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportPlaceBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    return await reports.move_block(
+        investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_move",
+            report_id=held.report_id, block_id=block_id
+        ),
+    )  # fmt: skip
+
+
+@app.post(_REPORT + "/blocks/{block_id}/order", dependencies=_CHANGE_DOSSIERS)
+async def order_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportOrderBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    """*Move up* and *Move down* (R99): the block changes places with the one before or after it in
+    reading order, in one version (`report_canvas.with_block_reordered`); 409 `block_at_end` at an
+    end. Audited as a move, by id."""
+    return await reports.reorder_block(
+        investigation.id, report_id, principal, block_id, body.direction,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_move",
+            report_id=held.report_id, block_id=block_id
+        ),
+    )  # fmt: skip
+
+
+@app.delete(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
+async def remove_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    return await reports.remove_block(
+        investigation.id, report_id, principal, block_id,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_block_remove",
+            report_id=held.report_id, block_id=block_id
+        ),
+    )  # fmt: skip
+
+
+@app.post(_REPORT + "/tidy", dependencies=_CHANGE_DOSSIERS)
+async def tidy_report_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    return await reports.tidy(
+        investigation.id, report_id, principal,
+        written=lambda held: _report_changed(
+            audit, principal, investigation.id, "report_tidy", report_id=held.report_id
+        ),
+    )  # fmt: skip
+
+
+@app.post(_REPORT + "/publish", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def publish_report_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportPublication:
+    """R99: the report's newest version, published and frozen for Reports > Published."""
+    made = await reports.publish(investigation.id, report_id, principal)
+    await _report_changed(
+        audit,
+        principal,
+        investigation.id,
+        "report_publish",
+        report_id=report_id,
+        version=made.version,
+    )
+    return made
+
+
+@app.post(_REPORT + "/publications/{version}/withdraw", dependencies=_CHANGE_DOSSIERS)
+async def withdraw_report_version_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    version: int,
+    body: ReportWithdrawBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportPublication:
+    """Gone from Reports > Published; the version and its publication stay in the case record."""
+    gone = await reports.withdraw(investigation.id, report_id, version, principal, body.reason)
+    await _report_changed(
+        audit,
+        principal,
+        investigation.id,
+        "report_withdraw",
+        report_id=report_id,
+        version=version,
+    )
+    return gone
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/reports",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def list_published_reports_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> PublishedReportList:
+    """Reports > Published's reports: each live publication. Audited by the count it sent."""
+    found = await reports.published(investigation.id, principal)
+    await audit.record(
+        principal=principal, action="list_published_reports", investigation_id=investigation.id,
+        resolved_query={}, result_cardinality=len(found),
+    )  # fmt: skip
+    return PublishedReportList(published=found)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/reports/{report_id}",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def read_published_report_route(
+    investigation: InvestigationViewerDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    """The newest published version not withdrawn, frozen, its figures computed for this reader."""
+    read = await reports.read_published(investigation.id, report_id, principal)
+    await audit.record(
+        principal=principal, action="read_published_report", investigation_id=investigation.id,
+        resolved_query={"report_id": report_id, "version": read.version}, result_cardinality=1,
+    )  # fmt: skip
+    return read
+
+
+# --- the case's History (R96; FS7) -----------------------------------------------------------
+#
+# One list of four kinds for the reader (`case_history.py`): case steps, restorable to the step
+# before (by the step route's own restore); dossier versions and publications; data events, never
+# undone; case events. Read at Viewer with `investigate`, as the step history is; audited.
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/case-history",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def get_case_history_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    history: HistoryDep,
+    dossiers: DossiersDep,
+    submissions: SubmissionsDep,
+    graph: GraphDep,
+    investigations: InvestigationsDep,
+    principal_names: PrincipalNamesDep,
+    audit: AuditDep,
+    scheme: HandlingSchemeDep,
+) -> CaseHistory:
+    """The case's History as this reader may read it, newest first, with each kind's count."""
+    service = CaseHistoryService(
+        steps=history.list_steps_by,
+        dossiers=dossiers,
+        submissions=submissions,
+        graph=graph,
+        access=investigations.access_history,
+        names=principal_names.display_names,
+        scheme=scheme,
+    )
+    read = await service.read(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="get_case_history",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(read.entries),
+    )
+    return read
+
+
+# --- saved results (R96, R97; FS3) ----------------------------------------------------------
+#
+# Read at Viewer with `investigate`; saved, and cited in a dossier, at Editor with
+# `record_assessment`. The answer is computed here, as the person, by the analysis's own function
+# (`get_result_runners`), never taken from the request. Each save is audited by id.
+
+
+def get_result_runners(
+    investigation: InvestigationEditorDep,
+    graph: GraphDep,
+    trends: TrendStoreDep,
+    ontology: OntologyDep,
+    analytics: AnalyticsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+    working_set: WorkingSetDep,
+    handling_scheme: HandlingSchemeDep,
+    typology_rules: TypologyRulesDep,
+) -> ResultRunners:
+    """The three analyses for this case, each as its own route runs it: How are these connected
+    (`find_connections`), a query (measured and matched as `run_pattern` does, but never queued as
+    a job), a saved trend's figures (`_trend_figures`)."""
+
+    async def connections(case_id: str, req: ConnectionsRequest, who: Principal) -> Connections:
+        return await connections_module.find_connections(graph, req, who)
+
+    async def query(case_id: str, pattern: PatternQuery, who: Principal) -> PatternRunAccepted:
+        # Measured first, as `run_pattern` measures, but never handed to a job: a result is kept
+        # only when it is answered at once, whole, so one too large is refused with nothing
+        # queued and nothing kept anywhere (the FS3 review, M2; rule 2).
+        check_pattern_conditions(pattern, ontology)
+        count = await graph.match_count(pattern, who, ceiling=pattern.limit)
+        if count >= pattern.limit:
+            return PatternRunAccepted(mode="job")
+        subgraph = await graph.match(pattern, who)
+        return PatternRunAccepted(mode="sync", subgraph=subgraph, matched_count=len(subgraph.nodes))
+
+    async def trend(case_id: str, trend_id: str, who: Principal) -> TrendFigures | None:
+        # The F2/C4 clearing review's S9: the figures are read as the trend's own route reads them
+        # (`trend_figures`): asking `run_analysis`, and recorded as its read.
+        if Right.RUN_ANALYSIS not in rights_for(who.roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error": "right_required", "right": Right.RUN_ANALYSIS.value},
+            )
+        saved = await trends.get(case_id, trend_id)
+        if saved is None:
+            return None
+        figures = await _trend_figures(
+            saved, investigation, who, ontology, analytics, investigations, audit, working_set,
+            handling_scheme, typology_rules,
+        )  # fmt: skip
+        await audit.record(principal=who, action="read_trend", investigation_id=case_id,
+                           resolved_query={"trend": trend_id},
+                           result_cardinality=figures.result.events)  # fmt: skip
+        return figures
+
+    return ResultRunners(connections=connections, query=query, trend=trend)
+
+
+ResultRunnersDep = Annotated[ResultRunners, Depends(get_result_runners)]
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/results",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def list_results_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, results: SavedResultsDep
+) -> SavedResultList:
+    """The case's saved results this reader may read, all of each."""
+    return SavedResultList(results=await results.list_results(investigation.id, principal))
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/results/{result_id}",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def read_result_route(
+    investigation: InvestigationViewerDep,
+    result_id: str,
+    principal: PrincipalDep,
+    results: SavedResultsDep,
+) -> SavedResultView:
+    """One saved result, with what was asked and what was found."""
+    return await results.read(investigation.id, result_id, principal)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/results",
+    status_code=status.HTTP_201_CREATED,
+    # The F2/C4 third review's S1 (an access leak; R162(3); rule 3): saving runs the connections,
+    # the query or the trend as the person and answers with what it found, and each of those reads
+    # asks `investigate`; so does saving, after `record_assessment`.
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
+)
+async def save_result_route(
+    investigation: InvestigationEditorDep,
+    body: SaveResultBody,
+    principal: PrincipalDep,
+    results: SavedResultsDep,
+    runners: ResultRunnersDep,
+    audit: AuditDep,
+) -> SavedResultView:
+    """Save a result: the question only; the answer is computed here as the person."""
+    saved = await results.using(runners).save(investigation.id, principal, body)
+    await audit.record(
+        principal=principal,
+        action="result_save",
+        investigation_id=investigation.id,
+        resolved_query={"result_id": saved.id, "kind": saved.kind},
+        result_cardinality=1,
+    )
+    return saved
+
+
+@app.post(
+    _DOSSIER + "/results",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_CHANGE_DOSSIERS,
+)
+async def cite_result_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CiteResultBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """A saved result of this case the person may read, cited for or against."""
+    held = await dossiers.cite_result(
+        investigation.id, dossier_id, principal, body.result_id, body.side, body.comment
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_cite_result", dossier_id=dossier_id,
+        result_id=body.result_id,
+    )  # fmt: skip
+    return held
+
+
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
 # Read at Viewer, every edit at Author (the case's own level, and the `work_cases` right the Author
@@ -9755,6 +10860,15 @@ async def set_case_question_status_route(
 # `set_brief_requirement_status_route` sets a status), rule 2 (a limit is refused by name).
 # Each edit is audited by id, never by text, and is a History step except an attach or a detach: a
 # step is shown to every reader, and one for an attachment they may not read would be a trace of it.
+
+
+#: A change to the brief asks `investigate` as well as `work_cases`: each edit answers with the
+#: whole `CaseBrief`, its attachments' titles included, and the brief is read with `investigate`
+#: (R103; the leak of the F2/C4 third review's S2, found here while closing it; R162(3); rule 3).
+_CHANGE_BRIEF = [
+    Depends(require_right(Right.WORK_CASES)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
 
 
 @app.get(
@@ -9772,7 +10886,7 @@ async def get_case_brief_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/priority",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def set_brief_priority_route(
     investigation: InvestigationAuthorDep,
@@ -9797,7 +10911,7 @@ async def set_brief_priority_route(
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def add_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9821,7 +10935,7 @@ async def add_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def edit_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9848,7 +10962,7 @@ async def edit_brief_requirement_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def remove_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9872,7 +10986,7 @@ async def remove_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/status",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def set_brief_requirement_status_route(
     investigation: InvestigationAuthorDep,
@@ -9899,7 +11013,7 @@ async def set_brief_requirement_status_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/attachments",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def attach_to_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9924,7 +11038,7 @@ async def attach_to_brief_requirement_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}"
     "/attachments/{kind}/{attachment_id}",
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
+    dependencies=_CHANGE_BRIEF,
 )
 async def detach_from_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9971,7 +11085,10 @@ async def list_link_notes_route(
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def add_link_note_route(
     investigation: InvestigationEditorDep,
@@ -9994,7 +11111,10 @@ async def add_link_note_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes/{note_id}",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def edit_link_note_route(
     investigation: InvestigationEditorDep,
@@ -10019,7 +11139,10 @@ async def edit_link_note_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes/{note_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def remove_link_note_route(
     investigation: InvestigationEditorDep,
@@ -10043,7 +11166,10 @@ async def remove_link_note_route(
 @app.post(
     "/v1/investigations/{investigation_id}/gaps",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_gap_route(
     investigation: InvestigationEditorDep,
@@ -10095,7 +11221,10 @@ async def list_gaps_route(
 @app.post(
     "/v1/investigations/{investigation_id}/assumptions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_assumption_route(
     investigation: InvestigationEditorDep,
@@ -10150,7 +11279,7 @@ async def list_assumptions_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/export",
-    dependencies=[Depends(require_right(Right.EXPORT))],
+    dependencies=[Depends(require_right(Right.EXPORT)), Depends(require_right(Right.INVESTIGATE))],
 )
 async def submit_export_route(
     investigation: InvestigationEditorDep,
@@ -10367,6 +11496,9 @@ async def _alert_at_address(
         alerts_store, graph, analytics, case_id, alert_id, principal
     )
     explanation = await _named_explanation(explanation, principal_names)
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # As `explain_alert` (the ruling of 9 December 2026): without `investigate`, no graph.
+        explanation = alert_queue.without_its_graph(explanation)
     await audit.record(
         principal=principal,
         action="open_alert_at_address",
@@ -11984,7 +13116,10 @@ def _refuse_a_plan_still_to_choose(site: Site) -> None:
 
 @app.patch(
     "/v1/investigations/{investigation_id}/sites/{site_id}/page",
-    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+    dependencies=[
+        Depends(require_right(Right.ADD_SITE_PLANS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def choose_site_plan_page(
     site: SiteEditorDep,
@@ -12094,7 +13229,10 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
 
 @app.patch(
     "/v1/investigations/{investigation_id}/sites/{site_id}/control-points",
-    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+    dependencies=[
+        Depends(require_right(Right.ADD_SITE_PLANS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_site_control_points(
     site: SiteEditorDep,
@@ -12117,7 +13255,10 @@ async def set_site_control_points(
 
 @app.post(
     "/v1/investigations/{investigation_id}/sites/{site_id}/grid",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_site_grid(
     site: SiteEditorDep,
@@ -17466,7 +18607,10 @@ def _deployment_list_scheduler(application: FastAPI) -> DeploymentListScheduler:
 
 @app.get(
     "/v1/investigations/{investigation_id}/ownership/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def trace_ownership_route(
     node_id: str,
@@ -17493,7 +18637,10 @@ async def trace_ownership_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ownership/{node_id}/canvas",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ownership_canvas(
     node_id: str,
@@ -17535,7 +18682,10 @@ async def ownership_canvas(
 
 @app.get(
     "/v1/investigations/{investigation_id}/kyc/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def kyc_status_route(
     node_id: str,
@@ -17562,7 +18712,10 @@ async def kyc_status_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/risk/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def neighbourhood_risk_route(
     node_id: str,
@@ -18007,6 +19160,9 @@ async def explain_alert(
     explanation = await _named_explanation(explanation, principal_names)
     explanation = await _with_lead_tools(request, explanation, principal)
     explanation = await with_what_fired_it(explanation, principal, hotlists_store)
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # The ruling of 9 December 2026: the alert, its rule and its counts, never the graph.
+        explanation = alert_queue.without_its_graph(explanation)
     await audit.record(
         principal=principal,
         action="explain_alert",
@@ -18577,6 +19733,7 @@ async def _assignment_refused_handler(
     "/v1/investigations/{investigation_id}/alert-queue/{alert_id}/canvas",
     dependencies=[
         Depends(require_right(Right.TRIAGE_ALERTS)),
+        Depends(require_right(Right.INVESTIGATE)),
         Depends(require_rules_place),
     ],
 )
@@ -23129,7 +24286,10 @@ async def _trend_figures(
 
 @app.post(
     "/v1/investigations/{investigation_id}/trends/preview",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def preview_trend(
     body: TrendDefinitionInput,
@@ -23194,7 +24354,10 @@ async def list_trends(
 
 @app.get(
     "/v1/investigations/{investigation_id}/trends/{trend_id}/figures",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def trend_figures(
     trend_id: str,
@@ -23282,704 +24445,9 @@ async def _proximity_limit(request: Request, exc: ProximityLimitExceeded) -> JSO
     return JSONResponse(status_code=409, content=body.model_dump())
 
 
-# --- Case report packs (ADR-113 decisions 3 to 5 and 7, Amendment 1) -------------------------
-
-
-async def _pack_or_404(packs: PackStore, case_id: str, pack_id: str) -> ReportPack:
-    pack = await packs.get(case_id, pack_id)
-    if pack is None:
-        raise HTTPException(status_code=404, detail="no such pack in this case")
-    return pack
-
-
-def _named_version(v: PackVersionSummary, names: dict[str, str]) -> PackVersionSummary:
-    return v.model_copy(update={
-        "published_by_name": names.get(v.published_by),
-        "withdrawn_by_name": names.get(v.withdrawn_by) if v.withdrawn_by else None,
-    })  # fmt: skip
-
-
-async def _named_packs(
-    found: list[ReportPack], principal_names: PrincipalNameDirectory
-) -> list[ReportPack]:
-    """ADR-106: each version's publisher and withdrawer named — only the people these versions,
-    which the response carries, already show."""
-    names = await principal_names.display_names(
-        who for p in found for v in p.versions for who in (v.published_by, v.withdrawn_by) if who
-    )
-    return [
-        p.model_copy(update={"versions": [_named_version(v, names) for v in p.versions]})
-        for p in found
-    ]
-
-
-async def _readable_draft(
-    packs: PackStore,
-    pack_id: str,
-    reader: Principal,
-    scheme: HandlingScheme,
-    graph: GraphPort,
-    case_id: str,
-    *,
-    alerts: AlertStore,
-    analytics: AnalyticsPort,
-) -> tuple[list[StoredPackItem], bool]:
-    """The draft's items this reader may see, in order, and whether any are withheld from them:
-    filtered in the store's query as the reader, then checked again against the graph now (ADR-134
-    decision 4). No item withheld from the reader reaches this function."""
-    items, in_store = await packs.readable_items(pack_id, reader, scheme)
-    return await readable(
-        items, reader, scheme, graph, case_id, alerts=alerts, analytics=analytics,
-        withheld_in_store=in_store,
-    )  # fmt: skip
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs",
-    status_code=201,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def create_pack(
-    body: PackInput,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    audit: AuditDep,
-) -> ReportPack:
-    pack = await packs.create(investigation.id, body.title, principal)
-    await audit.record(
-        principal=principal,
-        action="create_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "title": pack.title},
-        result_cardinality=1,
-    )
-    return pack
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/packs",
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def list_packs(
-    investigation: InvestigationViewerDep, packs: PackStoreDep, principal_names: PrincipalNamesDep
-) -> list[ReportPack]:
-    return await _named_packs(await packs.list_for_case(investigation.id), principal_names)
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}",
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def read_pack(
-    pack_id: str,
-    investigation: InvestigationViewerDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PackDraft:
-    """The draft as this reader may see it: the items withheld from them are counted, not named."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    shown, withheld = await _readable_draft(
-        packs,
-        pack.id,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    served = [i.served() for i in shown]
-    await audit.record(
-        principal=principal,
-        action="read_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id},
-        result_cardinality=len(served),
-    )
-    (named,) = await _named_packs([pack], principal_names)
-    return PackDraft(
-        pack=named, items=served, withheld=withheld, marking=highest_marking(served, scheme)
-    )
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/items",
-    status_code=201,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def add_pack_item(
-    pack_id: str,
-    body: AddPackItem,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    judgements_store: JudgementsStoreDep,
-    trends: TrendStoreDep,
-    ontology: OntologyDep,
-    analytics: AnalyticsDep,
-    investigations: InvestigationsDep,
-    working_set: WorkingSetDep,
-    audit: AuditDep,
-    alerts_store: AlertsStoreDep,
-    typology_rules: TypologyRulesDep,
-) -> PackItem:
-    """The content is read and frozen here, as the adder — never taken from the request, except a
-    caption and a note's own words. An alert (ADR-134 decision 1) is one of the adder's queue in
-    this case, read whole as them, or not found."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    item = await _build_pack_item(
-        body,
-        investigation,
-        principal,
-        graph,
-        scheme,
-        judgements_store,
-        trends,
-        ontology,
-        analytics,
-        investigations,
-        audit,
-        working_set,
-        alerts_store,
-        typology_rules,
-    )
-    await packs.add_item(pack.id, item)
-    await audit.record(
-        principal=principal,
-        action="add_pack_item",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "item": item.id, "kind": item.kind},
-        result_cardinality=1,
-    )
-    return item.served()
-
-
-async def _build_pack_item(
-    body: AddPackItem,
-    case: Investigation,
-    principal: Principal,
-    graph: GraphPort,
-    scheme: HandlingScheme,
-    judgements_store: JudgementStore,
-    trends: TrendStore,
-    ontology: OntologySchema,
-    analytics: AnalyticsPort,
-    investigations: InvestigationStore,
-    audit: AuditWriter,
-    working_set: WorkingSetService,
-    alerts_store: AlertStore,
-    typology_rules: TypologyRuleStore,
-) -> StoredPackItem:
-    if body.kind == "alert":
-        try:
-            explained, events = await alert_queue.explain_with_evidence(
-                alerts_store, graph, analytics, case.id, body.alert_id or "", principal
-            )
-        except AlertNotFoundError as missing:
-            raise HTTPException(status_code=404, detail="no such alert in this case") from missing
-        # ADR-109 Amendment 12 point 10: the item never falls below what the alert's raiser read.
-        floor = raiser_floor(explained.alert, await alerts_store.handlings_of(explained.alert.id))
-        return alert_item(explained, events, principal, scheme, raised_over=floor)
-    if body.kind == "trend":
-        saved = await trends.get(case.id, body.trend_id) if body.trend_id else None
-        if saved is None:
-            raise HTTPException(status_code=404, detail="no such trend in this case")
-        figures = await _trend_figures(
-            saved, case, principal, ontology, analytics, investigations, audit, working_set, scheme,
-            typology_rules,
-        )  # fmt: skip
-        return trend_item(saved.id, figures, principal, scheme)
-    if body.kind == "assessment":
-        try:
-            judgement = await judgements_store.get_authorized(body.judgement_id or "", principal)
-        except JudgementNotFoundError:
-            judgement = None
-        built = (
-            await assessment_item(judgement, principal, scheme, graph)
-            if judgement is not None and judgement.investigation_id == case.id
-            else None
-        )
-        if built is None:
-            raise HTTPException(status_code=404, detail="no such assessment in this case")
-        return built
-    if body.kind == "entity":
-        node = await graph.get_node(body.node_id, principal) if body.node_id else None
-        if node is None:
-            raise HTTPException(status_code=404, detail="no such entity")
-        return entity_item(node, body.caption or "", principal, scheme)
-    if not body.text:
-        raise PackItemRefused("a note needs its words")
-    return note_item(body.text, body.classification, body.handling_code, principal, scheme)
-
-
-@app.delete(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/items/{item_id}",
-    status_code=204,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def remove_pack_item(
-    pack_id: str,
-    item_id: str,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    audit: AuditDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> None:
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    shown, _ = await _readable_draft(
-        packs,
-        pack.id,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    if item_id not in {i.id for i in shown} or not await packs.remove_item(pack.id, item_id):
-        raise HTTPException(status_code=404, detail="no such item in this pack")
-    await audit.record(
-        principal=principal,
-        action="remove_pack_item",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "item": item_id},
-        result_cardinality=1,
-    )
-
-
-@app.put(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/order",
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def reorder_pack(
-    pack_id: str,
-    body: PackOrder,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PackDraft:
-    """Only the reader's own items move; each item withheld from them keeps its place."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    shown, withheld = await _readable_draft(
-        packs,
-        pack.id,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    if sorted(body.item_ids) != sorted(i.id for i in shown):
-        raise PackItemRefused("the new order must name each item you can see exactly once")
-    try:
-        # The withheld items' places are worked out in the store, as the reader (rule 3).
-        await packs.reorder_visible(pack.id, principal, scheme, body.item_ids)
-    except ValueError as exc:
-        raise PackItemRefused(str(exc)) from exc
-    await audit.record(
-        principal=principal,
-        action="reorder_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id},
-        result_cardinality=len(body.item_ids),
-    )
-    by_id = {i.id: i for i in shown}
-    served = [by_id[i].served() for i in body.item_ids]
-    (named,) = await _named_packs(
-        [await _pack_or_404(packs, investigation.id, pack_id)], principal_names
-    )
-    return PackDraft(
-        pack=named,
-        items=served,
-        withheld=withheld,
-        marking=highest_marking(served, scheme),
-    )
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/items/{item_id}/refresh",
-    status_code=201,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def refresh_pack_item(
-    pack_id: str,
-    item_id: str,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    judgements_store: JudgementsStoreDep,
-    trends: TrendStoreDep,
-    ontology: OntologyDep,
-    analytics: AnalyticsDep,
-    investigations: InvestigationsDep,
-    working_set: WorkingSetDep,
-    audit: AuditDep,
-    alerts_store: AlertsStoreDep,
-    typology_rules: TypologyRulesDep,
-) -> PackItem:
-    """A trend snapshot counted again, or an alert read again (ADR-134 decision 1: so an alert
-    added while open can say how it was closed), now, as the refresher; the earlier one stays in
-    the history (decision 4)."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    shown, _ = await _readable_draft(
-        packs,
-        pack.id,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    old = next((i for i in shown if i.id == item_id), None)
-    if old is None:
-        raise HTTPException(status_code=404, detail="no such item in this pack")
-    if old.kind == "trend" and old.trend_id is not None:
-        again = AddPackItem(kind="trend", trend_id=old.trend_id)
-    elif old.kind == "alert" and old.alert is not None:
-        again = AddPackItem(kind="alert", alert_id=old.alert.alert_id)
-    else:
-        raise PackItemRefused("only a trend snapshot or an alert is refreshed")
-    new = await _build_pack_item(
-        again,
-        investigation,
-        principal,
-        graph,
-        scheme,
-        judgements_store,
-        trends,
-        ontology,
-        analytics,
-        investigations,
-        audit,
-        working_set,
-        alerts_store,
-        typology_rules,
-    )
-    if not await packs.replace_item(pack.id, old.id, new):
-        raise HTTPException(status_code=404, detail="no such item in this pack")
-    await audit.record(
-        principal=principal,
-        action="refresh_pack_item",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "item": old.id, "replaced_by": new.id},
-        result_cardinality=1,
-    )
-    return new.served()
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/history",
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def pack_history(
-    pack_id: str,
-    investigation: InvestigationViewerDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PackHistory:
-    (pack,) = await _named_packs(
-        [await _pack_or_404(packs, investigation.id, pack_id)], principal_names
-    )
-    earlier, in_store = await packs.readable_earlier(pack.id, principal, scheme)
-    shown, withheld = await readable(
-        earlier,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-        withheld_in_store=in_store,
-    )
-    return PackHistory(
-        earlier_snapshots=[i.served() for i in shown], withheld=withheld, versions=pack.versions
-    )
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/publish",
-    status_code=201,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def publish_pack(
-    pack_id: str,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PublishedPack:
-    """A new immutable version. Refused while the draft holds an item the publisher may not see:
-    nobody publishes what they cannot read (Amendment 1)."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    shown, withheld = await _readable_draft(
-        packs,
-        pack.id,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    if withheld:
-        raise PackHasWithheldItems()
-    if not shown:
-        raise PackItemRefused("an empty pack has nothing to publish")
-    version = await packs.publish(pack.id, principal)
-    await audit.record(
-        principal=principal,
-        action="publish_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "version": version.version},
-        result_cardinality=len(version.items),
-    )
-    served = [i.served() for i in version.items]
-    return PublishedPack(
-        pack_id=pack.id,
-        investigation_id=investigation.id,
-        title=pack.title,
-        version=version.version,
-        published_at=version.published_at,
-        published_by=version.published_by,
-        published_by_name=(await principal_names.display_names([version.published_by])).get(
-            version.published_by
-        ),
-        items=served,
-        withheld=False,
-        marking=highest_marking(served, scheme),
-    )
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/versions/{version}/withdraw",
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
-)
-async def withdraw_pack_version(
-    pack_id: str,
-    version: int,
-    body: PackWithdrawal,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-) -> ReportPack:
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    if not await packs.withdraw(pack.id, version, principal, body.reason):
-        raise HTTPException(status_code=404, detail="no such published version")
-    await audit.record(
-        principal=principal,
-        action="withdraw_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "version": version, "reason": body.reason},
-        result_cardinality=1,
-    )
-    (named,) = await _named_packs(
-        [await _pack_or_404(packs, investigation.id, pack_id)], principal_names
-    )
-    return named
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/published",
-    dependencies=[Depends(require_right(Right.READ_REPORTS))],
-)
-async def list_published_packs(
-    investigation: InvestigationViewerDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-) -> list[PublishedPackSummary]:
-    """*Reports → Published*: each pack's newest version not withdrawn."""
-    found = await packs.published_for_case(investigation.id)
-    await audit.record(
-        principal=principal,
-        action="list_published_packs",
-        investigation_id=investigation.id,
-        resolved_query={},
-        result_cardinality=len(found),
-    )
-    names = await principal_names.display_names(v.published_by for _, v in found)
-    return [
-        PublishedPackSummary(
-            pack_id=p.id,
-            title=p.title,
-            version=v.version,
-            published_at=v.published_at,
-            published_by=v.published_by,
-            published_by_name=names.get(v.published_by),
-        )
-        for p, v in found
-    ]
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/published",
-    dependencies=[Depends(require_right(Right.READ_REPORTS))],
-)
-async def read_published_pack(
-    pack_id: str,
-    investigation: InvestigationViewerDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PublishedPack:
-    """The newest published version as this reader may see it (decision 5): every read audited."""
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    found = await packs.readable_version(pack.id, principal, scheme)
-    if found is None:
-        raise HTTPException(status_code=404, detail="this pack has no publication")
-    version, items, in_store = found
-    shown, withheld = await readable(
-        items,
-        principal,
-        scheme,
-        graph,
-        investigation.id,
-        alerts=alerts_store,
-        analytics=analytics,
-        withheld_in_store=in_store,
-    )
-    served = [i.served() for i in shown]
-    await audit.record(
-        principal=principal,
-        action="read_published_pack",
-        investigation_id=investigation.id,
-        resolved_query={"pack": pack.id, "version": version.version},
-        result_cardinality=len(served),
-    )
-    return PublishedPack(
-        pack_id=pack.id,
-        investigation_id=investigation.id,
-        title=pack.title,
-        version=version.version,
-        published_at=version.published_at,
-        published_by=version.published_by,
-        published_by_name=(await principal_names.display_names([version.published_by])).get(
-            version.published_by
-        ),
-        items=served,
-        withheld=withheld,
-        marking=highest_marking(served, scheme),
-    )
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/packs/{pack_id}/export",
-    dependencies=[Depends(require_right(Right.EXPORT))],
-)
-async def export_pack_route(
-    pack_id: str,
-    body: PackExportRequest,
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    packs: PackStoreDep,
-    graph: GraphDep,
-    scheme: HandlingSchemeDep,
-    export_ledger: ExportLedgerDep,
-    config: ConfigDep,
-    audit: AuditDep,
-    principal_names: PrincipalNamesDep,
-    alerts_store: AlertsStoreDep,
-    analytics: AnalyticsDep,
-) -> PackExport:
-    """The newest live publication through the export gate (ADR-113 decision 6, ADR-045/047): the
-    approved manifest, from which the Glass renders the PDF. Editor and `export`, as every
-    export. SE4b: an override (a justification or an originator reference) asks `export_override`
-    as well."""
-    refuse_override_without_the_right(principal, body)
-    pack = await _pack_or_404(packs, investigation.id, pack_id)
-    found = await packs.readable_version(pack.id, principal, scheme)
-    if found is None:
-        raise HTTPException(status_code=404, detail="this pack has no publication to export")
-    version, _, in_store = found
-    result = await export_pack(
-        pack=pack,
-        version=version,
-        withheld_in_store=in_store,
-        request=body,
-        exporter=principal,
-        scheme=scheme,
-        graph=graph,
-        ledger=export_ledger,
-        policy=config.export_manifest_policy,
-        alerts=alerts_store,
-        analytics=analytics,
-    )
-    await audit.record(
-        principal=principal,
-        action="export_pack",
-        investigation_id=investigation.id,
-        resolved_query={
-            "pack": pack.id,
-            "version": version.version,
-            "ledger_entry": result.ledger_entry_id,
-        },
-        result_cardinality=len(result.items),
-        justification=body.justification,
-    )
-    # ADR-106: the two people the manifest prints, named; nobody else is looked up.
-    names = await principal_names.display_names([result.published_by, result.mark.exported_by])
-    return result.model_copy(update={
-        "published_by_name": names.get(result.published_by),
-        "mark": result.mark.model_copy(
-            update={"exported_by_name": names.get(result.mark.exported_by)}
-        ),
-    })  # fmt: skip
-
-
-@app.exception_handler(PackExportRefused)
-async def _pack_export_refused(request: Request, exc: PackExportRefused) -> JSONResponse:
-    return JSONResponse(status_code=403, content={"error": "export_refused", "detail": str(exc)})
-
-
-@app.exception_handler(PackHasWithheldItems)
-async def _pack_withheld(request: Request, exc: PackHasWithheldItems) -> JSONResponse:
-    return JSONResponse(status_code=409, content=PackWithheldBody().model_dump())
-
-
-@app.exception_handler(PackItemRefused)
-async def _pack_refused(request: Request, exc: PackItemRefused) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"error": "pack_refused", "detail": str(exc)})
+# --- Case report packs: removed (the owner's ruling R124, ADR-113 Amendment 6) -------------------
+# No route serves a report pack: dossiers publish (`publish_dossier_route`, Reports > Published).
+# The pack store (`packs.py`) is not connected here, and goes in 0.7.6 as Amendment 6 names.
 
 
 async def _openable_dashboards(

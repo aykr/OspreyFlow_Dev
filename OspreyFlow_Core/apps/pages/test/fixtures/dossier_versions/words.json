@@ -1,0 +1,14 @@
+{
+  "started": ["Started the dossier"],
+  "added": ["Added {title} as evidence {side}"],
+  "cited": ["Cited the dossier “{dossier}” as evidence {side}"],
+  "used_version": ["Used version {version} of the dossier “{dossier}”"],
+  "gap": ["Added a gap"],
+  "removed_gap": ["Took out a gap"],
+  "conclusion": ["Changed the conclusion"],
+  "closed_supported": ["Closed as Supported"],
+  "reopened": ["Reopened the dossier"],
+  "closed_not_supported": ["Closed as Not supported"],
+  "restored": ["Restored version {restored}"],
+  "took_out": ["Took out {title}"]
+}

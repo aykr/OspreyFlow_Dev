@@ -71,7 +71,7 @@ CONSTRAINTS = [
   ('features.html#admin', 'Markings and clearance')),
  ('Security management',
   'Case reads, refusals of case access and changes are recorded in the audit with who, when and what, and report, '
-  'assessment and pack exports are in an export ledger; reference reads that carry no case data, such as the type list '
+  'assessment and feed exports are in an export ledger; reference reads that carry no case data, such as the type list '
   'and map tiles, and a few lookups within a case are outside the audit. Each model call is recorded with who asked, for '
   'which case and to which engine, and the first sign-in of each session is recorded.',
   ('features.html#admin', 'The audit')),
@@ -105,7 +105,6 @@ SHOTS = {  # output name: (source file, alt text)
  'lists': ('mon-screening-lists.jpg', 'A screening list with its version, licence and latest refresh'),
  'second-person': ('mon-second-person.jpg', 'An alert whose closing waits for a second person to approve it'),
  'hotlist': ('mon-hotlist-inbox.jpg', 'A hotlist and the alerts it raised, each saying what it matched'),
- 'pack': ('mon-alert-in-pack.jpg', 'An alert added to a report pack beside an alert trend'),
  'queue-govuk': ('ps-govuk-queue.jpg', 'The alert queue under the GOV.UK theme'),
  'queue-osprey': ('ps-ospreyflow-queue.jpg', "An alert queue in OspreyFlow's own look"),
  'matrix-govuk': ('ps-govuk-matrix.jpg', 'The Matrix view under the GOV.UK theme, with a link explained in the Inspector'),
@@ -355,7 +354,7 @@ def org_index():
                    'tables follow.</p>' + ul(['<strong>Network.</strong> Layouts, communities, ranking by centrality and the routes between two people.',
                    '<strong>Map and time.</strong> Events placed on a site or a city, and on the hours and weekdays they happen.',
                    '<strong>Matrix.</strong> The whole network as accessible tables, for a keyboard or a screen reader.',
-                   '<strong>Reports.</strong> Trends and report packs, published inside OspreyFlow or exported.',
+                   '<strong>Reports.</strong> Trends and dossiers, published inside OspreyFlow or exported.',
                    '<strong>Ask &amp; Chat.</strong> Ask a model about the case; the answer cites the documents and graph facts it drew on.']) +
                    '<p class="more"><a href="features.html">Every feature</a></p>', fig('communities')))
     b += sec('Four places, each with one job', cards(PLACES, 4), 'tint',
@@ -393,7 +392,7 @@ def org_features():
         '<strong>Map.</strong> Events on a site plan or a street map; draw a boundary and filter to what falls inside it.',
         '<strong>Timeline.</strong> Select a period and every view dims what falls outside it; a heat map shows the hours and weekdays.',
         '<strong>Matrix.</strong> The network as accessible tables, with each link\'s strength and how rare what its two ends share is.',
-        '<strong>Reports.</strong> Trends, report packs with marked notes, publishing to viewers and export.',
+        '<strong>Reports.</strong> Trends, dossiers with marked notes, publishing to viewers and export.',
         '<strong>History.</strong> Every step in a view is kept and can be restored.']), fig('connections')) +
         '<div class="pair">' + fig('map-time') + fig('matrix') + '</div>', ident='glass')
     b += sec('Ingest Studio: bringing data in', split(ul([
@@ -412,7 +411,7 @@ def org_features():
         '<strong>Screening lists.</strong> Connectors for the UK Sanctions List, OFAC, the EU and UN consolidated lists and OpenSanctions, re-screened when a list you load changes. The UN and OpenSanctions lists stay synthetic until their licences are confirmed.',
         '<strong>Templates</strong> for structuring, rapid movement, circular flow, high-risk jurisdictions, large cash and dormant accounts.',
         '<strong>Closing reasons, and a second person</strong> for a high-severity close.',
-        '<strong>From an alert to a report pack,</strong> and to a monitoring dashboard.']), fig('second-person')) +
+        '<strong>From an alert to an investigation,</strong> and to a monitoring dashboard.']), fig('second-person')) +
         '<div class="pair">' + fig('lists') + fig('hotlist') + '</div>', ident='monitoring')
     b += sec('Drawing boards', '<div class="cols2"><div><p>The analysis canvas shows what the data says. A drawing board is where an analyst '
         'writes down what they know that the data does not yet say.</p>' + ul([
@@ -434,7 +433,7 @@ def org_features():
         ('People, roles and teams', 'Built-in roles (Analyst, Data Engineer, Administrator, Reports Viewer, Rule author) and roles you define. No one can give more than they hold.'),
         ('Sign-in', "OspreyFlow's own accounts. On a server of your own, your organisation's account through Microsoft Entra ID, ADFS or another OpenID Connect provider."),
         ('Markings and clearance', 'Handling markings on every record, a highest allowed marking per dataset, and reads filtered in the store.'),
-        ('Audit', 'Who did what and when: case reads, refusals of case access, and changes to cases, people, datasets, loads and a dataset\'s egress setting. Report, assessment and pack exports are in an export ledger. The type list and map tiles, which carry no case data, and a few lookups within a case are not recorded. Model calls and the first sign-in of each session are recorded.'),
+        ('Audit', 'Who did what and when: case reads, refusals of case access, and changes to cases, people, datasets, loads and a dataset\'s egress setting. Report, assessment and feed exports are in an export ledger. The type list and map tiles, which carry no case data, and a few lookups within a case are not recorded. Model calls and the first sign-in of each session are recorded.'),
         ('Dashboards', 'Apache Superset embedded in a case with the same sign-in, reading a reporting feed.'),
         ('Backups and updates', 'Signed releases. On one computer or a server of your own, installed from a release, an update is backed up first and rolled back on failure; Enterprise is updated by installing the new release.'),
         ('A shared government platform', "A profile for shared government Kubernetes platforms: one namespace, the platform's managed services, non-root containers and a single-copy shape for a proof of concept, with sign-in through Microsoft Entra ID. Installed and checked on a test cluster, not yet on a platform. There, scheduled runs act as their owner while the owner has signed in within the last 24 hours, and reporting runs through Apache Superset; the administration guide's section 6a has every limit.")]), 'tint', 'admin')
@@ -472,7 +471,7 @@ def org_public_sector():
     b += sec('What a security or architecture team will ask', cards([
         ('Where does the data live?', "Inside your own cloud account or data centre, on an internal network with only the front proxy published. The install downloads its images and models, and each start of a deployment fetches the models again. A server on an https address fetches its own certificate. A hosted model engine or your organisation's sign-in is switched on by an administrator. In release v0.7.0 the dashboards' usage image is refused by a content policy naming only the deployment itself. No test yet shows that the other components do not report their own usage, and the repository sets nothing to switch that off in the databases, the search index, the cache, the sign-in service or the local model engine; the internal network is what keeps them off the internet. A browser test is coming for the pages a signed-in person can reach; it cannot show what those components do on their own."),
         ('Who can see what?', 'Handling markings on every record, clearance and unit on every person, and reads filtered in the store rather than afterwards. Conformance suites test it; known read-side gaps are tracked and not all closed, and an independent penetration test is planned and not yet done.'),
-        ('Can a finding be traced?', 'Every link keeps its source, its record and when it arrived. Case reads and changes are in the audit, and report, assessment and pack exports are in an export ledger; model calls and the first sign-in of each session are recorded too.'),
+        ('Can a finding be traced?', 'Every link keeps its source, its record and when it arrived. Case reads and changes are in the audit, and report, assessment and feed exports are in an export ledger; model calls and the first sign-in of each session are recorded too.'),
         ('What about models?', 'Local by default. A hosted engine is an opt-in that an administrator enables, and it receives material only when the dataset and the handling code both allow it.'),
         ('Is it accessible?', 'Designed to WCAG 2.2 AA, with automated accessibility scans on every screen we test, in the light and dark themes and under GOV.UK on most of them, and a Matrix view of the network as tables. An independent audit is planned.'),
         ('What is inside it?', 'The licences of the Python and Node packages are checked against a list of open-source licences whenever the code changes, though the Python packages inside most images are not read by that check. Model weights, map data, fonts and base images are recorded in a licence register the same check reads; operating-system packages are not yet in it. No software licence fee.')]), ident='security-questions')
@@ -592,7 +591,7 @@ def org_governance():
         '<strong>Software sovereignty.</strong> Software an organisation can read, change, host and replace.',
         '<strong>Data sovereignty.</strong> A deployment on an internal network with only the front proxy published, and a hosted model engine as an opt-in. The install downloads images and models, and each start of a deployment fetches the models again; a server on an https address fetches its own certificate; and the dashboards\' usage image, which a browser could request from outside, is refused by a content policy naming only the deployment itself.',
         "<strong>Privacy control.</strong> Handling markings and case membership applied inside the store's own queries and tested; known read-side gaps are tracked.",
-        '<strong>Security management.</strong> Case reads, changes and report, assessment and pack exports recorded against a person, and model calls and the first sign-in of each session recorded too.',
+        '<strong>Security management.</strong> Case reads, changes and report, assessment and feed exports recorded against a person, and model calls and the first sign-in of each session recorded too.',
         '<strong>Analytical accountability.</strong> A judgement is written on a probability yardstick and carries its supporting evidence with it.']), ident='principles')
     b += sec('Changing this', '<p>This page describes how the project runs today, with a small founding team. As contributors join, it will change, '
         'and changes will be proposed in the open. <span class="note">A governance file and a list of maintainers are not yet in the repository.</span></p>', 'tint')
@@ -652,7 +651,7 @@ def net_sectors():
         'How rare a shared value is, shown beside each link, so a common postcode does not drown a shared bank account.',
         'Rules that raise an alert when a pattern returns, previewed on past data before they go live.',
         'Rows held for a reviewer before a load commits.',
-        'Report packs and dashboards for the people who answer for the money.'], 'rule'),
+        'Published dossiers and dashboards for the people who answer for the money.'], 'rule'),
      ('aml', 'Anti-money laundering and sanctions screening', 'For regulators and regulated firms.', [
         'Customers screened against the UK Sanctions List, OFAC and the EU consolidated list, and re-screened when a list you load changes.',
         'A match is a suggestion until a person confirms it.',

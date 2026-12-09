@@ -90,15 +90,18 @@
 <p>{{ shown.countedOn }}</p>
 <p class="pack__marking">{{ shown.marking }}</p>
 {{ trendFigures(shown, "trend-chart") }}
-{% if view.packs %}{% if view.packs.length > 0 %}<form method="post" action="{{ view.action }}" novalidate>
+{#- FC7 (R98): Cite in a dossier, in place of Add to pack: a working dossier of the case and For or against, as radios; one POST. -#}
+{% if view.dossiers %}<h2 id="cite">{{ words.citeHeading }}</h2>
+{% if view.dossiers.length > 0 %}<form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="action" value="add">
+<input type="hidden" name="action" value="cite">
 <input type="hidden" name="trend" value="{{ view.trendId }}">
-{% set packs = [] %}{% for p in view.packs %}{% set packs = (packs.push({ value: p.id, text: p.title, checked: p.checked }), packs) %}{% endfor %}
-{{ radios({ id: "pack", name: "pack", legend: words.pack, items: packs }) }}
-{{ button({ text: words.addToPack }) }}
+{% set dossiers = [] %}{% for d in view.dossiers %}{% set dossiers = (dossiers.push({ value: d.id, text: d.title, checked: d.checked }), dossiers) %}{% endfor %}
+{{ radios({ id: "dossier", name: "dossier", legend: words.dossier, items: dossiers }) }}
+{{ radios({ id: "side", name: "side", legend: words.side, items: [{ value: "for", text: words.sideFor, checked: true }, { value: "against", text: words.sideAgainst }] }) }}
+{{ button({ text: words.citeButton }) }}
 </form>
-{% else %}{{ emptyState({ text: words.noPack, next: { text: words.noPackLink, href: view.packsHref } }) }}
+{% else %}{{ emptyState({ text: words.noDossier, next: { text: words.noDossierLink, href: view.dossiersHref } }) }}
 {% endif %}{% endif %}
 {% if view.canDelete %}<p><a href="{{ view.deleteHref }}">{{ words.delete }}<span class="visually-hidden"> {{ shown.title }}</span></a></p>
 {% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>

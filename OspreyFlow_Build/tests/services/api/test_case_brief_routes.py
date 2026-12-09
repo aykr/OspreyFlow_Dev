@@ -264,6 +264,36 @@ def test_an_author_without_the_work_cases_right_is_refused_on_every_edit(
     assert rig.store.rows == {}
 
 
+def _custom_case_worker() -> Principal:
+    """Someone given, through Admin > Menu, a custom role holding `work_cases` without `investigate`, as the Conduit resolves them
+    (`custom_roles.expand`). Author of the case, as AUTHOR is (same id). No built-in role holds `work_cases` without `investigate`."""
+    from services.api.custom_roles import expand
+
+    from schemas.rights import Right, rights_for
+
+    worker = expand(AUTHOR.model_copy(update={"roles": ["role:case-worker"]}), {"case-worker": [Right.WORK_CASES]})
+    held = rights_for(worker.roles)
+    assert Right.WORK_CASES in held and Right.INVESTIGATE not in held
+    return worker
+
+
+def test_a_case_worker_who_may_not_investigate_is_refused_every_brief_edit_and_shown_no_attachment(rig: _Rig) -> None:
+    """The same leak as the F2/C4 third review's S2, found on the brief while closing it (R162(3); rule 3): each brief edit answered
+    with the whole `CaseBrief`, its attachments' titles (a trend, a pattern, an assessment, a view) included, on `work_cases` alone,
+    where the brief is read with `investigate` (R103). Each edit now asks `investigate` too: 403 `right_required` naming it, nothing
+    written, no title. Red before: the priority's edit answered 200 with "Throw-overs by week"."""
+    requirement = _with_one_requirement(rig)
+    attached = rig.as_(AUTHOR).client.post(f"{P}/requirements/{requirement}/attachments", json={"kind": "trend", "id": "t1"})
+    assert attached.status_code == 200, attached.text
+    before = rig.as_(AUTHOR).client.get(P).json()
+    rig.as_(_custom_case_worker())
+    for method, path, body in WRITES:
+        answer = _send(rig.client, method, path.replace("req-1", requirement), body)
+        assert (path, answer.status_code, answer.json()) == (path, 403, {"detail": {"error": "right_required", "right": "investigate"}})
+        assert "Throw-overs" not in answer.text
+    assert rig.as_(AUTHOR).client.get(P).json() == before
+
+
 # --- what an edit writes: the answer, the audit stream, the History -------------------------
 
 

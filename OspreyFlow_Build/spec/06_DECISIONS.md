@@ -17971,6 +17971,60 @@ option, as ADR-124 unit U9b (declared in ADR-124 Amendment 13), after an adversa
   boolean, at any depth. It was red against the integers. The live `test_packs.py` asserts the
   booleans, including a true history flag from an earlier snapshot hidden from the reader.
 
+### ADR-113, Amendment 6 (6 December 2026) — report packs removed; dossiers publish
+
+**Decided by the owner** (R124: `OWNER_DECISIONS_2026-12-06_1450.md` #1, and the addendum of about 15:10 to
+`OWNER_DECISIONS_2026-12-06_1500.md`). It supersedes R118, which had the packs migrate into dossiers. No deployment holds report
+packs, and 0.7.5 installs fresh, so **packs are removed and dossiers replace them, with no migration.** Of the two ways sized (lane
+B5, `2026-12-06_1452_b5-R124-sizing.md`), the conductor took **(b), the smaller**: nothing about packs can be reached in 0.7.5, and
+the store code goes in 0.7.6.
+
+- **What goes now.**
+  - **The Conduit's routes.** The 13 routes under `/v1/investigations/{id}/packs…` go, and so does the packs-only
+    `GET /v1/investigations/{id}/published` (decisions 3 to 7; Amendments 1 to 3). The Conduit no longer connects the pack store at
+    start. `packages/glass-shared`'s pack calls (`reports/packsApi.ts`), which nothing called, go too.
+  - **The pages.** Packs (`/packs`) and trends shown together (`/packs/trends`) go, with their words, keyboard and scripts-off specs,
+    goldens and recordings. Packs comes off the Reports tab row and the case's parts, and Published's pack read and Export PDF go.
+    The rows `reports-packs` and `reports-trends-shown-together` leave `FUNCTIONS.yaml`. Scenarios PK and TS leave
+    `spec/08_ACCEPTANCE_SCENARIOS.md`.
+  - **The migration.** `services/api/pack_migration.py`, `DossierStore.import_dossier`, `PackStore.every_pack` and
+    `DossierContent.rests_on` go, with their tests. `rests_on` went because nothing but the migration wrote it. The saved results keep
+    their own handlings, and the alerts' `rests_on` is a local name, not this field.
+  - **The guides.** The user guide (1.87) no longer mentions a report pack. Its pack screenshot is gone.
+- **What replaces it.** "Publish a closed version" stays a dossier feature (FS4, R98). Reports › Published (`/reports/published`,
+  FC12) lists the case's live publications of dossiers this reader may read, newest first. It reads one frozen, and withdraws one
+  with a reason. Its routes are `GET …/published/dossiers`, `GET …/published/dossiers/{dossier}` and
+  `POST …/dossiers/{dossier}/publications/{version}/withdraw`.
+  - The two reads ask `read_reports` and a Viewer's level, as the published packs did. They are open to a Reports viewer (R100), and
+    `test_case_route_rights_sweep.py`'s `OPENED_BY_REPORTS` names them.
+  - Scenario PB is rewritten for them. Reports built on the canvas join the list with FS6.
+- **The 0.7.6 leftovers**, unreachable in 0.7.5 and named here so that none is forgotten:
+  - `services/api/packs.py`: `PackStore`, `export_pack`, and the item builders and readers.
+  - `packages/schemas/packs.py`, with its generated TypeScript (`PackDraft`, `PublishedPack`, `PackExport` and the rest), and the
+    report pack tables (`report_packs`, `report_pack_versions`, `report_pack_items`).
+  - The store tests: `test_pack_store.py`, `test_pack_store_query.py`, `test_pack_export_withheld.py`,
+    `test_pack_alert_list_entry.py`, and the two pure rules kept in `test_packs.py`.
+  - **The shared helpers other areas import:**
+    - `packs.item_visible`, which the dossier store's, the alerts' and the ledger's tests hold their visibility to;
+    - `packs.alert_item`, in `test_repoint_journal_callers_live.py`;
+    - `packs.readable` and `export_pack`, in `test_ledger_monitoring_storyline.py`;
+    - `packs._item`, in `test_document_legal_basis_stored.py`.
+
+    Each moves to a home of its own before the store goes.
+  - **The pages' leftovers:**
+    - the shared readers and `trendView` left in `apps/pages/server/views/packTrendsWords.ts`, named so that no other lane's import
+      changed now;
+    - the trend goldens' stand-ins left in `tests/glass_trees/page_goldens/pack_routes.py`, which is no longer a golden route;
+    - `export.py`'s `report_pack` export kind and the audit names (`create_pack`, `publish_pack`, `export_pack`), which older audit
+      rows still carry.
+- **Tests.**
+  - `test_report_packs_removed.py`: no pack route in the table, no pack store at start, and no pack in the user guide.
+  - `report-packs-removed.test.ts`: no `/packs` page, no Packs tab or case part, and no drawn words naming a report pack.
+  - `published-dossiers.test.ts` PB1 to PB8: Published on dossiers, its access control included.
+  - Each was red before the change and is green after it.
+- **CI.** `ci.yml` and the Makefile name the two removed test files, `test_pack_export.py` and `test_pack_alert_item.py`. Their lines
+  go to the owner as a diff (`2026-12-06_b5-R124-owner.diff`).
+
 ### ADR-124, Amendment 14 (25 October 2026) — U10a: link changes
 
 Decided by the coordinator under the owner's instruction of 24 October 2026 to take the recommended
@@ -43214,6 +43268,64 @@ Tests that would fail: `scripts/same_drawing_versions_check.mjs` (I20); `apps/wo
 `linkPicking.test.ts`; in the keyboard suite, `canvas-reducer-passes.spec.ts`, `canvas-link-picking.spec.ts`,
 `smallest-node-picking.spec.ts`, `export-links.spec.ts`, `link-labels.spec.ts` and `sigma-settings.spec.ts`; the canvas-look
 comparison (`npm run test:canvas-compare`), which runs on the references' own renderer only and is not in CI.
+
+### ADR-152, Amendment 7 (6 December 2026) — dossiers publish a closed version; the report canvas computes each reader's own figures and says "withheld" by a yes or no — DRAFT for the owner (filed by lane B6 at the F2/C4 landing, from what is ruled and built; not accepted until the owner accepts it)
+
+**Where this text comes from.** The adviser's draft of this amendment is in the owner's outbox
+(`build/adr_drafts/ADR-152_Amendment_7_DRAFT.md`), which no lane can read. The code, its tests and
+spec 08 cite it as "the draft ADR-152 Amendment 7", so the F2/C4 clearing review (S12) found nothing
+in this file to cite. This entry records only what the owner and the conductor have ruled and what
+is built (FS4, FS6; the rulings R98, R99 and R100; the conductor's ruling of 6 December 2026, 14:42),
+in the decisions the code names (2 and 5). It is for the adviser to reconcile with their own text,
+which governs where the two differ.
+
+**Decision 2 (FS4; R98): a dossier publishes a closed version.** Publishing freezes a closed version
+for Reports viewers, once (`AlreadyPublishedError`); a publication is withdrawn once, with who, when
+and a reason, and stays in the case's record; *Reopen* makes the dossier working again as a new
+version, and what was published stays as it was. Who reads a publication is decided by the
+published version and the versions before it, never a later one (R131). On Published, a dossier
+with no live publication the reader may read (a draft, one they may not read, none at all) is one
+answer, `publication_not_found` (the F2/C4 review's S2). A published dossier's marking, in the list
+and for each dossier it cites, is the frozen read's own (review M3 (a)).
+
+**Decision 5 (FS6; R99, R100): the report canvas.** A report is a title and blocks over the case's
+own data, each a kind of item or event (or a dossier), a way of showing it, its own dates (events),
+and its place on a twelve-column grid; every change is a version, and Publish freezes one for
+Reports viewers. A report stores no figure: each block's is computed when read, as the reader,
+through the ports' own access-filtered reads (rule 3), over the case's datasets (the route's
+principal is scoped to the case).
+
+- **A figure whose source is above the reader's clearance is withheld and the block says so; it is
+  never shown as zero** (R99).
+- **How "withheld" is decided** (the conductor's ruling of 6 December 2026, 14:42; B5's text):
+  `AnalyticsPort.any_withheld(WithheldRequest(filter), principal) -> bool`, decided in the adapter's
+  own query, the block's filter and the negated access predicate in one `WHERE` (one `EXISTS` on
+  DuckDB, one `LIMIT 1` on ClickHouse). A yes or no only, per block, for the case's events: no
+  count, no bucket, no id, no answer about items (ADR-134 decision 4's accepted trace). An event the
+  filter does not name never counts as withheld. Conformance first
+  (`tests/conformance/analytics_port/test_suite_withheld.py`, DuckDB and ClickHouse, with plants).
+- **A dossier block** the reader may not read is left out entirely, counted nowhere and never moved
+  past (review M4). On a published read it is the dossier's newest live publication made at or
+  before the report's own, frozen; a dossier with none is left out (review M2).
+- **Markings floor at what is shown** (review M3 (b)): an event block at the highest classification
+  counted, a table also at the ends it names; an item count at the highest it counted (past the
+  breakdown's cap, the reader's clearance); a report at the highest of its blocks.
+- **Never cut** (rule 2): a breakdown past its cap says so in words; a table drawing its first 20
+  rows says "The first 20 of N" (review S7); an event block over more weeks than a trend draws says
+  so, its marking taken from a monthly count (review M5).
+- **A change is audited as soon as it is stored**, before its figures are worked out (review M5).
+
+**The owner's question with this amendment** (the review's S12): how fine-grained a block's
+`any_withheld` may be. Today it is one yes or no per block, over the block's own filter (its kind of
+event and its dates). A block narrowed to one day, or to a rare kind, tells a reader that an event
+they may not see falls there; that is the accepted trace of ADR-134 decision 4 at the grain the
+reader chooses. Whether a narrower block than some floor (a day, a kind) should say nothing is the
+owner's to rule.
+
+**Tests that would fail:** `test_dossier_service.py`, `test_dossier_routes.py`,
+`test_dossier_store.py` (decision 2); `test_report_canvas_service.py`, `test_report_canvas_routes.py`,
+`test_report_canvas_store.py`, `tests/conformance/analytics_port/test_suite_withheld.py` (decision
+5); each case named in those files' own headers.
 
 ### ADR-141, Amendment 3 (24 November 2026) — the dataset's run order, stored: "runs after" links, versioned, edited on the dataset map, carried in a release; the cover for a scheduled load is deferred to the owner with options — Proposed, for the owner's approval
 

@@ -1,0 +1,19 @@
+# Lane B5's function ids (0.7.5, "Dossiers and reports"; slice L2's per-batch file). Read after ../FUNCTIONS.yaml, which no batch edits.
+#
+# The case's Dossiers (FS2; the owner's rulings R96 and R97; the final prototype's screen `dossier`): what the case is for and its
+# questions, each dossier with its evidence for and against, gaps, conclusion, versions and comparison, at /cases/dossiers?case=….
+functions:
+  - id: dossiers
+    name: "Dossiers: the case's hypotheses, with evidence, gaps, conclusions and versions"
+    where: "apps/pages/server/dossiers.ts, apps/pages/server/views/dossiersWords.ts, apps/pages/views/dossiers.njk"
+    slice: "FS2"
+    scenario: "DO1, DO2, DO3, DO4, DO5, DO6, DO7, DO8"
+    route: ""
+    status: "planned"
+  - id: case-history-all
+    name: "History: the case's steps, dossier versions, data events and case events, in one list"
+    where: "apps/pages/server/caseHistoryAll.ts, apps/pages/server/views/caseHistoryAllWords.ts, apps/pages/views/case-history-all.njk"
+    slice: "FS7"
+    scenario: "CH1, CH2, CH3, CH4, CH5"
+    route: ""
+    status: "planned"

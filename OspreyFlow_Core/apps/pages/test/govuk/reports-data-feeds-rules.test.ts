@@ -76,7 +76,6 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
     expect(reportsPlaces(page.html)).toEqual([
       { text: "Figures", href: "/reports?case=case-wing" },
       { text: "Trends", href: "/reports/trends?case=case-wing" },
-      { text: "Packs", href: "/packs?case=case-wing" },
       { text: "Published", href: "/reports/published?case=case-wing" },
       { text: "Data feeds", href: null },
       // Merged with the dashboards builder: Dashboards, the place for holders of read_reports, last.

@@ -156,7 +156,7 @@ describe("Home's cards (ruling R18)", () => {
   it("HC1: the four cards in the sketch's order, each with who it is for, its sentence and its guide", async () => {
     const cards = cardsOf(await homeFor(ALL));
     expect(cards.map((c) => [c.name, c.who, c.what])).toEqual([
-      ["Analyse networks", "For analysts", "Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs."],
+      ["Analyse networks", "For analysts", "Work a case on the graph, map and timeline. Record assessments with their evidence, build trends, and publish dossiers."],
       ["Load data", "For data engineers", "Declare the domain model and the sources, then build pipelines on the dataset map. Each pipeline is tested before it loads."],
       ["Rules and alerts", "For analysts and rule authors", "Work the alerts that rules and watches raise, in one queue, and see what raises them."],
       ["Admin", "For administrators", "Manage people, roles and datasets, and watch the services."],

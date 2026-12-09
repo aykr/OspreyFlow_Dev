@@ -251,3 +251,15 @@ def test_no_withheld_word_is_a_plain_word() -> None:
 
     assert _WITHHELD_WORDS and not (_PLAIN_WORDS & _WITHHELD_WORDS)
 
+
+
+def test_a_dossiers_assertions_are_filed_as_assertions() -> None:
+    """The R131 re-check's S-R1 (the conductor's call, 6 December 2026): what an analyst asserts in a dossier, made public by
+    publishing it, is filed under Assertions; the dossier's reads and its working steps stay under Reads and other."""
+    from services.api.audit_section import KIND_ACTIONS, READS_AND_OTHER
+
+    asserted = {"dossier_gap_add", "dossier_gap_remove", "dossier_conclusion_set", "dossier_close", "dossier_item_add",
+                "dossier_cite", "dossier_publish", "dossier_withdraw"}  # fmt: skip
+    assert asserted <= set(KIND_ACTIONS["assertions"])
+    assert not asserted & set(READS_AND_OTHER)
+    assert {"list_published_dossiers", "read_published_dossier", "get_case_history"} <= set(READS_AND_OTHER)

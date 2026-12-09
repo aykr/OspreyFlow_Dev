@@ -19,6 +19,8 @@
  *  - any of it needing a script                                                                              -> B8O6
  *  - About this case offered in the list to a reader without the right to investigate, whom its page refuses with
  *    the 404 page (CS7); the missing right not named; rights that cannot be read offering it                    -> B8O7, B8O8
+ *  - a Reports viewer's case page telling the case is there, or which right they lack, where an unseen case's 404 page says
+ *    nothing (R151's case-page half)                                                                                    -> B8O15
  *  - the same on the graph page, in its case bar or its "Back to this case"                                    -> B8O9, B8O10
  *  - the bar offering it on a page that does not show the reader holds the right (one answered on the case's
  *    level alone, which read no rights), or the settings page, which did, not saying which right is needed      -> B8O11
@@ -206,6 +208,26 @@ describe("opening a case goes to its graph (R54)", () => {
     await checkPage(list);
   });
 
+  it("B8O15: a Reports viewer opening a case's page gets the 404 page, the same as an unseen case's, and is told no right (R151)", async () => {
+    // The owner's R151 (its case-page half; rules 3 and 4): a reader holding read_reports and not investigate, as the Conduit answers
+    // them, refused 403 by the right on each of the case's reads that needs it. The page says nothing that tells the case is there.
+    const refused = (path: string): Answer => ({ request: `GET ${path}`, status: 403, body: { detail: { error: "right_required", right: "investigate" } } });
+    const reportsViewer: Answer[] = [
+      { request: "GET /v1/me/rights", status: 200, body: { rights: ["read_reports"] } },
+      refused("/v1/investigations/c-quay/brief"),
+      refused("/v1/investigations/c-quay/history"),
+      refused("/v1/investigations/c-quay/views"),
+    ];
+    const seen = await openPage(aboutHref("c-quay"), { recording: joined({ answers: reportsViewer }, "case-page") });
+    const unseen = await openPage(aboutHref("c-nowhere"), {
+      recording: joined({ answers: [reportsViewer[0]!, { request: "GET /v1/investigations/c-nowhere", status: 404, body: { error: "investigation_not_found" } }] }, "case-page"),
+    });
+    expect([seen.status, unseen.status]).toEqual([404, 404]);
+    expect(words(doc(seen.html).querySelector("main"))).toBe(words(doc(unseen.html).querySelector("main")));
+    expect(words(doc(seen.html).querySelector("main"))).not.toMatch(/investigate|right|Quay lights/i);
+    await checkPage(seen);
+  });
+
   it("B8O8: rights that cannot be read offer About this case to no one, and the list says so", async () => {
     const list = await openPage("/cases", { recording: joined({ answers: [RIGHTS_UNREAD] }, "case-page") });
     expect(list.status).toBe(200);
@@ -354,8 +376,13 @@ describe("opening a case goes to its graph (R54)", () => {
       expect(toAbout(page.html, caseId), name).toEqual([]);
       // A way back to the case, which is its graph (the saved views list's own "Open the case's live graph" is that, with no second link).
       const hrefs = Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));
-      expect(hrefs, `${name}: a way back to the case`).toContain(graphHref(caseId));
-      for (const href of backToCase(page.html)) expect(href, name).toBe(graphHref(caseId));
+      // A refusal for want of a right, to a reader whose rights lack `investigate`, offers Home or the case's published reports in the
+      // graph's place (R153, R162; `wayBack.ts`; the sweep's B8S8 holds that); every other page here, and a refusal to a holder, the graph.
+      const away = status === 403 && !hrefs.includes(graphHref(caseId));
+      const published = "/reports/published?case=" + caseId;
+      if (away) expect(hrefs.some((h) => h === "/" || h === published), name + ": a way back that is not About this case").toBe(true);
+      else expect(hrefs, name + ": a way back to the case").toContain(graphHref(caseId));
+      for (const href of backToCase(page.html)) expect(away ? [graphHref(caseId), "/", published] : [graphHref(caseId)], name).toContain(href);
     }
     // The map of a saved view, to a reader without the right: since R103 the view and the graph both ask `investigate`, so its way is
     // Home, as the map's choice of a view is (the G4 map fix). Where a Reports viewer lands from a case is the owner's open question;

@@ -385,7 +385,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the page at another path", _replace("page_module", f'const PATH = "{PATH}"', 'const PATH = "/trends"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
     ("the page answering PUT", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'), module_problems, "GET and POST"),
-    ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "reports-packs"'), module_problems, "its id"),
+    ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "reports-published"'), module_problems, "its id"),
     ("the page left out of the table of pages", _replace("page_list", "  trendsPage,\n", ""), module_problems, "does not hold the page"),
 ]
 

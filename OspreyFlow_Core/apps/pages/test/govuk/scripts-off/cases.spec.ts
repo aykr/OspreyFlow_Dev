@@ -76,7 +76,8 @@ test.describe("the cases page with scripts switched off", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      await page.getByRole("link", { name: "History", exact: true }).focus();
+      // The contents' History, by its target: the case's parts also link "History", the whole case's History page (FS7).
+      await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");

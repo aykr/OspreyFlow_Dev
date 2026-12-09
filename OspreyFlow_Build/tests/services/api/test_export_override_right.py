@@ -11,12 +11,14 @@ reference and export an item that asks its originator first: the very step the r
 `test_the_override_routes_are_the_routes_that_take_the_fields` reads the request models so a third
 route taking the fields fails here until it is added):
 
-- `submit_export_route`: `POST /v1/investigations/{id}/export` (`ExportRequest`);
-- `export_pack_route`: `POST /v1/investigations/{id}/packs/{pack}/export` (`PackExportRequest`).
+- `submit_export_route`: `POST /v1/investigations/{id}/export` (`ExportRequest`).
+
+The report pack's export route (`export_pack_route`) was the second until the owner's ruling R124 of
+6 December 2026 (ADR-113 Amendment 6) took every report pack route away.
 
 **What each case proves**, through the test client over the real routes, the real gate, the real
-ledger store over a pool that refuses what Postgres refuses, and a pack store holding a real item
-that asks its originator first:
+ledger store over a pool that refuses what Postgres refuses, and an item that asks its originator
+first:
 
 1. an `export` holder without `export_override` who sends a justification and an originator
    reference (or either alone) is refused, 403 `right_required` naming `export_override`, with a
@@ -31,7 +33,7 @@ that asks its originator first:
    and an originator reference were given, and no content of either in it;
 5. **rule 15, the planted faults at the real call site:** the check is removed from one route's own
    function (its body is compiled again with the call to the check a no-op), and that route's case
-   goes red (the override is accepted, a row is written) while the other route's stays green.
+   goes red (the override is accepted, a row is written).
 """
 
 from __future__ import annotations
@@ -51,13 +53,10 @@ from schemas.domain import Principal
 from schemas.rights import Right, rights_for
 from tests.services.api.test_export_ledger_completeness import (
     CASE,
-    PACK,
     SECRET,
     FakePool,
     _Audit,
     _handling,
-    _Names,
-    _NoAlerts,
     _NoGraph,
     _scheme,
     _store,
@@ -71,9 +70,10 @@ NOW = datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
 #: in the route's code, so they are planted where the real call is).
 CHECK = "refuse_override_without_the_right"
 
-#: Holds `export` and nothing else: the person the finding is about.
+#: Holds `export` and not `export_override`: the person the finding is about. And `investigate`, which
+#: every export asks since the F2/C4 sweep (an export reads the case), so the override is what is tested.
 EXPORT_ONLY = Principal(id="exporter-1", clearance="OFFICIAL", org_unit="unit-1",
-                        roles=["right:export"])  # fmt: skip
+                        roles=["right:export", "right:investigate"])  # fmt: skip
 #: The Analyst role holds both rights, as the role catalogue says.
 BOTH = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 
@@ -84,30 +84,6 @@ REFERENCE = f"ref {SECRET}"
 def _asks_its_originator() -> Any:
     """A handling whose sanitisation code asks the originator first (S2, in the UK scheme)."""
     return _handling().model_copy(update={"sanitisation_code": "S2"})
-
-
-class _Packs:
-    """A pack with one note that rests on the handling given: the real `readable_version` shape."""
-
-    def __init__(self, blocking: bool) -> None:
-        self.blocking = blocking
-
-    async def get(self, case_id: str, pack_id: str) -> Any:
-        from schemas.packs import ReportPack
-
-        return ReportPack(id=PACK, investigation_id=CASE, title="Pack", created_by="ed",
-                          created_at=NOW, updated_at=NOW)  # fmt: skip
-
-    async def readable_version(self, pack_id: str, principal: Principal, scheme: Any) -> Any:
-        from services.api.packs import PackVersion, StoredPackItem
-
-        item = StoredPackItem(
-            id="i1", kind="note", marking="OFFICIAL", added_by="ed", added_at=NOW,
-            note="a note",
-            handlings=[_asks_its_originator() if self.blocking else _handling()],
-        )  # fmt: skip
-        return PackVersion(pack_id=PACK, version=2, published_at=NOW, published_by="ed",
-                           items=[item]), [item], False  # fmt: skip
 
 
 @dataclasses.dataclass(frozen=True)
@@ -136,20 +112,13 @@ class Route:
         config = SimpleNamespace(export_manifest_policy="disclose")
         stores: dict[str, Any] = {"get_handling_scheme": _scheme(), "get_config": config,
                                   "get_graph": _NoGraph()}  # fmt: skip
-        if self.name == "submit_export_route":
-            stores["get_judgements_store"] = object()
-        else:
-            stores |= {"get_pack_store": _Packs(blocking), "get_alerts_store": _NoAlerts(),
-                       "get_analytics": object(), "get_principal_names": _Names()}  # fmt: skip
+        stores["get_judgements_store"] = object()
         return stores
 
 
 OVERRIDE_ROUTES: dict[str, Route] = {
     "submit_export_route": Route("submit_export_route", f"/v1/investigations/{CASE}/export",
                                  "ExportRequest"),
-    "export_pack_route": Route("export_pack_route",
-                               f"/v1/investigations/{CASE}/packs/{PACK}/export",
-                               "PackExportRequest"),
 }  # fmt: skip
 
 
@@ -255,8 +224,9 @@ def _assert_refused_in_words_and_nothing_exported(run: Run) -> None:
 
 
 def test_the_two_principals_hold_what_the_cases_say() -> None:
-    """The cases mean what they say: one holds `export` alone, the other both."""
-    assert rights_for(EXPORT_ONLY.roles) == {Right.EXPORT}
+    """The cases mean what they say: one holds `export` without `export_override` (and `investigate`, which an export asks), the
+    other both."""
+    assert rights_for(EXPORT_ONLY.roles) == {Right.EXPORT, Right.INVESTIGATE}
     assert {Right.EXPORT, Right.EXPORT_OVERRIDE} <= rights_for(BOTH.roles)
 
 
@@ -363,11 +333,6 @@ def test_with_the_check_removed_from_this_route_its_case_goes_red(name: str) -> 
     assert len(mine.rows) == 1, "the planted fault exported nothing, so it proves nothing"
     with pytest.raises(AssertionError):
         _assert_refused_in_words_and_nothing_exported(mine)
-    # The other route is untouched by this plant: its own check still refuses.
-    (other,) = [r for n, r in OVERRIDE_ROUTES.items() if n != name]
-    untouched = _call(other, EXPORT_ONLY, blocking=True, justification=JUSTIFICATION,
-                      reference=REFERENCE)  # fmt: skip
-    _assert_refused_in_words_and_nothing_exported(untouched)
 
 
 # --- the routes are the routes that take the fields -----------------------------------------------

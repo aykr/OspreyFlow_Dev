@@ -30,7 +30,7 @@ this way") gives the fullest account, with what holds each constraint today and 
   either. Known gaps on the read side remain, and the architecture guide lists them. One touches you if you
   can build reports: in the boards' editor a builder sees the figures behind every board, for every case and
   clearance, so that right is for people cleared for all of them.
-- **Security management.** Case reads, your changes and your report, assessment and pack exports are
+- **Security management.** Case reads, your changes, and your report and assessment exports are
   recorded and traceable to you. Recording every model call, and every sign-in, is coming.
 - **Analytical accountability.** A judgement carries its evidence and a probability band, and what a model
   suggests stays *inferred* until you confirm it (section 10).
@@ -38,10 +38,13 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.93** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.96** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.96 | 2026-12-07 | §9: the case's Reports tabs begin with **Reports**, the case's reports, then Figures, Trends, Published, Data feeds and Dashboards (FC12; relay 14:41, Q-F2). Version set at merge. |
+| 1.95 | 2026-12-07 | §9.1: *Published* lists published reports beside the dossiers, newest first, as "Report · Version n"; a report opens read as it was published, its figures counted for you, and is withdrawn with a reason as a dossier is (ADR-152 Amendment 7 decision 5). |
+| 1.94 | 2026-12-07 | Dossiers replace report packs (the owner's ruling R124; ADR-113 Amendment 6): §9's tabs are Figures, Trends, Published and Data feeds; §9.1 is *Published*, the case's published dossiers, read frozen and withdrawn with a reason; an alert trend is cited in a dossier; §11 exports no pack. |
 | 1.93 | 2026-12-07 | §5.2: the working set's limit offers two choices, **Expand by one relationship instead** and **Run as a batch job**, and no **Save a smaller view…**; a batch job keeps what it finds with the job, for you alone, for a day, counted again as you are each time you look, and saves no view (the owner's ruling R146: no saved views of any kind in 0.7.5, a slice of a case kept in a dossier; ADR-151 Amendment 1). The graph's scripts-off sentence points to the case's map, the selection bar offers **Remove from the case**, and the case map is the case's own, with no saved view's map (FC1, C-0154). |
 | 1.92 | 2026-12-07 | §6: the deployment's own model is IBM's Granite (the owner's R129): an answer's line reads "(granite4:micro)", with a GPU or without, unless your administrator chose another. |
 | 1.91 | 2026-12-07 | §7's stopped reason for a watch whose owner is not held on Entra ID reads "Its owner is not held in Admin › People.", the section being called *People* (the conductor's ruling C-0832 of 7 December 2026, following the 6 December prototype's admin frame; ADR-148 Amendment 19). PDF made again. |
@@ -1344,7 +1347,7 @@ Down the side of every page:
 - **Alert rules**: **One kind of item** (the rule editor, §7.6), **Several items** (rules drawn as a
   pattern, §7.5), **Hotlists** (§7.5), **Screening lists** (§7.10) and **All alert rules** (§7.4);
 - **Alerts**: **Open alerts**, the queue (below), and **Closed alerts**;
-- **Reports**: **Figures**, **Trends**, **Packs**, **Published**, **Data feeds** and **Dashboards**
+- **Reports**: **Figures**, **Trends**, **Published**, **Data feeds** and **Dashboards**
   (section 9).
 
 **One queue holds every alert you may see.** The **Alert queue**: "The alerts the service sends you for
@@ -1714,8 +1717,7 @@ the case's Editor or Author; an Analyst does not see them).
 choose a shorter one; it never shows part of a chart. *Coming:* a **Drawing** panel (drawn, promoted,
 awaiting review, withdrawn): the Glass has it, but the Conduit does not count it yet, so it is not shown.
 
-Beside Figures, as your rights allow: **Trends**, **Packs** (report packs, exported to PDF),
-**Published** and **Data feeds**.
+The case's Reports tabs are **Reports** (the case's reports, which you build and read; for whoever may investigate the case), **Figures**, then, as your rights allow, **Trends**, **Published** (§9.1), **Data feeds** and **Dashboards**.
 
 ![Dashboards: a board drawn inside the Glass](images/user/08-reports-dashboard.png)
 
@@ -1734,31 +1736,21 @@ Figures with the panel the alert concerns outlined; **Open the dashboard** opens
 filtered to the alert's rule and period. Both say "From alert: ‹title›", with **← Back to your
 alerts** to return Home.
 
-![A report pack holding an open alert, a trend over alerts and a closed alert](images/user/21-alerts-in-reporting.png)
+### 9.1 Published
 
-### 9.1 Alerts in a report pack
+**Published** lists the case's dossiers and reports that have been published, newest first:
+"Dossiers and reports. A published version is frozen: what it holds does not change. Reports viewers
+read these. Publish a closed dossier from its page." A dossier's row gives its hypothesis, its version
+and marking, its conclusion with its confidence, and who published it and when. A report's row says
+"Report · Version n", and who published it and when. Open either to read it as it was published,
+read-only; a report's figures are counted from what you may see, and it says when some are withheld.
+You need only the right to read reports to read them.
 
-In **Packs**, under **Add an item**, choose **Alert** and then one of the alerts of the case's queue
-that you can see (each listed by severity, status and what it found). The pack keeps the alert as it
-was when you added it:
-
-- what it found, in words, its kind, its severity and when it was raised;
-- the entities it matched, and its evidence: the links and transactions it cites;
-- whether it was still open: an open alert says "Open: not yet decided when this was added";
-- if it was closed, its closing reason (for example "Closed as True match") and the words given;
-- "Inferred: no one has confirmed this match" until a person confirms it, by closing it as a True
-  match. A match is never shown as confirmed on anyone's behalf.
-
-**Refresh** reads the alert again, so an alert added while open can show how it was closed; the
-earlier copy stays in the pack's history.
-
-An alert item is marked at the highest marking of what it cites, and rests on every node, link and
-transaction it cites. A reader who may not see all of them does not get the item, and is told only
-that some items are not shown, never how many or which. The same sentence covers an item whose alert
-has since been taken back for everyone: reverting the load that raised it (an administrator's task)
-takes back the alert with the load, so its item is not shown to anyone, its adder included. Exporting
-checks each item again for the
-person exporting; someone who may see none of it is refused, and nothing is recorded.
+A dossier is published from its own page once it is closed, and a report from its own page when you
+edit it (**Publish this version**). An editor of the case with the right to record assessments can
+**Withdraw** a publication, saying why: it leaves Published, and the version and its publication stay
+in the case record and its history. A dossier that cites anything you may not see is not listed for
+you at all.
 
 ### 9.2 Alert trends
 
@@ -1766,7 +1758,7 @@ In **Trends**, **What to count** offers **Events** or **Alerts**. An alert trend
 raised each week or month that you may see. Split it by **rule** (each typology rule by its name,
 hotlists together, monitors together), **typology**, **severity** or **outcome**, and narrow it with
 up to five filters on the same fields. Alerts are counted, never summed. An alert on something you
-cannot see is in no bar and no total. Save an alert trend and add it to a pack as any trend; it
+cannot see is in no bar and no total. Save an alert trend and cite it in a dossier as any trend; it
 is bounded in the same way (104 periods and 12 series), and past that you are asked to narrow it.
 
 ### 9.3 The monitoring dashboard
@@ -1800,7 +1792,7 @@ supporting evidence, and flagged for review when something it cites is corrected
 Each export is marked — the handling level and the time — and says how many items it left out for
 handling. Items that cannot leave are named, with the reason. An item marked *consult originator*
 needs a justification and the originator's reference before **Export** is enabled. Every export is
-recorded. Report packs export to PDF from the Packs and Published tabs.
+recorded.
 
 ## 12. Keys
 

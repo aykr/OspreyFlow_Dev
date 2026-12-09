@@ -51,13 +51,14 @@ describe("the case's own navigation (FE2)", () => {
     expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
   });
 
-  it("CT3: This case: Where to start, Analyse, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served and each the reader's rights open (R54)", async () => {
+  it("CT3: This case: Where to start, Analyse, Reports, Dossiers, Case settings, then More tools, folded; Reports before Dossiers; each served and each the reader's rights open (R54; Dossiers ask investigate, R100)", async () => {
     // The timeline's reader holds investigate alone: no Reports, whose page asks read_reports.
     const own = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
     expect(links(own)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
       // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, to a holder of the right to investigate.
       ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
+      ["Dossiers", "/cases/dossiers?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
     ]);
@@ -68,11 +69,13 @@ describe("the case's own navigation (FE2)", () => {
       ["Where to start", "/cases/explore?case=c-quay#starters"],
       ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
       ["Reports", "/reports?case=c-quay"],
+      ["Dossiers", "/cases/dossiers?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
     ]);
-    // Without investigate, the pages that ask it are not offered: Where to start, Analyse, Case settings, Explore, Query builder, the
-    // history, and Find connections, Find paths and Add items from a list (the graph's own tools ask it: B8O12).
+    // Without investigate, the pages that ask it are not offered: Where to start, Analyse, Dossiers (whose drafts are read with
+    // investigate, R100), Case settings, Explore, Query builder, the history, and Find connections, Find paths and Add items from a
+    // list (the graph's own tools ask it: B8O12).
     const none = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_reports"] } } : a)) };
     const bare = doc((await openPage("/cases/timeline?case=c-quay", { recording: none })).html);
     expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);

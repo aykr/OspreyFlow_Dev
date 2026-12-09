@@ -49,7 +49,7 @@ export const PLACE_PAGES: Readonly<Record<PlaceId, readonly string[]>> = {
 };
 
 /** Which place a path is in: its own page and everything under it. Rules and alerts is its tree's pages (`views/rulesAndAlertsNav.ts`):
- * the queue, an alert (`/alerts`), Alert rules (`/rules`), Hotlists (`/watches`), and Reports (`/reports`, `/packs`) (0.7.5 group 4, the
+ * the queue, an alert (`/alerts`), Alert rules (`/rules`), Hotlists (`/watches`), and Reports (`/reports`) (0.7.5 group 4, the
  * frame review's M1: the service navigation marks the place current and "Where you are" names it on each). Help and the statements page
  * are in no place. */
 const PLACE_OF_PATH: readonly [string, PlaceId][] = [
@@ -61,7 +61,6 @@ const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/watches", "rules"],
   // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55).
   ["/reports", "glass"],
-  ["/packs", "glass"],
   ["/admin", "admin"],
 ];
 
@@ -250,6 +249,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           // Unreachable, or the session could not be renewed: no places, and nothing said. The page answers for itself.
           rights = null;
         }
+        // Left for the way back (`wayBack.ts`), which must not read them a second time.
+        res.locals["rightsRead"] = rights;
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
         const places: PlacesView | undefined =
           rights === null ? undefined : { links: placeLinks(rights, settings.served, current, chosen, order), where: named, loadData: placesFor(rights).includes("ingest") };
@@ -257,7 +258,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
-        // A page with no side tree may name its own (`whereHere`): an Admin section, "Admin › People" (the 6 December prototype).
+        // A page with no side tree may name its own (`whereHere`): an Admin section, "Admin › People" (the 6 December prototype), or
+        // "Analyse networks › ‹case› › Dossiers" (the FS2 review, S5).
         const leaf =
           (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text ??
           (typeof told.whereHere === "string" && told.whereHere !== "" ? told.whereHere : undefined);

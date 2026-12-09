@@ -1,7 +1,7 @@
 /**
  * The pages a case has, for the case page's own list of them (0.7.5 batch 3, slice C1; the F1 look of 2 December 2026, finding 2: the
  * case page linked to none of the analysis pages, so a person reached the graph, the query builder, search, history, Ask, and a case's
- * rules, watches, reports and packs only by typing an address).
+ * rules, watches and reports only by typing an address).
  *
  * Every page the service serves stands in one of three lists:
  *  - `CASE_PART_GROUPS`: a part of a case, opened with the case alone (`<path>?case=<id>`). The case page links to each one the service
@@ -71,8 +71,10 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
     heading: "Record what you find",
     parts: [
       { path: "/cases/boards", text: "Whiteboards in this case", hint: "Draw what the data does not yet say." },
+      { path: "/cases/dossiers", text: "Dossiers", hint: "Hypotheses tested against the evidence for and against, with every version kept." },
       { path: "/cases/assessment", text: "The case's assessment", hint: "Write the case's assessment, and export it with its graph." },
       { path: "/cases/history", text: "The case's history", hint: "Each change to the case, and going back to an earlier step." },
+      { path: "/cases/case-history", text: "History", hint: "Everything that happened in the case: its steps, dossiers, data and the case itself." },
       { path: "/cases/ownership", text: "Ownership and due diligence in this case", hint: "Who owns and controls the companies in the case.", right: "trace_ownership" },
     ],
   },
@@ -83,8 +85,10 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/watches", text: "Several items and hotlists", hint: "Alert rules over several linked items, and the values you are watching, with how often each is checked." },
       { path: "/reports", text: "Alert monitoring", hint: "How many alerts were raised each week." },
       { path: "/reports/trends", text: "Trends", hint: "Saved counts over time." },
-      { path: "/packs", text: "Packs", hint: "Collections of findings to share." },
-      { path: "/reports/published", text: "Published packs", hint: "Packs that have been published." },
+      // FS6 (R99): the report canvas, the case's reports built from its own data.
+      { path: "/reports/canvas", text: "Reports", hint: "Charts and tables built from this case's data to help test a hypothesis." },
+      // R124 (ADR-113 Amendment 6): report packs are gone; dossiers publish.
+      { path: "/reports/published", text: "Published", hint: "Dossiers and reports that have been published, frozen, for Reports viewers." },
       { path: "/reports/data-feeds", text: "Data feeds", hint: "The data that feeds this case, and when it last arrived." },
       // Batch 4's page (the owner's ruling of 1 December 2026), met at batches 1 and 4's landing (batch 4's review, W6). Like
       // the other Reports pages it takes the case for its navigation, and says the right it is refused for (REQ-044).
@@ -110,7 +114,6 @@ export const ONE_THING_PAGES: readonly OneThingPage[] = [
   { path: "/cases/risk", needs: "an item", linkedFrom: "/cases/graph" },
   { path: "/cases/document", needs: "a document", linkedFrom: "/cases/graph" },
   { path: "/cases/graph/batch", needs: "a batch of items being added", linkedFrom: "/cases/graph" },
-  { path: "/packs/trends", needs: "a pack", linkedFrom: "/packs" },
   { path: "/cases/dossier", needs: "an item", linkedFrom: "/cases/search" },
   // FC4 (C-2135): one item's provenance, from the Inspector's Provenance and the item's menu on the case's graph.
   { path: "/cases/provenance", needs: "an item", linkedFrom: "/cases/graph" },

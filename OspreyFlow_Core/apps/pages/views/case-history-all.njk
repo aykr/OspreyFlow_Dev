@@ -1,0 +1,17 @@
+{#- The case's History (FS7; R96; the final prototype's `casesettings` screen, History), drawn on the server and complete without a
+    script: the case's name and the page's <h1>, then the section `case-history-part.njk` draws, which Case settings includes at its
+    foot (B3's FE11). The words are `server/views/caseHistoryAllWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "case-history-part.njk" import caseHistoryPart %}
+{% block content %}
+{% if view.kind == "history" %}
+<p>{{ view.name }}</p>
+<h1>{{ words.title }}</h1>
+{% elif view.kind == "right" %}
+<h1>{{ words.rightTitle }}</h1>
+{% else %}
+<h1>{{ words.title }}</h1>
+{% endif %}
+{{ caseHistoryPart(view, words, { heading: 1 }) }}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+{% endblock %}

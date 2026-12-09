@@ -44,6 +44,7 @@ from schemas.analytics import (
     SightingRequest,
     TrendRequest,
     TrendResult,
+    WithheldRequest,
 )
 from schemas.domain import Handling, NodeId, Principal
 
@@ -169,6 +170,14 @@ class AnalyticsPort(Protocol):
     async def list_events(self, req: EventListRequest, principal: Principal) -> EventListResult:
         """A page of the events the filter describes, newest first, with the total (ADR-089).
         Access control is in the query: a hidden event is neither listed nor counted."""
+        ...
+
+    async def any_withheld(self, req: WithheldRequest, principal: Principal) -> bool:
+        """Whether any event the filter names (the case's scope included) is one `principal` may
+        not see: the filter and the access predicate in one `WHERE`, the predicate negated, an event
+        whose re-mark is waiting left out of both. A yes or no only, never a count, a bucket or an
+        id (FS6; R99; ADR-134 decision 4's accepted trace). An event the filter does not name never
+        counts, so the answer tells of nothing beyond the case's own data."""
         ...
 
     async def trend(self, req: TrendRequest, principal: Principal) -> TrendResult:

@@ -132,6 +132,37 @@ def _send(client: TestClient, method: str, path: str, body: object, case: str = 
     return client.request(method, f"{case}{path}", json=body)
 
 
+def _custom_case_worker() -> Principal:
+    """Someone given, through Admin > Menu, a custom role holding `work_cases` without `investigate`, as the Conduit resolves them
+    (`custom_roles.expand`). Author of the case, as AUTHOR is (same id). No built-in role holds `work_cases` without `investigate`."""
+    from services.api.custom_roles import expand
+
+    from schemas.rights import Right, rights_for
+
+    worker = expand(AUTHOR.model_copy(update={"roles": ["role:case-worker"]}), {"case-worker": [Right.WORK_CASES]})
+    held = rights_for(worker.roles)
+    assert Right.WORK_CASES in held and Right.INVESTIGATE not in held
+    return worker
+
+
+def test_a_case_worker_who_may_not_investigate_is_refused_every_purpose_write_and_shown_no_hypothesis(rig: _Rig) -> None:
+    """The F2/C4 third review's S2 (an access leak; R162(3); rule 3): each purpose write answered with `CasePurpose`, which carries the
+    answering dossiers' hypotheses, on `work_cases` alone, where the purpose is read with `investigate`. Each write now asks
+    `investigate` too: 403 `right_required` naming it, nothing written, no hypothesis. Red before: the purpose's write answered 200
+    with "The courier's route"."""
+    rig.dossiers.allow("d-1", "The courier's route", AUTHOR)
+    question = _one_question(rig)
+    answered = rig.as_(AUTHOR).client.put(f"{C}/purpose/questions/{question}/status", json={"status": "answered", "dossiers": ["d-1"]})
+    assert answered.status_code == 200, answered.text
+    before = rig.as_(AUTHOR).client.get(f"{C}/purpose").json()
+    rig.as_(_custom_case_worker())
+    for method, path, body in WRITES:
+        answer = _send(rig.client, method, path.replace("q-1", question), body)
+        assert (path, answer.status_code, answer.json()) == (path, 403, {"detail": {"error": "right_required", "right": "investigate"}})
+        assert "courier" not in answer.text
+    assert rig.as_(AUTHOR).client.get(f"{C}/purpose").json() == before
+
+
 def _one_question(rig: _Rig) -> str:
     made = rig.as_(AUTHOR).client.post(f"{C}/purpose/questions", json={"text": "Who orchestrates?"})
     assert made.status_code == 201, made.text

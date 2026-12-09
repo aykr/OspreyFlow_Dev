@@ -28,7 +28,7 @@ is "coming".
   applied inside the store's own query. Some gaps on the read side are known and are listed in the
   architecture guide.
 - **Security management:** case reads, refusals of access to a case and changes are audited, and
-  report, assessment, pack and feed exports go in a ledger (some other exports do not yet, and a ledger row
+  report, assessment and feed exports go in a ledger (some other exports do not yet, and a ledger row
   for every export is coming). Recording every model call, and every sign-in, is coming.
 - **Analytical accountability:** a judgement is saved with its evidence and a probability band, and what a
   model suggests stays *inferred* until a person confirms it.
@@ -46,7 +46,7 @@ is "coming".
   version arrives. Rules run on each load, before or after it commits, or on a schedule; the data
   engineer chooses each pipeline's checks and sees what a sample would raise. Closing an alert
   takes a reason, and a second person approves a whole-deployment rule or a high-severity close.
-  Alerts go into report packs and alert trends, and their figures reach a monitoring dashboard.
+  Alerts feed alert trends, and their figures reach a monitoring dashboard.
 - **Connection strength.** How strong a link is drawn rests on its own count and recency, on
   influencers that boost a kind of link (direct contact, or a record or dataset that evidences it),
   and on how rare a shared value is. All of it is worked out over what each viewer may see, shown
