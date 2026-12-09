@@ -397,6 +397,43 @@ def summary_without_graph(alert: Alert) -> str:
     return alert.typology or "Alert"
 
 
+#: The owner's R183 item 6: what a reader without `investigate` is shown in place of a free-text
+#: reason's words (a close's, a proposed close's, a suppression's): that a reason was given, never
+#: what it says, which may name the entities they are not given. Only where there are words.
+REASON_WITHHELD = "A reason was given. You need the right to investigate to read it."
+
+
+def _withheld(reason: str | None) -> str | None:
+    return None if reason is None else REASON_WITHHELD
+
+
+def alert_without_graph(alert: Alert) -> Alert:
+    """The owner's R183 items 5 and 6: an alert as stored, as a reader without `investigate` is
+    given it by every alert route: none of its references to the graph (its referents, links,
+    events and own node), its words (which carry entities' ids) or its citations (which name them),
+    no span its transactions cover, and in place of each free-text reason's words `REASON_WITHHELD`.
+    Its rule, typology, state, severity, team, who holds it and the dates stay."""
+    return alert.model_copy(
+        update={
+            "referent_node_ids": [], "edge_ids": [], "event_ids": [], "alert_node_id": None,
+            "words": None, "citations": [], "window": None,
+            "disposition_reason": _withheld(alert.disposition_reason),
+            "suppress_reason": _withheld(alert.suppress_reason),
+        }  # fmt: skip
+    )
+
+
+def queued_without_graph(row: QueuedAlert) -> QueuedAlert:
+    """A queue's row for a reader without `investigate` (R183 item 5): the alert as
+    `alert_without_graph` gives it, and its summary from its rule alone. No count is added."""
+    return row.model_copy(
+        update={
+            "alert": alert_without_graph(row.alert),
+            "summary": summary_without_graph(row.alert),
+        }
+    )
+
+
 def without_its_graph(explanation: AlertExplanation) -> AlertExplanation:
     """The owner's ruling of 9 December 2026: a reader without `investigate` (a Rule author, or a
     custom role holding the queue's rights and not it) is given the alert, its rule and its counts,
@@ -411,12 +448,7 @@ def without_its_graph(explanation: AlertExplanation) -> AlertExplanation:
         links=len(explanation.edges),
         transactions=len(explanation.transactions),
     )
-    shown = alert.model_copy(
-        update={
-            "referent_node_ids": [], "edge_ids": [], "event_ids": [], "alert_node_id": None,
-            "words": None, "citations": [], "window": None,
-        }  # fmt: skip
-    )
+    shown = alert_without_graph(alert)
     return explanation.model_copy(
         update={
             "alert": shown, "summary": summary_without_graph(alert), "nodes": [], "edges": [],

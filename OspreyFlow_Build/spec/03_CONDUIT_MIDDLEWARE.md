@@ -1324,6 +1324,17 @@ POST   /v1/investigations/{id}/alert-queue/{alert_id}/disposition   → closed, 
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/canvas   its node, entities and cited links into the working set, Editor. triage_alerts, then investigate (the owner's ruling of 9 December 2026), then the place
 ```
 
+**Without `investigate`, no graph and no reason's words, on every alert route** (the owner's R183 items 5 and 6, 9 December
+2026). A reader the queue's rights reach without `investigate` (a Rule author, a Reports Viewer on the queue's rows, a custom role
+holding the queue's rights) is given, by the queue's rows, claim, release, disposition, approve-close, send-back, assign, suppress,
+the explanation and the alert's own address, the alert with none of its references to the graph (its referents, links, events and
+own node), no words (which carry entities' ids), no citations and no window (`alert_queue.alert_without_graph`); a row's summary
+from its rule alone; and in place of each free-text reason's words (the close's, the proposed close's, the suppression's) one
+sentence, `REASON_WITHHELD`, saying a reason was given, only where one was. No count is added but the explanation's, taken over
+lists read as the reader. A holder of `investigate` is answered as before. Tests: `test_alert_triage_without_investigate.py`, and
+the investigate gate's `WITHOUT_THE_GRAPH` (`test_case_writes_ask_investigate.py`), which also fails for a by-design alert route
+neither shaped nor listed as carrying no alert's content.
+
 Every member of the case reads every rule-raised alert of it, whoever deployed the rule; an alert
 any of whose entities, cited links or transactions the reader cannot read is left out of the list
 and its count, and opening or acting on it answers 404 (ADR-039's all-or-nothing). Every node, link

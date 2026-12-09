@@ -29,6 +29,7 @@ import pytest
 from fastapi.testclient import TestClient
 from schemas.domain import Alert, AlertCitation, AlertMode, Hotlist, Interval, Principal
 from schemas.rights import Right, rights_for
+from services.api.alerts import SCREENING_MATCH_WORDS, QueueRow
 from services.api.app import (
     app,
     get_alerts_store,
@@ -45,7 +46,6 @@ from services.api.app import (
     get_working_set,
 )
 from services.api.custom_roles import expand
-from services.api.alerts import SCREENING_MATCH_WORDS, QueueRow
 from services.api.datasets import InMemoryDatasetStore
 from services.api.investigations import AccessLevel
 from services.api.working_set.models import DeltaAdd, ExpansionOutcome
@@ -96,6 +96,11 @@ class KindedStore(TriageStore):
         row = await super().get_queue_alert(alert_id, investigation_id, reader)
         kind = "hotlist" if row.alert.rule_id.startswith("hotlist:") else row.kind
         return QueueRow(row.alert, kind, row.severity, row.audience)  # type: ignore[arg-type]
+
+    async def set_suppression(self, alert_id: str, *_: Any, **__: Any) -> Alert:
+        """`AlertStore.set_suppression`, recorded as a write, answering the alert as stored (the triage paths' tests)."""
+        self.writes.append(f"suppress {alert_id}")
+        return next(a for a in self.alerts if a.id == alert_id)
 
 
 class _Seen:
@@ -165,9 +170,9 @@ def routes_over(
         get_analytics: lambda: Analytics(recorder, hidden),
         get_alerts_store: lambda: store,
         get_audit: _Audit,
-        get_principal_names: _Names,
+        get_principal_names: lambda: _Names(),
         get_hotlists_store: lambda: hotlists,
-        get_datasets: InMemoryDatasetStore,
+        get_datasets: lambda: InMemoryDatasetStore(),
         get_working_set: WorkingSet,
         get_history: History,
         get_valkey: Valkey,

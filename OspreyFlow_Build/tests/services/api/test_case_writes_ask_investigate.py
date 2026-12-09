@@ -129,7 +129,7 @@ LEFT: dict[tuple[str, str], str] = {
 BY_DESIGN: dict[tuple[str, str], tuple[str, str, str]] = {
     ("DELETE", ""): ("remove_case", "osprey-admin", "removing a case, done without investigate by design"),
     ("GET", "/alert-assignees"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("GET", "/alert-queue"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-queue"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design; each row with no graph and no reason's words (R183 item 5)"),
     ("GET", "/alert-queue/counts"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/alert-queue/{alert_id}"): ("read_alert_queue", "rule_author", "Rules and alerts: the alert, its rule and its counts, never its graph, without investigate (the owner's ruling, 9 December 2026)"),
     ("GET", "/alert-sources"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
@@ -148,13 +148,13 @@ BY_DESIGN: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/rules/{rule_id}/export.{kind}"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/rules/{rule_id}/runs"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/rules/{rule_id}/versions"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/approve-close"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/assign"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/claim"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/disposition"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/release"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/send-back"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/suppress"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/approve-close"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/assign"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/claim"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/disposition"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/release"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/send-back"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
+    ("POST", "/alert-queue/{alert_id}/suppress"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design; answered with no graph and no reason's words (R183 items 5 and 6)"),
     ("POST", "/rules/drafts"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
     ("POST", "/rules/drafts/pattern"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design (a draft from the writer's own saved pattern; reads no graph)"),
     ("POST", "/rules/sentence/compile"): ("read_alert_queue", "rule_author", "Rules and alerts: the rule editor's sentence check, against the ontology; reads nothing from a store"),
@@ -242,26 +242,69 @@ def test_each_by_design_route_is_served_with_its_right_held_by_its_role_without_
         assert right in _held_without_investigate(role), (key, role, right)
 
 
-#: By-design routes served without `investigate` in a shape without the graph (the owner's ruling, 9 December 2026), each run here
-#: as a reader holding exactly its right and the place's, and none of the graph's ids, labels or properties found in its answer.
-WITHOUT_THE_GRAPH = {("GET", "/alert-queue/{alert_id}")}
+#: By-design routes served without `investigate` in a shape without the graph or a reason's words (the owner's ruling of 9 December
+#: 2026, and R183 items 5 and 6), each run here as a reader holding exactly its right and the place's, and none of the graph's ids,
+#: labels or properties, nor a reason's words, found in its answer.
+WITHOUT_THE_GRAPH = {
+    ("GET", "/alert-queue/{alert_id}"),
+    ("GET", "/alert-queue"),
+    ("POST", "/alert-queue/{alert_id}/claim"),
+    ("POST", "/alert-queue/{alert_id}/release"),
+    ("POST", "/alert-queue/{alert_id}/disposition"),
+    ("POST", "/alert-queue/{alert_id}/approve-close"),
+    ("POST", "/alert-queue/{alert_id}/send-back"),
+    ("POST", "/alert-queue/{alert_id}/assign"),
+    ("POST", "/alert-queue/{alert_id}/suppress"),
+}
+#: The by-design alert routes that carry no alert's content, and what they carry instead.
+NO_ALERT_CONTENT = {
+    ("GET", "/alert-queue/counts"): "counts alone, over the rows the reader is shown (rule 3; ADR-146 Amendment 2 point 3)",
+    ("GET", "/alert-assignees"): "the people an alert may be given to, by name",
+    ("GET", "/alert-teams"): "the teams alerts go to and their members, by name",
+    ("GET", "/alert-sources"): "what raises alerts: the rules and watches, by name",
+}
+#: The place's own rights (`rules_place.py`): an opening right and its needs, held beside a route's own by the reader run below.
+PLACE = {"read_alert_queue", "author_rules"}
 
 
-@pytest.fixture
-def alert_routes() -> Iterator[Any]:
-    """The alert routes over one alert citing two entities, a link and a transaction (`test_alert_read_without_investigate.py`)."""
-    with routes_over_one_alert() as routes:
-        yield routes
+def unplaced_alert_routes(by_design: Any) -> list[str]:
+    """Each by-design alert route (its path starts `/alert`) neither shaped nor listed as carrying no alert's content."""
+    return [f"{m} {p}" for m, p in sorted(by_design) if p.startswith("/alert") and (m, p) not in WITHOUT_THE_GRAPH | set(NO_ALERT_CONTENT)]
 
 
-def test_each_route_served_without_investigate_without_its_graph_gives_none(alert_routes: Any) -> None:
-    client, who, _ = alert_routes
+def test_every_alert_route_without_investigate_is_shaped_or_carries_no_alert() -> None:
+    assert unplaced_alert_routes(BY_DESIGN) == []
+    assert sorted(WITHOUT_THE_GRAPH & set(NO_ALERT_CONTENT)) == [] and WITHOUT_THE_GRAPH <= set(BY_DESIGN)
+
+
+def test_a_new_alert_route_neither_shaped_nor_listed_is_found() -> None:
+    """Rule 15: a planted by-design alert route, the shape BY_DESIGN holds, is reported."""
+    assert unplaced_alert_routes([*BY_DESIGN, ("GET", "/alert-queue/{alert_id}/planted")]) == ["GET /alert-queue/{alert_id}/planted"]
+
+
+def test_each_route_served_without_investigate_without_its_graph_gives_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.services.api.test_alert_triage_without_investigate import (
+        ROUTES,
+        answer,
+        reason_words_in,
+        triage_routes,
+    )
+
     routes = {(m, p): r for m, p, r in case_routes()}
+    by_key = {key: name for name, key in ROUTES.items()}
     for method, path in sorted(WITHOUT_THE_GRAPH):
-        assert (method, path) in BY_DESIGN and "investigate" not in routes[(method, path)]
-        who["as"] = custom_reader(routes[(method, path)] | {"author_rules"})
-        answer = client.request(method, f"/v1/investigations/{ALERT_CASE}" + path.replace("{alert_id}", "a-1"))
-        assert answer.status_code == 200 and graph_words_in(answer.json()) == [], (path, answer.json())
+        assert "investigate" not in routes[(method, path)], path
+        reader = custom_reader(routes[(method, path)] | PLACE)
+        if (method, path) == ("GET", "/alert-queue/{alert_id}"):
+            with routes_over_one_alert() as (client, who, _):
+                who["as"] = reader
+                response = client.request(method, f"/v1/investigations/{ALERT_CASE}" + path.replace("{alert_id}", "a-1"))
+                status, body = response.status_code, response.json()
+        else:
+            assert (method, path) in by_key, f"{method} {path} has no case in test_alert_triage_without_investigate.py"
+            with triage_routes(monkeypatch) as (triage_client, triage_who):
+                status, body = answer(triage_client, triage_who, reader, by_key[(method, path)])
+        assert status == 200 and graph_words_in(body) == [] and reason_words_in(body) == [], (path, status, body)
 
 
 def test_a_known_left_route_reads_as_exactly_its_own_right() -> None:
