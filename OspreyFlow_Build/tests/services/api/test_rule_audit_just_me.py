@@ -213,6 +213,10 @@ async def test_a_team_rules_owner_outside_the_team_reads_its_counts() -> None:
     page = await readable_rule_audit(_TeamAudit(), Graph(recorder), CASE, author, analytics=Analytics(recorder),  # type: ignore[arg-type]
                                      alerts=_Alerts([JUST_ME, CASE_ALERT, TEAM_ALERT]), rules=authored)  # type: ignore[arg-type]  # fmt: skip
     assert (_evaluation(page, "r-team"), _evaluation(page, "r-team-quiet")) == (({"findings": 1}, 1), ({"findings": 0}, 0))
+    # The ruling is of counts: the firing's entry and its words stay withheld from the owner outside the team, though its count is
+    # read (the review of e56816ed7, S2).
+    assert all(e.detail.get("alert_id") != "tm-1" for e in page.entries)
+    assert "Routed finding over n-b" not in str([e.detail for e in page.entries]) and page.total == len(page.entries)
 
 
 async def test_a_team_rules_owner_outside_the_team_reads_no_count_over_what_they_may_not_read() -> None:
