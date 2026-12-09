@@ -77,13 +77,11 @@ def test_a_row_with_no_right_of_its_own_offers_hidden_alone() -> None:
     assert level_of(ROLE_RIGHTS["analyst"], empty) == "hidden"
 
 
-def test_submitted_data_is_verify_pending_the_owner() -> None:
-    """C-2205 (b), PENDING THE OWNER: Submitted data's Work is Verify, what its page does (FC11), so
-    Verify leaves the roles page. Reverting (b) restores (a)'s case: the row has no right, and
-    Verify is on the roles page again."""
-    assert _row("submitted").work == {Right.VERIFY_SUBMITTED} and not _row("submitted").read
-    assert Right.VERIFY_SUBMITTED not in ON_THE_ROLES_PAGE
-    assert Right.MERGE_SUBMITTED in ON_THE_ROLES_PAGE
+def test_submitted_data_has_no_right_and_verify_stays_on_the_roles_page() -> None:
+    """Without C-2205 (b): FC8 left Submitted data's row no right of its own, and FS1's Verify stays
+    one of the roles page's finer rights. This case is replaced by (b)'s pin while (b) stands."""
+    assert not _row("submitted").read and not _row("submitted").work
+    assert {Right.VERIFY_SUBMITTED, Right.MERGE_SUBMITTED} <= ON_THE_ROLES_PAGE
 
 
 def test_a_roles_level_is_read_from_its_rights() -> None:
