@@ -44873,3 +44873,81 @@ Held as ADR-143 Amendment 13 lists.
 3. **The board** gains the new-kind fields on its link form, and the *Same as…* form ("Two items that are the same": *First item*, *Second item*, *Submit as the same*). Each works by keyboard and with scripts off.
 
 Held as ADR-143 Amendment 13 lists.
+
+
+### ADR-094, Amendment 3 (8 December 2026) — a document's finding is a suggestion, placed on the board by a person, never accepted — DRAFT for the owner (B3, landing C3; R94; the conductor's ruling C-0529; not accepted until the owner accepts it)
+
+Supersedes decision 5's last sentence ("Every finding is inferred until a person accepts it") and the
+build note's "acceptance" through the Document routes. R94: "Document findings and marked words become
+suggestions placed on the board, never data"; "all of it in 0.7.5, including closing the findings
+route".
+
+1. **No accept.** `POST …/documents/{d}/candidates/{c}/accept`, its bulk twin `…/candidates/accept`
+   and the review queue's generic `POST …/ingest/candidates/{c}/accept` (which reached only a held
+   Document's findings) are gone; a post to any is a path nothing serves. A recogniser's or a
+   model's finding is written to the graph by nothing. Test: `test_document_findings_are_suggestions.py`
+   (`test_no_route_accepts_a_documents_finding`).
+2. **Place on the board.** `POST …/documents/{d}/candidates/{c}/place` with `{board_id, marking,
+   grading}` draws the finding on the placer's own board through the board's own `declare`, as any
+   item drawn: Added, asserted by the placer, the Document its `source_document`, a source note
+   quoting the finding's words and saying who found them. It is then submitted data (ADR-143
+   Amendment 10): another person's Verify, a third's Merge. Rule 5 is met by a person's act and
+   the two-person rule, never by a model; the model's part stays in the item's source note. The
+   item holds the Document's words, so the Document's handling is its floor (rule 3): a marking
+   below the Document's is refused before anything is written, and the item carries the
+   Document's handling, action and sanitisation codes, never its legal basis (Amendment 2). The
+   finding is claimed once, in one `UPDATE` (two places at once: one draws, the other is told it is
+   no longer a suggestion), and a drawing the board refuses gives the claim back; one that fails
+   after the item's node is written keeps the claim, so the finding is never placed twice. Tests:
+   `test_document_findings_placed.py`, `test_review_store.py` (the claim, on Postgres).
+3. **Four states.** A finding is a *suggestion* (`pending`), *on the board* (`placed`, with the board
+   and the item, and who placed it), *dismissed* (`rejected`, with who and, if given, why, at most
+   500 characters), or, for a suggestion, *already in the dataset*: an item of its type holding one
+   of its identifiers, exactly, that the reader may read in the case's datasets (C-0529 Q2 (a);
+   rule 3: never said of what they may not read). `accepted` is read on rows from before only.
+   A finding already in the dataset offers no action, on every page that shows one (the owner's
+   ruling of 9 December 2026): the findings page offers neither Place nor Dismiss, its forms opened
+   by address included, and Ask, whose answers name such proposals in `in_dataset`, read the same
+   way as the reader, offers neither Accept nor Reject. Tests: `document-findings.test.ts` DR66,
+   `ask-review.test.ts` AC36b, `test_document_findings_placed.py` (the conversation, as two readers).
+   The board and the item a placed finding became are sent to its placer alone (a board is its
+   maker's own); who placed or dismissed it is said by the directory's name, never an account id.
+4. **Emails' and questions' findings** keep their accept (C-0529 Q4 (a)), but not one already in
+   the dataset (decision 3); named for the owner.
+5. **Rule 5: nothing promotes on a person's behalf.** Placing is the person's own act; the drawn
+   item enters *Added*, asserted by them, and is never *Verified* or *Merged* for them; no
+   confidence, run or setting places a finding. The test that fails if it did:
+   `test_document_findings_placed.py::test_placing_draws_the_finding_on_the_placers_board_as_added`
+   (the item's state, its adder and an empty verifier are asserted).
+
+### ADR-098, Amendment 10 (8 December 2026) — words marked by hand are the person's suggestion, not a node — DRAFT for the owner (B3, landing C3; R94; C-0529; not accepted until the owner accepts it)
+
+Supersedes decision 5's "written as a node of that type with a `MENTIONED_IN` link to the document".
+
+1. **A mark is a suggestion.** *Mark as…* keeps the words as the person's own suggestion among the
+   document's findings (`model = "analyst:<id>"`, `created_by` the person, in the case's analyst
+   layer as ADR-143 Amendment 1 keeps a mark), with the locator, the excerpt hash and the
+   Document's marking; no node, no `MENTIONED_IN` link, nothing published. The route answers
+   `{suggestion_id}` and audits `suggest_in_document` (`designate_in_document` is retired: its old
+   rows keep their kind). Tests: `test_document_findings_are_suggestions.py`,
+   `test_composite_read_only.py` (a mark in a composite case is kept in its layer, nothing written).
+2. **It becomes data as every finding does,** by Place on the board (ADR-094 Amendment 3 item 2).
+   A hand-marking is still said *marked by hand*, of the suggestion and in the drawn item's
+   source note.
+3. **Rule 5: nothing promotes a mark on a person's behalf.** The mark stays a pending suggestion,
+   never accepted and never a node, until its maker or another places it. The test that fails if
+   it did: `test_document_findings_are_suggestions.py::test_marked_words_are_a_suggestion_and_nothing_is_written`
+   (no node, no link; the record pending, never reviewed).
+
+### ADR-108, Amendment 7 (8 December 2026) — ruling Q1's bulk accept is retired — DRAFT for the owner (B3, landing C3; R94; C-0529; not accepted until the owner accepts it)
+
+Ruling Q1's "review queue … with a bulk-accept surface so one run is one decision" and the build
+note's `DocumentContentService.accept_all` with `POST …/documents/{id}/candidates/accept` are
+retired with every accept of a document's finding (ADR-094 Amendment 3). The review queue keeps
+its list and *Dismiss*; one person's decision on a finding is now its placing on a board, one at a
+time, which a second person verifies. Nothing accepts by confidence or by filter, as before (spec
+09 §7's ban stands). A pipeline that opts to write `inferred` elements directly (Q1's other
+choice) is unchanged: that is a load, reviewed as a load. **Rule 5: nothing promotes on a person's
+behalf,** by a run, a confidence or a list: the test that fails if a bulk path came back is
+`test_document_findings_are_suggestions.py::test_no_route_accepts_a_documents_finding` (the bulk
+post answered as a path nothing serves, nothing written, the finding still a suggestion).
