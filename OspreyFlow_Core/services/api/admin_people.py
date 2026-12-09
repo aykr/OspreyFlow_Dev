@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal, cast
 
 import asyncpg
@@ -63,6 +63,7 @@ from .audit import AuditWriter
 from .entra_people import STALE_ACCESS_WORDS, access_current
 from .investigations import TEAM_GRANT_PREFIX, AccessLevel, InvestigationStore
 from .screening import ListClearance, _admitted_sql, _markings_join
+from .typology_rules import TypologyRuleStore
 
 #: The kinds a person owns that the plan cannot list yet (L3.4's promotions, through L3.8's seam).
 #: Said in the plan, so an administrator is never told the list is whole.
@@ -297,7 +298,9 @@ async def _plan_items(
     for row in await conn.fetch(
         "SELECT r.id, r.investigation_id, i.name AS case_name FROM typology_rules r "
         "JOIN investigations i ON i.id = r.investigation_id "
-        "WHERE r.owner_id = $1 AND r.status = 'active' AND i.owning_unit = $2 ORDER BY r.id",
+        "WHERE r.owner_id = $1 AND r.status = 'active' AND i.owning_unit = $2 "
+        # R208 (4): a private rule is never handed over; the disable retires it (`transfer`).
+        f"AND NOT {_PRIVATE_RULE} ORDER BY r.id",
         person,
         admin_unit,
     ):
@@ -646,6 +649,10 @@ def _list_marking_words(marking: tuple[str, str] | None) -> dict[str, str]:
     return {"list_classification": marking[0], "list_handling_code": marking[1]}
 
 
+#: R208 (4): a private rule (`typology_rules.kept_just_for_its_owner`, on the row as `r`): the
+#: just_me column, or a sentence scoped just_me.
+_PRIVATE_RULE = "(r.just_me OR COALESCE(r.params->'sentence'->>'scope', '') = 'just_me')"
+
 _TRANSFER_SQL: Mapping[str, str] = {
     "hotlist": "UPDATE hotlists SET owner_id = $2 WHERE id = $1 AND owner_id = $3",
     "monitor": "UPDATE monitors SET owner_id = $2 WHERE id = $1 AND owner_id = $3",
@@ -850,6 +857,26 @@ class AdminPeopleStore:
                     conn=conn,
                 )
                 done.append((item, to))
+            # R208 (4): the leaver's private rules in the administrator's unit are retired, each
+            # audited by its id alone (nothing of the rule), never handed to anyone.
+            now = datetime.now(UTC)
+            for row in await conn.fetch(
+                "SELECT r.id, r.investigation_id FROM typology_rules r "
+                "JOIN investigations i ON i.id = r.investigation_id "
+                "WHERE r.owner_id = $1 AND r.status IN ('active', 'draft') "
+                f"AND i.owning_unit = $2 AND {_PRIVATE_RULE} ORDER BY r.id",
+                person,
+                admin_unit,
+            ):
+                await TypologyRuleStore.retire_on_leaving(conn, row["id"], by=by.id, at=now)
+                await audit.record(
+                    principal=by,
+                    action="retire_leavers_private_rule",
+                    result_cardinality=1,
+                    investigation_id=row["investigation_id"],
+                    resolved_query={"from": person, "kind": "typology_rule", "id": row["id"]},
+                    conn=conn,
+                )
         return done, plan.elsewhere
 
     async def end_covers(self, person: str, *, by: Principal, audit: AuditWriter) -> None:

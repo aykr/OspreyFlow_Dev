@@ -227,6 +227,10 @@ async def readable_rule_audit(
     # M1 and the owner's team ruling: counted only for a rule in the reader's own list that is
     # shared with them, decided from the rule, never from whether it has fired.
     counted_rules = {r.id for r in rules if _shared_with(r, reader)}
+    # R208 (3): a rule's body (its name, sentence and params, kept by the deploy, change and draft
+    # entries) is read by a reader whose own list holds the rule; another's private rule is not in
+    # it (`owner_clause`), nor a rule outside their reach, so the body is withheld (fail closed).
+    listed_rules = {r.id for r in rules}
     kept: list[RuleAuditEntry] = []
     for entry, ok in zip(entries, shown, strict=True):
         if not ok:
@@ -253,6 +257,10 @@ async def readable_rule_audit(
                    for k in ("edge_ids",) if k in entry.detail},
             }})  # fmt: skip
         rule_id = str(entry.detail.get("rule_id"))
+        if "rule" in entry.detail and rule_id not in listed_rules:
+            entry = entry.model_copy(update={"detail": {
+                **{k: v for k, v in entry.detail.items() if k != "rule"}, "rule_withheld": True,
+            }})  # fmt: skip
         hidden = rule_id in unseen_rules or rule_id not in counted_rules
         if entry.action == "rule_evaluation_failed":
             # Rule 7: the documents a sweep could not judge are counted across every customer the

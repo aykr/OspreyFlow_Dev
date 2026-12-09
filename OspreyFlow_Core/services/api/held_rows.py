@@ -138,7 +138,9 @@ async def _without_finding_words(conn: asyncpg.Connection, held: list[HeldRow]) 
         names = {
             r["id"]: r["name"]
             for r in await conn.fetch(
-                "SELECT id, name FROM typology_rules WHERE id = ANY($1::text[])",
+                # R208 (3): a private rule's name is its owner's alone; no held row names it.
+                "SELECT id, name FROM typology_rules WHERE id = ANY($1::text[]) "
+                "AND NOT (just_me OR COALESCE(params->'sentence'->>'scope', '') = 'just_me')",
                 sorted({h.rule_id for h in old}),
             )
         }

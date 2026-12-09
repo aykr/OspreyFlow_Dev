@@ -249,13 +249,14 @@ EXPECTED: dict[str, tuple[int, str]] = {
     "reader PUT /monitors/{monitor_id}/schedule another's": (404, "another person's watch is answered as one not there (OWN)"),
     "reader PUT /monitors/{monitor_id}/schedule own": (200, ""),
     "reader POST /sites": (201, ""), "reader POST /rules": (201, ""), "reader POST /rules/sentence": (201, ""),
-    "reader POST /rules/{rule_id}/change another's": (403, "another person's just-me rule is its owner's alone to change (R202 item "
-                                                         "5; was this sweep's finding), refused holding nothing of it"),
+    "reader POST /rules/{rule_id}/change another's": (404, "another person's just-me rule is read by its owner alone (R208 (3)), so it "
+                                                         "is answered as one not there; changed by them alone (R202 (5))"),
     "reader POST /rules/{rule_id}/reject another's": (403, "rejecting a proposed change is the administrator's (ADR-133 decision 7), named"),
     "reader POST /rules/{rule_id}/approve another's": (403, "approving a proposed change is the administrator's (ADR-133 decision 7), named"),
-    "reader POST /rules/{rule_id}/make-live another's": (409, "the rule has no draft to make live, said in words"),
-    "reader POST /rules/{rule_id}/retire another's": (403, "another person's just-me rule is its owner's alone to retire (R202 item "
-                                                         "5; was this sweep's finding), refused holding nothing of it"),
+    "reader POST /rules/{rule_id}/make-live another's": (404, "another person's just-me rule is read by its owner alone (R208 (3)), so it "
+                                                            "is answered as one not there"),
+    "reader POST /rules/{rule_id}/retire another's": (404, "another person's just-me rule is read by its owner alone (R208 (3)), so it "
+                                                         "is answered as one not there; retired by them alone (R202 (5))"),
     "reader GET /trends/options": (200, ""), "reader POST /trends": (201, ""), "reader GET /trends": (200, ""),
     "reader DELETE /trends/{trend_id} another's": (204, "a trend is the case's, not a person's (LEFT: as GET …/trends lists them)"),
     "reader GET /models/engines": (200, ""), "reader GET /data-feeds": (200, ""), "reader GET /reports": (200, ""),
