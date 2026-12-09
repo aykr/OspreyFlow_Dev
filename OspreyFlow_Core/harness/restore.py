@@ -519,12 +519,17 @@ def _register_sign_in(env_path: Path) -> None:
     from harness import register_sign_in
 
     issuer = deployment_origins(env_path)[1]
+    # The deployment's own settings, as `scripts/refresh.py` passes them: without them the clients'
+    # addresses and the realm's name come from the checkout's `osprey.yaml`, another deployment's
+    # for one kept by name (the owner's "sweep", 9 December 2026).
+    settings = env_path.parent / "osprey.yaml"
     status = register_sign_in.main(
         [
             "--out-root",
             str(env_path.parent.parent),
             "--profile",
             env_path.parent.name,
+            *(["--config", str(settings)] if settings.is_file() else []),
             "--keycloak-url",
             issuer,
             "--realm",

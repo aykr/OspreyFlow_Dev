@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.69** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 2.70** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.70 | 2026-12-09 | §14's Lite row: `start --build` registers the sign-in from the deployment's own settings, so one installed by name keeps its own address and service name (the owner's "sweep", locked out after an upgrade, 9 December 2026), and the search index rebuild waits up to five minutes for the graph store to answer after the restart. PDF made by the orchestrator at merge. |
 | 2.69 | 2026-12-08 | Corrects 2.68: a custom role that named Propose a link type gains nothing; grant Submit data if it should submit on boards (C-2332). Numbered at C3's merge. |
 | 2.68 | 2026-12-08 | The rights table: *Propose link type* (`propose_link_type`) is gone, as a new link type is now drawn on a board and submitted; a custom role made with it reads as holding *Submit data* (FC8 part 2). Numbered at C3's merge. |
 | 2.67 | 2026-12-08 | The rights table: *Draw on boards* (`draw_on_boards`) and *Promote to dataset* (`promote_to_dataset`) are gone. Drawing on a board needs *Submit data* (`submit_data`), and a custom role made with either reads as holding it (FC8; the owner's R94 and R127 Q3). *Submit data*, *Verify submitted* (`verify_submitted`) and *Merge submitted data* (`merge_submitted`) are in the table, in `roles.ts`'s words. Numbered at C3's merge. |
@@ -3402,7 +3403,7 @@ deployment moves to a later release.
 | Your install | How it is updated |
 | --- | --- |
 | Lite, installed from a release tag | `ospreyflow update` (below) |
-| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do. If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
+| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. It registers the sign-in again from the deployment's own settings: with `--name`, that deployment's address and service name, never the checkout's. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to answer after the restart. If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
 | Small | **Not yet by `update`**: its first step, the backup, refuses a deployment on a managed database (section 13). The cloud's own backups protect the data |
 | Small on your own server, installed from a release tag | `ospreyflow update`, as Lite: its backup is written to `<server.backups>/<deployment>/` first |
 | Enterprise | Move the checkout to the release's tag and run the install again: the chart is upgraded in place, every password and account kept |

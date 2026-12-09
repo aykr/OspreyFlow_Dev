@@ -113,7 +113,7 @@ def test_a_store_that_times_out_just_after_a_restart_is_waited_for_and_the_index
     assert store.answered, "the store was read once it answered"
     assert clock.slept, "it waited between tries rather than hammering the store"
     assert clock.now <= BOUND_SECONDS
-    assert "ArcadeDB" in err and "trying again" in err, "the wait is said, not silent"
+    assert "ArcadeDB" in err and "trying again" in err.lower(), "the wait is said, not silent"
     # Every failed try cleaned up after itself: one index behind the alias, no lock left.
     assert len(opensearch.resolve(ALIAS)) == 1
 
