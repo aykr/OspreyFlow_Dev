@@ -340,7 +340,8 @@
 {% for stop in s.stops %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="strictness-{{ stop.stop }}" name="strictness" type="radio" value="{{ stop.stop }}" aria-describedby="strictness-{{ stop.stop }}-hint"{% if stop.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="strictness-{{ stop.stop }}">{{ stop.label }}</label> <p id="strictness-{{ stop.stop }}-hint" class="govuk-hint govuk-radios__hint">{{ stop.says }}</p></div>
 {% endfor %}</div>
 </fieldset>
-<button type="submit" class="govuk-button">{{ matchWords.change }}</button>
+{#- F13 (R205): one primary in the graph's working area, Draw your graph; this is secondary. -#}
+<button type="submit" class="govuk-button govuk-button--secondary">{{ matchWords.change }}</button>
 </form>
 {% else %}<p>{{ s.why }}</p>
 {% endif %}{% else %}<p id="match-strictness-now">{{ s.says }}</p>

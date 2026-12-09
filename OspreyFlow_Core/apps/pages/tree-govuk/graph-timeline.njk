@@ -47,7 +47,7 @@
 {{ kept(T.dates.kept) }}
 {{ textField({ id: "graph-timeline-from", name: "from", label: W.from, hint: W.datesHint, value: T.dates.from, width: "short", error: T.dates.fromError }) }}
 {{ textField({ id: "graph-timeline-to", name: "to", label: W.to, value: T.dates.to, width: "short", error: T.dates.toError }) }}
-{{ button({ text: W.datesShow }) }}
+{{ button({ text: W.datesShow, kind: "secondary" }) }}
 </form>{% endset %}
 {{ details({ summary: W.chooseDates, html: datesHtml, open: T.dates.open, id: "graph-timeline-dates" }) }}
 {% set compareHtml %}{% if T.compare.noOther %}<p>{{ W.noOtherCase }}</p>{% else %}<form method="get" action="/cases/graph" novalidate>
@@ -78,7 +78,7 @@
 {{ checkboxes({ id: "graph-timeline-day", name: "day", legend: W.days, items: K.choose.days, error: K.choose.dayError }) }}
 {{ select({ id: "graph-timeline-hour-from", name: "hour-from", label: W.hourFrom, items: K.choose.hourFrom, error: K.choose.hourFromError }) }}
 {{ select({ id: "graph-timeline-hour-to", name: "hour-to", label: W.hourTo, items: K.choose.hourTo, error: K.choose.hourToError }) }}
-{{ button({ text: W.cellsShow }) }}
+{{ button({ text: W.cellsShow, kind: "secondary" }) }}
 </form>{% endset %}
 {{ details({ summary: W.chooseCells, html: cellsHtml, open: K.choose.open, id: "graph-timeline-cells" }) }}
 <p><a href="{{ K.tablesHref }}">{{ W.asTables }}</a></p>
