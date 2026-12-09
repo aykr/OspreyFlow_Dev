@@ -3065,7 +3065,9 @@ ONE_DATE_EXEMPT = frozenset({"HELD_AT", "PRESENT_AT", "PASSES_ITEMS_TO"})
 #: dates of those with more than one occurrence), leaving out the links this unit changes (a
 #: carried link's count and dates, the teaching link, the scale profile's PIN accounts).
 DEMO_DIGESTS = (
-    "23e7e6552600fc5e99e9f59b10a87ed358cc414eff6809977378511cb17e4606",
+    # MAP-SEED, ruling (b): the prison's site Location (zone:fenwick-moor-site) joins the entities;
+    # without it this is the earlier 23e7e655…4606 exactly, and no other digest moves.
+    "71817f485f8ecc5cefd4bbb2f74d180eaa240faf3b593acecad2c336c6a6ccf0",
     "dc3864344a1f6bd82d2e9db709d428455befce3a23e38b5e7ed662f9ab7a4fa8",
     "e8b5f2d39459b766f1347df67dd7859b3aa421491ca1b6a60a4bb21a3ff8fb08",
     "c3d31315269e7b31d1d8ca1940f2507f0f14587f20c0a7e4b0f6b67397f6b979",
@@ -3204,8 +3206,9 @@ def test_store_ids_are_derived_from_the_plan_keys_and_unique_across_both_plans(
     assert len({pid_plan.link_id(x) for x in (uses, reversed_ends, retyped)}) == 3
     node_ids = [pid_plan.node_id(e.key) for view in (demo, scale) for e in view.plan.entities]
     link_ids = [pid_plan.link_id(lk) for view in (demo, scale) for lk in view.all_links]
-    assert len(demo.plan.entities) == 7_353 and len(scale.plan.entities) == 7_176
-    assert len(node_ids) == 7_353 + 7_176 == 14_529
+    # 7,354 demo entities since MAP-SEED's ruling (b) added the prison's site Location.
+    assert len(demo.plan.entities) == 7_354 and len(scale.plan.entities) == 7_176
+    assert len(node_ids) == 7_354 + 7_176 == 14_530
     assert _collisions(node_ids) == [] and _collisions(link_ids) == []
     assert all(re.fullmatch(r"pid-[0-9a-f]{24}", i) for i in (*node_ids, *link_ids))
     # No two links of one type and pair: a plan defect to be fixed in the plan, never in the id.

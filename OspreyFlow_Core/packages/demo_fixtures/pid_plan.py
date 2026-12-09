@@ -366,10 +366,50 @@ _ZONE_CORNERS: tuple[tuple[float, float], ...] = (
 _WALL_HEIGHT_M = 5.2
 _WING_HEIGHT_M = 11.0
 
-#: Entity key -> (latitude, longitude) for Wing F, the zone, every yard of Fenwick Moor and the
-#: arrest site; stage 5 writes the map geometries from it, and every throw-over sits within its
-#: jitter of its yard's.
+#: MAP-SEED (the owner, 9 December 2026): every place in the prison is positioned on its site, as
+#: the case map draws it. The prison itself is an `Establishment`, which the ontology gives no
+#: `geometry_ref` (`ontology/packs/niem.yaml`), so by the owner's ruling (b) a Location stands for
+#: its site. Metres in the site plan's frame, each inside the wall and clear of every wing: the
+#: site's point, and the visits hall's.
+_SITE_OFFSET = (0.0, -200.0)
+_VISITS_HALL_OFFSET = (-150.0, -150.0)
+#: Fenwick's landings a wing and cells a landing, as `_establishment` builds it (its defaults).
+_LANDINGS_A_WING = 2
+_CELLS_A_LANDING = 30
+
+
+def _in_wing(wing: str, across: float, along: float) -> tuple[float, float]:
+    """A point inside Wing `wing`'s rectangle: `across` and `along` its short and long sides, each a
+    fraction strictly between 0 and 1."""
+    (s, w), (n, e) = _WING_RECTS[wing]
+    if n - s >= e - w:  # long side north to south
+        return _offset(s + (n - s) * along, w + (e - w) * across)
+    return _offset(s + (n - s) * across, w + (e - w) * along)
+
+
+def _wing_places() -> dict[str, tuple[float, float]]:
+    """Each wing at its rectangle's centre; its landings side by side across it; each landing's
+    cells in a row along it, so no two share a point and every one is inside its wing."""
+    points: dict[str, tuple[float, float]] = {}
+    for wing in _WING_RECTS:
+        points[f"wing:{wing}"] = _in_wing(wing, 0.5, 0.5)
+        for landing in range(1, _LANDINGS_A_WING + 1):
+            across = landing / (_LANDINGS_A_WING + 1)
+            points[f"landing:{wing}{landing}"] = _in_wing(wing, across, 0.5)
+            for cell in range(1, _CELLS_A_LANDING + 1):
+                along = (cell - 0.5) / _CELLS_A_LANDING
+                points[f"cell:{wing}{landing}-{cell:02d}"] = _in_wing(wing, across, along)
+    return points
+
+
+#: Entity key -> (latitude, longitude) for every wing, landing and cell of Fenwick Moor, its visits
+#: hall, the zone, every yard and the arrest site; stage 5 writes the map geometries from it, and
+#: every throw-over sits within its jitter of its yard's.
 PLACE_POINTS: Mapping[str, tuple[float, float]] = {
+    "zone:fenwick-moor-site": _offset(*_SITE_OFFSET),
+    "hall:visits": _offset(*_VISITS_HALL_OFFSET),
+    **_wing_places(),
+    # Over the computed centre: pinned to WING_F_POINT exactly (test_pid_plan.py:713).
     "wing:F": _WING_F_POINT,
     "zone:wing-f": _WING_F_POINT,
     **{f"yard:{code}": _offset(*off) for code, off in _YARD_OFFSETS.items()},
@@ -976,6 +1016,14 @@ def _fenwick(b: _Build) -> _Estate:
     b.link("PART_OF", "wing:F", "zone:wing-f")
     for code in sorted(HOTSPOT_YARDS):
         b.link("PART_OF", f"yard:{code}", "zone:wing-f")
+    # MAP-SEED, the owner's ruling (b): the prison is shown on the map by a Location standing for
+    # its site, with its point inside the wall (an Establishment has no geometry_ref).
+    b.entity(
+        "zone:fenwick-moor-site",
+        "Location",
+        {"name": f"{ESTABLISHMENT_NAME} (site)", "site_ref": "pid:est1:zone:site"},
+        LOCAL,
+    )  # fmt: skip
     return est
 
 
@@ -2555,16 +2603,16 @@ _ENTITY_ROWS: tuple[tuple[Any, ...], ...] = (
             key_col="place_ref", more=_PLACE_MORE),
     _entity("Location:wing", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE),
-    _entity("Location:landing", _PLACE, _ESTATE, "R11", "site_ref",
+    _entity("Location:landing", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE),
-    _entity("Location:cell", _PLACE, _ESTATE, "R11", "site_ref",
+    _entity("Location:cell", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE),
     _entity("Location:yard", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE),
     _entity("Location:zone", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE,
             addition="R11 must gain the zone kind, a place made of other places."),
-    _entity("Location:hall", _PLACE, _ESTATE, "R11", "site_ref",
+    _entity("Location:hall", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
             names={"site_ref": "place_ref"}, key_col="place_ref", more=_PLACE_MORE,
             addition="R11 must gain the visits hall kind."),
     _entity("Location:place", _PLACE, _ESTATE, "R11", "site_ref", extra=_POINT,
