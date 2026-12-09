@@ -58,8 +58,12 @@ def test_the_install_rebuilds_the_index_after_the_demo_accounts_and_before_the_p
     text = guide("administration")
     assert ("4. makes the demo accounts (unless `--no-demo-accounts`); 5. where the deployment searches with OpenSearch "
             "(`components.search: opensearch`, the default), rebuilds the search index from the graph, so search "
-            "answers from the index at once; a rebuild that fails fails the install, saying so; 6. loads the chosen "
-            "demo packs.") in text  # fmt: skip
+            "answers from the index at once, waiting up to five minutes for the graph store (ArcadeDB) to answer, through refused connections "
+            "and unanswered calls, since it can pass its health check before it answers; a rebuild that fails fails the install, "
+            "saying so; 6. loads the chosen demo packs.") in text  # fmt: skip
+    # FE13: the wait the guide says is the rebuild script's own, so every path that runs it (install, update, restore,
+    # start --build) waits; a shorter wait, or none, fails here.
+    assert "GRAPH_WAIT_SECONDS = 300.0" in read("scripts/rebuild_search_index.py")
 
 
 def test_an_update_rebuilds_the_index_inside_what_rolls_back() -> None:
@@ -69,8 +73,9 @@ def test_an_update_rebuilds_the_index_inside_what_rolls_back() -> None:
     closed = source.index("\n    except UpdateFailed as failed:", call)
     assert opened != -1 and "return _roll_back(" in source[closed : closed + 400], "a failed rebuild rolls the update back"
     assert 'if search_rebuild.renders_opensearch(directory / "compose.yaml"):' in source[opened:call]
-    assert ("where the deployment searches with OpenSearch, rebuilds the search index from the graph. If anything fails "
-            "after the backup it **rolls back**") in guide("administration")  # fmt: skip
+    assert ("where the deployment searches with OpenSearch, rebuilds the search index from the graph, "
+            "waiting up to five minutes for the graph store (ArcadeDB) to answer, through refused connections "
+            "and unanswered calls, since it can pass its health check before it answers. If anything fails after the backup it **rolls back**") in guide("administration")  # fmt: skip
 
 
 def test_start_build_rebuilds_last_and_the_guide_says_so() -> None:
@@ -85,7 +90,8 @@ def test_start_build_rebuilds_last_and_the_guide_says_so() -> None:
     assert "`start --build` does not rebuild" not in text
     assert ("Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as "
             "its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to "
-            "answer after the restart. If the rebuild fails it says so: the stack is up, search is "
+            "answer after the restart, through refused connections and unanswered calls (as `install`, `update` and a "
+            "restore do). If the rebuild fails it says so: the stack is up, search is "
             "limited to exact identifiers, and running `start --build` again rebuilds it") in text  # fmt: skip
 
 
