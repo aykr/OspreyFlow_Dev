@@ -21,8 +21,12 @@ What a mistake here would do, and the case that catches it (rule 12):
   each state: `test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads_it`.
 
 Pure: the real routes, `Boards` and `DocumentContentService` over the boards world's fakes, with the
-candidates' fake refusing what the Postgres store refuses (rule 15; its Postgres twin is
-`test_review_store_placement.py`).
+candidates' fake refusing what the Postgres store refuses (rule 15; its Postgres twin is the placement
+cases of `test_review_store.py`). The clearance's items: M1
+`test_a_placed_finding_is_marked_as_its_document_at_least_and_carries_its_code`; M2 and S2
+`test_a_placed_findings_board_is_told_to_its_placer_alone_and_no_account_is_named`; S1
+`test_a_drawing_that_fails_after_its_node_is_written_keeps_the_finding_placed`; S5 in
+`test_who_may_place_and_what_is_answered_otherwise`.
 """
 
 from __future__ import annotations
@@ -222,6 +226,9 @@ def test_who_may_place_and_what_is_answered_otherwise(
     assert (_place(other_doc, board).status_code, _place(other_doc, board).json()) == (
         missing.status_code, missing.json(),
     )  # fmt: skip
+    # S5: Dismiss answers it as Place does, a finding that is not there.
+    dismissed = _as("alice").post(REJECT.format(c=other_doc), json={"reason": "x"})
+    assert (dismissed.status_code, dismissed.json()) == (missing.status_code, missing.json())
     # Another person's board is never drawn on: as the board's own item route answers it.
     bobs = _board("bob")
     as_items = _as("alice").post(
