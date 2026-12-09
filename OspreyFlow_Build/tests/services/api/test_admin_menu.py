@@ -158,7 +158,8 @@ def test_for_every_built_in_role_the_menu_says_what_the_frame_shows() -> None:
     wrong = []
     for role, rights in ROLE_RIGHTS.items():
         for row in MENU_ROWS:
-            shown = opens(row.place, rights) and bool(rights & (row.read | row.work))
+            # A shown right opens the row as its own do (C-2205 (c): Submitted data shows Verify).
+            shown = opens(row.place, rights) and bool(rights & (row.read | row.work | row.shown))
             if (level_of(rights, row) != "hidden") != shown:
                 wrong.append(f"{role} {row.id}: menu {level_of(rights, row)}, frame {'shows' if shown else 'hides'} {row.place}")
     assert wrong == []
@@ -184,5 +185,6 @@ def test_each_rows_level_set_alone_opens_its_place_or_is_refused_with_a_reason()
 
 def test_hidden_takes_every_one_of_the_rows_rights_away() -> None:
     for role, rights in ROLE_RIGHTS.items():
-        for row in MENU_ROWS:
+        # A row offering no level (C-2205 (c)) refuses Hidden too: the showing case holds it.
+        for row in (r for r in MENU_ROWS if "hidden" in r.levels):
             assert not rights_with(rights, row, "hidden") & (row.read | row.work), (role, row.id)
