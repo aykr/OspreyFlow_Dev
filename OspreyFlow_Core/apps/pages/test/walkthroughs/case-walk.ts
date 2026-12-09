@@ -4,8 +4,8 @@
 //
 // A `test.fail` is a known fault, STRICT: it states the wanted behaviour and is shown failing today. If it passes, Playwright reports
 // "expected to fail, but passed" and the run fails, so whoever lands the fix takes the marker off in the same change (rule 15: shown
-// red first). F02 and F09 keep the sweep's own tightening: F02 reads the strip only after its reads finish, and F09 reads the h2
-// elements themselves, since `getByRole("heading")` skips a heading with no name.
+// red first). F02 keeps the sweep's own tightening (it reads the strip only after its reads finish). F09 reads the h2 elements
+// themselves, by text content: its two "empty" headings were a closed fold's, so it is a plain check, not a known fault.
 //
 // The sweep walked the HMP fixture and Operation Ledger, and skipped Fenwick Moor; so do these (prison-intelligence's spec walks its
 // own steps file).
@@ -143,12 +143,15 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
       }
     });
 
-    test.fail("F09 Load data's headings all have words (no empty h2)", async ({ page }) => {
+    test("F09 Load data's headings all have words (no empty h2)", async ({ page }) => {
       await openCase(page, name);
       await view(page, "Places", "Load data");
-      // An empty h2 has no accessible name, so getByRole skips it: read the elements themselves.
+      // An empty h2 has no accessible name, so getByRole skips it: read the elements themselves. By their text content, not their
+      // rendered text: "Your roles" and "Your rights" sit in the closed "Roles, teams and Authors" details (views/studio/frame.njk),
+      // where innerText reads "" (B7's measurement, 9 December 2026; the conductor: the sweep's F09 was this, not a fault, so it is
+      // a plain check here, not a known fault).
       await expect(page.getByRole("heading", { level: 1, name: "Load data" })).toBeVisible();
-      for (const t of await page.locator("h2").allInnerTexts()) expect(t.trim()).not.toBe("");
+      for (const t of await page.locator("h2").allTextContents()) expect(t.trim()).not.toBe("");
     });
 
     test("no 5xx and no console error across the case's pages", async ({ page }) => {
