@@ -16,8 +16,12 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-test("IC1 (F07): with nothing selected, the Inspector is as tall as what it says, and Metrics follows it", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+test(`IC1 (F07): at ${width.toString()}, with nothing selected, the Inspector is as tall as what it says, and Metrics follows it`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
   await withCases(assets, async (base) => {
     await openCases(page, base, "/cases/graph?case=k-harbour");
     const box = (slot: string) =>
@@ -25,6 +29,12 @@ test("IC1 (F07): with nothing selected, the Inspector is as tall as what it says
         const r = document.querySelector(`[data-panel-slot='${id}']`)?.getBoundingClientRect();
         return r ? { top: r.top, bottom: r.bottom, height: r.height } : null;
       }, slot);
+    if (width < 1200) {
+      // Below 1200px the side column starts closed (`panelFrame.css`: it lies over the canvas), so the column's rule has nothing to size
+      // until the reader opens it: the closed column draws no Inspector at all, and opened it has the same short Inspector.
+      expect((await box("inspector"))?.height ?? 0, "the closed column draws nothing").toBe(0);
+      await page.locator('[data-action="show-side-panel"]:visible').first().click();
+    }
     await expect.poll(async () => (await box("inspector"))?.height ?? 0).toBeGreaterThan(0);
     const inspector = await box("inspector");
     const metrics = await box("metrics");
@@ -32,3 +42,4 @@ test("IC1 (F07): with nothing selected, the Inspector is as tall as what it says
     expect((metrics?.top ?? 0) - (inspector?.bottom ?? 0), "the gap from the Inspector to Metrics").toBeLessThan(40);
   });
 });
+}
