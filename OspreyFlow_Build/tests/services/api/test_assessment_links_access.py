@@ -39,6 +39,7 @@ import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
     app,
+    get_dossiers,
     get_assumptions_store,
     get_audit,
     get_gaps_store,
@@ -49,7 +50,11 @@ from services.api.app import (
     get_principal_names,
 )
 from services.api.assessments import AssumptionStore, IntelligenceGapStore, JudgementStore
+from services.api.dossier_service import DossierService
+from services.api.dossiers import InMemoryDossiers
 
+from ontology.handling import load_uk_le_scheme
+from ontology.yardstick import load_phia_yardstick
 from schemas.domain import Principal
 from tests.services.api.any_case import AnyCase
 
@@ -152,6 +157,10 @@ class _NoNames:
 # ------------------------------------------------------------------------------------------------ the world
 
 
+async def _no_questions(_case: str) -> set[str]:
+    return set()
+
+
 class _World:
     def __init__(self) -> None:
         self.pool = _PinnedPool()
@@ -168,6 +177,11 @@ class _World:
         app.dependency_overrides[get_assumptions_store] = lambda: self.assumptions
         app.dependency_overrides[get_judgements_store] = lambda: self.judgements
         app.dependency_overrides[get_principal_names] = _NoNames
+        # R97 Decision 3 (FS2): a saved judgement is folded into a dossier with its id, once; the real service over the in-memory
+        # store, as the case history's tests hold it, so a save does what a Conduit's does.
+        self.dossiers = DossierService(InMemoryDossiers(), self.graph, load_uk_le_scheme(), load_phia_yardstick().labels(),
+                                       questions=_no_questions)  # fmt: skip
+        app.dependency_overrides[get_dossiers] = lambda: self.dossiers
 
     def as_(self, principal: Principal) -> TestClient:
         app.dependency_overrides[get_principal] = lambda: principal
