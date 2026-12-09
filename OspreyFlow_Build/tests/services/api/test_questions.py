@@ -363,6 +363,9 @@ async def test_a_placed_proposals_board_and_its_placer_are_told_to_the_placer_al
     seen = next(c for c in theirs.candidates if c.id == proposal)
     assert seen.status is CandidateStatus.PLACED
     assert (seen.placed_board_id, seen.placed_item_id, seen.reviewed_by) == (None, None, None)
+    # The account that asked, and so made the proposal, to its holder alone (the conductor's ruling, rule 7).
+    assert all(c.created_by is None for c in theirs.candidates)
+    assert all(c.created_by == ANALYST.id for c in mine.candidates)
     assert "b-analysts-own" not in theirs.model_dump_json()
     own = next(c for c in mine.candidates if c.id == proposal)
     assert (own.placed_board_id, own.placed_item_id, own.reviewed_by) == ("b-analysts-own", "i-placed", ANALYST.id)

@@ -409,6 +409,12 @@ def test_a_placed_findings_board_is_told_to_its_placer_alone_and_no_account_is_n
     # Rule 7 (the re-check): the account that placed it goes to that person alone; others read the name.
     assert bob[to_place]["reviewed_by"] is None and alice[to_place]["reviewed_by"] == "alice"
     assert alice[to_dismiss]["reviewed_by"] is None and bob[to_dismiss]["reviewed_by"] == "bob"
+    # And the account that made each finding (the conductor's ruling on created_by, rule 7): to its holder alone.
+    assert alice[to_place]["created_by"] == "alice" and bob[to_place]["created_by"] is None
+    # A mark made by hand names its maker in `model` ("analyst:<id>"): to anyone else, "analyst" alone.
+    mark = _finding(placed, model="analyst:alice")
+    assert listed("alice")[mark]["model"] == "analyst:alice"
+    assert (listed("bob")[mark]["model"], listed("bob")[mark]["created_by"]) == ("analyst", None)
     assert board not in str(bob)
     assert alice[to_place]["reviewed_by_name"] == bob[to_place]["reviewed_by_name"] == "Alice Ash"
     assert alice[to_dismiss]["reviewed_by_name"] is None
