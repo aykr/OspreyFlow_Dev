@@ -502,7 +502,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     return {
       id: f.id, document_id: d.id, entity_type: f.entity_type, properties: { name: f.name }, confidence: 0.8, model: f.hand === true ? "hand" : "recogniser-1",
       locator: "char span " + String(from) + "-" + String(to),
-      excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: "acct-scanner", created_at: "2026-11-02T09:00:00Z",
+      excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: (reader.id ?? "acct-reader") === "acct-scanner" ? "acct-scanner" : null, created_at: "2026-11-02T09:00:00Z",
       // Landing C3's re-check (rule 7): the account goes to its own holder alone (`as_read_by`).
       reviewed_by: own ? reviewer : null, reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? "n-" + f.id : null, dataset_id: null, view_id: null,
       placed_board_id: own ? (f.board ?? null) : null, placed_item_id: own ? (f.item ?? null) : null, review_reason: f.reason ?? null,

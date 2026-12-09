@@ -79,7 +79,7 @@
             "classification": "OFFICIAL"
           },
           "owning_unit": "unit-quay",
-          "created_by": "acct-scanner",
+          "created_by": null,
           "created_at": "2026-11-02T09:00:00Z",
           "reviewed_by": null,
           "reviewed_at": null,
@@ -108,7 +108,7 @@
             "classification": "OFFICIAL"
           },
           "owning_unit": "unit-quay",
-          "created_by": "acct-scanner",
+          "created_by": null,
           "created_at": "2026-11-02T09:00:00Z",
           "reviewed_by": null,
           "reviewed_at": null,
@@ -137,7 +137,7 @@
             "classification": "OFFICIAL"
           },
           "owning_unit": "unit-quay",
-          "created_by": "acct-scanner",
+          "created_by": null,
           "created_at": "2026-11-02T09:00:00Z",
           "reviewed_by": null,
           "reviewed_at": "2026-11-03T09:00:00Z",
@@ -166,7 +166,7 @@
             "classification": "OFFICIAL"
           },
           "owning_unit": "unit-quay",
-          "created_by": "acct-scanner",
+          "created_by": null,
           "created_at": "2026-11-02T09:00:00Z",
           "reviewed_by": null,
           "reviewed_at": "2026-11-03T09:00:00Z",

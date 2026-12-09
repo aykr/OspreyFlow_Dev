@@ -212,6 +212,10 @@ class RejectedResponse(BaseModel):
     status: str = "rejected"
 
 
+#: A mark made by hand is kept with `model` "analyst:<the maker's account>" (FC10 step 1).
+HAND_MODEL_PREFIX = "analyst:"
+
+
 class ExtractionCandidateRecord(ExtractionCandidate):
     """`ExtractionCandidate` (`services/extract/candidates.py`) plus the review-queue's own
     lifecycle fields — a candidate before it has been accepted or rejected is still just an
@@ -219,7 +223,8 @@ class ExtractionCandidateRecord(ExtractionCandidate):
 
     status: CandidateStatus
     owning_unit: str
-    created_by: str
+    #: Always stored; sent only to its own holder (`as_read_by`), `None` to anyone else (rule 7).
+    created_by: str | None
     created_at: datetime
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
@@ -238,16 +243,21 @@ class ExtractionCandidateRecord(ExtractionCandidate):
 
 
 def as_read_by(record: ExtractionCandidateRecord, reader: Principal) -> ExtractionCandidateRecord:
-    """A finding as it leaves the Conduit for `reader` (landing C3's clearance, M2 and its re-check;
-    rules 3 and 7): a board is its maker's own, so the board and the item a placed finding became go
-    to its placer alone, and the account that placed or dismissed it to that person alone (a page
-    says who by the directory's name). Every route that sends a finding sends it through this: the
-    findings list and the conversation of questions."""
-    if record.reviewed_by == reader.id:
-        return record
-    return record.model_copy(
-        update={"placed_board_id": None, "placed_item_id": None, "reviewed_by": None}
-    )
+    """A finding as it leaves the Conduit for `reader` (landing C3's clearance, M2, its re-check and
+    the conductor's ruling on `created_by`; rules 3 and 7): a board is its maker's own, so the board
+    and the item a placed finding became go to its placer alone; and an account goes to its own
+    holder alone: the one that placed or dismissed it (`reviewed_by`), the one that made it
+    (`created_by`), and a hand mark's maker named in its `model` (`analyst:<id>`, to anyone else
+    `analyst`). A page says who by the directory's name. Every route that sends a finding sends it
+    through this: the findings list and the conversation of questions."""
+    update: dict[str, object] = {}
+    if record.reviewed_by != reader.id:
+        update.update(placed_board_id=None, placed_item_id=None, reviewed_by=None)
+    if record.created_by != reader.id:
+        update["created_by"] = None
+        if record.model.startswith(HAND_MODEL_PREFIX):
+            update["model"] = HAND_MODEL_PREFIX.rstrip(":")
+    return record.model_copy(update=update) if update else record
 
 
 class DismissBody(BaseModel):

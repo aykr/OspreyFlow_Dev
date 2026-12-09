@@ -470,7 +470,7 @@ const OTHER: Record<Model, Record<string, unknown>> = {
 const NULLABLE: Record<Model, string[]> = {
   QuestionAnswer: ["author_name", "engine", "model", "read"],
   Citation: ["title"],
-  ExtractionCandidateRecord: ["reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"],
+  ExtractionCandidateRecord: ["created_by", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"],
   GraphCitation: [],
   SearchCitation: [],
   ReadSummary: ["first_selected", "limited_reason"],

@@ -135,7 +135,7 @@ const shaped = <M extends Model>(shape: Shape<M>): Check => (value) =>
 const isCitation = shaped<"Citation">({ document_id: isText, title: orNull(isText) });
 const isCandidate = shaped<"ExtractionCandidateRecord">({
   id: isText, document_id: isText, entity_type: isText, properties: isObject, confidence: isNumber, model: isText, locator: isText,
-  excerpt_hash: isText, handling: isObject, status: oneOf(STATUSES), owning_unit: isText, created_by: isText, created_at: isTime,
+  excerpt_hash: isText, handling: isObject, status: oneOf(STATUSES), owning_unit: isText, created_by: orNull(isText), created_at: isTime,
   reviewed_by: orNull(isText), reviewed_at: orNull(isTime), node_id: orNull(isText), dataset_id: orNull(isText), view_id: orNull(isText),
   placed_board_id: orNull(isText), placed_item_id: orNull(isText), review_reason: orNull(isText),
 });
