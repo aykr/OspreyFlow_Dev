@@ -11,6 +11,7 @@
  *  3. From the graph and each page answered on the level alone, every link in the page's main landmark (the case bar's among them) is
  *     followed, and every form there sent by GET is sent with its own values (a search's words filled in). A page of the case reached that way is walked in turn.
  *  4. The test fails naming each page, link and address that lands on "Page not found".                                       -> B8S1
+ *  5. The walk's starts are derived from the page list and the bar's rule; a new case page is a start or says why not       -> B8S11
  */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -24,6 +25,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.js";
 import { ALL_PAGES } from "../../server/allPages.js";
+import { holderOnly } from "../../server/caseBar.js";
+import { ONE_THING_PAGES, OTHER_PLACES } from "../../server/views/casePartsWords.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Answer } from "../kit/page.js";
@@ -244,24 +247,52 @@ function ruledNotFound(to: string): boolean {
   return !READER_INVESTIGATES && url.pathname === "/cases/graph" && url.search === `?case=${CASE}`;
 }
 
-/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts. Since the owner's R103
- * the map asks `investigate`: it stays here, as an address that may be typed by hand, and says the right (B8S6). The graph is not a
- * start since R151 (its 404 for this reader: B8S7). FC1 (C-0154, Q1 (a)) took the saved views list away. */
-const STARTS = [
-  `/cases?case=${CASE}&settings=1`,
-  `/cases/graph/add?case=${CASE}`,
-  `/cases/map?case=${CASE}&graph=now`,
-  `/cases/search?case=${CASE}`,
-  `/cases/search?case=${CASE}&q=harbour`,
-  `/cases/ownership?case=${CASE}`,
-  `/cases/sites?case=${CASE}`,
-  `/cases/paths?case=${CASE}`,
-  `/cases/connections?case=${CASE}`,
-  `/cases/document?case=${CASE}&add=1`,
-  `/cases/dossier?case=${CASE}&node=n-crane`,
-  // O2 of the sweep's review: Connection strength is no longer offered to this reader, but its address may be typed by hand.
-  `/connection-strength?case=${CASE}`,
+/** The walk's starts (the gate sweep, R185 and R188: the list was kept by hand), derived from the one page list (`ALL_PAGES`) and the bar's
+ * own rule (`holderOnly`, B8O11): every case page answered on the case's level alone, at its address for this case. Where that address
+ * carries more than `case=` (a sub-page, an item, words to search), `START_QUERIES` gives it; a level-alone page that is no start is in
+ * `NOT_A_START` with why. A new case page is a start, or the derivation fails (B8S11). */
+const START_QUERIES: Record<string, readonly string[]> = {
+  // The case's own page is the holder's; its settings, the level's.
+  "/cases": ["settings=1"],
+  "/cases/map": ["graph=now"],
+  "/cases/search": ["", "q=harbour"],
+  // The reader's own page is the holder's; adding a document, the level's.
+  "/cases/document": ["add=1"],
+  "/cases/dossier": ["node=n-crane"],
+};
+/** Case pages answered on the level alone that the walk does not start from, each with why. Besides these, a page that needs one thing
+ * (`ONE_THING_PAGES`: an item, a document, a boundary) starts only where `START_QUERIES` gives that thing, and a page no other links
+ * (`OTHER_PLACES`) does not start at all: each is reached from the page `linkedFrom` names, or not reached. */
+const NOT_A_START: Record<string, string> = {
+  "/cases/graph": "R151: the case's 404 page for this reader, who holds no right to investigate (B8S7)",
+};
+/** Why a case page is not a start, or undefined when it is one. */
+function notAStart(path: string): string | undefined {
+  if (path in NOT_A_START) return NOT_A_START[path];
+  if (path in START_QUERIES) return undefined;
+  const one = ONE_THING_PAGES.find((p) => p.path === path);
+  if (one !== undefined) return `needs ${one.needs}; reached from ${one.linkedFrom}`;
+  const other = OTHER_PLACES.find((p) => p.path === path);
+  return other === undefined ? undefined : `reached from ${other.reachedFrom}`;
+}
+/** The addresses the hand-kept list held: each still a start (B8S11), so the derivation never drops one silently. */
+const KEPT_BY_HAND = [
+  `/cases?case=${CASE}&settings=1`, `/cases/graph/add?case=${CASE}`, `/cases/map?case=${CASE}&graph=now`, `/cases/search?case=${CASE}`,
+  `/cases/search?case=${CASE}&q=harbour`, `/cases/ownership?case=${CASE}`, `/cases/sites?case=${CASE}`, `/cases/paths?case=${CASE}`,
+  `/cases/connections?case=${CASE}`, `/cases/document?case=${CASE}&add=1`,
+  `/cases/dossier?case=${CASE}&node=n-crane`, `/connection-strength?case=${CASE}`,
 ];
+function startsOf(pages: readonly { path: string }[]): string[] {
+  const casePages = [...new Set(pages.map((p) => p.path))].filter((p) => p.startsWith("/cases") || p === "/connection-strength").sort();
+  return casePages
+    .filter((path) => notAStart(path) === undefined)
+    .flatMap((path) => (START_QUERIES[path] ?? [""]).map((q) => `${path}?case=${CASE}${q === "" ? "" : `&${q}`}`))
+    .filter((to) => {
+      const url = new URL(to, "https://pages.test");
+      return !holderOnly(url.pathname, Object.fromEntries(url.searchParams));
+    });
+}
+const STARTS = startsOf(ALL_PAGES);
 
 /** A plant (rule 15): on the page at `at`, one link's address changed before its ways on are read, as a page's own link would be. */
 interface Plant {
@@ -409,6 +440,19 @@ describe("the sweep: nothing a reader without the right to investigate is offere
       if (page.status === 200 && offeredToTheCase(page.html, path).some((o) => /Back to (the|this) case/.test(o) && o.includes(`/cases/graph?case=${CASE}`))) keeping.push(path);
     }
     expect(keeping.length, keeping.join(", ")).toBeGreaterThanOrEqual(2);
+  });
+
+  it("B8S11: the walk's starts are derived from the page list and the bar's rule: every hand-kept start is one, and a new case page answered on the level alone is one (the gate sweep, R185 and R188; rule 15)", () => {
+    for (const kept of KEPT_BY_HAND) expect(STARTS, kept).toContain(kept);
+    // Each case page the list serves is a start, holder-only, or not a start with why: none is left unaccounted.
+    const casePages = [...new Set(ALL_PAGES.map((p) => p.path))].filter((p) => p.startsWith("/cases") || p === "/connection-strength");
+    const unaccounted = casePages.filter((page) => !STARTS.some((s) => s.startsWith(`${page}?`)) && !holderOnly(page, { case: CASE }) && notAStart(page) === undefined);
+    expect(unaccounted).toEqual([]);
+    // The plants: a new level-alone case page in the list is walked; a page taken out of the list is no longer a start; one that needs one
+    // thing and gives none is not a start, and says why.
+    expect(startsOf([...ALL_PAGES, { path: "/cases/planted" }])).toContain(`/cases/planted?case=${CASE}`);
+    expect(startsOf(ALL_PAGES.filter((p) => p.path !== "/cases/ownership"))).not.toContain(`/cases/ownership?case=${CASE}`);
+    expect(notAStart("/cases/map/near")).toBe("needs a boundary drawn on the case map; reached from /cases/map");
   });
 
   it("B8S6: a saved view and the case's own map tell a reader without the right to investigate the right (R103), with the way Home", async () => {

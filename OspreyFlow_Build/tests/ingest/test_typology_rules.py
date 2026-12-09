@@ -479,8 +479,8 @@ async def test_a_rule_audit_entry_naming_a_hidden_node_is_withheld_from_page_and
                     _deposits("J"), recipe=_marked(RECIPE, "SECRET"),
                     loader=SECRET_LOADER)  # fmt: skip
 
-        seen_by_secret = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics, alerts=stores["alerts"])
-        seen_by_official = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics, alerts=stores["alerts"])
+        seen_by_secret = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics, rules=await stores["rules"].list_for_case(case, SECRET_LOADER), alerts=stores["alerts"])
+        seen_by_official = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics, rules=await stores["rules"].list_for_case(case, ANALYST), alerts=stores["alerts"])
         fired = [e for e in seen_by_secret.entries if e.action == "rule_fired"]
         assert len(fired) == 2
         assert [e.detail["rule_id"] for e in seen_by_official.entries
@@ -500,7 +500,10 @@ async def test_a_routed_alerts_firing_is_withheld_from_the_rule_audit_outside_it
     from schemas.domain import Alert, AlertMode
 
     case, team, rule_id = f"case-{new_id()}", f"team-{new_id()}", f"r-{new_id()}"
-    alert = Alert(id=new_id(), rule_id=f"typology:{rule_id}", owner_id=ANALYST.id, mode=AlertMode.FULL,
+    # The rule, and so its alert, are another person's: the reader below is outside the team and not the rule's owner, who always
+    # reads its counts (the owner's ruling, landing R).
+    owner = "rule-owner"
+    alert = Alert(id=new_id(), rule_id=f"typology:{rule_id}", owner_id=owner, mode=AlertMode.FULL,
                   investigation_id=case, created_at=datetime.now(UTC), typology="sentence",
                   words="Okafor is a listed person", routed_team=team)  # fmt: skip
     await stores["alerts"].save(alert)
@@ -524,10 +527,20 @@ async def test_a_routed_alerts_firing_is_withheld_from_the_rule_audit_outside_it
     await _say_unjudged(stores["audit"], ANALYST, case, quiet_rule, date(2026, 11, 9), raised=0, unjudged=5,
                         why=None)  # fmt: skip
     member = ANALYST.model_copy(update={"roles": [f"role:{team}"]})
+    # The two rules as the case's rules list holds them for both readers (`readable_rule_audit`'s `rules`; the review of landing R,
+    # M1): the routed sentence rule, its alerts to the team, and the quiet rule, the case's.
+    from schemas.domain import RuleSentence, SentenceRuleParams, TypologyRule
+
+    made = datetime.now(UTC)
+    routed = SentenceRuleParams(pattern_id="p-routed", sentence=RuleSentence.model_validate(
+        {"subject": "Person", "team": "team", "team_id": team}))  # fmt: skip
+    listed = [TypologyRule(id=rule_id, name="Routed", investigation_id=case, owner_id=owner, created_at=made, params=routed),
+              TypologyRule(id=quiet_rule, name="Quiet", investigation_id=case, owner_id=owner, created_at=made,
+                           params=_structuring("post_commit").params)]  # fmt: skip
     try:
         async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
-            outside = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics, alerts=stores["alerts"])
-            inside = await readable_rule_audit(stores["audit"], graph, case, member, analytics=analytics, alerts=stores["alerts"])
+            outside = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics, rules=listed, alerts=stores["alerts"])
+            inside = await readable_rule_audit(stores["audit"], graph, case, member, analytics=analytics, rules=listed, alerts=stores["alerts"])
     finally:  # Prompt L: a live test removes what it writes to a shared stack
         async with stores["alerts"]._pool.acquire() as conn:  # noqa: SLF001 - the test's own clean-up
             await conn.execute("DELETE FROM alerts WHERE id = $1", alert.id)

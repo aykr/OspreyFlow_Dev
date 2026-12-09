@@ -1428,3 +1428,111 @@ def test_the_render_s_init_step_without_the_reader_password_is_seen(
     init = next(c for c in gateway["initContainers"] if c["name"] == "litellm-db")
     init["env"] = [e for e in init["env"] if e["name"] != READER_KEY]
     assert _value_holders(values) == [], name
+
+
+# ---- each allowance used (the gate sweep, R185 and R188) ------------------------------------------------------------------------
+
+
+def secret_usage(docs: list[dict[str, Any]], secret: str) -> tuple[dict[str, set[str]], set[str], set[str]]:
+    """What the render gives each pod of our Secret, read as `_whole_secret` reads it: the keys by name, the pods that read it whole, and
+    the pods that mount their service account's token."""
+    from tools.cp_policy_check import _containers, _pod_name, _secret_volumes
+
+    keys: dict[str, set[str]] = {}
+    whole: set[str] = set()
+    tokens: set[str] = set()
+    for doc in docs:
+        spec = pod_spec(doc)
+        if spec is None:
+            continue
+        pod = _pod_name(doc)
+        if spec.get("automountServiceAccountToken") is not False:
+            tokens.add(pod)
+        for _, held in _secret_volumes(spec, secret):
+            if held is None:
+                whole.add(pod)
+            keys.setdefault(pod, set()).update(held or [])
+        for container in _containers(spec):
+            if any((s.get("secretRef") or {}).get("name") == secret for s in container.get("envFrom") or []):
+                whole.add(pod)
+            for variable in container.get("env") or []:
+                ref = (variable.get("valueFrom") or {}).get("secretKeyRef") or {}
+                if ref.get("name") == secret:
+                    keys.setdefault(pod, set()).add(str(ref.get("key")))
+    return keys, whole, tokens
+
+
+def unused_allowances(renders: list[list[dict[str, Any]]], named: dict[str, frozenset[str]], whole_allowed: frozenset[str],
+                      token_allowed: frozenset[str]) -> list[str]:
+    """Each allowance no render uses: a key a pod is allowed and never given, a pod allowed the Secret whole that never reads it whole,
+    a pod allowed its token that never mounts one. An allowance nothing needs is a widening waiting for a pod to take it."""
+    from tools.cp_policy_check import _defaults
+
+    secret = _defaults()["secret"]
+    keys: dict[str, set[str]] = {}
+    whole: set[str] = set()
+    tokens: set[str] = set()
+    for docs in renders:
+        k, w, tk = secret_usage(docs, secret)
+        for pod, held in k.items():
+            keys.setdefault(pod, set()).update(held)
+        whole |= w
+        tokens |= tk
+    found = [f"{pod} is allowed {key} and given it in no render" for pod, allowed in sorted(named.items())
+             for key in sorted(allowed - keys.get(pod, set()))]  # fmt: skip
+    found += [f"{pod} is allowed the Secret whole and reads it whole in no render" for pod in sorted(whole_allowed - whole)]
+    found += [f"{pod} is allowed its token and mounts it in no render" for pod in sorted(token_allowed - tokens)]
+    return found
+
+
+#: Allowances no render of the cloud platform uses today, each with why: kept, and pinned, so a new unused entry fails and one that a
+#: render starts to use leaves this list (the gate sweep found these; the conductor's report names them).
+UNRENDERED = {
+    "keycloak is allowed OSPREY_KEYCLOAK_ADMIN and given it in no render": "the chart has no Keycloak: the cloud platform signs in through Entra ID",
+    "keycloak is allowed OSPREY_KEYCLOAK_ADMIN_PASSWORD and given it in no render": "the chart has no Keycloak",
+    "keycloak is allowed OSPREY_KEYCLOAK_DB_PASSWORD and given it in no render": "the chart has no Keycloak",
+    "superset is allowed REPORT_MART_READER_PASSWORD and given it in no render": "reporting is off on the cloud platform until its step after P10 (ADR-148 Amendment 8)",
+    "superset is allowed SUPERSET_EMBEDDER_PASSWORD and given it in no render": "reporting is off on the cloud platform (Amendment 8)",
+    "superset is allowed SUPERSET_GUEST_TOKEN_SECRET and given it in no render": "reporting is off on the cloud platform (Amendment 8)",
+    "superset is allowed SUPERSET_OIDC_CLIENT_SECRET and given it in no render": "reporting is off on the cloud platform (Amendment 8)",
+    "superset is allowed SUPERSET_SECRET_KEY and given it in no render": "reporting is off on the cloud platform (Amendment 8)",
+    "report-sync is allowed the Secret whole and reads it whole in no render": "reporting is off on the cloud platform (Amendment 8)",
+    "report-sync is allowed its token and mounts it in no render": "reporting is off on the cloud platform (Amendment 8)",
+}  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def every_render() -> list[list[dict[str, Any]]]:
+    """Every fixture shape's render, and a restore's (the restore Jobs render only when a set is named: `backups.yaml`)."""
+    renders = []
+    for shape in ("development", "development-sources", "production", "production-bedrock", "poc"):
+        values, _ = render_values(FIXTURES / f"{shape}.yaml")
+        renders.append(helm_template(values))
+        if shape == "development":  # a restore is for one ArcadeDB and one ClickHouse copy (ADR-148 Amendment 7)
+            restoring = yaml.safe_load(values)
+            restoring.setdefault("backups", {}).setdefault("restore", {})["set"] = "20261209T070000Z"
+            renders.append(helm_template(yaml.safe_dump(restoring)))
+    return renders
+
+
+def test_each_secret_and_token_allowance_is_used_by_a_render(every_render: list[list[dict[str, Any]]]) -> None:
+    """The gate sweep (R185, R188): the allowlists were shown red for a pod taking more than its entry, never for an entry wider than
+    any pod needs. Each key of NAMED_SECRET_ALLOWED, each pod of WHOLE_SECRET_ALLOWED and TOKEN_ALLOWED is used by the chart's render
+    in one of the three shapes; one used by none is a widening, and is named."""
+    from tools.cp_policy_check import NAMED_SECRET_ALLOWED, TOKEN_ALLOWED, WHOLE_SECRET_ALLOWED
+
+    assert unused_allowances(every_render, NAMED_SECRET_ALLOWED, WHOLE_SECRET_ALLOWED, TOKEN_ALLOWED) == list(UNRENDERED)
+
+
+def test_an_allowance_no_pod_uses_is_named(every_render: list[list[dict[str, Any]]]) -> None:
+    """Rule 15: an entry widened in the shape the lists hold (a key the page service never reads; a pod that reads nothing whole; a pod
+    that mounts no token) is named."""
+    from tools.cp_policy_check import NAMED_SECRET_ALLOWED, TOKEN_ALLOWED, WHOLE_SECRET_ALLOWED
+
+    widened = {**NAMED_SECRET_ALLOWED, "pages": NAMED_SECRET_ALLOWED["pages"] | {"OSPREY_ARCADEDB_PASSWORD"}}
+    found = unused_allowances(every_render, widened, WHOLE_SECRET_ALLOWED | {"clickhouse"}, TOKEN_ALLOWED | {"pages"})
+    assert [f for f in found if f not in UNRENDERED] == [
+        "pages is allowed OSPREY_ARCADEDB_PASSWORD and given it in no render",
+        "clickhouse is allowed the Secret whole and reads it whole in no render",
+        "pages is allowed its token and mounts it in no render",
+    ]

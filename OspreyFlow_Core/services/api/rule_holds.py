@@ -27,6 +27,7 @@ from schemas.domain import (
     Principal,
     RuleAuditEntry,
     RuleAuditPage,
+    TypologyRule,
 )
 from schemas.ingest import LoadReport, Recipe
 
@@ -36,12 +37,14 @@ from .alerts import (
     evidence_node_ids,
     raiser_reads_admitting,
     read_evidence_ids,
+    reader_teams,
     settle_repoints,
 )
 from .audit import AuditWriter
 from .kyc_sweep import FAILED_WORDS_WITHOUT_COUNTS
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
 from .screening import ListClearance, ScreeningListStore
+from .sentence_rules import is_just_me, routed_team_of
 from .studio_publish import LoadSink, load_with_rules, post_commit_notes
 
 
@@ -75,12 +78,28 @@ _UNJUDGED = ("documents_not_judged", "words_without_counts")
 
 def _owners_alone(alert: Alert) -> bool:
     """A watch alert its owner alone reads: a just-me rule's (`monitor:sentence:<rule>`) or any
-    other of no typology and no team, as the queue's own query reads it (`alerts.py`)."""
+    other of no typology and no team, as the queue's own query reads it (`alerts.py`). A copy of
+    that query's `'owner'` audience, tied to it on the real store for every alert a rule's firing
+    makes (`test_rule_audit_owners_alone_store.py`, landing R's review S1)."""
     return (
         alert.typology is None
         and alert.team is None
         and not alert.rule_id.startswith(("analyst:", "drawn_watch:"))
     )
+
+
+def _shared_with(rule: TypologyRule, reader: Principal) -> bool:
+    """Whether `rule`'s counts are `reader`'s to read (the review of landing R, M1, and the owner's
+    ruling on team rules): a rule's owner always reads them (the owner's ruling after the review of
+    968e8552f); a just-me rule is its owner's alone; a rule routed to a team is its owner's and that
+    team's members' (`reader_teams`, the lookup the alert routes use, `_routed_sql`); any other is
+    the case's. Decided from the rule, so whether it has fired is never told to anyone else."""
+    if rule.owner_id == reader.id:
+        return True
+    if is_just_me(rule):
+        return False
+    team = routed_team_of(rule)
+    return team is None or team in reader_teams(reader)
 
 
 async def readable_rule_audit(
@@ -91,6 +110,7 @@ async def readable_rule_audit(
     *,
     analytics: AnalyticsPort,
     alerts: AlertStore,
+    rules: Sequence[TypologyRule],
     lists: ScreeningListStore | None = None,
     offset: int = 0,
     limit: int = 100,
@@ -103,7 +123,13 @@ async def readable_rule_audit(
     paging, so the total never counts it; one about an alert the store no longer holds is withheld.
     A firing written before its links were recorded keeps its entry, its words withheld (fail
     closed, the orchestrator's call). An evaluation's count of findings is withheld from a reader
-    from whom any of that rule's firings is withheld, and kept for one who may see them all."""
+    from whom any of that rule's firings is withheld, and kept for one who may see them all.
+
+    `rules` is the case's rules as `reader`'s own rules list reads them (`list_for_case`). The
+    review of landing R (M1, rule 3): a just-me rule's counts are withheld from every reader but its
+    owner on every evaluation, decided from the rule, never from whether it has fired, so nobody
+    else can tell whether it ever has; and from a reader whose list does not hold the rule at all
+    (fail closed: a rule they cannot see may be just-me)."""
     await settle_repoints(alerts, graph)
     entries = await audit.list_for_case(investigation_id, RULE_AUDIT_ACTIONS)
     about = sorted({str(e.detail["alert_id"]) for e in entries
@@ -118,10 +144,25 @@ async def readable_rule_audit(
     # words, read by its team's members and the home case's Authors alone, in the store's query.
     routed = await alerts.routed_readable(about, reader) if about else set()
 
-    def cites(entry: RuleAuditEntry) -> tuple[list[str], list[str], list[str]] | None:
+    owned = {r.id for r in rules if r.owner_id == reader.id}
+    # The owner's ruling after the review of 968e8552f: a rule's owner reads its counts even where
+    # a firing goes to a team they are not in. Such a firing, withheld from them for its routing
+    # alone, is kept aside with what it cites, read as the owner below like any other: its count is
+    # told to them only if they may read all it cites (rule 3). Its entry and words stay withheld.
+    routed_only: dict[int, tuple[list[str], list[str], list[str]]] = {}
+
+    def cites(entry: RuleAuditEntry, at: int) -> tuple[list[str], list[str], list[str]] | None:
         if entry.action in _ABOUT_AN_ALERT and "alert_id" in entry.detail:
             alert = current.get(str(entry.detail["alert_id"]))
-            if alert is None or alert.id not in admitted or alert.id not in routed:
+            if alert is None or alert.id not in admitted:
+                return None
+            if alert.id not in routed:
+                if str(entry.detail.get("rule_id")) in owned and not _owners_alone(alert):
+                    routed_only[at] = (
+                        evidence_node_ids(alert),
+                        list(alert.edge_ids),
+                        list(alert.event_ids),
+                    )
                 return None
             # The owner's ruling (landing R, 9 December 2026): a "just me" rule's firing is read by
             # its rule's owner alone, as the queue gives its owner alone the watch alert it raised
@@ -132,14 +173,15 @@ async def readable_rule_audit(
             return evidence_node_ids(alert), list(alert.edge_ids), list(alert.event_ids)
         return _ids(entry, "node_ids"), _ids(entry, "edge_ids"), _ids(entry, "event_ids")
 
-    named = [cites(e) for e in entries]
+    named = [cites(e, at) for at, e in enumerate(entries)]
+    asked = [*named, *routed_only.values()]
     readable = await read_evidence_ids(
         reader,
         graph,
         analytics,
-        node_ids={n for c in named if c for n in c[0]},
-        edge_ids={n for c in named if c for n in c[1]},
-        event_ids_by_scope={investigation_id: {n for c in named if c for n in c[2]}},
+        node_ids={n for c in asked if c for n in c[0]},
+        edge_ids={n for c in asked if c for n in c[1]},
+        event_ids_by_scope={investigation_id: {n for c in asked if c for n in c[2]}},
     )
     cleared = ListClearance.of(reader, alerts.scheme)
     # A list's marking as it stands now as well as when the entry was written (the lane review of
@@ -174,11 +216,21 @@ async def readable_rule_audit(
         return None
 
     shown = [shown_to_reader(e, c) for e, c in zip(entries, named, strict=True)]
+    # A firing withheld from its rule's owner for its routing alone, all of whose citations the
+    # owner may read, hides no count from them; any other withheld firing hides its rule's count.
+    owner_reads = {at for at, cited in routed_only.items() if shown_to_reader(entries[at], cited)}
     unseen_rules = {
         str(e.detail.get("rule_id"))
-        for e, ok in zip(entries, shown, strict=True)
-        if not ok and e.action in _ABOUT_AN_ALERT
+        for at, (e, ok) in enumerate(zip(entries, shown, strict=True))
+        if not ok and e.action in _ABOUT_AN_ALERT and at not in owner_reads
     }
+    # M1 and the owner's team ruling: counted only for a rule in the reader's own list that is
+    # shared with them, decided from the rule, never from whether it has fired.
+    counted_rules = {r.id for r in rules if _shared_with(r, reader)}
+    # R208 (3): a rule's body (its name, sentence and params, kept by the deploy, change and draft
+    # entries) is read by a reader whose own list holds the rule; another's private rule is not in
+    # it (`owner_clause`), nor a rule outside their reach, so the body is withheld (fail closed).
+    listed_rules = {r.id for r in rules}
     kept: list[RuleAuditEntry] = []
     for entry, ok in zip(entries, shown, strict=True):
         if not ok:
@@ -204,7 +256,12 @@ async def readable_rule_audit(
                 **{k: [i for i in _ids(entry, k) if i not in hidden_edges]
                    for k in ("edge_ids",) if k in entry.detail},
             }})  # fmt: skip
-        hidden = str(entry.detail.get("rule_id")) in unseen_rules
+        rule_id = str(entry.detail.get("rule_id"))
+        if "rule" in entry.detail and rule_id not in listed_rules:
+            entry = entry.model_copy(update={"detail": {
+                **{k: v for k, v in entry.detail.items() if k != "rule"}, "rule_withheld": True,
+            }})  # fmt: skip
+        hidden = rule_id in unseen_rules or rule_id not in counted_rules
         if entry.action == "rule_evaluation_failed":
             # Rule 7: the documents a sweep could not judge are counted across every customer the
             # rule screens, not the reader's, so no reader is given that number, in a field or in

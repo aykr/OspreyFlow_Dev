@@ -11,6 +11,7 @@ import { CANVAS_ACTIONS } from "@ospreyflow/glass-shared";
 import { NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS } from "../../modules/graph/liveActions.js";
 import { limitOf } from "./expandConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
+import { expectGraphIsTheCasesNotFound } from "./graphNotFound.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { CASE, READY, edgeOf, moreTool, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
@@ -334,40 +335,58 @@ test.describe("expanding the live graph", () => {
     expect(server.writes.every((w) => w.bearer !== "")).toBe(true);
   }));
 
-  test("GW41: a reader without the right to investigate: every working-set route refuses 403 right_required before the case's gate, and nothing is drawn or sent", async ({ page }) => {
+  test("GW41: a reader without the right to investigate gets the case's 404 page (R151); every working-set route refuses 403 right_required before the case's gate, and nothing is drawn or sent", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        // R151 (superseding the module's own naming of the right, the R54 fixes' review N2, for this reader): the case's 404 page.
+        await expectGraphIsTheCasesNotFound(page, server);
+        expect(server.writes.filter((w) => /\/(expand|expand\/preview|links-among)$/.test(w.path))).toEqual([]);
+        // Each working-set route still refuses the reader 403 right_required, asked by hand as the module's own calls would ask it.
+        for (const [route, body] of WORKING_SET_ROUTES) expect(await askByHand(page, `/v1/investigations/${CASE}/${route}`, body), route).toEqual(REFUSED_FOR_THE_RIGHT);
+        await expect(drawn(page)).toHaveCount(0);
+        expect(server.streams).toHaveLength(0);
+      },
+      { snapshots: [LINE], level: "editor", rights: [], world: { around: { a: { OWNS: 1 } } } },
+    );
+  });
+
+  test("GW41: the right taken away after the page was read: every working-set route refuses 403 right_required before the case's gate, and nothing is drawn", async ({ page }) => {
     await withLive(
       assets,
       async (server) => {
         await openLive(page, server.base);
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
-        await onFirst(page);
-        await page.keyboard.press("Enter");
-        // The R54 fixes' review (N2, REQ-044): the page read the rights, so it names the right and sends nothing (it once sent the
-        // preview, was refused, asked about a size that "could not be counted", then said the Editor level was needed).
-        await expect(prompt(page)).toContainText("Expanding an item, or showing the links among the view, needs the right to investigate, which your account does not hold.");
-        await page.waitForTimeout(300);
-        expect(server.writes.filter((w) => /\/(expand|expand\/preview|links-among)$/.test(w.path))).toEqual([]);
         await expect(drawn(page)).toHaveAttribute("data-drawn-items", "6");
-        // Each working-set route still refuses the reader 403 right_required, asked by hand as the page's own calls would ask it.
-        const post = (path: string, body: unknown) =>
-          page.evaluate(
-            async ({ path, body }) => {
-              const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
-              const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
-              return { status: answer.status, body: (await answer.json()) as unknown };
-            },
-            { path, body },
-          );
-        for (const route of ["expand/preview", "expand"]) {
-          expect(await post(`/v1/investigations/${CASE}/${route}`, { request: { node_ids: ["a"], depth: 1 } }), route).toEqual({ status: 403, body: { detail: { error: "right_required", right: "investigate" } } });
-        }
-        expect(await post(`/v1/investigations/${CASE}/links-among`, { node_ids: null })).toEqual({ status: 403, body: { detail: { error: "right_required", right: "investigate" } } });
+        for (const [route, body] of WORKING_SET_ROUTES) expect(await askByHand(page, `/v1/investigations/${CASE}/${route}`, body), route).toEqual(REFUSED_FOR_THE_RIGHT);
+        await page.waitForTimeout(300);
         await expect(drawn(page)).toHaveAttribute("data-drawn-items", "6");
       },
-      { snapshots: [LINE], level: "editor", rights: [], world: { around: { a: { OWNS: 1 } } } },
+      // The pages' own read of the rights says investigate (read when the page was drawn); the working-set routes no longer grant it.
+      { snapshots: [LINE], level: "editor", rightsByReader: [["investigate"]], rights: [], world: { around: { a: { OWNS: 1 } } } },
     );
   });
 });
+
+/** The working-set routes the module calls, each with a body it sends (GW41). */
+const WORKING_SET_ROUTES: [string, unknown][] = [
+  ["expand/preview", { request: { node_ids: ["a"], depth: 1 } }],
+  ["expand", { request: { node_ids: ["a"], depth: 1 } }],
+  ["links-among", { node_ids: null }],
+];
+const REFUSED_FOR_THE_RIGHT = { status: 403, body: { detail: { error: "right_required", right: "investigate" } } };
+
+/** A POST from the page, as the module's own calls make it (the session's CSRF token from the page's meta). */
+function askByHand(page: Page, path: string, body: unknown): Promise<{ status: number; body: unknown }> {
+  return page.evaluate(
+    async ({ path, body }) => {
+      const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
+      const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
+      return { status: answer.status, body: (await answer.json()) as unknown };
+    },
+    { path, body },
+  );
+}
 
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {

@@ -162,6 +162,8 @@ async def test_a_report_counts_the_alerts_by_typology_age_and_outcome(
             await stores["alerts"].save(alert)  # type: ignore[attr-defined]
         figures = await _report(stores, graph, case)
     assert figures.alerts_total == 3
+    # The gate sweep: every allowlisted field of the real report holds a closed value.
+    assert free_text_in(figures.model_dump(mode="json"), closed_values(ONTOLOGY)) == []
     by_typology = {o.typology: o for o in figures.outcomes}
     assert (
         by_typology["structuring"].open,
@@ -366,7 +368,9 @@ async def test_a_report_past_its_bound_says_so(
 #: a possible leak and is listed one by one.
 #: - `label`, `typology`, `band`: fixed labels (ADR-111).
 #: - `entity_type`: an ontology type name, closed and declared by the deployment, never an entity's
-#:   own text (a stored type the ontology does not know is a type name too, never a property).
+#:   own text: the POLE figures count nodes by `Node.type`, written only through the ontology's own
+#:   validation (`validate_properties`, ADR-002), so a stored type is one the deployment declared.
+#:   Held to the ontology's type names over real reports (`free_text_in`, the gate sweep).
 #: - `pole_class`: the closed POLE class, typed `PoleClass`, so no free string can be written.
 FEED_STRING_ALLOWLIST = {"label", "typology", "band", "entity_type", "pole_class"}
 
@@ -391,6 +395,57 @@ def _string_fields(model: type) -> set[str]:
                 if isinstance(sub, type) and hasattr(sub, "model_fields"):
                     found |= _string_fields(sub)
     return found
+
+
+def closed_values(ontology: Any) -> dict[str, set[str]]:
+    """Each allowlisted name's closed set, read from the code that fills it (the gate sweep, R185 and R188): so a value outside it is a
+    free text, however the field is typed."""
+    from typing import get_args
+
+    from schemas.domain import AlertDisposition, AlertKind, PoleClass, TypologyParams
+
+    typologies = {"", "sentence"}
+    for params in get_args(get_args(TypologyParams)[0]):
+        field = params.model_fields.get("typology")
+        typologies |= set(get_args(field.annotation)) if field is not None else set()
+    labels = (set(reports_module.AGE_LABELS) | set(reports_module._RULE_GROUP.values()) | set(get_args(AlertKind))
+              | set(reports_module.BANDS) | set(get_args(AlertDisposition)) | {"closed"})  # fmt: skip  # `or "closed"`, reports.py
+    return {
+        "label": labels,
+        "typology": typologies,
+        "band": set(reports_module.BANDS),
+        "entity_type": {e.name for e in ontology.entity_types},
+        "pole_class": {c.value for c in PoleClass},
+    }
+
+
+def free_text_in(body: Any, closed: dict[str, set[str]]) -> list[str]:
+    """Each allowlisted field in a report's JSON whose value is outside its closed set."""
+    found: list[str] = []
+
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in closed and isinstance(value, str) and value not in closed[key]:
+                    found.append(f"{path}.{key}={value!r}")
+                walk(value, f"{path}.{key}")
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, f"{path}[]")
+
+    walk(body, "")
+    return found
+
+
+def test_the_allowlist_s_closed_sets_find_a_planted_free_text() -> None:
+    """Rule 15: a person's words in an allowlisted field, in the shape the feed sends (a team row's label, a POLE type), are found;
+    and every allowlisted name has a closed set."""
+    closed = closed_values(ONTOLOGY)
+    assert set(closed) == FEED_STRING_ALLOWLIST
+    planted = {"monitoring": {"team": [{"label": "Callum PRICE's watch", "typology": "structuring"}]},
+               "pole": {"other": [{"entity_type": "notes on Callum"}]}}  # fmt: skip
+    assert free_text_in(planted, closed) == [".monitoring.team[].label=\"Callum PRICE's watch\"", ".pole.other[].entity_type='notes on Callum'"]
+    assert free_text_in({"monitoring": {"team": [{"label": "typology", "typology": "structuring"}]}}, closed) == []
 
 
 def test_the_feed_carries_no_free_text() -> None:
@@ -565,6 +620,8 @@ def test_the_view_and_the_feed_agree_and_the_feed_is_recorded(
             f"/v1/investigations/{case}/reports/feed", headers=_as(key, VIEWER)
         )
         assert feed.status_code == 200, feed.text
+        # The gate sweep (R185, R188): the feed as it leaves, every allowlisted field a closed value.
+        assert free_text_in(feed.json(), closed_values(ONTOLOGY)) == []
 
         def strip(body: dict[str, object]) -> dict[str, object]:
             pole = body.get("pole")

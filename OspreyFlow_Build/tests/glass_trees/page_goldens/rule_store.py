@@ -61,6 +61,15 @@ class MemoryRules:
             raise TypologyRuleNotFoundError(rule_id)
         return kept.rule
 
+    async def get_to_write(self, rule_id: str, investigation_id: str, principal: Any) -> Any:
+        """As the store's: a private (just-me) rule to its owner alone (R202 item 5), by the store's own test and refusal."""
+        from services.api.typology_rules import NotTheRulesOwner, kept_just_for_its_owner
+
+        rule = await self.get_listed(rule_id, investigation_id, principal)
+        if kept_just_for_its_owner(rule) and rule.owner_id != principal.id:
+            raise NotTheRulesOwner(rule_id)
+        return rule
+
     async def versions(self, rule_id: str, investigation_id: str, principal: Any) -> list[Any]:
         await self.get_listed(rule_id, investigation_id, principal)
         return sorted(self.kept[rule_id].versions, key=lambda v: v.version)
@@ -87,7 +96,7 @@ class MemoryRules:
                                 created_at=now, dataset_id=dataset_id, status="draft", version=1)  # fmt: skip
             self.kept[rule.id] = Kept(rule, [self._version(rule.id, 1, "deploy", spec, principal.id, now)], {1: files})
             return rule
-        rule = await self.get_listed(rule_id, investigation_id, principal)
+        rule = await self.get_to_write(rule_id, investigation_id, principal)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.dataset_id != dataset_id:

@@ -188,9 +188,12 @@ def test_the_rule_list_is_the_case_teams_and_nobody_elses(
 
     with TestClient(app) as client:
         made = client.post(f"/v1/investigations/{case}/rules", headers=_as(key, AUTHOR.id), json=RULE)
-        listed = client.get(f"/v1/investigations/{case}/rules", headers=_as(key, VIEWER))
+        listed = client.get(f"/v1/investigations/{case}/rules", headers=_as(key, AUTHOR.id))
         assert listed.status_code == 200
         assert [r["id"] for r in own(listed.json(), case)] == [made.json()["id"]]
+        # R208 (3): `RULE` is just for its Author, so the case's Viewer lists none of it (it listed it before the ruling).
+        viewers = client.get(f"/v1/investigations/{case}/rules", headers=_as(key, VIEWER))
+        assert viewers.status_code == 200 and own(viewers.json(), case) == []
         elsewhere = client.get(f"/v1/investigations/{other_case}/rules", headers=_as(key, AUTHOR.id)).json()
         assert made.json()["id"] not in [r["id"] for r in elsewhere], "another case never lists it"
         assert own(elsewhere, other_case) == []

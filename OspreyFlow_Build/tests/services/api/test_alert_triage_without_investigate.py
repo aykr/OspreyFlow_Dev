@@ -236,3 +236,59 @@ def test_a_holder_of_investigate_reads_the_suppression_s_reason() -> None:
         status, body = answer(client, who, ANALYST, "sources")
     assert status == 200
     assert [s["reason"] for source in body["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]
+
+
+def test_a_custom_role_holding_investigate_reads_the_graph_and_the_reasons_at_all_three_sites() -> None:
+    """The review of landing R (S2, rule 4): a custom role that grants `investigate` must be read as holding it wherever these routes
+    decide by it: the queue (`read_alert_queue`), the explanation (`explain_alert`) and What raises alerts (`read_alert_sources`).
+    The reader is resolved as the Conduit resolves one (`custom_roles.expand`, which `with_custom_roles` applies in `get_principal`),
+    so its rights are single grants on the principal that `rights_for(principal.roles)` reads, as `require_right` does."""
+    from schemas.rights import Right, rights_for
+    from services.api.custom_roles import expand
+
+    from tests.services.api.test_alert_read_without_investigate import _person
+
+    holder = expand(_person("custom-1", ["role:investigators"]),
+                    {"investigators": [Right.READ_ALERT_QUEUE, Right.TRIAGE_ALERTS, Right.INVESTIGATE]})  # fmt: skip
+    assert Right.INVESTIGATE in rights_for(holder.roles) and "role:investigators" in holder.roles
+    with pytest.MonkeyPatch.context() as mp, triage_routes(mp) as (client, who):
+        status, queue = answer(client, who, holder, "queue")
+        explained = client.get(f"/v1/investigations/{CASE}/alert-queue/tr-approve")
+        sources_status, sources = answer(client, who, holder, "sources")
+    assert status == 200 and all(row["alert"]["referent_node_ids"] == ["n-a", "n-b"] for row in queue), queue
+    assert explained.status_code == 200 and explained.json()["alert"]["disposition_reason"] == CLOSE_WHY, explained.text
+    assert sources_status == 200
+    assert [s["reason"] for source in sources["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]
+
+
+def test_a_custom_role_holding_investigate_is_read_through_the_real_get_principal() -> None:
+    """The review of e56816ed7 (S3, rule 15): the case above builds its reader with `expand` and replaces `get_principal`, so it could
+    not see `with_custom_roles` dropped from `get_principal`. Here the reader goes through the real `get_principal`: the token resolves
+    to the person with their token's role alone (`role:investigators`), and the custom-role store expands it as `CustomRoleStore.expand`
+    does (the real `custom_roles.expand` over the role's current rights). They read the suppression's reason at What raises alerts.
+    Red with `with_custom_roles` dropped from `get_principal`."""
+    from schemas.rights import Right
+    from services.api.custom_roles import custom_role_ids, expand
+
+    from tests.services.api.test_alert_read_without_investigate import _person
+
+    token_person = _person("custom-1", ["role:investigators"])
+    current = {"investigators": [Right.READ_ALERT_QUEUE, Right.TRIAGE_ALERTS, Right.INVESTIGATE]}
+
+    class _Resolver:
+        async def resolve_principal(self, token: str) -> Principal:
+            assert token == "custom-token"
+            return token_person
+
+    class _CustomRoles:
+        async def expand(self, principal: Principal) -> Principal:
+            return expand(principal, {i: current[i] for i in custom_role_ids(principal.roles) if i in current})
+
+    with pytest.MonkeyPatch.context() as mp, triage_routes(mp) as (client, _):
+        app_module.app.dependency_overrides.pop(app_module.get_principal)
+        mp.setattr(app_module.app.state, "principal_resolver", _Resolver(), raising=False)
+        mp.setattr(app_module.app.state, "custom_roles", _CustomRoles(), raising=False)
+        response = client.get(f"/v1/investigations/{CASE}" + NO_CONTENT_ROUTES["sources"][1],
+                              headers={"Authorization": "Bearer custom-token"})  # fmt: skip
+    assert response.status_code == 200, response.text
+    assert [s["reason"] for source in response.json()["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]

@@ -116,7 +116,8 @@ LEFT: dict[tuple[str, str], str] = {
     ("POST", "/rules/{rule_id}/change"): "the rules' own place; the drawn pattern is saved as the person",
     ("POST", "/rules/sentence"): "the rules' own place; the drawn pattern is saved as the person",
     ("POST", "/rules/{rule_id}/make-live"): "the rules' own place",
-    ("GET", "/trends/options"): "the ontology's event types and the case's rules, the rules' place",
+    ("GET", "/trends/options"): "the ontology's event types, and the case's rules by name as the reader's own rules list reads them, to "
+    "split a trend by (run_analysis; the gate sweep found it asks no Rules place)",
     ("POST", "/trends"): "stores the definition sent, checked against the ontology",
     ("GET", "/trends"): "the case's trend definitions, whose own read is this route's right",
     ("DELETE", "/trends/{trend_id}"): "a trend definition, as GET …/trends lists them",

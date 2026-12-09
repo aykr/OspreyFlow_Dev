@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -23,7 +24,7 @@ from services.api.investigations import AccessLevel, InvestigationStore
 from schemas.domain import Principal
 from schemas.rights import Right
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import give_case_its_dataset
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset
 
 # endpoint name -> right value (None = any signed-in person; the case level still applies)
 ROUTE_RIGHTS = {
@@ -821,6 +822,9 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     answered: dict[str, object] = {}
     reads = 0
     with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        # The gate sweep (R185, R188), OWN_PRINCIPAL: someone else's Welcome flag is set, through the real route, so an answer that
+        # read anyone's but the caller's would say it.
+        assert client.post("/v1/me/welcome/seen", headers=_token(key, "rights-member", ["analyst"])).status_code == 200
         for name, route in sorted(_routes().items()):
             if "GET" not in route.methods:
                 continue
@@ -848,6 +852,9 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
         # FC16: their own Welcome flag, nobody else's.
         "welcome_seen": False,
     }  # fmt: skip
+    # The gate sweep (R185, R188), OWN_PRINCIPAL's other route: their own Welcome flag, never seen, though another's is.
+    assert answered["my_welcome_route"] == {"seen": False, "seen_at": None}, answered["my_welcome_route"]
+    assert set(answered) >= OWN_PRINCIPAL
 
 
 #: Read routes any signed-in person may call (`ROUTE_RIGHTS` `None`, ADR-112) that hold the
@@ -928,3 +935,130 @@ def test_each_guide_answers_only_whom_its_place_opens_signed_in_for_real(
                 response = client.get(f"/v1/guides/{guide}", headers=who)
                 assert response.status_code == 403, guide
                 assert response.json()["detail"]["error"] == "place_required", guide
+
+
+def case_data_answered(client: TestClient, headers: dict[str, str], names: frozenset[str], case: str, dataset: str) -> dict[str, Any]:
+    """Each named read route, asked by `headers`' reader: what of the case or its dataset (id or name) its answer holds, or its status
+    where it would not answer them at all (a refusal cannot show a catalogue is clean)."""
+    found: dict[str, Any] = {}
+    routes = _routes()
+    for name in sorted(names):
+        path = re.sub(r"\{[a-z_]+(:path)?\}", "x", routes[name].path.replace("{investigation_id}", case))
+        response = client.get(path, headers=headers)
+        if response.status_code in (401, 403):
+            found[name] = response.status_code
+            continue
+        held = [w for w in (case, "Rights case", dataset, "Route test data") if w in response.text]
+        if held:
+            found[name] = held
+    return found
+
+
+def test_each_reference_catalogue_holds_nothing_of_a_case_for_a_reader_with_a_role(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The gate sweep (R185, R188): REFERENCE_CATALOGUES was run only for a person with no role, who holds no case to leak. Here an
+    Author of a real case over a real dataset, an Analyst, asks each catalogue: none answers with the case's or the dataset's id or
+    name. Red (rule 15) with a route that does hold the case planted among the catalogues: `list_investigations`."""
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    dataset = dataset_for(AUTHOR)
+    headers = _token(key, "rights-member", ["analyst"])
+    with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        assert case_data_answered(client, headers, REFERENCE_CATALOGUES, case, dataset) == {}
+        planted = case_data_answered(client, headers, REFERENCE_CATALOGUES | {"list_investigations"}, case, dataset)
+    assert set(planted) == {"list_investigations"} and case in planted["list_investigations"], planted
+
+
+#: The non-GET routes any signed-in person may call (`ROUTE_RIGHTS` `None`) that write only the caller's own state, and so may answer
+#: them: a WebSocket ticket bound to them, their Welcome flag, their own sign-in event. Each is run below.
+OWN_WRITES = frozenset({"issue_ws_ticket", "mark_my_welcome_seen_route", "record_session_event"})
+#: A body each open write takes as it is (the route's own model), so a refusal is the route's and never the body's.
+OPEN_WRITE_BODIES: dict[str, Any] = {
+    "issue_ws_ticket": None,
+    "mark_my_welcome_seen_route": None,
+    "record_session_event": {"kind": "sign_in"},
+    "set_tab_state": {"hidden": True},
+    "start_external_run_route": {"dataset_id": "ds-x", "pipeline_id": "p-x", "version": "latest", "external_run_id": "run-sweep-1"},
+}
+
+
+def open_writes() -> dict[str, APIRoute]:
+    """The routes `ROUTE_RIGHTS` opens to anyone signed in (None) that take a method other than GET."""
+    return {n: r for n, r in _routes().items() if ROUTE_RIGHTS.get(n, "") is None and r.methods - {"GET", "HEAD"}}
+
+
+def open_write_problems(client: TestClient, headers: dict[str, str], case: str, dataset: str) -> list[str]:
+    """Each open write, asked by `headers`' reader with its body: a 500, a success that is not the caller's own write, or an answer
+    holding the case or its dataset."""
+    found = []
+    for name, route in sorted(open_writes().items()):
+        assert name in OPEN_WRITE_BODIES, f"{name} has no body to run it with"
+        method = sorted(route.methods - {"GET", "HEAD"})[0]
+        path = route.path.replace("{investigation_id}", case)
+        response = client.request(method, path, headers=headers, json=OPEN_WRITE_BODIES[name])
+        if response.status_code >= 500:
+            found.append(f"{name}: {response.status_code}")
+        elif response.status_code < 300 and name not in OWN_WRITES:
+            found.append(f"{name}: {response.status_code}, written for a person with no role")
+        held = [w for w in (case, "Rights case", dataset, "Route test data") if w in response.text]
+        if held:
+            found.append(f"{name}: {held}")
+    return found
+
+
+def test_each_open_write_answers_a_person_with_no_role_with_their_own_state_alone(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The gate sweep (R185, R188): the "anyone signed in" routes were walked for their GETs alone. Here each non-GET one is run as the
+    organisation's person with no role, with a real case in the store: it writes their own state (a ticket, their Welcome flag, their
+    sign-in) or refuses them (the case's tab: no level; an orchestrator's run: not a service identity), never answers 500, and holds
+    nothing of the case. Red (rule 15) with the tab's case gate dropped at its route."""
+    from harness.realm import ORGANISATION_ARRIVAL_ATTRIBUTES
+
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    claims = default_claims(sub="from-the-organisation-writes", roles=[], receivable_handling_codes=[],
+                            **ORGANISATION_ARRIVAL_ATTRIBUTES)  # fmt: skip
+    claims.pop("roles")
+    headers = {"Authorization": f"Bearer {sign_token(key, claims)}"}
+    assert set(open_writes()) == set(OPEN_WRITE_BODIES), sorted(set(open_writes()) ^ set(OPEN_WRITE_BODIES))
+    with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        assert open_write_problems(client, headers, case, dataset_for(AUTHOR)) == []
+
+
+def _no_role_headers(key: rsa.RSAPrivateKey, sub: str) -> dict[str, str]:
+    from harness.realm import ORGANISATION_ARRIVAL_ATTRIBUTES
+
+    claims = default_claims(sub=sub, roles=[], receivable_handling_codes=[], **ORGANISATION_ARRIVAL_ATTRIBUTES)
+    claims.pop("roles")
+    return {"Authorization": f"Bearer {sign_token(key, claims)}"}
+
+
+def test_the_open_writes_check_finds_the_tabs_case_gate_dropped(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The review of list 4 (S1): the plant the sweep showed red by hand, kept. The case's tab route's own gate, the dependency
+    `_authorized_at(AccessLevel.VIEWER)` made (`required_level` names it), is replaced at the route by one that reads the case and
+    checks nothing: the person with no role then sets the tab of a case they hold no level in, and the check names that write."""
+    from fastapi import Depends
+    from services.api import app as app_module
+
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    tab = _routes()["set_tab_state"]
+    gates = [d.call for d in tab.dependant.dependencies if getattr(d.call, "required_level", None) == AccessLevel.VIEWER]
+    assert len(gates) == 1, "the tab route has no case gate to drop, so this plant would prove nothing"
+
+    async def dropped(
+        investigation_id: str, investigations: InvestigationStore = Depends(app_module.get_investigations)
+    ) -> Any:
+        return await investigations.get(investigation_id)
+
+    app_module.app.dependency_overrides[gates[0]] = dropped
+    try:
+        with TestClient(app_module.app) as client:
+            found = open_write_problems(client, _no_role_headers(key, "from-the-organisation-plant"), case, dataset_for(AUTHOR))
+    finally:
+        app_module.app.dependency_overrides.pop(gates[0], None)
+    assert any(f.startswith("set_tab_state: 2") and f.endswith("written for a person with no role") for f in found), found

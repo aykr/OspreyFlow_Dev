@@ -175,6 +175,11 @@ _BUILDERS = {"submit_export", "export_pack", "export_release", "export_rule_file
 def export_shaped(h: Handler) -> bool:
     if _NAMED_LIKE_AN_EXPORT.search(h.name) or _NAMED_LIKE_AN_EXPORT.search(h.path):
         return True
+    return shaped_by_body(h)
+
+
+def shaped_by_body(h: Handler) -> bool:
+    """Export-shaped by what the handler sends (a file, a stream, a media type, a builder, an attachment), whatever its name."""
     for dec in h.node.decorator_list:
         if isinstance(dec, ast.Call) and any(k.arg == "response_class" for k in dec.keywords):
             return True
@@ -1258,3 +1263,92 @@ async def test_a_release_reports_the_highest_marking_of_the_pipelines_it_holds(
     )  # fmt: skip
     assert result.left_out == 1
     assert result.marking == "OFFICIAL-SENSITIVE"
+
+
+# ------------------------------------------------------------------------------------ NOT_EXPORTS run (the gate sweep, R185, R188)
+
+AUDITED, CASE_VIEW, REFERENCE, INWARD, LEDGER = "an audited access", "the case's own view", "reference data", "inward", "the ledger"
+#: Each NOT_EXPORTS reason as a kind, checked of its handler and route (`not_export_problems`): the prose was checked by nothing.
+NOT_EXPORT_KIND: dict[str, tuple[str, str | None]] = {
+    "document_file_route": (AUDITED, "read_document_file"),
+    "entity_picture_file_route": (AUDITED, "read_entity_picture"),
+    "data_feeds_route": (AUDITED, "list_data_feeds"),
+    "build_basemap_route": (AUDITED, "geospatial_build_basemap"),
+    "board_picture_file": (CASE_VIEW, None),
+    "get_site_image": (CASE_VIEW, None),
+    "get_map_tile_route": (REFERENCE, None),
+    "get_map_local_source_route": (REFERENCE, None),
+    "read_guide_route": (REFERENCE, None),
+    "get_appearance_logo_route": (REFERENCE, None),
+    "import_dataset_release": (INWARD, None),
+    "release_alert": (INWARD, None),
+    "release_held_rows_route": (INWARD, None),
+    "list_exports_route": (LEDGER, "read_export_ledger"),
+}
+#: The stores that hold a case's or a dataset's records: reference data resolves none of them.
+_CASE_STORES = {"get_graph", "get_datasets", "get_investigations", "get_analytics", "get_alerts_store", "get_documents",
+                "get_media", "get_boards", "get_sites", "get_dossiers"}  # fmt: skip
+
+
+def _runtime_deps(name: str) -> tuple[set[str], set[str]]:
+    """The app's route by its handler's name: every dependency it resolves, and the rights it asks."""
+    from fastapi.routing import APIRoute
+    from services.api.app import app
+
+    route = next(r for r in app.routes if isinstance(r, APIRoute) and r.endpoint.__name__ == name)
+    names: set[str] = set()
+    rights: set[str] = set()
+
+    def walk(dependant: Any) -> None:
+        for dep in dependant.dependencies:
+            names.add(getattr(dep.call, "__name__", repr(dep.call)))
+            if hasattr(dep.call, "required_right"):
+                rights.add(str(dep.call.required_right.value))
+            walk(dep)
+
+    walk(route.dependant)
+    return names, rights
+
+
+def not_export_problems(kinds: dict[str, tuple[str, str | None]], handlers: Sequence[Handler], defs: dict[str, list[_Fn]]) -> list[str]:
+    by_name = {h.name: h for h in handlers}
+    found = []
+    for name, (kind, arg) in sorted(kinds.items()):
+        h = by_name[name]
+        deps, rights = _runtime_deps(name)
+        if kind == AUDITED:
+            reached_fns = reached(h.node, defs)
+            records = any(_last_name(c.func) == "record" for f in reached_fns for c in _calls(f))
+            named = any(isinstance(n, ast.Constant) and n.value == arg for f in reached_fns for n in ast.walk(f))
+            if not (records and named):
+                found.append(f"{name}: reaches no audit record of {arg!r}")
+        elif kind == CASE_VIEW and not h.path.startswith("/v1/investigations/{investigation_id}/"):
+            found.append(f"{name}: not a case's route ({h.path})")
+        elif kind == REFERENCE and ("{investigation_id}" in h.path or "{dataset_id}" in h.path or deps & _CASE_STORES):
+            found.append(f"{name}: reads a case or a dataset ({sorted(deps & _CASE_STORES) or h.path})")
+        elif kind == INWARD and (h.method == "get" or shaped_by_body(h)):
+            found.append(f"{name}: sends something out ({h.method}, shaped by its body)")
+        elif kind == LEDGER and arg not in rights:
+            found.append(f"{name}: does not ask {arg}")
+    return found
+
+
+def test_each_not_export_s_reason_holds_of_its_route(handlers: list[Handler], defs: dict[str, list[_Fn]]) -> None:
+    """The gate sweep (R185, R188): each NOT_EXPORTS entry has a kind, and its reason is checked: an audited access reaches an audit
+    record naming its action; a view of the case is a case's route; reference data names no case or dataset and resolves none of their
+    stores; an inward route is no GET and is export-shaped by its name alone, never by what it sends; the ledger asks its own right."""
+    assert set(NOT_EXPORT_KIND) == set(NOT_EXPORTS), sorted(set(NOT_EXPORTS) ^ set(NOT_EXPORT_KIND))
+    assert not_export_problems(NOT_EXPORT_KIND, handlers, defs) == []
+
+
+def test_each_not_export_check_finds_its_planted_fault(handlers: list[Handler], defs: dict[str, list[_Fn]]) -> None:
+    """Rule 15: each kind given a real export, or a route of another kind, in the shape NOT_EXPORT_KIND holds."""
+    export = next(n for n in sorted(EXPORT_ROUTES) if shaped_by_body(next(h for h in handlers if h.name == n)))
+    planted = {
+        "entity_picture_file_route": (AUDITED, "read_document_file"),
+        "get_map_tile_route": (CASE_VIEW, None),
+        "board_picture_file": (REFERENCE, None),
+        export: (INWARD, None),
+        "data_feeds_route": (LEDGER, "read_export_ledger"),
+    }
+    assert [p.split(":")[0] for p in not_export_problems(planted, handlers, defs)] == sorted(planted)

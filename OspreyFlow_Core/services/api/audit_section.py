@@ -220,6 +220,7 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "set_team_lead",
         "set_team_cover",
         "transfer_owned_item",
+        "retire_leavers_private_rule",  # R208 (4): a leaver's private rule, retired
         "name_an_author",
         "hand_over_case",  # R90: a case's Author hands it over (Case settings)
         "unit_added",  # R89 (ADR-145 Amendment 21): Admin › Organisation and units
@@ -735,6 +736,7 @@ _PERSON_WORDS: dict[str, dict[str, str]] = {
     "change_dataset_owners": {"before": "many", "after": "many"},
     "make_home_case": {"owners": "many"},
     "transfer_owned_item": {"from": "one", "to": "one"},
+    "retire_leavers_private_rule": {"from": "one"},
     # R90: the Authors a hand over or a Change Author replaced.
     "hand_over_case": {"before": "many"},
     "name_an_author": {"before": "many"},

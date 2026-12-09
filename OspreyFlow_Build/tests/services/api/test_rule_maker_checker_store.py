@@ -98,7 +98,8 @@ async def test_a_change_to_a_deployment_rule_waits_and_the_rule_runs_as_it_stood
     with pytest.raises(OwnChangeRefused):
         await store.approve(rule.id, case, CHECKER)
     changed = await store.approve(rule.id, case, MAKER)
-    assert (changed.name, changed.version, changed.owner_id) == ("Wide, lower", 2, "checker")
+    # R208 (2): an approved change never changes the rule's owner (it passed to the change's writer before the ruling).
+    assert (changed.name, changed.version, changed.owner_id) == ("Wide, lower", 2, "maker")
     assert changed.params.sentence.severity == "low"  # type: ignore[union-attr]
     actions = [(v.version, v.action, v.status, v.proposed_by, v.decided_by)
                for v in await store.versions(rule.id, case, MAKER)]  # fmt: skip
@@ -137,7 +138,8 @@ async def test_a_case_rule_needs_no_approval_and_keeps_its_versions_with_who_mad
     rule = await store.create(MAKER, case, _input("this_case", "Here"))
     assert (rule.status, rule.pending_action) == ("active", None)
     changed = await store.propose_change(rule.id, case, CHECKER, _input("this_case", "Here, medium", "medium"))
-    assert (changed.status, changed.version, changed.name, changed.owner_id) == ("active", 2, "Here, medium", "checker")
+    # R208 (2): a change never changes the rule's owner (it passed to the changer before the ruling).
+    assert (changed.status, changed.version, changed.name, changed.owner_id) == ("active", 2, "Here, medium", "maker")
     retired = await store.propose_retire(rule.id, case, MAKER)
     assert retired.status == "retired"
     history = [(v.version, v.action, v.status, v.proposed_by) for v in await store.versions(rule.id, case, MAKER)]

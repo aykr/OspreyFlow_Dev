@@ -206,6 +206,8 @@ WORDS_SHOWN_ACTIONS = frozenset({
     "disable_person", "disable_person_incomplete", "enable_person", "remove_person", "reset_person_sign_in",
     "link_organisation_account", "create_custom_role", "change_custom_role", "make_team",
     "set_team_lead", "set_team_cover", "transfer_owned_item", "name_an_author", "hand_over_case", "grant_access",
+    # R208 (4): a leaver's private rule retired by the disable: its kind, its id and whose it was, never the rule.
+    "retire_leavers_private_rule",
     "revoke_access",
     "create_dataset", "create_composite_dataset", "set_dataset_egress",
     "set_dataset_promotion_policy", "change_dataset_owners", "set_dataset_owner_setting",

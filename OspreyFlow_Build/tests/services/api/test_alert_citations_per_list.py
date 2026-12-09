@@ -32,7 +32,7 @@ from services.api.alerts import (
 )
 
 from ontology.handling import load_uk_le_scheme
-from schemas.domain import Alert, AlertCitation, AlertMode
+from schemas.domain import Alert, AlertCitation, AlertMode, StructuringParams, TypologyRule
 from tests.services.api.test_alert_evidence_withheld import (
     CASE,
     NOW,
@@ -49,6 +49,13 @@ CITE_B = AlertCitation(words=B_WORDS, node_ids=["l-b"], edge_ids=["s-b"])
 #: What a reader not cleared for list B cannot read: its listed party and its `SAME_AS`.
 NOT_B = {"l-b", "s-b"}
 
+
+
+#: The case's one rule, `kyc`, the deployer's and case-wide, as each reader's rules list reads it (`readable_rule_audit`'s `rules`).
+KYC_RULES = [
+    TypologyRule(id="kyc", name="KYC", investigation_id=CASE, owner_id="deployer", created_at=NOW,
+                 params=StructuringParams(threshold=10000, window_days=7, minimum_count=3))
+]  # fmt: skip
 
 def _screening(name: str, citations: list[AlertCitation], **more: Any) -> Alert:
     nodes = ["n-a", "n-b", *(i for c in citations for i in c.node_ids)]
@@ -279,7 +286,7 @@ async def test_the_rule_audit_reads_a_firing_citing_two_lists_as_the_queue_reads
         _, graph, analytics, _ = _world(hidden, [BOTH])
         pages[name] = await readable_rule_audit(
             _Audit([firing, evaluated]), graph, CASE, READER, analytics=analytics,  # type: ignore[arg-type]
-            alerts=_PackAlerts([BOTH]),  # type: ignore[arg-type]
+            rules=KYC_RULES, alerts=_PackAlerts([BOTH]),  # type: ignore[arg-type]
         )  # fmt: skip
     shown, counted = pages["a"].entries
     assert pages["a"].total == 2 and shown.detail["words"] == BOTH.words
@@ -309,7 +316,7 @@ async def test_the_rule_audit_names_a_lists_re_screening_only_to_a_reader_cleare
         _, graph, analytics, _ = _world(set(), [])
         page = await readable_rule_audit(
             _Audit([rescreened]), graph, CASE, reader, analytics=analytics,  # type: ignore[arg-type]
-            alerts=_PackAlerts([]),  # type: ignore[arg-type]
+            rules=KYC_RULES, alerts=_PackAlerts([]),  # type: ignore[arg-type]
         )  # fmt: skip
         seen[clearance] = (page.total, page.model_dump_json())
     assert seen["OFFICIAL"][0] == 0 and "Synthetic list B" not in seen["OFFICIAL"][1]
@@ -372,6 +379,6 @@ async def test_the_rule_audit_reads_a_lists_re_screening_by_its_marking_as_it_st
     _, graph, analytics, _ = _world(set(), [])
     page = await readable_rule_audit(
         _Audit([earlier]), graph, CASE, Principal(id="r", clearance="OFFICIAL", org_unit="unit-1"),  # type: ignore[arg-type]
-        analytics=analytics, alerts=_PackAlerts([]), lists=_Raised(),  # type: ignore[arg-type]
+        analytics=analytics, alerts=_PackAlerts([]), lists=_Raised(), rules=KYC_RULES,  # type: ignore[arg-type]
     )  # fmt: skip
     assert page.total == 0
