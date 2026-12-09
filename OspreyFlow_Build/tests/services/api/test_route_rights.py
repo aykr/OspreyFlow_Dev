@@ -964,3 +964,60 @@ def test_each_reference_catalogue_holds_nothing_of_a_case_for_a_reader_with_a_ro
         assert case_data_answered(client, headers, REFERENCE_CATALOGUES, case, dataset) == {}
         planted = case_data_answered(client, headers, REFERENCE_CATALOGUES | {"list_investigations"}, case, dataset)
     assert set(planted) == {"list_investigations"} and case in planted["list_investigations"], planted
+
+
+#: The non-GET routes any signed-in person may call (`ROUTE_RIGHTS` `None`) that write only the caller's own state, and so may answer
+#: them: a WebSocket ticket bound to them, their Welcome flag, their own sign-in event. Each is run below.
+OWN_WRITES = frozenset({"issue_ws_ticket", "mark_my_welcome_seen_route", "record_session_event"})
+#: A body each open write takes as it is (the route's own model), so a refusal is the route's and never the body's.
+OPEN_WRITE_BODIES: dict[str, Any] = {
+    "issue_ws_ticket": None,
+    "mark_my_welcome_seen_route": None,
+    "record_session_event": {"kind": "sign_in"},
+    "set_tab_state": {"hidden": True},
+    "start_external_run_route": {"dataset_id": "ds-x", "pipeline_id": "p-x", "version": "latest", "external_run_id": "run-sweep-1"},
+}
+
+
+def open_writes() -> dict[str, APIRoute]:
+    """The routes `ROUTE_RIGHTS` opens to anyone signed in (None) that take a method other than GET."""
+    return {n: r for n, r in _routes().items() if ROUTE_RIGHTS.get(n, "") is None and r.methods - {"GET", "HEAD"}}
+
+
+def open_write_problems(client: TestClient, headers: dict[str, str], case: str, dataset: str) -> list[str]:
+    """Each open write, asked by `headers`' reader with its body: a 500, a success that is not the caller's own write, or an answer
+    holding the case or its dataset."""
+    found = []
+    for name, route in sorted(open_writes().items()):
+        assert name in OPEN_WRITE_BODIES, f"{name} has no body to run it with"
+        method = sorted(route.methods - {"GET", "HEAD"})[0]
+        path = route.path.replace("{investigation_id}", case)
+        response = client.request(method, path, headers=headers, json=OPEN_WRITE_BODIES[name])
+        if response.status_code >= 500:
+            found.append(f"{name}: {response.status_code}")
+        elif response.status_code < 300 and name not in OWN_WRITES:
+            found.append(f"{name}: {response.status_code}, written for a person with no role")
+        held = [w for w in (case, "Rights case", dataset, "Route test data") if w in response.text]
+        if held:
+            found.append(f"{name}: {held}")
+    return found
+
+
+def test_each_open_write_answers_a_person_with_no_role_with_their_own_state_alone(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The gate sweep (R185, R188): the "anyone signed in" routes were walked for their GETs alone. Here each non-GET one is run as the
+    organisation's person with no role, with a real case in the store: it writes their own state (a ticket, their Welcome flag, their
+    sign-in) or refuses them (the case's tab: no level; an orchestrator's run: not a service identity), never answers 500, and holds
+    nothing of the case. Red (rule 15) with the tab's case gate dropped at its route."""
+    from harness.realm import ORGANISATION_ARRIVAL_ATTRIBUTES
+
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    claims = default_claims(sub="from-the-organisation-writes", roles=[], receivable_handling_codes=[],
+                            **ORGANISATION_ARRIVAL_ATTRIBUTES)  # fmt: skip
+    claims.pop("roles")
+    headers = {"Authorization": f"Bearer {sign_token(key, claims)}"}
+    assert set(open_writes()) == set(OPEN_WRITE_BODIES), sorted(set(open_writes()) ^ set(OPEN_WRITE_BODIES))
+    with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        assert open_write_problems(client, headers, case, dataset_for(AUTHOR)) == []
