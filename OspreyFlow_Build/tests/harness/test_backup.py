@@ -333,3 +333,31 @@ def test_a_backup_set_is_readable_by_its_owner_only(tmp_path: Path) -> None:
     target = backup.new_set_folder(tmp_path / "backups", "small")
     assert target.parent == tmp_path / "backups"
     assert target.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_named_deployment_s_set_carries_its_own_settings_not_the_checkout_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The review of the "sweep" fix (9 December 2026): `CONFIGURATION_SOURCES` names the
+    checkout's `osprey.yaml`, so `ospreyflow backup --name sweep` wrote the default deployment's
+    settings into sweep's set as `config/osprey.yaml`. The set carries the deployment's own, the
+    copy beside its compose file; one rendered before that copy existed keeps the checkout's."""
+    checkout = tmp_path / "checkout" / "osprey.yaml"
+    checkout.parent.mkdir()
+    checkout.write_text("network: {public_origin: 'https://ospreyflow.localhost'}\n")
+    # As the module names it: the checkout's own file, under the set's name for it.
+    monkeypatch.setattr(backup, "CONFIGURATION_SOURCES", (("config/osprey.yaml", checkout),))
+    sweep = tmp_path / "home" / ".ospreyflow" / "deployments" / "sweep"
+    sweep.mkdir(parents=True)
+    own = "network: {public_origin: 'https://sweep.localhost:8090'}\n"
+    (sweep / "osprey.yaml").write_text(own)
+    (sweep / "compose.yaml").write_text("services: {}\n")
+
+    backup.backup_configuration(sweep / "compose.yaml", tmp_path / "sweep-set")
+    assert (tmp_path / "sweep-set" / "config" / "osprey.yaml").read_text() == own
+
+    older = tmp_path / "generated" / "local-lite"
+    older.mkdir(parents=True)
+    (older / "compose.yaml").write_text("services: {}\n")
+    backup.backup_configuration(older / "compose.yaml", tmp_path / "older-set")
+    assert (tmp_path / "older-set" / "config" / "osprey.yaml").read_text() == checkout.read_text()
