@@ -148,7 +148,11 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-sub-tabs__item--current { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
 /* FE2: the case's own navigation (the final prototype): the case's name and its views' tabs on one line, This case's links under them. */
 .app-case-header { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; margin-bottom: 20px; }
-.app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
+/* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. */
+.app-case-header__name { font-size: 2rem; line-height: 1.09375; font-weight: 700; margin: 0 0 8px; }
+@media (min-width: 40.0625em) {
+  .app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
+}
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
 .app-case-links { flex-basis: 100%; }
 .app-case-links__list { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 1rem; }
