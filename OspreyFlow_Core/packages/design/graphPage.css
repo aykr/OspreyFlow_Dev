@@ -200,6 +200,9 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
   max-width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0; padding: var(--sp-12) var(--sp-16); text-align: center;
   background: var(--surface-raised); border: 1px solid var(--border-subtle);
 }
+/* R201: while the graph holds nothing its legend lists nothing, and was drawn over the empty state's sentence; it goes until there is
+   something on the graph (the module hides the empty state as the graph fills). */
+.live-graph__empty:not([hidden]) ~ .live-graph__graph .live-graph__legend { display: none; }
 
 /* The Preview's graph gaps, items 4 and 7 (the owner's prints, 6 December 2026): on paper the legend is a whole box, nothing behind a
    scroll, drawn in the page's flow above the canvas; the keyboard's help, the jumps and the bar's own controls are not printed. */

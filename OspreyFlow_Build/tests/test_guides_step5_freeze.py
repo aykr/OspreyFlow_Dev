@@ -50,7 +50,8 @@ def test_the_install_rebuilds_the_index_after_the_demo_accounts_and_before_the_p
     accounts, rebuild, seed = (apply.index(s) for s in ("# 4c. The demo analyst's password", "# 4d. The search index", "# 5. Seed"))
     assert accounts < rebuild < seed
     block = fold(apply[rebuild:seed])
-    assert 'if search_rebuild.renders_opensearch(compose_file): _run(search_rebuild.rebuild_argv(_compose(compose_file)), stage="search index")' in block
+    # R191: the rebuild's own output is shown as it is made under --progress (`live=True`); the call and its stage are the same.
+    assert 'if search_rebuild.renders_opensearch(compose_file): _PROGRESS.begin("search rebuild") _run( search_rebuild.rebuild_argv(_compose(compose_file)), stage="search index", live=True )' in block
     # `_run` raises on failure, so the install stops there (no try around it in the block).
     assert "try:" not in block and "except" not in block
     assert '"opensearch" in services' in fold(read("harness/search_rebuild.py"))

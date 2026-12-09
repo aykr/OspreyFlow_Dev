@@ -93,6 +93,10 @@ export const LIVE_WORDS = {
   // G4 GRAPH (d, row 7): the legend's two lists, each type with how many are on the graph.
   // The review's S5: what an empty graph says on its canvas.
   emptyGraph: "Nothing is on this case's graph yet. Choose Where to start, search this case, or Find connections to put items on it.",
+  // R201: the same sentence, its Where to start a link to the page rather than its name alone.
+  emptyBefore: "Nothing is on this case's graph yet. Choose ",
+  emptyLink: "Where to start",
+  emptyAfter: ", search this case, or Find connections to put items on it.",
   legendItems: "Item types on the graph",
   legendLinks: "Link types on the graph",
   // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).

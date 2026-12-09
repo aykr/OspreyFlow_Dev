@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -208,6 +208,8 @@ class Rig:
     ps_output: str = ""
     ps_code: int = 0
     use_real_runner: bool = False
+    #: Where a stage's time is read from; None is the real clock.
+    clock: Callable[[], float] | None = None
     env: dict[str, str] = field(default_factory=dict)
     capture_envs: list[Mapping[str, str] | None] = field(default_factory=list)
     #: What `git tag --points-at HEAD` says of the checkout (ADR-114 Amendment 8 point 10).
@@ -256,6 +258,7 @@ class Rig:
             ask=self.ask,
             ask_secret=self.ask_secret,
             open_url=self.opened.append,
+            **({"clock": self.clock} if self.clock is not None else {}),
         )
 
     @property

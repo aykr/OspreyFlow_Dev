@@ -19,10 +19,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import shutil
+import sys
 import tempfile
-import urllib.request
+import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
+
+from scripts import pinned_download
+from scripts.pinned_download import DownloadBrokeOff, DownloadTooSlow
 
 #: The OpenMapTiles fonts release, pinned. Checked when installed; a different file is refused.
 RELEASE_URL = "https://github.com/openmaptiles/fonts/releases/download/v2.0/v2.0.zip"
@@ -68,6 +72,9 @@ def install_glyphs(
         if missing:
             raise GlyphFetchError(f"the release has no glyphs for {', '.join(missing)}")
         destination = tiles_root / "fonts"
+        # The folders this makes, so a write that fails after the checksum (a full disk) takes them
+        # away again: the tiles folder is left as it was (the review of 246b75b2a, S7).
+        made = [folder for folder in (tiles_root, destination) if not folder.exists()]
         tiles_root.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix=".fonts-", dir=tiles_root))
         try:
@@ -82,6 +89,14 @@ def install_glyphs(
             for font in STYLE_FONTS:
                 shutil.rmtree(destination / font, ignore_errors=True)
                 (staging / font).rename(destination / font)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            for folder in reversed(made):
+                try:
+                    folder.rmdir()
+                except OSError:
+                    pass
+            raise
         finally:
             shutil.rmtree(staging, ignore_errors=True)
     return installed
@@ -89,10 +104,7 @@ def install_glyphs(
 
 def download_release(directory: Path) -> Path:
     """The pinned release, downloaded into `directory`."""
-    target = directory / "openmaptiles-fonts-v2.0.zip"
-    with urllib.request.urlopen(RELEASE_URL) as response, target.open("wb") as out:  # noqa: S310
-        shutil.copyfileobj(response, out)
-    return target
+    return pinned_download.fetch(RELEASE_URL, directory / "openmaptiles-fonts-v2.0.zip")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -105,9 +117,42 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--from-zip", type=Path, help="a release zip already downloaded")
     args = parser.parse_args(argv)
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = args.from_zip or download_release(Path(tmp))
-        count = install_glyphs(archive, args.tiles_root)
+    # The exit code is the install's to read (R207): 0 fetched, 1 refused (the whole release arrived
+    # and is not the pinned one), 2 the download could not be reached, did not answer, or was too
+    # slow (an offline or slow install), 3 the download broke off before it was whole. Nothing is
+    # written but on 0 (`scripts.pinned_download`; the review of 246b75b2a, S2 and S7).
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = args.from_zip or download_release(Path(tmp))
+            count = install_glyphs(archive, args.tiles_root, expected_sha256=RELEASE_SHA256)
+    except GlyphFetchError as refused:
+        print(f"refused: {refused}. Nothing was written.", file=sys.stderr)
+        return 1
+    except DownloadTooSlow as slow:
+        print(
+            f"the map fonts were too slow to download: {slow}. Nothing was written.",
+            file=sys.stderr,
+        )
+        return 2
+    except DownloadBrokeOff as broke:
+        print(
+            f"the map fonts' download broke off before it was whole: {broke}. Nothing was written.",
+            file=sys.stderr,
+        )
+        return 3
+    except urllib.error.URLError as unreachable:
+        print(f"the map fonts could not be reached ({unreachable.reason}).", file=sys.stderr)
+        return 2
+    except TimeoutError:
+        print(
+            f"the map fonts could not be reached (the server did not answer within "
+            f"{pinned_download.DOWNLOAD_TIMEOUT_SECONDS} seconds).",
+            file=sys.stderr,
+        )
+        return 2
+    except OSError as failed:
+        print(f"the map fonts could not be fetched or written ({failed}).", file=sys.stderr)
+        return 2
     print(f"installed {count} glyph files into {args.tiles_root / 'fonts'}")
     return 0
 

@@ -59,8 +59,12 @@ def test_each_starters_osprey_yaml_carries_its_brand_and_demo_packs_and_nothing_
         # Build order step 25 (c), ADR-127 Amendment 46: a starter loading the Prison Intelligence
         # pack also turns post-ingest resolution off, which the pack needs (`test_pid_resolution`).
         plain["components"]["post_ingest_resolution"] = False
-    # Nothing but the look differs from an install without a starter.
-    assert {k: v for k, v in written.items() if k != "appearance"} == plain
+    # Nothing but the look, and the unit `map build` defaults to (R207), differs from an install
+    # without a starter.
+    assert {k: v for k, v in written.items() if k not in ("appearance", "deployment")} == plain
+    from ospreyflow.maps import default_unit
+
+    assert written["deployment"] == {"map_unit": default_unit(starter.domain.demo_packs, True)}
     assert written["appearance"]["brand"] == starter.theme
     if starter.govuk:
         assert written["appearance"]["service_name"] == SERVICE

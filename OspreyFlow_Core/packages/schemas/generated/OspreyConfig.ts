@@ -537,6 +537,10 @@ export type Name2 = string | null;
  */
 export type GraphPort = number | null;
 /**
+ * Default: none. The unit `ospreyflow map build` holds the gazetteer's places in when given no --unit. The install records it: the demo unit where demo packs were chosen with the demo accounts, else the starting unit. With none recorded (an install made before this setting) the command asks for --unit; an explicit --unit always wins.
+ */
+export type MapUnit = string | null;
+/**
  * Default: OFFICIAL-SENSITIVE on the cloud-platform profile, else the handling scheme's highest. The highest marking this deployment may hold: a load or an import marked above it is refused before anything is written, in words that say this limit and never the item's content. A demo pack that declares no highest marking is judged as the scheme's highest, so under a lower setting it is refused. One of the handling scheme's classifications. Left unset, it is the scheme's highest, or OFFICIAL-SENSITIVE on the cloud-platform profile.
  */
 export type HighestMarking = string | null;
@@ -1110,6 +1114,7 @@ export interface WelcomeConfig {
 export interface DeploymentConfig {
   name?: Name2;
   graph_port?: GraphPort;
+  map_unit?: MapUnit;
   highest_marking?: HighestMarking;
 }
 /**

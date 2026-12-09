@@ -132,8 +132,9 @@ ospreyflow open                        # the Glass in your browser
 ```
 
 Every question `install` asks can be answered in a file instead (`--config install.yaml --yes`), so
-a tester or a CI job installs without prompts. The other verbs: `status`, `start` (`--build` to
-rebuild from this checkout), `stop`, `logs`, `demo list` and `demo add`, `backup`, `restore`,
+a tester or a CI job installs without prompts. `install` shows its progress as it goes (Docker's own
+output, and a line as each stage starts and ends with its time); a script or CI job adds `--quiet`
+for none of it. The other verbs: `status`, `start` (`--build` to rebuild from this checkout), `stop`, `logs`, `demo list` and `demo add`, `backup`, `restore`,
 `repair-sign-in` (when nobody can sign in), `apply` (a changed `osprey.yaml`, keeping every secret),
 `models` (the model engines and their keys), `starters`, `deployments`, `switch` and `uninstall`.
 Every operator task is an `ospreyflow`

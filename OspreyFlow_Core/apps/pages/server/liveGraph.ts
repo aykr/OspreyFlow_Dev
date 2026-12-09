@@ -63,6 +63,8 @@ import { timelineAskOf } from "./views/graphTimelineWords.js";
 import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { markingsDrawn } from "./markingStrip.js";
+import { seedPost } from "./graphSeed.js";
+import { EXPLORE_WORDS, rankedNodesOf } from "./views/exploreWords.js";
 import {
   CONTACTS_FIRST,
   CONTACTS_MAX,
@@ -428,6 +430,15 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   if (members?.status === 401) return ended(res);
   const markings = members?.status === 200 ? markingsDrawn(members.json) : [];
   const markingsUnread = members?.status !== 200;
+  // R201: a graph that holds nothing draws the reader's own top five, read as them from Where to start's route (rule 3: exactly what
+  // that read answers, and no count but each row's own), with Put on graph for an Editor or Author (the search add's own level).
+  const startHere = await topFive(conduit, caseId, members, async () => {
+    if (strictness.kind === "read" && strictness.edits !== undefined) return strictness.edits;
+    const listed = await ask(conduit, { path: v1("investigations") });
+    if (listed?.status === 401) return "ended";
+    return listed?.status === 200 && editsIn(listed.json, caseId) === true;
+  });
+  if (startHere === "ended") return ended(res);
   // FC2: the Analyse panel, from what the page has read (the rights, the graph's members) and, for a search, one paths call.
   const analysed = await analysePanel({
     caseId,
@@ -497,7 +508,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates, moreTools: tools.map((t) => ({ text: t.text, href: t.href })) }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorLead, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates, moreTools: tools.map((t) => ({ text: t.text, href: t.href })) }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorLead, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, startHere, exploreWords: EXPLORE_WORDS, whereToStart: `/cases/explore?case=${encodeURIComponent(caseId)}#starters`, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {
@@ -723,8 +734,60 @@ function readerOf(req: Request): string {
   return typeof subject === "string" ? subject : "";
 }
 
+/** The empty graph's top five (R201): the rows, each item's id for its form, and whether the reader may put one on the graph. */
+interface StartHere {
+  rows: { text: string; node: string; name: string }[];
+  mayPut: boolean;
+  /** Where each Put on graph posts: the graph page's own address. */
+  action: string;
+  full: string;
+}
+
+/**
+ * R201: when the reader's own read of the graph's members holds nothing, their top five from `GET …/explore/most-connected` (five, from
+ * the first), as Where to start's own route answers them to this reader: each row in its words. `null` when the graph holds anything,
+ * when the members could not be read, or when the ranking could not be read or holds nothing (the sentence alone is then drawn).
+ */
+async function topFive(conduit: Conduit, caseId: string, members: Reply | undefined, mayPut: () => Promise<boolean | "ended">): Promise<StartHere | null | "ended"> {
+  const held = members?.status === 200 ? (members.json as { nodes?: unknown; edges?: unknown } | null) : null;
+  const empty = held !== null && Array.isArray(held.nodes) && held.nodes.length === 0 && Array.isArray(held.edges) && held.edges.length === 0;
+  if (!empty) return null;
+  const read = await ask(conduit, { path: `${v1("investigations", caseId, "explore", "most-connected")}?limit=5&offset=0` });
+  if (read?.status === 401) return "ended";
+  const ranking = read?.status === 200 ? rankedNodesOf(read.json, 0) : undefined;
+  if (ranking === undefined || ranking.rows.length === 0) return null;
+  const may = await mayPut();
+  if (may === "ended") return "ended";
+  const where = `/cases/explore?case=${encodeURIComponent(caseId)}`;
+  return {
+    // The read asks for five (`limit=5`), so the rows are its answer as given (the review of 246b75b2a, S5).
+    rows: ranking.rows.map((row) => ({ text: row.text, node: row.node.id, name: row.node.label })),
+    mayPut: may,
+    action: graphHref(caseId),
+    full: `${where}#top`,
+  };
+}
+
+/**
+ * R201: *Put on graph* from the empty graph's top five, posted with exactly `_csrf` and `node`: the search page's own add
+ * (`graphSeed.ts`'s `seedPost`, called, so the two cannot drift): one `POST …/working-set/add-by-ids` of exactly that node, as the person,
+ * its refusals the search add's own; then a `303` to the graph, which says once what it did. Any other post is that add's 404.
+ */
+async function nodePost(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  if (!plain(caseId) || Object.keys(req.query).length !== 1) return notFound(res);
+  await seedPost(req, res, caseId, {
+    back: graphHref(caseId),
+    backText: EXPLORE_WORDS.backToGraph,
+    remember: (_node, added) => {
+      req.session.starterSaid = { caseId, says: added ? EXPLORE_WORDS.putSaid : EXPLORE_WORDS.putNotSaid };
+    },
+  });
+}
+
 async function liveGraphPost(req: Request, res: Response): Promise<void> {
   if (req.query["link"] !== undefined) return notesPost(req, res);
+  if (typeof req.body === "object" && req.body !== null && "node" in (req.body as Record<string, unknown>)) return nodePost(req, res);
   if (typeof req.body === "object" && req.body !== null && "add_path" in (req.body as Record<string, unknown>)) return addPathPost(req, res);
   if (typeof req.body === "object" && req.body !== null && "starter" in (req.body as Record<string, unknown>)) return starterPost(req, res);
   return strictnessPost(req, res);

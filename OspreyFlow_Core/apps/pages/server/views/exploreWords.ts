@@ -84,6 +84,12 @@ export const EXPLORE_WORDS = {
   nothingHeld: "This case's data holds nothing you can see yet.",
   counted: (iso: string): string => `Counted at ${clock(dateOf(iso))} UTC, and again after any change.`,
   top: "Most connected",
+  // R201: the live graph's empty state, from the same ranking: each item's button, the way to the whole list, and what an add did.
+  putItemOnGraph: "Put on graph",
+  fullList: "See them all in Where to start",
+  putSaid: "It has been put on the case's graph.",
+  putNotSaid: "It could not be put on the case's graph. Nothing has changed, and there is nothing you need to do.",
+  backToGraph: "Back to the case's graph",
   byType: "By entity type",
   links: "Busiest links",
   days: "Busiest days",

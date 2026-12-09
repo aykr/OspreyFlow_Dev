@@ -100,6 +100,12 @@ def _download_size(model: str) -> str | None:
     return f"{entry.download_bytes / 1e9:.1f} GB" if entry is not None else None
 
 
+def sizes_words(models: list[str]) -> str:
+    """The models an install downloads, each with its size, or plainly "size not known" where the
+    catalogue holds none (`--progress`'s stage line says what it knows and invents nothing)."""
+    return ", ".join(f"{m} ({_download_size(m) or 'size not known'})" for m in models)
+
+
 def downloading_models_words(models: list[str]) -> str:
     """ADR-135 Amendment 17 decision 4: every local model the install downloads, each with its size
     where it is known, in place of the extraction model alone."""

@@ -59,3 +59,45 @@ def test_the_font_matches_the_one_the_bundled_style_asks_for() -> None:
     ).read_text(encoding="utf-8")
     for font in STYLE_FONTS:
         assert f'export const GLYPH_FONT = "{font}";' in style
+
+
+# R207: the install runs this script, and reads its exit code (0 fetched, 1 refused, 2 unreachable).
+def test_main_installs_the_pinned_release_it_downloads_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts import fetch_basemap_glyphs as script
+
+    archive, digest = _release(tmp_path)
+    monkeypatch.setattr(script, "RELEASE_SHA256", digest)
+    monkeypatch.setattr(script, "download_release", lambda _d: archive)
+    assert script.main(["--tiles-root", str(tmp_path / "basemap")]) == 0
+    assert "installed 2 glyph files" in capsys.readouterr().out
+
+
+def test_main_refuses_a_download_that_is_not_the_pinned_release_in_words_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts import fetch_basemap_glyphs as script
+
+    archive, _ = _release(tmp_path)  # a real zip, whose hash is not the pin
+    monkeypatch.setattr(script, "download_release", lambda _d: archive)
+    assert script.main(["--tiles-root", str(tmp_path / "basemap")]) == 1
+    said = capsys.readouterr()
+    assert "refused" in said.err and "checksum does not match the pinned release" in said.err
+    assert not (tmp_path / "basemap" / "fonts").exists()
+
+
+def test_main_exits_2_and_says_so_when_the_download_cannot_be_reached(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import urllib.error
+
+    from scripts import fetch_basemap_glyphs as script
+
+    def unreachable(_directory: Path) -> Path:
+        raise urllib.error.URLError("Name or service not known")
+
+    monkeypatch.setattr(script, "download_release", unreachable)
+    assert script.main(["--tiles-root", str(tmp_path / "basemap")]) == 2
+    assert "could not be reached" in capsys.readouterr().err
+    assert not (tmp_path / "basemap").exists()

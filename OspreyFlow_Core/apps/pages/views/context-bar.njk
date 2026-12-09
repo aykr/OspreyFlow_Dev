@@ -18,9 +18,10 @@
 {#- On a case's page the place is a parent crumb, a link; elsewhere it is where the page is, and is not (the sketch: "Analyse networks ›
     ‹case›" on the graph, "Home" on Home). The case's name follows where the page's own view names it. -#}
 {%- if where.place.href and (where.inCase or where.here) %}<a href="{{ where.place.href }}">{{ where.place.name }}</a>{% else %}{{ where.place.name }}{% endif -%}
-{%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="visually-hidden">, </span>{{ where.caseName }}{% endif -%}
+{%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span>{{ where.caseName }}{% endif -%}
+{#- F03 (the visual sweep, R205): one separator between crumbs and no comma beside it; the line reads as the frame sketch writes it. -#}
 {#- On a page of a place's side tree, its own leaf last (the final prototype: "Rules and alerts › Open alerts"; hold review S2). -#}
-{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="visually-hidden">, </span>{{ where.here }}{% endif -%}
+{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span>{{ where.here }}{% endif -%}
 {%- else %}{{ title }}{% endif %}</p>
 {% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
 {% endif %}</div>

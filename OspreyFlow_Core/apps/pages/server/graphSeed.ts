@@ -70,15 +70,24 @@ const plain = (value: unknown): value is string => typeof value === "string" && 
 /** The search's own address, which the form posts to and the way back returns to: the page's path and the query as it came. */
 export const searchAddress = (req: Request): string => `/cases/search${req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : ""}`;
 
-export async function seedPost(req: Request, res: Response, caseId: string): Promise<void> {
+/** Where an add goes back to, what that way back is called, and how what it did is kept for the page there to say once: the
+ * search's own by default; the live graph's empty state's *Put on graph* (R201) names the graph. One add, called by both. */
+export interface SeedReturn {
+  back: string;
+  backText: string;
+  remember: (node: string, added: boolean) => void;
+}
+
+export async function seedPost(req: Request, res: Response, caseId: string, to?: SeedReturn): Promise<void> {
   const notFound = (): void => void res.status(404).render("error", { ...NOT_FOUND });
   const body = (req.body ?? {}) as Record<string, unknown>;
   if (Object.keys(body).some((key) => key !== "_csrf" && key !== "node")) return notFound();
   const node = body["node"];
   if (!plain(node)) return notFound();
-  const back = searchAddress(req);
+  const back = to?.back ?? searchAddress(req);
+  const backText = to?.backText ?? SEED_WORDS.toSearch;
   const said = (status: number, words: string, extra: Record<string, unknown> = {}): void =>
-    void res.status(status).render("graph-seed", { title: SEED_WORDS.add, page: "graph-seed", words: SEED_WORDS, said: words, back, ...extra });
+    void res.status(status).render("graph-seed", { title: SEED_WORDS.add, page: "graph-seed", words: SEED_WORDS, said: words, back, backText, ...extra });
 
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -113,7 +122,8 @@ export async function seedPost(req: Request, res: Response, caseId: string): Pro
   if (reply.status !== 200 || typeof answer?.not_shown !== "number" || !Number.isInteger(answer.not_shown) || answer.not_shown < 0 || typeof answer.outcome !== "object" || answer.outcome === null) {
     return said(502, SEED_WORDS.failed);
   }
-  req.session.searchSaid = { address: back, node, added: answer.not_shown === 0 };
+  if (to) to.remember(node, answer.not_shown === 0);
+  else req.session.searchSaid = { address: back, node, added: answer.not_shown === 0 };
   res.redirect(303, back);
 }
 

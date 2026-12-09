@@ -105,7 +105,7 @@ describe("S2: the case's name, from the person's own case list (the owner's answ
   it("S2a: a case page whose page reads no case reads the person's own case list once and names the case from it", async () => {
     const page = await openPage("/cases/boards?case=c-quay", { recording: "batch8-boards", app: { frame: PREVIEW_FRAME } });
     expect(page.status).toBe(200);
-    expect(where(page.html)).toBe("Where you are: Analyse networks › , Quay lights");
+    expect(where(page.html)).toBe("Where you are: Analyse networks › Quay lights");
     expect(page.calls.filter((c) => c === "GET /v1/investigations")).toHaveLength(1);
   }, 60_000);
 

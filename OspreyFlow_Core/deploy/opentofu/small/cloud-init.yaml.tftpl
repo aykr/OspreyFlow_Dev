@@ -67,7 +67,7 @@ write_files:
       export OSPREY_POSTGRES_PASSWORD AZURE_STORAGE_KEY
 %{ endif ~}
       OSPREYFLOW_HOME="$product" ospreyflow install --mode small --config /etc/ospreyflow/install.yaml \
-        --yes --force --first-admin-code-file "$code_file"
+        --yes --force --quiet --first-admin-code-file "$code_file"
 %{ if provider == "aws" ~}
       aws secretsmanager put-secret-value --region ${region} --secret-id '${first_admin_secret}' \
         --secret-string "file://$code_file" >/dev/null

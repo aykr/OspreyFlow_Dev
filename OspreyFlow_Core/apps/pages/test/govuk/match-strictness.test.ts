@@ -100,7 +100,7 @@ describe("the Match strictness section the server draws", () => {
     expect(res.status).toBe(200);
     // The case, then the reader's rights (FC1 Q1: the saved views read is gone, and R103's gate is the rights read, once, straight after the
     // case), then the setting and the reader's level: each once.
-    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", "GET /v1/investigations", "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
+    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", "GET /v1/investigations", "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, `GET /v1/investigations/${CASE}/explore/most-connected?limit=5&offset=0`, ...FRAME_READS]);
     // FC2: the fixture answers the members read, so what the graph draws is read, and the strip asks no clearance (`GET /v1/me`).
     // Batch 8 (R50 D): the timeline's histogram read is between them; this world answers none, so nothing more of it is read.
     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);

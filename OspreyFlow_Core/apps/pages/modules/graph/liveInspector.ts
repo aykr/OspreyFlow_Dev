@@ -270,6 +270,8 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
     return details;
   });
   box.replaceChildren(heading, ...head, ...leadRow, ...parts);
+  // F07: marked while nothing is selected, so the side column gives the Inspector only the height of what it says.
+  box.toggleAttribute("data-inspector-empty", view === null);
 }
 
 /** A note's server form, in the template's structure (`tree-govuk/inspector.njk`'s `inspectorForm`). */

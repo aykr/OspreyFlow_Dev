@@ -98,6 +98,7 @@
       "status": 200,
       "body": []
     },
-    { "request": "GET /v1/investigations/case-b9/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
+    { "request": "GET /v1/investigations/case-b9/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } },
+    { "request": "GET /v1/investigations/case-b9/explore/most-connected", "status": 200, "body": { "nodes": [], "total": 0, "offset": 0, "computed_at": null } }
   ]
 }

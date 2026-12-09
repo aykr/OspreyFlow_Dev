@@ -1778,6 +1778,17 @@ class DeploymentConfig(BaseModel):
         ),
     )
 
+    #: R207: the unit `ospreyflow map build` names when given no `--unit`, recorded by the install.
+    map_unit: str | None = Field(
+        default=None,
+        description=(
+            "Default: none. The unit `ospreyflow map build` holds the gazetteer's places in when "
+            "given no --unit. The install records it: the demo unit where demo packs were chosen "
+            "with the demo accounts, else the starting unit. With none recorded (an install made "
+            "before this setting) the command asks for --unit; an explicit --unit always wins."
+        ),
+    )
+
     #: ADR-148 decision 10: the highest marking this deployment may hold. Checked against the
     #: handling scheme the Conduit loads at render (`harness.site.highest_marking`, which holds
     #: each profile's own default, `PROFILE_CEILINGS`).

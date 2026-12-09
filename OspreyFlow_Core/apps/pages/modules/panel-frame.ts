@@ -241,7 +241,28 @@ function openAsked(root: HTMLElement, store: ReturnType<typeof createPanelFrameS
     const id = panel.closest("[data-panel-slot]")?.getAttribute("data-panel-slot") as SidePanelId | null;
     if (id && store.getState().folded.includes(id)) store.actions.toggleFold(id);
   }
-  asked.map((panel) => panel.querySelector<HTMLElement>("[autofocus]")).find((el) => el !== null)?.focus();
+  // F10 (the owner's R208): a panel asked for with nothing marked `autofocus` (Analyse on `&analyse=…`) is landed on by its heading,
+  // its own fold control, scrolled into view, so the page opens on the panel the address names and not as the plain graph.
+  const marked = asked.map((panel) => panel.querySelector<HTMLElement>("[autofocus]")).find((el) => el !== null);
+  if (marked) {
+    marked.focus();
+    return;
+  }
+  const title = asked[0]?.closest("[data-panel-slot]")?.querySelector<HTMLElement>(".panel-frames__title");
+  if (!title) return;
+  const land = (): void => {
+    // F10 (review): only while focus is still on nothing. A reader who has pressed Tab before the load is not pulled back to the panel.
+    const held = document.activeElement;
+    if (held !== null && held !== document.body && held !== document.documentElement) return;
+    // The heading's own control (the frame draws a panel's name as its fold button), else the heading itself.
+    const target = title.querySelector<HTMLElement>("button") ?? title;
+    if (target === title) title.setAttribute("tabindex", "-1");
+    target.focus();
+    target.scrollIntoView({ block: "nearest" });
+  };
+  // After the page has loaded: the browser's own scroll to the address's `#analyse` comes then, and takes focus from what was focused.
+  if (document.readyState === "complete") requestAnimationFrame(land);
+  else window.addEventListener("load", () => requestAnimationFrame(land), { once: true });
 }
 
 function mount(): void {

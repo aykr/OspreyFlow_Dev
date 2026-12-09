@@ -65,6 +65,10 @@ UNKNOWN_UNIT = (
     "No case or dataset in this deployment is held by the unit {unit!r}, so a gazetteer cannot be "
     "built for it. Name a unit that holds one."
 )
+#: R207: what a command-line build's refusal adds, so the operator need not guess: the units that
+#: hold a case, names only (nothing about any case), sorted; or that none does yet.
+UNITS_HOLDING_A_CASE = " Units that hold a case: {units}."
+NO_UNIT_HOLDS_A_CASE = " No unit holds a case yet."
 #: A re-build names the unit the gazetteer was first built for: its dataset keeps its first unit,
 #: so another would leave it holding places of two units.
 OTHER_UNIT = (
@@ -99,14 +103,42 @@ async def units_held(store: object) -> set[str]:
     return {d.owning_unit for d in held.values() if not d.id.startswith(GAZETTEER_DATASET_PREFIX)}
 
 
+async def case_units(store: object) -> set[str]:
+    """Every unit a case of this deployment is held by (the investigations table's
+    `owning_unit`): names only, for the words of a refused build (R207). The in-memory store the
+    tests use holds no cases."""
+    pool = getattr(store, "pool", None)
+    if pool is None:
+        return set()
+    async with pool.acquire() as connection:
+        try:
+            rows = await connection.fetch("SELECT owning_unit FROM investigations")
+        except asyncpg.UndefinedTableError:
+            return set()  # A deployment whose case store has not started yet holds no case.
+    return {str(r["owning_unit"]) for r in rows}
+
+
 def check_unit(
-    unit: str, held: set[str], *, own: str | None = None, built_for: str | None = None
+    unit: str,
+    held: set[str],
+    *,
+    own: str | None = None,
+    built_for: str | None = None,
+    cases: set[str] | None = None,
 ) -> None:
     """Refuses `unit` in words unless it holds a case or a dataset here, or is `own` (the building
     administrator's); and, for a region built before (`built_for`, its dataset's unit), unless it
-    is that unit."""
+    is that unit. `cases` (the units that hold a case, R207), when given, end the refusal's words
+    with their names."""
     if unit != own and unit not in held:
-        raise UnknownUnit(UNKNOWN_UNIT.format(unit=unit))
+        words = UNKNOWN_UNIT.format(unit=unit)
+        if cases is not None:
+            words += (
+                UNITS_HOLDING_A_CASE.format(units=", ".join(sorted(cases)))
+                if cases
+                else NO_UNIT_HOLDS_A_CASE
+            )
+        raise UnknownUnit(words)
     if built_for is not None and unit != built_for:
         raise UnknownUnit(OTHER_UNIT.format(held=built_for, unit=unit))
 
@@ -173,7 +205,12 @@ async def check_unit_from_env(
         words = UNREACHABLE_FOR_UNIT.format(unit=unit, error=type(exc).__name__)
         raise DatasetsUnreachable(words) from None
     try:
-        check_unit(unit, await units_held(store), built_for=await built_for(store, region))
+        check_unit(
+            unit,
+            await units_held(store),
+            built_for=await built_for(store, region),
+            cases=await case_units(store),
+        )
     finally:
         await store.close()
 

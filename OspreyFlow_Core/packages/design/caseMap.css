@@ -8,11 +8,16 @@
    the panel takes the width. The zoom, turn and tilt buttons sit over the map's top right corner, as the prototype draws them. The map
    module writes no size of its own but a floor (`setMapHeight`'s `min-height`), and MapLibre follows the box it is given when the window
    changes (its own resize observer). */
-.case-map-layout {
+/* F04b (the visual sweep of 9 December 2026, R205): the layout leaves the page's column, and lays the map and its panel side by side, only
+   while a map is drawn (the module hides `#map` where none can be: no WebGL 2, no basemap, a basemap not built, a failure). Otherwise the
+   map's place says only why, in the page's column under the title, and the panel follows it, with no empty block where the map would be;
+   the keyboard's words for the map go with the map. */
+.case-map-layout { margin-block-end: var(--sp-24); }
+.case-map-layout:has(> .case-map:not([hidden]) > .case-map__map:not([hidden])) {
   width: calc(100vw - 2 * var(--sp-24));
   margin-inline: calc(50% - 50vw + var(--sp-24));
-  margin-block-end: var(--sp-24);
 }
+.case-map:has(> .case-map__map[hidden]) > .case-map__keys { display: none; }
 .case-map { position: relative; min-width: 0; }
 .case-map[hidden] { display: none; }
 /* The map's floor, 30rem (480px), the stylesheet's like its size: the module writes no style of its own (glass-shared's CSSOM rule). */
@@ -27,16 +32,18 @@
 .case-map__controls button { margin: 0; font-size: var(--fs-14); line-height: 1.2; padding: var(--sp-4) var(--sp-8); }
 .case-map__status, .case-map__keys, .case-map__place { margin: var(--sp-8) 0 0; font-size: var(--fs-14); color: var(--text-secondary); }
 .case-map__status:empty, .case-map__place:empty { display: none; }
+/* F04b: each of the panel's own headings (the key, Trail, Draw a boundary) has space above it. */
+.case-map-panel h2 { margin-top: var(--sp-24); }
 .case-map-panel > :first-child { margin-top: 0; }
 .case-map-panel .case-map-respond { margin-bottom: var(--sp-16); }
 @media (min-width: 60rem) {
-  .case-map-layout:has(> .case-map:not([hidden])) {
+  .case-map-layout:has(> .case-map:not([hidden]) > .case-map__map:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
     column-gap: var(--sp-24);
     align-items: start;
   }
-  .case-map-layout:has(> .case-map:not([hidden])) > .case-map-panel {
+  .case-map-layout:has(> .case-map:not([hidden]) > .case-map__map:not([hidden])) > .case-map-panel {
     max-height: max(30rem, calc(100vh - 14rem)); overflow-y: auto; padding-inline-end: var(--sp-8);
   }
 }

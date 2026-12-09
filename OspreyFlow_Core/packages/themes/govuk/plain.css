@@ -148,7 +148,24 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-sub-tabs__item--current { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
 /* FE2: the case's own navigation (the final prototype): the case's name and its views' tabs on one line, This case's links under them. */
 .app-case-header { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; margin-bottom: 20px; }
+/* F07 (the visual sweep, R205): with nothing selected the Inspector takes only the height of what it says, so Metrics, Query builder
+   and Analyse move up under it, rather than an equal share of the side column. */
+.govuk-template .panel-frames__slot[data-panel-slot="inspector"]:has([data-inspector-empty]) { flex: 0 0 auto; }
+/* F15 (the visual sweep, R205): a matrix column's heading stays on one line ("Links in view" was stacked a word to a line and cut at
+   the region's edge at 390); the table scrolls sideways in its region (`#live-matrix`) instead. At phone width the region adds no
+   indent of its own inside the fold, so the table has the fold's whole width. Both are phone-width rules: at desktop widths the
+   table has room, and a heading is free to wrap with the width the table is given. */
+@media (max-width: 40.0525em) {
+  .govuk-template #live-matrix th[scope="col"] { white-space: nowrap; }
+  .govuk-template .matrix-view--in-flow { padding-left: 0; padding-right: 0; }
+}
+/* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. Drawn
+   as a div elsewhere (`case-tabs.njk`, the case's own page), it is no heading and keeps the look it had before F05. */
 .app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
+h1.app-case-header__name { font-size: 2rem; line-height: 1.09375; }
+@media (min-width: 40.0625em) {
+  h1.app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
+}
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
 .app-case-links { flex-basis: 100%; }
 .app-case-links__list { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 1rem; }

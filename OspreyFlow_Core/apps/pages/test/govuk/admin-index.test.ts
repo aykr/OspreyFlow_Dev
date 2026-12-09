@@ -242,7 +242,7 @@ describe("the Admin index (the govuk tree)", () => {
     // "Where you are: Admin › People", Admin a link to the index and the section the last crumb (the conductor's 07:21 order).
     const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
     expect(where).toMatch(/<a href="\/admin">Admin<\/a>/);
-    expect(textOf(where).replace(/\s+/g, " ").trim()).toBe("Where you are: Admin › , People");
+    expect(textOf(where).replace(/\s+/g, " ").trim()).toBe("Where you are: Admin › People");
     // The index itself is where the person is: Admin alone, not a link.
     const index = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec((await getAs(w, INDEX)).text)?.[1] ?? "";
     expect(textOf(index).replace(/\s+/g, " ").trim()).toBe("Where you are: Admin");

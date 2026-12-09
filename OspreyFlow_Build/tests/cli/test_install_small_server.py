@@ -69,7 +69,7 @@ def test_small_on_a_server_with_its_own_certificate_installs_without_cloud(
     assert ("port-everywhere", 443) in asked
     python = str(rig.product / ".venv" / "bin" / "python")
     apply, identity, admin = rig.runner.argvs()
-    assert apply == [python, "-m", "harness.apply", "--build"]  # no demo accounts on a server
+    assert apply == [python, "-m", "harness.apply", "--build", "--progress"]  # no demo accounts on a server
     assert identity == [python, "-m", "harness.register_sign_in", "--profile", "small",
                         "--no-demo-accounts"]  # fmt: skip
     assert admin[:3] == [python, "-m", "harness.first_admin"]

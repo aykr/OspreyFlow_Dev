@@ -24,7 +24,7 @@ test.describe("the places in the header with scripts switched off (slice HM2; sc
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The place by its task name (H1); the banner under its own heading.
-      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › , Harbour watch");
+      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › Harbour watch");
       await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
