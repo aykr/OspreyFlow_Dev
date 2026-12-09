@@ -329,18 +329,21 @@ async def test_a_held_row_never_names_a_private_rule() -> None:
     store = await TypologyRuleStore.connect(PostgresConfig.from_env().dsn)
     await store.close()
     template = '{"typology": "structuring", "threshold": 10000, "window_days": 7, "minimum_count": 3}'
+    # The review of R208 (S3): a private rule's two shapes, the just_me column's and a sentence scoped just_me (its column false).
+    sentence = '{"typology": "sentence", "pattern_id": "p-held", "sentence": {"subject": "Person", "conditions": [], "relationship": null, "frequency": null, "strength": null, "severity": "medium", "team": "case", "team_id": null, "runs": "post_commit", "on_hit": "load", "scope": "just_me", "schedule": null}, "max_matches": 200, "pattern_version": null}'
     conn = await asyncpg.connect(PostgresConfig.from_env().dsn)
     try:
         ids = {}
-        for kind, private in (("private", True), ("shared", False)):
+        shapes = (("private", True, template), ("sentence", False, sentence), ("shared", False, template))
+        for kind, private, params in shapes:
             ids[kind] = f"held-{kind}-{uuid.uuid4().hex[:8]}"
             await conn.execute(
                 "INSERT INTO typology_rules (id, investigation_id, owner_id, name, params, trigger, budget_ms, status, "
                 "created_at, just_me) VALUES ($1, 'c-held', 'someone', $2, $3::jsonb, 'pre_commit', 5000, 'active', now(), $4)",
-                ids[kind], f"{kind.upper()} RULE NAME", template, private,
+                ids[kind], f"{kind.upper()} RULE NAME", params, private,
             )  # fmt: skip
-        held = [HeldRow.model_construct(rule_id=ids[k], reason="it matched: old words") for k in ("private", "shared")]
+        held = [HeldRow.model_construct(rule_id=ids[k], reason="it matched: old words") for k, _, _ in shapes]
         said = [h.reason for h in await held_rows._without_finding_words(conn, held)]
     finally:
         await conn.close()
-    assert said == ["it matched the rule", "it matched “SHARED RULE NAME”"], said
+    assert said == ["it matched the rule", "it matched the rule", "it matched “SHARED RULE NAME”"], said

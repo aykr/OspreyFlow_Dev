@@ -454,31 +454,37 @@ async def test_a_view_or_board_goes_only_to_someone_cleared_to_its_cases_highest
 
 
 _TEMPLATE = '{"typology": "structuring", "threshold": 10000, "window_days": 7, "minimum_count": 3}'
+#: The review of R208 (S3): a private rule's other shape, a sentence scoped just_me (its just_me column false).
+_JUST_ME_SENTENCE = '{"typology": "sentence", "pattern_id": "p-held", "sentence": {"subject": "Person", "conditions": [], "relationship": null, "frequency": null, "strength": null, "severity": "medium", "team": "case", "team_id": null, "runs": "post_commit", "on_hit": "load", "scope": "just_me", "schedule": null}, "max_matches": 200, "pattern_version": null}'
 PRIVATE_RULE_WORDS = "Kestrel private watch words"
 
 
-async def _rule(raw: asyncpg.Connection, case_id: str, owner: str, *, private: bool) -> str:
+async def _rule(raw: asyncpg.Connection, case_id: str, owner: str, *, private: bool, shape: str = "column") -> str:
+    """A rule of `owner`'s; a private one in `shape`: the just_me column's, or a sentence scoped just_me (its column false)."""
     rule_id = f"r-{uuid.uuid4().hex[:8]}"
+    params = _JUST_ME_SENTENCE if private and shape == "sentence" else _TEMPLATE
+    column = private and shape == "column"
     await raw.execute(
         "INSERT INTO typology_rules (id, investigation_id, owner_id, name, params, trigger, budget_ms, status, created_at, "
         "version, just_me) VALUES ($1, $2, $3, $4, $5::jsonb, 'post_commit', 5000, 'active', $6, 1, $7)",
-        rule_id, case_id, owner, PRIVATE_RULE_WORDS if private else "Kestrel shared rule", _TEMPLATE, T0, private,
+        rule_id, case_id, owner, PRIVATE_RULE_WORDS if private else "Kestrel shared rule", params, T0, column,
     )  # fmt: skip
     await raw.execute(
         "INSERT INTO typology_rule_versions (rule_id, version, action, name, params, trigger, budget_ms, proposed_by, "
         "proposed_at, status) VALUES ($1, 1, 'deploy', 'v1', $2::jsonb, 'post_commit', 5000, $3, $4, 'applied')",
-        rule_id, _TEMPLATE, owner, T0,
+        rule_id, params, owner, T0,
     )  # fmt: skip
     return rule_id
 
 
-async def test_a_leavers_private_rule_is_retired_and_audited_never_handed_over(world: SimpleNamespace) -> None:
+@pytest.mark.parametrize("shape", ["column", "sentence"])
+async def test_a_leavers_private_rule_is_retired_and_audited_never_handed_over(world: SimpleNamespace, shape: str) -> None:
     """The owner's ruling R208 (4): a private rule is its owner's alone, so their leaving retires it, audited, in the disable's own
     transaction; it is neither offered in the plan nor moved. Their shared rule is offered and moved as before. Red before R208: the
     plan offered the private rule, and the transfer handed it to the recipient (admin_people's `typology_rule` transfer)."""
     raw = world.raw
     await _case(raw, "c-r", "Kestrel", {"ana": "editor", "bea": "author"})  # a rule goes only to an Author of its case
-    private = await _rule(raw, "c-r", "ana", private=True)
+    private = await _rule(raw, "c-r", "ana", private=True, shape=shape)
     shared = await _rule(raw, "c-r", "ana", private=False)
     plan = await world.people.plan("ana", admin=CLEARED, scheme=SCHEME)
     offered = {(i.kind, i.id) for i in plan.items}
