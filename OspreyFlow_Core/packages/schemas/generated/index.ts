@@ -647,6 +647,7 @@ export type { RunOrderView } from "./RunOrderView";
 export type { DatasetLoadStart } from "./DatasetLoadStart";
 export type { DatasetLoadStarted } from "./DatasetLoadStarted";
 export type { DatasetLoadStepView } from "./DatasetLoadStepView";
+export type { DatasetLoadSeed } from "./DatasetLoadSeed";
 export type { DatasetLoadReport } from "./DatasetLoadReport";
 export type { DatasetLoadSummary } from "./DatasetLoadSummary";
 export type { DatasetLoadList } from "./DatasetLoadList";

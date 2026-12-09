@@ -43,7 +43,13 @@ import os
 import sys
 from typing import cast
 
-from scripts.case_seed import add_case_arguments, check_case_arguments, scope_for
+from scripts.case_seed import (
+    CountingGraph,
+    add_case_arguments,
+    check_case_arguments,
+    record_seed_load,
+    scope_for,
+)
 from scripts.seed_analytics import seed_analytics
 from scripts.seed_support import KNOWN_STRAY_ADVICE, report_ids_stored_twice
 from services.api.dataset_scope import stamping
@@ -105,7 +111,9 @@ async def _run(args: argparse.Namespace) -> int:
     database = os.environ.get("ARCADEDB_DATABASE", "ospreyflow")
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database))
     await client.create_database_if_absent()
-    graph = cast(GraphPort, stamping(GraphArcadeDBAdapter(client, scheme), dataset=HMP.id))
+    # R208 (B5 (a)): what this run writes, counted for its load record in Load data.
+    counted = CountingGraph(GraphArcadeDBAdapter(client, scheme))
+    graph = cast(GraphPort, stamping(counted, dataset=HMP.id))
     await graph.apply_schema(ontology)
 
     principal = Principal(id=args.principal_id, clearance=args.clearance, org_unit=args.org_unit)
@@ -197,6 +205,9 @@ async def _run(args: argparse.Namespace) -> int:
         f"Loaded {len(network_events)} network events (calls, visits, payments, custody, "
         f"incidents); {len(events)} events in all under investigation_scope={scope!r}."
     )
+    # R208 (B5 (a)): the load, recorded where Load data reads it, once everything is in; nothing
+    # recorded for a run that added nothing (the pack "already here").
+    await record_seed_load(scope, HMP, seeder=principal, graph=counted)
     return 0
 
 

@@ -52,7 +52,8 @@ function whereOf(html: string): string {
 function stepsOf(html: string): { text: string; href: string | null; current: boolean }[] {
   const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => {
-    const li = m[1] as string;
+    // Each step's caption and name; its status in words (R208 item 4) is `studio-seeded.test.ts`'s SS1 to SS4.
+    const li = (m[1] as string).replace(/<span class="app-steps__status">[\s\S]*?<\/span>/, "");
     return {
       text: textOf(li).replace(/\s+/g, " ").trim(),
       href: /href="([^"]*)"/.exec(li)?.[1]?.replace(/&amp;/g, "&") ?? null,
@@ -507,6 +508,8 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
         `/v1/datasets/${DATASET}/ontology`,
         // The live model's packs, for the state line's model (R102, FC14: the case's are not read).
         `/v1/datasets/${DATASET}/model`,
+        // R208 (B5 (a)): the dataset's loads, for the demo seed's record, as the person.
+        `/v1/datasets/${DATASET}/loads`,
       ].sort(),
     );
     for (const call of w.conduit.calls) {

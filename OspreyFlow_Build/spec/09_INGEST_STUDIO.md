@@ -391,6 +391,20 @@ screen.
     loads, newest first, with "Older loads" only when the Conduit says there are more. A load or dataset the reader may not see, one
     that does not exist, and a reader without the right all read one sentence, with no name, count or time. A read that failed is said
     in an alert, never drawn as no loads. Every action is reached by Tab and taken by Enter, with scripts on and off.
+  - **A demo seed's load** (the owner's R208, B5 option (a), 9 December 2026; the visual sweep's F09b, where Load data said "0 sources ·
+    0 pipelines · no run yet" over a dataset the demo seed had loaded). The HMP and Ledger seeds write the graph directly, with no
+    pipeline; each now records its load in the dataset's loads, through the store's own start (the call a Studio load's record goes
+    through): one finished load with no steps, started by the seed's principal at the seed's time, carrying `seed` (the seed by its
+    dataset's name, and the distinct items and links that run wrote, counted from the ids the store gave its writes). **A run that
+    added nothing records nothing**, as the seed's own "already here" says: HMP's graph already held writes nothing, and Ledger,
+    whose graph merges on every run, records only when a transaction was not already loaded. The loads' list and report carry `seed`
+    (`null` for a person's load); the report of a seed's load says "Loaded by the demo seed, not by a pipeline." in place of the order.
+    As a load with no step it is shown only to readers of the seeder's unit, behind the same gate and right. **Load data** reads the
+    dataset's loads, every page of them (rule 2), for a holder of Edit pipelines, and says beside the state line "Loaded by the demo
+    seed on 9 December 2026: 1,203 items and 2,210 links." (more than one: "Loaded by the demo seed 2 times, last on …: … in all.").
+    A reader without Edit pipelines is asked nothing of the loads and sees the page as before; a loads read that fails says nothing of
+    a seed (never "no seed"). `apps/pages/test/govuk/studio-seeded.test.ts` LS1 to LS5 and
+    `tests/services/api/test_dataset_load_seed.py` SD1 to SD6 hold it.
   - **Not in 0.7.0:** stopping a running load, resuming one, re-running only what failed, running pipelines side by side, a schedule, and
     the suggestion of an order (rule 5). The page's action is slice IS6b3's.
 - **The release carries it.** A dataset's release export carries the order among the pipelines the release carries (a link to a pipeline it

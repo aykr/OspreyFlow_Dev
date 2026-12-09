@@ -64,6 +64,7 @@ from conduit_common.identity import new_id
 from ontology.handling import HandlingScheme, principal_may_view
 from schemas.dataset_load import (
     DatasetLoadReport,
+    DatasetLoadSeed,
     DatasetLoadStepView,
     DatasetLoadSummary,
 )
@@ -155,8 +156,20 @@ class LoadStep:
 
 
 @dataclass(frozen=True)
+class SeedRecord:
+    """A demo seed's load (the owner's R208, B5 (a); `spec/09_INGEST_STUDIO.md` section 1.2, "A
+    demo seed's load"): the seed by its dataset's name, and the distinct items and links it wrote
+    in that run."""
+
+    name: str
+    items: int
+    links: int
+
+
+@dataclass(frozen=True)
 class DatasetLoad:
-    """One load, whole. `owning_unit` is the starter's unit, whose pipelines it runs."""
+    """One load, whole. `owning_unit` is the starter's unit, whose pipelines it runs. `seed` is set
+    for a load a demo seed wrote, which has no steps."""
 
     load_id: str
     dataset_id: str
@@ -170,6 +183,7 @@ class DatasetLoad:
     status: LoadStatus
     steps: list[LoadStep] = field(default_factory=list)
     finished_at: datetime | None = None
+    seed: SeedRecord | None = None
 
     def is_running(self, *, fresh_after: datetime) -> bool:
         """Running, and its task still beating: a load whose Conduit stopped is not."""
@@ -522,9 +536,15 @@ def _steps_json(steps: Sequence[LoadStep]) -> str:
     return json.dumps([asdict(s) for s in steps])
 
 
+def _seed_json(seed: SeedRecord | None) -> str | None:
+    return None if seed is None else json.dumps(asdict(seed))
+
+
 def _load_row(row: Any) -> DatasetLoad:
     steps = row["steps"]
     steps = json.loads(steps) if isinstance(steps, str) else steps
+    seed = row["seed"]
+    seed = json.loads(seed) if isinstance(seed, str) else seed
     return DatasetLoad(
         load_id=row["load_id"],
         dataset_id=row["dataset_id"],
@@ -538,6 +558,7 @@ def _load_row(row: Any) -> DatasetLoad:
         status=row["status"],
         steps=[LoadStep(**s) for s in steps],
         finished_at=row["finished_at"],
+        seed=SeedRecord(**seed) if seed else None,
     )
 
 
@@ -564,11 +585,13 @@ class PostgresDatasetLoadStore:
     );
     CREATE INDEX IF NOT EXISTS dataset_loads_of_dataset
         ON dataset_loads (dataset_id, started_at DESC);
+    -- R208 (B5 (a)): a demo seed's load, which has no steps; NULL for every load a person started.
+    ALTER TABLE dataset_loads ADD COLUMN IF NOT EXISTS seed JSONB;
     """
 
     _COLUMNS = (
         "load_id, dataset_id, investigation_id, owning_unit, started_by, started_at, "
-        "heartbeat_at, finished_at, order_version, order_stored, status, steps"
+        "heartbeat_at, finished_at, order_version, order_stored, status, steps, seed"
     )
 
     def __init__(self, pool: asyncpg.Pool) -> None:
@@ -603,7 +626,7 @@ class PostgresDatasetLoadStore:
                 raise LoadAlreadyRunning(_load_row(row))
             await conn.execute(
                 f"INSERT INTO dataset_loads ({self._COLUMNS}) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)",
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)",
                 load.load_id,
                 load.dataset_id,
                 load.investigation_id,
@@ -616,6 +639,7 @@ class PostgresDatasetLoadStore:
                 load.order_stored,
                 load.status,
                 _steps_json(load.steps),
+                _seed_json(load.seed),
             )
         return load
 
@@ -704,6 +728,40 @@ async def plan_a_load(
         steps=steps,
     )
     return load, {pid: r for pid, r in deployed.items() if r is not None}
+
+
+async def record_a_seed(
+    store: DatasetLoadStore,
+    *,
+    dataset_id: str,
+    investigation_id: str,
+    seeder: Principal,
+    seed: SeedRecord,
+    at: datetime | None = None,
+) -> DatasetLoad | None:
+    """A demo seed's load, recorded (R208, B5 (a)): one finished load with no steps, the seed's
+    name and what it wrote, through the store's own `start` (a Studio load's record's call). A seed
+    that wrote nothing (run again over a store that holds its data: its own "already here") records
+    nothing and gets `None`, so a second run never adds a second record for nothing."""
+    if seed.items == 0 and seed.links == 0:
+        return None
+    when = at or datetime.now(UTC)
+    load = DatasetLoad(
+        load_id=new_id(), dataset_id=dataset_id, investigation_id=investigation_id,
+        owning_unit=seeder.org_unit or "", started_by=seeder.id, started_at=when,
+        heartbeat_at=when, order_version=0, order_stored=False, status="finished",
+        steps=[], finished_at=when, seed=seed,
+    )  # fmt: skip
+    return await store.start(load, fresh_after=when)
+
+
+def _seed_view(load: DatasetLoad) -> DatasetLoadSeed | None:
+    s = load.seed
+    return None if s is None else DatasetLoadSeed(name=s.name, items=s.items, links=s.links)
+
+
+#: A demo seed's load's report: it ran no pipeline and no run order.
+SEED_ORDER_WORDS = "Loaded by the demo seed, not by a pipeline."
 
 
 def counts_of(load: DatasetLoad) -> dict[str, int]:
@@ -868,7 +926,9 @@ def report_for(
         order_version=load.order_version,
         order_stored=load.order_stored,
         order_words=(
-            f"The pipelines ran in version {load.order_version} of the run order."
+            SEED_ORDER_WORDS
+            if load.seed is not None
+            else f"The pipelines ran in version {load.order_version} of the run order."
             if load.order_stored
             else "No run order was stored, so the pipelines ran one at a time by name."
         ),
@@ -880,6 +940,7 @@ def report_for(
         summary_words=summary,
         where_it_stopped=_where_it_stopped(load.steps, labels),
         steps=views,
+        seed=_seed_view(load),
     )
 
 
@@ -891,7 +952,7 @@ def summary_of(load: DatasetLoad, *, now: datetime) -> DatasetLoadSummary:
     return DatasetLoadSummary(
         load_id=load.load_id, started_by=load.started_by, started_at=load.started_at,
         finished_at=load.finished_at, status=status, status_words=_STATUS_WORDS[status],
-        ran=ran, failed=failed, not_run=not_run,
+        ran=ran, failed=failed, not_run=not_run, seed=_seed_view(load),
     )  # fmt: skip
 
 

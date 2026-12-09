@@ -21,7 +21,9 @@
     band the window's width under the bar (the frame's `band` block). -#}
 {% block band %}{% if f.nav %}<nav aria-label="{{ navWords.stepsLabel }}" class="app-steps"><div class="app-steps__inner"><p class="app-steps__title">{{ navWords.stepsTitle }}</p>
 <ol class="app-steps__list">{% for s in f.nav.steps %}<li class="app-steps__step{% if s.current %} app-steps__step--current{% endif %}"><span class="app-steps__caption">{{ s.n }}. {{ s.caption }}</span>
-{% if s.href %}<a href="{{ s.href }}"{% if s.current %} aria-current="step"{% endif %}>{{ s.label }}</a>{% else %}<span class="app-steps__label">{{ s.label }}</span>{% endif %}</li>
+{% if s.href %}<a href="{{ s.href }}"{% if s.current %} aria-current="step"{% endif %}>{{ s.label }}</a>{% else %}<span class="app-steps__label">{{ s.label }}</span>{% endif %}
+{#- R208 item 4 (SF6): where the step stands, in words; steps 4 and 5 carry none. -#}
+{% if s.status %}<span class="app-steps__status">{{ s.status }}</span>{% endif %}</li>
 {% endfor %}</ol></div></nav>
 {% endif %}{% endblock %}
 {% block content %}
@@ -67,6 +69,8 @@
 {% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
 </div>
 <div class="studio-after">
+{#- R208 (B5 (a)): the demo seed's load, from the dataset's loads, beside the state line it explains (for a holder of Edit pipelines). -#}
+{% if seededLine and not f.datasetsProblem %}<p class="studio-seeded">{{ seededLine }}</p>{% endif %}
 {% if f.strip and not f.datasetsProblem %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
 {%- set helpHtml -%}
 <p>{{ words.help.intro }}</p>

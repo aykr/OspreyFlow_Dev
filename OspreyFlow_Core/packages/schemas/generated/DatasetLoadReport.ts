@@ -48,6 +48,9 @@ export type LinksMerged = number | null;
 export type RowsWithdrawn = number | null;
 export type CountsWords = string | null;
 export type Steps = DatasetLoadStepView[];
+export type Name = string;
+export type Items = number;
+export type Links = number;
 
 /**
  * One load's report (IS6b2; ADR-141 Amendment 4 item 8): what ran, what failed and where it
@@ -70,6 +73,7 @@ export interface DatasetLoadReport {
   summary_words: SummaryWords;
   where_it_stopped: WhereItStopped;
   steps: Steps;
+  seed?: DatasetLoadSeed | null;
 }
 /**
  * One step of a load as the reader reads it: the pipeline by its name in their own listing,
@@ -129,4 +133,14 @@ export interface RunMetering {
   object_store_bytes?: ObjectStoreBytes;
   graph_writes: GraphWrites;
   [k: string]: unknown;
+}
+/**
+ * A load a demo seed wrote, not a person's pipelines (the owner's R208, B5 (a);
+ * `spec/09_INGEST_STUDIO.md` section 1.2, "A demo seed's load"): the seed by its dataset's name,
+ * and the distinct items and links it wrote in that run.
+ */
+export interface DatasetLoadSeed {
+  name: Name;
+  items: Items;
+  links: Links;
 }
