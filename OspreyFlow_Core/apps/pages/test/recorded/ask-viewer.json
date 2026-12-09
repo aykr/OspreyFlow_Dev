@@ -73,7 +73,10 @@
               "reviewed_at": null,
               "node_id": null,
               "dataset_id": null,
-              "view_id": null
+              "view_id": null,
+              "placed_board_id": null,
+              "placed_item_id": null,
+              "review_reason": null
             },
             {
               "id": "cand-accepted",
@@ -100,11 +103,14 @@
               "owning_unit": "harbour-unit",
               "created_by": "acct-junior",
               "created_at": "2026-09-02T10:00:00Z",
-              "reviewed_by": "acct-senior",
+              "reviewed_by": null,
               "reviewed_at": "2026-09-03T11:00:00Z",
               "node_id": "n-accepted",
               "dataset_id": null,
-              "view_id": null
+              "view_id": null,
+              "placed_board_id": null,
+              "placed_item_id": null,
+              "review_reason": null
             },
             {
               "id": "cand-rejected",
@@ -131,11 +137,14 @@
               "owning_unit": "harbour-unit",
               "created_by": "acct-junior",
               "created_at": "2026-09-02T10:00:00Z",
-              "reviewed_by": "acct-senior",
+              "reviewed_by": null,
               "reviewed_at": "2026-09-03T11:00:00Z",
               "node_id": null,
               "dataset_id": null,
-              "view_id": null
+              "view_id": null,
+              "placed_board_id": null,
+              "placed_item_id": null,
+              "review_reason": null
             }
           ],
           "unplaced": 2,

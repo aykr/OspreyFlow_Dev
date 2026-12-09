@@ -81,7 +81,8 @@ export const ASK_WORDS = {
   proposed: "Proposed by the model",
   proposalNote: "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.",
   // An accepted proposal is inferred, never confirmed (rule 5; slice GA1c): its state says so.
-  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" },
+  // FC10: a question's proposal is a finding of its Document, so it may be placed on a board from the document's findings.
+  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected", placed: "placed on a board" },
   unplaced: (n: number): string => `${n} of the model's claims could not be matched to what it read`,
   unreadable: "This case's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
