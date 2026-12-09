@@ -1,0 +1,16 @@
+{#- The demo walkthrough's panel (WP-DEMO item 4; R183 item 3; `server/walkthrough.ts`), drawn at the top of a walkthrough screen's main
+    landmark on a demo install only: the screen's name and place, its numbered Try this steps (each a link), Previous and Next, and the
+    form that hides it for this session. Links and one form: it works with scripts off. Every word is `walkthroughWords`. -#}
+<aside class="govuk-inset-text" aria-labelledby="walkthrough-heading" data-part="walkthrough">
+<h2 class="govuk-heading-s" id="walkthrough-heading">{{ walkthroughWords.heading }}</h2>
+<p class="govuk-body-s">{{ walkthrough.position }}: {{ walkthrough.name }}</p>
+<p class="govuk-body govuk-!-font-weight-bold">{{ walkthroughWords.tryThis }}</p>
+<ol class="govuk-list govuk-list--number">
+{% for step in walkthrough.steps %}<li><a class="govuk-link" href="{{ step.href }}">{{ step.text }}</a></li>
+{% endfor %}</ol>
+<p class="govuk-body-s" data-part="walkthrough-nav">{% if walkthrough.previous %}<a class="govuk-link" href="{{ walkthrough.previous.href }}">{{ walkthrough.previous.text }}</a>{% endif %}{% if walkthrough.previous and walkthrough.next %} · {% endif %}{% if walkthrough.next %}<a class="govuk-link" href="{{ walkthrough.next.href }}">{{ walkthrough.next.text }}</a>{% endif %}</p>
+<form method="post" action="{{ walkthroughHidePath }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="back" value="{{ walkthrough.back }}">
+<button type="submit" class="govuk-button govuk-button--secondary" aria-describedby="walkthrough-hide-hint">{{ walkthroughWords.hide }}</button>
+<span class="govuk-hint" id="walkthrough-hide-hint">{{ walkthroughWords.hideHint }}</span>
+</form>
+</aside>

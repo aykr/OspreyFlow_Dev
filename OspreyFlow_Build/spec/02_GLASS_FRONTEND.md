@@ -661,6 +661,17 @@ offers *← Back to the alert*, which returns to the alert's address with the al
 `keyboard/rules-place.spec.ts` proves the place's tabs and the address by keyboard; axe scans
 `keyboard/rules-place-harness.html` and `keyboard/monitoring-harness.html` (the tabs) in the three themes.
 
+**What the service is for, How this works, and the demo walkthrough** (landing R: FE6, FE7, WP-DEMO item 4; R91,
+R93, R99, R183). Home and About say what the service is for (R99), its aim in bold, under their heading. *How
+this works* (`/how-this-works`) is the three explainers on one page (R91: access, data, cases), words alone,
+read by anyone signed in; About links it. The links to it from each role's screens are 0.7.6's (R93). On a demo
+install alone (`OSPREY_PAGES_DEMO_WALKTHROUGH=1`; off when left out, so never on a client install) a *Demo
+walkthrough* panel heads each screen the base's demo seed fills, in order: Load data, Maps and sites, the case's
+graph, Dossiers, Published. Each has three numbered *Try this* steps, each a link to a page the service serves in
+that case, and Previous and Next. *Hide the walkthrough* (a form with the anti-forgery token) holds for the
+person's session and is gone after a new sign-in (R183 item 3, option (b): no store; a table of its own and the
+brief's other screens are 0.7.6's). Tests: `home-cards.test.ts` HC0, `explainers.test.ts`, `walkthrough.test.ts`.
+
 ### 2.0b Boards: drawing on a case (ADR-143 decisions 4 to 7 and 13; Amendment 2 decision 5; L3.3)
 
 *Drawing board* (`apps/workspace/src/boards/`) says first, on the list and above an open board alike, "Drawing board:
