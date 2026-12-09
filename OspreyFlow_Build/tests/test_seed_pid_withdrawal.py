@@ -189,12 +189,15 @@ def _record(n: int, resolved: Any) -> LoadRecord:
     )  # fmt: skip
 
 
-async def test_a_reseed_does_not_refresh_again(tmp_path: Path) -> None:
+async def test_a_reseed_does_not_refresh_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _root(tmp_path)
+    monkeypatch.setenv("OSPREY_INGEST_ROOT", str(root))
     resolved = [seed_pid.resolve(s, root) for s in seed_pid.stages_to_run()]
     ran: list[str] = []
 
     async def run(item: Any) -> LoadReport:
+        # As the real run refuses (R198 condition 4, rule 15): a stage's file is read only directly in its dataset's folder.
+        studio_profile._confined(item.source, seed_pid.FOLDER)
         ran.append(item.stage.file)
         return LoadReport(load_id="x", recipe_id=item.recipe_id, recipe_version=item.version)
 
@@ -206,6 +209,23 @@ async def test_a_reseed_does_not_refresh_again(tmp_path: Path) -> None:
     ]
     await seed_pid.run_stages(resolved, own, run=run)
     assert ran == [pid_files.OWNERS_REFRESH]
+
+
+def test_every_stage_reads_a_file_its_datasets_folder_offers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R198 condition 4 (rule 15), quick and offline: every stage `stages_to_run` gives reads its file where a run may read one, by
+    the real rule the run applies (`studio_profile.offered_to`, the listing's, and `_confined`, the run's). Red at dc56bafe1, where the
+    withdrawal stage read `incoming/`: the failure every fresh stack met, which no offline test could see."""
+    root = _root(tmp_path)
+    monkeypatch.setenv("OSPREY_INGEST_ROOT", str(root))
+    refused = []
+    for stage in seed_pid.stages_to_run():
+        source = seed_pid.resolve(stage, root).source
+        if not studio_profile.offered_to(source, seed_pid.FOLDER):
+            refused.append(stage.file)
+            continue
+        studio_profile._confined(source, seed_pid.FOLDER)
+    assert refused == [], refused
+    assert len(seed_pid.stages_to_run()) > 1
 
 
 def test_the_reset_leaves_it(tmp_path: Path) -> None:
