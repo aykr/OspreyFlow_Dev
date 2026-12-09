@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.67** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
+**Version 2.68** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.68 | 2026-12-09 | §10a: the install's two downloads give up alike: one that gets no answer within 60 seconds, or is still downloading after 30 minutes, is skipped and said, as an unreachable one is; one that breaks off before it is whole is said as that, never as a refusal of a release that is not the pinned one, and nothing is written; a copy that fails after the checksum leaves nothing behind (the review of landing R, S2 and S7). Version set at merge. |
 | 2.67 | 2026-12-09 | §4 and §5.2: the install shows its progress (R191): Docker's build and start output as it is made, and one line as each stage starts and one as it ends with the time it took; `--quiet` keeps today's output, for scripts and CI, and the server's first boot passes it. §8 and §10a: the install fetches the map fonts and planetiler (hash-checked, never in an image, skipped and said when offline), `map build`'s default unit is the one the install recorded in `osprey.yaml` (`deployment.map_unit`), a refused unit names the units that hold a case, and the install ends by naming the `map build` command (R207). §9.4: a rule that holds rows is shown as having fired to those who work in Load data, and in the audit (R192; the wider questions are 0.7.6's). Version set at merge. |
 | 2.66 | 2026-12-08 | §1 and §9.11: exports in a ledger are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6), and §11 says a demo pack's case where it said a pack's. Version set at merge. |
 | 2.65 | 2026-12-08 | Backup and restore: *Valkey and a backup* says what Valkey holds, that each case's working set is recorded in PostgreSQL and so in the backup (ADR-007 Amendment 1), and that flushing Valkey and restoring it from a snapshot are both safe for the working sets, a snapshot bringing back the queues, change stream and sessions as they were (the owner's rulings R160 and R161). §6a.8: the managed Valkey is to be given `maxmemory-policy noeviction` by its operator, and a failover checks each case once. Level with spec/10. PDF made again. |
@@ -3168,8 +3169,10 @@ line (section 8).
   SHA-256) and planetiler v0.10.2 (`<tiles>/planetiler/planetiler.jar`, its SHA-256 checked against
   the licence register's pin). A download whose checksum differs is refused and nothing is written;
   the install goes on without it and says what to do (a map's names and its builder are missing, not
-  the deployment). The jar is never put in an image, and a jar already there, yours included, is left
-  as it is. The command has no offline setting: an install that cannot reach either download skips
+  the deployment). A download that breaks off before it is whole is said as that, never as a
+  refusal, and nothing is written either. The jar is never put in an image, and a jar already there,
+  yours included, is left as it is. The command has no offline setting: an install that cannot reach
+  either download, gets no answer within 60 seconds, or is still downloading after 30 minutes skips
   it and says so in one line, and an offline install stays manual: put the fonts there with
   `python -m scripts.fetch_basemap_glyphs --tiles-root <tiles> --from-zip <the release's zip>`, and
   give planetiler's jar with `ospreyflow map build <region> --planetiler-jar <path>`. The install

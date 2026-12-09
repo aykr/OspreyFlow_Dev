@@ -450,11 +450,11 @@ def _run(
             errors="replace", start_new_session=True,
         ) as process:  # fmt: skip
             assert process.stdout is not None
-            # Stopped at its timeout as a kept command is (`subprocess.run`'s): a hung `up --wait` or
-            # build does not hang the install (the coordinator's review of R191). The whole group is
-            # stopped, so the read loop sees the output's end. A timer that fires once the command has
-            # ended still clears what it left holding the output, but is no timeout (S1b): the
-            # command's own result stands.
+            # Stopped at its timeout as a kept command is (`subprocess.run`'s): a hung `up --wait`
+            # or build does not hang the install (the coordinator's review of R191). The whole
+            # group is stopped, so the read loop sees the output's end. A timer that fires once
+            # the command has ended still clears what it left holding the output, but is no
+            # timeout (S1b): the command's own result stands.
             timed_out = threading.Event()
 
             def stop() -> None:
@@ -1272,9 +1272,9 @@ def _build(compose_file: Path) -> None:
 
 
 def _services_to_build(compose_file: Path) -> list[str]:
-    """The compose file's services that name a `build:` (the owned images), in its order, leaving out
-    a service with a `profiles` as one `docker compose build` does (the render's `ingest`, in the
-    `batch` profile; the review of 246b75b2a, S3): the serial build builds what the one build did."""
+    """The compose file's services that name a `build:` (the owned images), in its order, leaving
+    out a service with a `profiles` as one `docker compose build` does (the render's `ingest`, in
+    the `batch` profile; the review of 246b75b2a, S3): the serial build matches the one build."""
     composed = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
     services = composed.get("services") or {}
     return [

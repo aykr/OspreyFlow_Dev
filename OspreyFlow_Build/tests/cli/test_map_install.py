@@ -146,6 +146,29 @@ def test_a_download_that_cannot_be_reached_is_skipped_in_one_line(
     assert len(lines) == 2
     assert "the map fonts could not be fetched" in lines[0] and "--from-zip" in lines[0]
     assert "planetiler could not be fetched" in lines[1] and "--planetiler-jar" in lines[1]
+    # S2: a server that trickles is skipped alike.
+    assert all("did not answer, or was too slow" in line for line in lines)
+
+
+def test_a_download_that_broke_off_is_said_as_that_and_the_install_goes_on(
+    rig: Rig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S7 (the review of 246b75b2a): a download that broke off before it was whole (the scripts'
+    exit 3) is said as that, never as a refusal of a release that is not the pinned one, and the
+    install goes on, with the way to add it by hand."""
+    rig.responses["scripts.fetch_basemap_glyphs"] = [(3, "")]
+    rig.responses["scripts.fetch_planetiler"] = [(3, "")]
+    assert rig("install", "--mode", "lite", "--config", str(_answers(tmp_path)), "--force") == 0
+    said = capsys.readouterr()
+    lines = [x for x in said.err.splitlines() if "broke off" in x]
+    assert len(lines) == 2, said.err
+    fonts, jar = lines
+    assert fonts.startswith("install: the map fonts' download broke off before it was whole")
+    assert jar.startswith("install: planetiler's download broke off before it was whole")
+    assert "--from-zip" in fonts and "--planetiler-jar" in jar
+    assert "refused" not in said.err and "checksum" not in said.err
+    assert "(exit 3)" not in said.err
+    assert "OspreyFlow is installed" in said.out
 
 
 def test_the_install_ends_by_naming_the_map_command_with_the_unit(

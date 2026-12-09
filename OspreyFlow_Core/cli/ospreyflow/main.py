@@ -946,8 +946,19 @@ def _fetch_map_assets(ctx: _Context) -> None:
             )
         elif code == 2:
             print(
-                f"install: {what} could not be fetched (the download could not be reached, or "
-                f"the tiles folder cannot be written), so it was skipped; to add {it}, {by_hand}."
+                f"install: {what} could not be fetched (the download could not be reached, did "
+                f"not answer, or was too slow, or the tiles folder cannot be written), so it was "
+                f"skipped; to add {it}, {by_hand}."
+            )
+        elif code == 3:
+            # The review of 246b75b2a, S7: a download that ended part way is not a release that
+            # differs from the pin, and is never said as one.
+            whose = "the map fonts'" if it == "them" else f"{what}'s"
+            print(
+                f"install: {whose} download broke off before it was whole, so nothing was "
+                f"written. The install goes on without {it}; to add {it}, try the install's fetch "
+                f"again later, or {by_hand}.",
+                file=sys.stderr,
             )
         else:
             print(

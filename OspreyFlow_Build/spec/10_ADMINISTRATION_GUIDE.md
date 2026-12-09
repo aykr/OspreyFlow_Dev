@@ -381,9 +381,12 @@ basemap, which demo packs — then (`--starter <theme>-<domain>` fills these in 
 
 It ends by saying the address and that the sign-in details are in `deployment.env`.
 
-**Progress** (R191): the install shows Docker's own output as it is made, and a line as each stage
-starts and ends with the time it took. **`--quiet`** shows none of it: each step's output is kept and
-shown only if it fails, for scripts and CI.
+**Progress.** The install shows its progress as it goes: Docker's own build and start output as it is
+made, and one plain line as each stage starts and one as it ends with the time it took: the files
+rendered, the checks, each image built (`build 2 of 6`), the start, the model download (with its size,
+or "size not known"), the demo accounts, the search rebuild and each demo pack loaded. It is plain
+text, so it reads the same in a pipe or a log. Add **`--quiet`** for none of it: each step's output is
+kept and shown only if the step fails, which is what scripts and CI want.
 
 **Without questions**: `ospreyflow install --mode lite --yes` takes every default;
 `--config install.yaml` takes the answers from a file (section 7). **Building anyway**: `--build`
@@ -453,7 +456,7 @@ Backups are kept 14 days by default (`backup_days`, 7–35).
 ### 5.2 On the server, by hand
 
 The server's first boot runs, in effect,
-`ospreyflow install --mode small --config /etc/ospreyflow/install.yaml --yes --force
+`ospreyflow install --mode small --config /etc/ospreyflow/install.yaml --yes --force --quiet
 --first-admin-code-file <file>` with the passwords in its environment. Run without
 `--first-admin-code-file`, it prints the first administrator's code once instead. `install --mode
 small` with none of `--cloud`, the managed services in its answers, or a `server:` section (section
@@ -2128,7 +2131,7 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow map list` | Lists the map providers, each with its tier, whether its key is set (never the key) and its state; the local basemap, the place-name fonts and the prefetch areas |
 | `ospreyflow map verify` | Checks every provider's attribution, and a tier-4 service's projection and zooms, in the Conduit |
 | `ospreyflow map prefetch` | Fetches every prefetch area's tiles now, saying for each how many were fetched and any failure in plain words |
-| `ospreyflow map build <region> --unit <unit> [--planetiler-jar <path>]` | Builds the tier-1 basemap in the Conduit (the jar copied into the tiles folder first), and its place names as the gazetteer dataset `gazetteer-osm-<region>`, held by `--unit` (required; an unknown unit, or a re-build for another unit, is refused) |
+| `ospreyflow map build <region> [--unit <unit>] [--planetiler-jar <path>]` | Builds the tier-1 basemap in the Conduit, and its place names as the gazetteer dataset `gazetteer-osm-<region>`, held by the unit. **`--unit` is the unit the install recorded** in `osprey.yaml` (`deployment.map_unit`): `verify`, the demo unit, where demo packs were chosen with the demo accounts, otherwise `administration`, the starting unit; an explicit `--unit` always wins, and with none recorded (an install made before the setting, or from your own settings file) the command asks for `--unit`. A unit that holds no case or dataset is refused, and the words end with the units that hold a case (names only). A re-build for another unit is refused. `--planetiler-jar` copies a jar you have over the one the install fetched (a jar that is not planetiler v0.10.2 is warned about, not refused) |
 | `ospreyflow map key <map>` | Sets or replaces a tile server's key, as *Admin › Maps* does: from `OSPREY_MAP_KEY` in the terminal, else asked for; handed to the Conduit by name in its environment, never an argument, never shown again, audited without the key |
 | `ospreyflow map remove-key <map>` | Removes a tile server's key, as *Admin › Maps* does |
 | `ospreyflow map add <file> --name <name> --credit <credit> --licence <licence>` | Adds a base map from a tile file in the service's map folder, as *Add a base map* does: the file is read first, and a file that does not hold tiles is refused in words |
@@ -2411,6 +2414,8 @@ load, a schedule, a list's refresh, *Test*) its author must still hold `author_r
 `deploy_rules`, or it raises nothing and the run says why ("the rule's author, ‹owner›, no longer holds
 author_rules or deploy_rules"). Check that each rule's owner holds one, and transfer the rules of
 someone leaving at **Disable…** (section 9.9).
+
+A rule that holds rows is shown as having fired to those who work in Load data, and in the audit.
 
 **Whom its alerts reach.** A rule's alerts reach the case's team, or one team only when the rule says
 **‹Team› only**: that team's members and the Authors of the dataset's home case, enforced in the
@@ -2896,6 +2901,20 @@ line (section 8).
   them…"). On screen, the case's map shows **Gazetteers in this case's dataset** beside its place
   search, each "added" or "not added", with **Add** and **Remove** for holders of `run_pipelines`; a
   case reading a composite dataset or a drawing takes none.
+- **What the install fetches.** `ospreyflow install` fetches the map's place-name fonts itself into
+  the tiles folder (`<tiles>/fonts`, from the OpenMapTiles fonts release pinned by version and
+  SHA-256) and planetiler v0.10.2 (`<tiles>/planetiler/planetiler.jar`, its SHA-256 checked against
+  the licence register's pin). A download whose checksum differs is refused and nothing is written;
+  the install goes on without it and says what to do (a map's names and its builder are missing, not
+  the deployment). A download that breaks off before it is whole is said as that, never as a
+  refusal, and nothing is written either. The jar is never put in an image, and a jar already there,
+  yours included, is left as it is. The command has no offline setting: an install that cannot reach
+  either download, gets no answer within 60 seconds, or is still downloading after 30 minutes skips
+  it and says so in one line, and an offline install stays manual: put the fonts there with
+  `python -m scripts.fetch_basemap_glyphs --tiles-root <tiles> --from-zip <the release's zip>`, and
+  give planetiler's jar with `ospreyflow map build <region> --planetiler-jar <path>`. The install
+  ends by naming the one command left, with the unit filled in: `ospreyflow map build <region>
+  --unit verify` (it is not run for you). `--quiet` leaves that line out.
 - **Prefetch areas**: areas whose tiles are fetched ahead of use, and **Fetch every area** by hand
   only, every 6 hours, every day or every week.
 
