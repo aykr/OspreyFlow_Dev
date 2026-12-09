@@ -236,3 +236,26 @@ def test_a_holder_of_investigate_reads_the_suppression_s_reason() -> None:
         status, body = answer(client, who, ANALYST, "sources")
     assert status == 200
     assert [s["reason"] for source in body["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]
+
+
+def test_a_custom_role_holding_investigate_reads_the_graph_and_the_reasons_at_all_three_sites() -> None:
+    """The review of landing R (S2, rule 4): a custom role that grants `investigate` must be read as holding it wherever these routes
+    decide by it: the queue (`read_alert_queue`), the explanation (`explain_alert`) and What raises alerts (`read_alert_sources`).
+    The reader is resolved as the Conduit resolves one (`custom_roles.expand`, which `with_custom_roles` applies in `get_principal`),
+    so its rights are single grants on the principal that `rights_for(principal.roles)` reads, as `require_right` does."""
+    from schemas.rights import Right, rights_for
+    from services.api.custom_roles import expand
+
+    from tests.services.api.test_alert_read_without_investigate import _person
+
+    holder = expand(_person("custom-1", ["role:investigators"]),
+                    {"investigators": [Right.READ_ALERT_QUEUE, Right.TRIAGE_ALERTS, Right.INVESTIGATE]})  # fmt: skip
+    assert Right.INVESTIGATE in rights_for(holder.roles) and "role:investigators" in holder.roles
+    with pytest.MonkeyPatch.context() as mp, triage_routes(mp) as (client, who):
+        status, queue = answer(client, who, holder, "queue")
+        explained = client.get(f"/v1/investigations/{CASE}/alert-queue/tr-approve")
+        sources_status, sources = answer(client, who, holder, "sources")
+    assert status == 200 and all(row["alert"]["referent_node_ids"] == ["n-a", "n-b"] for row in queue), queue
+    assert explained.status_code == 200 and explained.json()["alert"]["disposition_reason"] == CLOSE_WHY, explained.text
+    assert sources_status == 200
+    assert [s["reason"] for source in sources["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]
