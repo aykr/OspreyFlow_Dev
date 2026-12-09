@@ -500,7 +500,10 @@ async def test_a_routed_alerts_firing_is_withheld_from_the_rule_audit_outside_it
     from schemas.domain import Alert, AlertMode
 
     case, team, rule_id = f"case-{new_id()}", f"team-{new_id()}", f"r-{new_id()}"
-    alert = Alert(id=new_id(), rule_id=f"typology:{rule_id}", owner_id=ANALYST.id, mode=AlertMode.FULL,
+    # The rule, and so its alert, are another person's: the reader below is outside the team and not the rule's owner, who always
+    # reads its counts (the owner's ruling, landing R).
+    owner = "rule-owner"
+    alert = Alert(id=new_id(), rule_id=f"typology:{rule_id}", owner_id=owner, mode=AlertMode.FULL,
                   investigation_id=case, created_at=datetime.now(UTC), typology="sentence",
                   words="Okafor is a listed person", routed_team=team)  # fmt: skip
     await stores["alerts"].save(alert)
@@ -531,8 +534,8 @@ async def test_a_routed_alerts_firing_is_withheld_from_the_rule_audit_outside_it
     made = datetime.now(UTC)
     routed = SentenceRuleParams(pattern_id="p-routed", sentence=RuleSentence.model_validate(
         {"subject": "Person", "team": "team", "team_id": team}))  # fmt: skip
-    listed = [TypologyRule(id=rule_id, name="Routed", investigation_id=case, owner_id=ANALYST.id, created_at=made, params=routed),
-              TypologyRule(id=quiet_rule, name="Quiet", investigation_id=case, owner_id=ANALYST.id, created_at=made,
+    listed = [TypologyRule(id=rule_id, name="Routed", investigation_id=case, owner_id=owner, created_at=made, params=routed),
+              TypologyRule(id=quiet_rule, name="Quiet", investigation_id=case, owner_id=owner, created_at=made,
                            params=_structuring("post_commit").params)]  # fmt: skip
     try:
         async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
