@@ -12,6 +12,8 @@
 
 import type { Page } from "@playwright/test";
 
+import { GRAPH_TO_MAP_BUDGET_MS } from "./budgets.js";
+import { withinBudget } from "./checks.js";
 import { expect, test } from "./fixtures.js";
 
 async function openCase(page: Page, name: string): Promise<void> {
@@ -107,6 +109,13 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
       } else {
         await expect(page.locator("[data-map-state]")).toHaveAttribute("data-map-state", "ready");
       }
+    });
+
+    test("Graph to Map by its link is ready within its budget (the sweep's B4; R208)", async ({ page }) => {
+      test.setTimeout(GRAPH_TO_MAP_BUDGET_MS + 60_000);
+      await openCase(page, name);
+      const map = page.getByRole("navigation", { name: "Views of this case" }).getByRole("link", { name: "Map", exact: true });
+      await withinBudget("Graph to Map", GRAPH_TO_MAP_BUDGET_MS, () => map.click(), page.locator("[data-map-state]"));
     });
 
     test("Timeline: its window, kinds of event and events over time", async ({ page }) => {

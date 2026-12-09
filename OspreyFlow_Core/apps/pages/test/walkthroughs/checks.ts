@@ -76,3 +76,22 @@ export async function runStep(page: Page, watch: Watch, step: Step, vars: Record
   }
   watch.assertClean(step.name);
 }
+
+/** The owner's ruling R208 (9 December 2026): an action's page is ready within its budget, or the step fails, saying how long it
+ * took. Timed from the action (a click, as a person does it) to the page's `ready` element being attached and its `load` event
+ * fired (the sweep's B4: Map's element was drawn while its load did not fire for over two minutes). */
+export async function withinBudget(label: string, budgetMs: number, act: () => Promise<void>, ready: Locator): Promise<number> {
+  const started = Date.now();
+  const left = (): number => Math.max(1, budgetMs - (Date.now() - started));
+  await act();
+  await expect(ready, `${label}: not ready within its budget of ${budgetMs} ms`).toBeAttached({ timeout: budgetMs });
+  await ready
+    .page()
+    .waitForLoadState("load", { timeout: left() })
+    .catch(() => {
+      throw new Error(`${label}: its page did not finish loading within its budget of ${budgetMs} ms`);
+    });
+  const took = Date.now() - started;
+  if (took > budgetMs) throw new Error(`${label}: took ${took} ms, over its budget of ${budgetMs} ms`);
+  return took;
+}
