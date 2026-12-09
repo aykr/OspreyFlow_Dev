@@ -11,9 +11,9 @@ after the stack comes up, and ArcadeDB can pass its health check while its first
 out, or refuse connections for a while. A call ArcadeDB does not answer (any `httpx` transport
 error: here only the graph store's client speaks `httpx`), and the schema's apply refused for want
 of a connection (a `SchemaApplyError` from a `ConnectError` or `ConnectTimeout`, raised once
-`apply_schema`'s own 16 seconds of re-sending are spent), is tried again: the whole rebuild from the
-start, each try's connection closed (`feed_resources`), after a pause that grows from 2 to 30
-seconds, for up to `GRAPH_WAIT_SECONDS`; a failed try leaves no index behind
+`apply_schema`'s own 15.5 seconds of re-sending are spent), is tried again: the whole rebuild
+from the start, each try's connection closed (`feed_resources`), after a pause that grows from 2
+to 30 seconds, for up to `GRAPH_WAIT_SECONDS`; a failed try leaves no index behind
 (`services.search_index.rebuild`). After that it ends in words, exit 1. Any other failure is raised
 at once, a schema script whose read timed out among them (it may still be running on the server,
 `apply_schema`'s own rule): waiting would not mend it."""

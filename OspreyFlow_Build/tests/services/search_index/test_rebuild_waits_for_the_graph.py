@@ -13,15 +13,17 @@ what is outside the process is stood in: ArcadeDB, behind an `httpx.MockTranspor
 test's, and so is every pause the rebuild and `apply_schema`'s own retry take.
 
 **The store models its refusals, not only its answers (rule 15).** A store still starting either
-refuses the connection (`httpx.ConnectError`, at once), which `apply_schema` re-sends for about
-16 seconds and then raises as `SchemaApplyError` (its `__cause__` the `ConnectError`); or takes a
-connection and does not answer a read within the client's 30 seconds (`httpx.ReadTimeout`, those
-30 seconds on the clock). The rebuild must wait and try again, closing the ArcadeDB connection each
-failed try opened, and rebuild once the store answers; a store that never answers must end the run
-within a bound, in words, never a traceback.
+refuses the connection (`httpx.ConnectError`, at once), which `apply_schema` re-sends for 15.5
+seconds (pauses of 0.5, 1, 2, 4 and 8 s) and then raises as `SchemaApplyError` (its `__cause__`
+the `ConnectError`); or takes a connection and does not answer a read within the client's 30
+seconds (`httpx.ReadTimeout`, those 30 seconds on the clock). The rebuild must wait and try again,
+closing the ArcadeDB connection each failed try opened, and rebuild once the store answers; a store
+that never answers must end the run within a bound, in words, never a traceback.
 
 A read timeout on the schema's own script is not tried again (`apply_schema`'s docstring: the
-script may still be running there); only a refused connection there is.
+script may still be running there), nor is a refusal ArcadeDB answered with (a 400 to the script);
+only a refused connection there is. Both end the run at once, the script sent once and no pause
+taken (`test_a_schema_script_that_is_not_refused_for_want_of_a_connection_ends_the_run_at_once`).
 """
 
 from __future__ import annotations
@@ -63,12 +65,21 @@ class Clock:
 
 class StartingArcadeDB:
     """ArcadeDB just after a restart. It refuses connections until `refuses_until` on the clock
-    (for ever when `None`); then the schema's script is answered, and the first `unread` reads
-    after it time out; then it answers — one vertex type with its unique `id` index, no live node.
-    `opened` and `closed` count the clients the rebuild made over it."""
+    (for ever when `None`); then the schema's script is answered (or, as `script` says, its read
+    times out, or it is refused with a 400), and the first `unread` reads after it time out; then
+    it answers — one vertex type with its unique `id` index, no live node. `scripts` counts the
+    scripts sent; `opened` and `closed` the clients the rebuild made over it."""
 
-    def __init__(self, clock: Clock, *, refuses_until: float | None = 0.0, unread: int = 0) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        *,
+        refuses_until: float | None = 0.0,
+        unread: int = 0,
+        script: str = "answered",
+    ) -> None:
         self.clock = clock
+        self.script = script
         self.refuses_until = refuses_until
         self.unread = unread
         self.refused = 0
@@ -83,8 +94,18 @@ class StartingArcadeDB:
             self.refused += 1
             raise httpx.ConnectError("[Errno 111] Connection refused", request=request)
         body = json.loads(request.content)
-        if body.get("language") == "sqlscript" or "CREATE " in body.get("command", ""):
+        if body.get("language") == "sqlscript":
             self.scripts += 1
+            if self.script == "read times out":
+                self.clock.now += READ_TIMEOUT_SECONDS
+                raise httpx.ReadTimeout("timed out", request=request)
+            if self.script == "refused":
+                # ArcadeDB's own refusal shape: the status, its words and its exception's class.
+                return httpx.Response(400, json={
+                    "error": "Error on parsing command",
+                    "detail": "Encountered \"<EOF>\"",
+                    "exception": "com.arcadedb.query.sql.parser.ParseException",
+                })  # fmt: skip
             return httpx.Response(200, json={"result": []})
         if self.timed_out < self.unread:
             self.timed_out += 1
@@ -195,6 +216,25 @@ def test_a_store_that_never_answers_ends_the_run_in_words_within_five_minutes(
     assert "5 minutes" in said, "says how long it waited"
     assert "Traceback" not in err
     assert store.closed == store.opened, "every try's connection closed"
+
+
+@pytest.mark.parametrize("answer", ["read times out", "refused"])
+def test_a_schema_script_that_is_not_refused_for_want_of_a_connection_ends_the_run_at_once(
+    monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    """The raise-at-once branch: a script whose read timed out may still be running on the server
+    (sending it again would run it beside itself), and a refusal ArcadeDB answered with is not
+    mended by waiting. Either is raised at once: the script sent once, no pause taken."""
+    clock = Clock()
+    store = StartingArcadeDB(clock, script=answer)
+    _outside(monkeypatch, store, clock)
+
+    with pytest.raises(SchemaApplyError):
+        script.main([])
+
+    assert store.scripts == 1, "sent once, never again beside itself"
+    assert clock.slept == [], "no pause: waiting mends neither"
+    assert store.closed == store.opened
 
 
 async def test_feed_resources_closes_the_store_s_connection_when_the_schema_is_refused(
