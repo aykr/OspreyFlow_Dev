@@ -294,21 +294,28 @@ def test_phase6a_exit_criterion_end_to_end(
         )
         assert seeded.status_code == 200, seeded.text
 
-        # === B11 (Stage 1) — manual link, the interface's own action, seeding everything below.
+        # === B11 (Stage 1) — the manual "these two are the same" link, seeding everything below.
+        # === The conductor's ruling C-0529 (the owner's ruling on phase 6a's exit criterion): the
+        # === link is drawn with the board's own *Same as…*, on the placer's board, where the two
+        # === findings were placed. The graph's direct `POST …/resolution/link` is gone (FC8, R94:
+        # === it answers 422 `no_link_to_confirm`). *Same as…* writes the SAME_AS edge at once into
+        # === the case's layer (score 1.0, asserted, source `manual:{a}:{b}`) and returns the item's
+        # === id; it does not re-project at write time, so there is no resolution delta to assert
+        # === here. What B11 now proves is what the reader's clusters see: the two are one cluster.
         link_response = client.post(
-            f"/v1/investigations/{investigation_id}/resolution/link",
+            f"/v1/investigations/{investigation_id}/boards/{board.json()['id']}/same-as",
             headers=headers,
-            json={"node_a": node_a_id, "node_b": node_b_id},
+            json={"a": node_a_id, "b": node_b_id},
         )
-        assert link_response.status_code == 200, link_response.text
-        link_delta = link_response.json()
-        # This *is* "the merge with its change summary" (B9's own words) — see this module's own
-        # docstring for exactly why it lands here, at link time, not at the threshold move below.
-        assert link_delta["merged"] == 1
-        assert link_delta["affected"] == 2
+        assert link_response.status_code == 201, link_response.text
+        assert link_response.json()["edge_id"]
         cluster_id = min(node_a_id, node_b_id)  # `compute_clusters`'s own tie-break convention
-        assert link_delta["delta"]["affected_cluster_ids"][node_a_id] == cluster_id
-        assert link_delta["delta"]["affected_cluster_ids"][node_b_id] == cluster_id
+        linked = client.get(
+            f"/v1/investigations/{investigation_id}/resolution/explain/{cluster_id}",
+            headers=headers,
+        )
+        assert linked.status_code == 200, linked.text
+        assert set(linked.json()["member_node_ids"]) == {node_a_id, node_b_id}
 
         # === B9 (Stage 2) — move the threshold, for real: a genuine `PUT`, a genuine persisted τ,
         # === a genuine (truthfully empty) change summary — see this module's docstring for why
