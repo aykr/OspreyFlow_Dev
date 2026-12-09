@@ -78,7 +78,9 @@ _UNJUDGED = ("documents_not_judged", "words_without_counts")
 
 def _owners_alone(alert: Alert) -> bool:
     """A watch alert its owner alone reads: a just-me rule's (`monitor:sentence:<rule>`) or any
-    other of no typology and no team, as the queue's own query reads it (`alerts.py`)."""
+    other of no typology and no team, as the queue's own query reads it (`alerts.py`). A copy of
+    that query's `'owner'` audience, tied to it on the real store for every alert a rule's firing
+    makes (`test_rule_audit_owners_alone_store.py`, landing R's review S1)."""
     return (
         alert.typology is None
         and alert.team is None
