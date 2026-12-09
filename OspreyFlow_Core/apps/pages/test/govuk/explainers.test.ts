@@ -1,8 +1,8 @@
 /**
  * FE7: About says what the service is for (R99), and the three explainers (R91: "Three explainers from one text: Administrator 'How
  * access works', Data engineer 'How data reaches a dataset', Analyst 'How cases and data work', each the first chapter of its guide and
- * linked as 'How this works' from the role's screens") are one page, `/how-this-works`, linked from the role's Home card and from the
- * administrator's Welcome step. The page is words alone: it reads nothing from the Conduit, so it says the same to every signed-in
+ * linked as 'How this works' from the role's screens") are one page, `/how-this-works`, linked from About. The links from each role's
+ * screens (its Home card, the administrator's Welcome step) are not added: R93 moved them to 0.7.6. The page is words alone: it reads nothing from the Conduit, so it says the same to every signed-in
  * person, and a request without a session goes to sign-in as every page's does (rule 4: its one access check).
  */
 import type { Express } from "express";

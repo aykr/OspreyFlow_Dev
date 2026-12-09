@@ -558,7 +558,7 @@ export function createApp(deps: AppDeps): Express {
   });
   // WP-DEMO item 4 (R183 item 3): the demo walkthrough's panel on its screens, on a demo install only; hidden for a session by its form.
   if (tree === "govuk") {
-    app.use(walkthroughLocals(deps.frame?.demoWalkthrough === true));
+    app.use(walkthroughLocals(deps.frame?.demoWalkthrough === true, deps.forward));
   }
   // The places in the GOV.UK header and the context banner (slice HM2): read inside a page's own render, after it has decided, and
   // never for the 404 page or any refusal.

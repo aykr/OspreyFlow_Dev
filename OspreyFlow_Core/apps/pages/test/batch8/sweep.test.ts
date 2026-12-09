@@ -137,7 +137,7 @@ function members(empty: boolean): Answer {
   return { request: `GET /v1/investigations/${CASE}/working-set/members`, status: 200, body: empty || !view ? { nodes: [], edges: [] } : { nodes: view.nodes, edges: view.edges } };
 }
 
-async function world(empty = false, first: Answer[] = [], rights: Answer = NO_INVESTIGATE): Promise<World> {
+async function world(empty = false, first: Answer[] = [], rights: Answer = NO_INVESTIGATE, demo = false): Promise<World> {
   const token = bearer();
   const gates = investigateGates(readFileSync(APP_PY, "utf8"));
   const known = [...first, rights, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
@@ -174,6 +174,8 @@ async function world(empty = false, first: Answer[] = [], rights: Answer = NO_IN
     pages: ALL_PAGES,
     tree: "govuk",
     forward: { conduitUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, bodyMaxBytes: 1 << 20, uploadMaxBytes: 1 << 20, upstreamTimeoutSeconds: 2 },
+    // The review (R151, R162): the walk again with the demo walkthrough's panel on its screens.
+    ...(demo ? { frame: { phase: "beta" as const, demoWalkthrough: true } } : {}),
   });
   const cookie = cookieFrom(await request(app).get("/session/sign-in"));
   return {
@@ -352,6 +354,39 @@ describe("the sweep: nothing a reader without the right to investigate is offere
       if (ofTheCase(path)) for (const way of waysOn(page.html, path)) if (way.to.startsWith("/cases") || way.to.startsWith("/connection-strength")) queue.push(way.to);
     }
     expect(offered).toEqual([]);
+    // The pages that drew a way back to the case now draw the way to its published reports.
+    expect(reportsWays.length).toBeGreaterThanOrEqual(10);
+    for (const way of reportsWays) expect(way).toMatch(/-> \/reports\/published\?case=c-harbour$/);
+  });
+
+  it("B8S8w: with the demo walkthrough on, a reader with read_reports and no investigate is still offered no way to the case's live graph or page; a page that drew one draws the way to the case's published reports, or Home (R151, R153, R155, R162)", async () => {
+    w = await world(true, [], REPORTS_NO_INVESTIGATE, true);
+    let panels = 0;
+    const offered: string[] = [];
+    const reportsWays: string[] = [];
+    const seen = new Set<string>();
+    const queue = [...STARTS];
+    while (queue.length > 0 && seen.size < 200) {
+      const path = queue.shift() as string;
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const page = await w.get(path);
+      if (page.status >= 300 && page.status < 400) continue;
+      offered.push(...offeredToTheCase(page.html, path));
+      if (page.html.includes('data-part="walkthrough"')) {
+        panels += 1;
+        // The panel's own Previous and Next, as the panel words them: never a way to the graph rewritten after it was drawn (C4's
+        // rewrite on the case's pages hid the panel's link to the graph as "Back to the case's published reports").
+        const nav = Array.from(new JSDOM(page.html).window.document.querySelectorAll("[data-part='walkthrough-nav'] a")).map((a) => (a.textContent ?? "").trim());
+        for (const text of nav) if (!/^(Previous|Next): /.test(text)) offered.push(`${path}: the panel's "${text}"`);
+      }
+      reportsWays.push(...publishedWays(page.html, path));
+      // Walk on through the case's own pages (never the reports pages, which this walk has no recordings for).
+      if (ofTheCase(path)) for (const way of waysOn(page.html, path)) if (way.to.startsWith("/cases") || way.to.startsWith("/connection-strength")) queue.push(way.to);
+    }
+    expect(offered).toEqual([]);
+    // The panel was drawn on the walk (Maps and sites), so its links were among those judged.
+    expect(panels).toBeGreaterThan(0);
     // The pages that drew a way back to the case now draw the way to its published reports.
     expect(reportsWays.length).toBeGreaterThanOrEqual(10);
     for (const way of reportsWays) expect(way).toMatch(/-> \/reports\/published\?case=c-harbour$/);

@@ -5,6 +5,8 @@
  * "Hide the walkthrough", which holds for the person's session and is gone after a new sign-in (the owner's fallback (b): no store).
  * Off unless the install is a demo (`OSPREY_PAGES_DEMO_WALKTHROUGH`), so never on a client install.
  */
+import { readFileSync } from "node:fs";
+
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 
@@ -18,6 +20,13 @@ import { cookieFrom, request } from "../support/http.js";
 const ON = { frame: { phase: "beta" as const, demoWalkthrough: true } };
 const SITES = "/cases/sites?case=c-harbour";
 const GRAPH = "/cases/graph?case=c-harbour";
+
+/** The query modes each page serves, as its own header lists them (`mapsAndSites.ts`, `dossiers.ts`): a link's mode must be one. */
+const MODES: Record<string, string[]> = {
+  "/cases/sites": ["tab=map", "add=1"],
+  "/cases/dossiers": ["start=1"],
+};
+const read = (path: string): string => readFileSync(new URL(`../../server/${path}`, import.meta.url), "utf8");
 
 const panelOf = (html: string): Element | null => new JSDOM(html).window.document.querySelector("main aside[aria-labelledby='walkthrough-heading']");
 const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -42,10 +51,8 @@ describe("the demo walkthrough (WP-DEMO; R183 item 3)", () => {
     expect(steps.length).toBeGreaterThanOrEqual(3);
     expect(steps.length).toBeLessThanOrEqual(5);
     const nav = Array.from(panel?.querySelectorAll("[data-part='walkthrough-nav'] a") ?? []).map((a) => [words(a), a.getAttribute("href")]);
-    expect(nav).toEqual([
-      ["Previous: Load data", "/studio"],
-      ["Next: the case's graph", GRAPH],
-    ]);
+    // This recording's reader holds no edit_pipelines, so Load data (Previous) is not offered to them (WT7).
+    expect(nav).toEqual([["Next: the case's graph", GRAPH]]);
     // The graph's own panel is the next screen's, and says so.
     const graph = await openPage(GRAPH, { recording: "graph", app: ON });
     expect(words(panelOf(graph.html))).toContain("The case's graph");
@@ -54,18 +61,22 @@ describe("the demo walkthrough (WP-DEMO; R183 item 3)", () => {
   it("WT3: no dead link: every step and every Previous and Next of every screen goes to a page the service serves, in the screen's case", () => {
     const served = new Set(ALL_PAGES.map((p) => p.path));
     for (const screen of WALKTHROUGH) {
-      const view = walkthroughFor(screen.path, "c-harbour", false);
+      const view = walkthroughFor(screen.path, "c-harbour", false, new Set(["edit_pipelines", "investigate", "add_site_plans", "record_assessment", "read_reports"]));
       expect(view, screen.path).not.toBeNull();
       const links = [...(view?.steps ?? []).map((s) => s.href), view?.previous?.href, view?.next?.href].filter((h): h is string => h !== undefined);
       for (const href of links) {
         const url = new URL(href, "https://pages.test");
         expect(served.has(url.pathname) || url.pathname === "/cases", `${screen.path}: ${href}`).toBe(true);
         if (url.searchParams.has("case")) expect(url.searchParams.get("case"), href).toBe("c-harbour");
+        for (const [mode, value] of url.searchParams) {
+          if (mode === "case") continue;
+          expect(MODES[url.pathname]?.includes(`${mode}=${value}`), `${screen.path}: ${href}: ${mode}=${value}`).toBe(true);
+        }
       }
     }
     // The screens are the five the base's seed fills, in order; a page that is not one draws no panel.
     expect(WALKTHROUGH.map((s) => s.path)).toEqual(["/studio", "/cases/sites", "/cases/graph", "/cases/dossiers", "/reports/published"]);
-    expect(walkthroughFor("/cases/timeline", "c-harbour", false)).toBeNull();
+    expect(walkthroughFor("/cases/timeline", "c-harbour", false, new Set(["edit_pipelines", "investigate", "add_site_plans", "record_assessment", "read_reports"]))).toBeNull();
   });
 
   it("WT4: Hide the walkthrough holds for the person's session, and is gone after a new sign-in; its words promise no more", async () => {
@@ -100,5 +111,34 @@ describe("the demo walkthrough (WP-DEMO; R183 item 3)", () => {
     const away = await request(page.app).post(action).set("Cookie", page.cookie).type("form").send({ _csrf: csrf, back: "https://elsewhere.example/" });
     expect(away.status).toBe(303);
     expect(away.headers["location"]).toBe("/");
+  });
+});
+
+describe("the walkthrough offers only what the reader may open (the review; R54, R151, R162)", () => {
+  it("WT3b: the query modes WT3 allows are the pages' own, as their headers list them", () => {
+    expect(read("mapsAndSites.ts")).toContain("/cases/sites?case=<id>&tab=map");
+    expect(read("mapsAndSites.ts")).toContain("/cases/sites?case=<id>&add=1");
+    expect(read("dossiers.ts")).toContain("/cases/dossiers?case=<id>&start=1");
+  });
+
+  it("WT6: a Reports viewer on Published is offered no way to the case's graph or dossiers, and Previous passes over them", async () => {
+    const page = await openPage("/reports/published?case=case-estuary", { recording: "reports-published", app: ON });
+    const panel = panelOf(page.html);
+    expect(panel).not.toBeNull();
+    const hrefs = Array.from(panel?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs.filter((h) => /^\/cases\/(graph|dossiers)\b/.test(h) || /^\/cases\?case=/.test(h))).toEqual([]);
+    expect(Array.from(panel?.querySelectorAll("[data-part='walkthrough-nav'] a") ?? []).map((a) => [words(a), a.getAttribute("href")])).toEqual([
+      ["Previous: Maps and sites", "/cases/sites?case=case-estuary"],
+    ]);
+  });
+
+  it("WT7: each step and screen is offered only with every right its page asks", () => {
+    const viewer = walkthroughFor("/reports/published", "c-harbour", false, new Set(["read_reports"]));
+    expect(viewer?.steps.map((s) => s.href)).toEqual(["/reports/published?case=c-harbour"]);
+    // A screen the reader may not open draws no panel; nor one with no step they may open.
+    expect(walkthroughFor("/cases/graph", "c-harbour", false, new Set(["read_reports"]))).toBeNull();
+    expect(walkthroughFor("/studio", null, false, new Set(["investigate"]))).toBeNull();
+    // Maps and sites without investigate or add_site_plans: Choose a map alone.
+    expect(walkthroughFor("/cases/sites", "c-harbour", false, new Set())?.steps.map((s) => s.href)).toEqual(["/cases/sites?case=c-harbour&tab=map"]);
   });
 });

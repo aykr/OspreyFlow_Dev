@@ -169,7 +169,7 @@ describe("Home's purpose (FE6, R99)", () => {
 });
 
 describe("Home's cards (ruling R18)", () => {
-  it("HC1:the four cards in the sketch's order, each with who it is for, its sentence and its guide", async () => {
+  it("HC1: the four cards in the sketch's order, each with who it is for, its sentence and its guide", async () => {
     const cards = cardsOf(await homeFor(ALL));
     expect(cards.map((c) => [c.name, c.who, c.what])).toEqual([
       ["Analyse networks", "For analysts", "Work a case on the graph, map and timeline. Record assessments with their evidence, build trends, and publish dossiers."],
