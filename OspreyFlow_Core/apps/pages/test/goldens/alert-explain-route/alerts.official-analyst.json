@@ -41,6 +41,7 @@
         "close_proposed_by_name": null,
         "edges": [],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -151,6 +152,7 @@
         "close_proposed_by_name": "Sam Example",
         "edges": [],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "analyst",
         "lead": false,
@@ -276,6 +278,7 @@
             "type": "Person"
           }
         ],
+        "graph_withheld": null,
         "hotlist": {
           "identifier": "07700 900123",
           "kept_as_written": false,
@@ -460,6 +463,7 @@
           }
         ],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -691,6 +695,7 @@
         "close_proposed_by_name": null,
         "edges": [],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,

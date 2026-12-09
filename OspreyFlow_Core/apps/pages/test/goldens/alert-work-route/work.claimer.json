@@ -112,6 +112,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -415,6 +416,7 @@
           }
         ],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -737,6 +739,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -1101,6 +1104,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -1404,6 +1408,7 @@
           }
         ],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -1726,6 +1731,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -2090,6 +2096,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -2393,6 +2400,7 @@
           }
         ],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -2645,6 +2653,7 @@
           "close_proposed_by_name": null,
           "edges": [],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -2767,6 +2776,7 @@
           "close_proposed_by_name": null,
           "edges": [],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
@@ -2879,6 +2889,7 @@
         "close_proposed_by_name": null,
         "edges": [],
         "fired_on": null,
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "typology",
         "lead": false,
@@ -3010,6 +3021,7 @@
           "close_proposed_by_name": null,
           "edges": [],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "hotlist",
           "lead": false,
@@ -3136,6 +3148,7 @@
           "close_proposed_by_name": null,
           "edges": [],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "hotlist",
           "lead": false,
@@ -3263,6 +3276,7 @@
             "type": "Person"
           }
         ],
+        "graph_withheld": null,
         "hotlist": null,
         "kind": "hotlist",
         "lead": false,

@@ -112,6 +112,7 @@
             }
           ],
           "fired_on": null,
+          "graph_withheld": null,
           "hotlist": null,
           "kind": "typology",
           "lead": false,
