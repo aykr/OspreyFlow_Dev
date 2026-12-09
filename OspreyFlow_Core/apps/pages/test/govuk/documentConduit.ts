@@ -216,6 +216,9 @@ export interface Finding {
   in_dataset?: boolean;
   /** Who placed or dismissed it, by name, and why it was dismissed; the board and item a placed one became. */
   by?: string;
+  /** Who placed or dismissed it, by account (`reviewed_by`); absent, `acct-reader`, the default reader. The board and item a
+   * placed finding became are sent to this person alone, as the route sends them (the clearance's M2; rules 3, 4). */
+  placer?: string;
   reason?: string;
   board?: string;
   item?: string;
@@ -492,14 +495,16 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
   const UNIT_OF = (d: Doc): string => options.cases.find((c) => c.id === d.case_id)?.owning_unit ?? "";
 
   /** A finding as the list route sends it (`DocumentFinding`), with every field. */
-  const wireFinding = (d: Doc, f: Finding): Record<string, unknown> => {
+  const wireFinding = (d: Doc, f: Finding, reader: Reader): Record<string, unknown> => {
     const [from, to] = f.span ?? [0, 1];
+    const reviewer = f.status === "pending" ? null : (f.placer ?? "acct-reader");
+    const own = reviewer !== null && reviewer === (reader.id ?? "acct-reader");
     return {
       id: f.id, document_id: d.id, entity_type: f.entity_type, properties: { name: f.name }, confidence: 0.8, model: f.hand === true ? "hand" : "recogniser-1",
       locator: "char span " + String(from) + "-" + String(to),
       excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: "acct-scanner", created_at: "2026-11-02T09:00:00Z",
-      reviewed_by: f.status === "pending" ? null : "acct-reviewer", reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? "n-" + f.id : null, dataset_id: null, view_id: null,
-      placed_board_id: f.board ?? null, placed_item_id: f.item ?? null, review_reason: f.reason ?? null,
+      reviewed_by: reviewer, reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? "n-" + f.id : null, dataset_id: null, view_id: null,
+      placed_board_id: own ? (f.board ?? null) : null, placed_item_id: own ? (f.item ?? null) : null, review_reason: f.reason ?? null,
       reviewed_by_name: f.status === "pending" ? null : (f.by ?? null),
       in_dataset: f.status === "pending" ? (f.in_dataset ?? false) : null,
     };
@@ -550,7 +555,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       const documentId = new URLSearchParams(url.split("?")[1] ?? "").get("document_id");
       if (documentId === null) return json(res, 422, { detail: [{ type: "missing", loc: ["query", "document_id"], msg: "Field required" }] });
       const d = options.documents.find((x) => x.case_id === caseId && x.id === documentId);
-      return json(res, 200, d === undefined ? [] : findings(d).filter(sees).map((f) => wireFinding(d, f)));
+      return json(res, 200, d === undefined ? [] : findings(d).filter(sees).map((f) => wireFinding(d, f, reader)));
     }
     if (level === "viewer") return json(res, 403, { detail: LEVEL_TOO_LOW });
     const documentId = decodeURIComponent(match?.[2] as string);
@@ -596,7 +601,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       if (using === "model" && options.extract_silent === true) return;
       const added = (d.scan?.[using] ?? []).map((f) => ({ ...f, id: f.id + "-" + String((scanned += 1)), status: "pending" as const }));
       findings(d).push(...added);
-      return json(res, 200, { document_id: d.id, text: d.text, candidates: added.filter(sees).map((f) => wireFinding(d, f)) });
+      return json(res, 200, { document_id: d.id, text: d.text, candidates: added.filter(sees).map((f) => wireFinding(d, f, reader)) });
     }
     const id = decodeURIComponent(match?.[4] as string);
     const target = findings(d).find((f) => f.id === id);

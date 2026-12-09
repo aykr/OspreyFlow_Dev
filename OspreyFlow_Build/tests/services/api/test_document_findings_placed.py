@@ -303,12 +303,13 @@ def test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads
     # In a dataset the case does not read: not "in the dataset" for anyone (rule 3, the case's scope).
     assert alice[away]["in_dataset"] is False
     assert alice[new]["in_dataset"] is False
-    # Each state, with who by name (this world names a person by their id; the deployment's resolver by name).
+    # Each state; who acted is said only by the directory's name, and this world has no directory (S2: never
+    # the account id). The named case is test_a_placed_findings_board_is_told_to_its_placer_alone_….
     assert (alice[to_place]["status"], alice[to_place]["reviewed_by_name"], alice[to_place]["placed_board_id"]) == (
-        "placed", "alice", board,
+        "placed", None, board,
     )  # fmt: skip
     assert (alice[to_dismiss]["status"], alice[to_dismiss]["review_reason"], alice[to_dismiss]["reviewed_by_name"]) == (
-        "rejected", "Duplicate", "alice",
+        "rejected", "Duplicate", None,
     )  # fmt: skip
     assert alice[to_place]["in_dataset"] is None
 

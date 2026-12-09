@@ -139,7 +139,7 @@
           "owning_unit": "unit-quay",
           "created_by": "acct-scanner",
           "created_at": "2026-11-02T09:00:00Z",
-          "reviewed_by": "acct-reviewer",
+          "reviewed_by": "acct-reader",
           "reviewed_at": "2026-11-03T09:00:00Z",
           "node_id": null,
           "dataset_id": null,

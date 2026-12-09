@@ -416,6 +416,20 @@ describe("a document's findings are suggestions (scenario DR, GG3f2, FC10)", () 
     expect(problems(page.text.replace("</main>", "<p>Reviewed by acct-reviewer</p></main>"))).not.toEqual([]);
   });
 
+  it("DR61b: another person's placed finding is said on the board, by name, with no Show on the board and no board of theirs (the clearance's M2; rules 3, 4)", async () => {
+    // The route sends a placed finding's board and item to its placer alone: here Sam placed it, Priya reads.
+    const w = await signedIn("editor", [{ id: "f-theirs", entity_type: "Location", name: "Depot 9", status: "placed", by: "Sam Reed", placer: "acct-sam", board: "b-sams", item: "i-88", span: [43, 50] }]);
+    const page = await getAs(w, FINDINGS);
+    expect(textOf(page.text)).toContain("On the board, by Sam Reed");
+    expect(page.text).not.toContain("b-sams");
+    expect(page.text).not.toContain("i-88");
+    expect(page.text).not.toContain("board=");
+    expect(textOf(page.text)).not.toContain("Show on the board");
+    // Planted: the fixture sending the board to everyone, as the route did before, draws the link.
+    const mine = await signedIn("editor", [{ id: "f-mine", entity_type: "Location", name: "Depot 9", status: "placed", by: "Priya Shah", board: "b-mine", item: "i-77", span: [43, 50] }]);
+    expect((await getAs(mine, FINDINGS)).text).toContain(`/cases/boards?case=${CASE}&amp;board=b-mine`);
+  });
+
   it("DR62: whole without a script, the reader links here, and the fixture refuses as the routes do, in their order", async () => {
     const w = await signedIn("editor", pending(["f-ada", "f-depot"]));
     for (const path of [FINDINGS, placeAt("f-ada"), dismissAt("f-ada")]) {

@@ -144,8 +144,8 @@
           "node_id": null,
           "dataset_id": null,
           "view_id": null,
-          "placed_board_id": "b-gate",
-          "placed_item_id": "i-gate",
+          "placed_board_id": null,
+          "placed_item_id": null,
           "review_reason": null,
           "reviewed_by_name": "Priya Shah",
           "in_dataset": null
