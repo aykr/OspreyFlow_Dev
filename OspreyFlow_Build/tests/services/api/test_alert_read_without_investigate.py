@@ -27,7 +27,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from schemas.domain import Principal
+from schemas.domain import Alert, AlertCitation, AlertMode, Hotlist, Interval, Principal
 from schemas.rights import Right, rights_for
 from services.api.app import (
     app,
@@ -45,12 +45,14 @@ from services.api.app import (
     get_working_set,
 )
 from services.api.custom_roles import expand
+from services.api.alerts import SCREENING_MATCH_WORDS, QueueRow
 from services.api.datasets import InMemoryDatasetStore
 from services.api.investigations import AccessLevel
 from services.api.working_set.models import DeltaAdd, ExpansionOutcome
 
 from tests.services.api.test_alert_evidence_withheld import (
     CASE,
+    NOW,
     Analytics,
     Graph,
     Recorder,
@@ -86,6 +88,16 @@ ANALYST = _person("analyst-1", ["analyst"])
 WITHOUT = {"rule_author": RULE_AUTHOR, "custom": custom_reader({"read_alert_queue", "triage_alerts"})}
 
 
+class KindedStore(TriageStore):
+    """The queue's row as the real store kinds it: by the rule that raised the alert (a watch alert is `hotlist`, which is what
+    asks `with_what_fired_it` to say what fired it)."""
+
+    async def get_queue_alert(self, alert_id: str, investigation_id: str, reader: Principal) -> QueueRow:
+        row = await super().get_queue_alert(alert_id, investigation_id, reader)
+        kind = "hotlist" if row.alert.rule_id.startswith("hotlist:") else row.kind
+        return QueueRow(row.alert, kind, row.severity, row.audience)  # type: ignore[arg-type]
+
+
 class _Seen:
     def __init__(self) -> None:
         self.seeded: list[tuple[list[str], list[str]]] = []
@@ -105,6 +117,16 @@ def served() -> Iterator[tuple[TestClient, dict[str, Principal], _Seen]]:
 @contextmanager
 def routes_over_one_alert() -> Iterator[tuple[TestClient, dict[str, Principal], _Seen]]:
     """The routes over one alert, as `who["as"]` reads them; the canvas's seeds are recorded."""
+    with routes_over([ALERT]) as routes:
+        yield routes
+
+
+@contextmanager
+def routes_over(
+    alerts: list[Alert], *, hidden: set[str] | None = None, hotlists: Any = None
+) -> Iterator[tuple[TestClient, dict[str, Principal], _Seen]]:
+    """The routes over these alerts, `hidden` ids hidden from every reader by the graph and analytics fakes (as an adapter's
+    access step hides them), and `hotlists` the hotlist store the explanation reads (`None` as before)."""
     assert Right.INVESTIGATE not in rights_for(RULE_AUTHOR.roles) | rights_for(REPORTS_VIEWER.roles)
     assert Right.INVESTIGATE in rights_for(ANALYST.roles)
     who: dict[str, Principal] = {"as": ANALYST}
@@ -128,10 +150,10 @@ def routes_over_one_alert() -> Iterator[tuple[TestClient, dict[str, Principal], 
             return 1
 
     levels = {p.id: AccessLevel.EDITOR for p in (RULE_AUTHOR, REPORTS_VIEWER, ANALYST, *WITHOUT.values())}
-    store = TriageStore([ALERT])
+    store = KindedStore(alerts)
 
     async def case_of(alert_id: str) -> str | None:
-        return CASE if alert_id == ALERT.id else None
+        return CASE if alert_id in {a.id for a in alerts} else None
 
     store.case_of = case_of  # type: ignore[method-assign]
     previous = app.router.lifespan_context
@@ -139,12 +161,12 @@ def routes_over_one_alert() -> Iterator[tuple[TestClient, dict[str, Principal], 
     app.dependency_overrides.update({
         get_principal: lambda: who["as"],
         get_investigations: lambda: _Case(CASE, levels),
-        get_graph: lambda: Graph(recorder),
-        get_analytics: lambda: Analytics(recorder),
+        get_graph: lambda: Graph(recorder, hidden),
+        get_analytics: lambda: Analytics(recorder, hidden),
         get_alerts_store: lambda: store,
         get_audit: _Audit,
         get_principal_names: _Names,
-        get_hotlists_store: lambda: None,
+        get_hotlists_store: lambda: hotlists,
         get_datasets: InMemoryDatasetStore,
         get_working_set: WorkingSet,
         get_history: History,
@@ -240,3 +262,133 @@ def test_the_counts_are_the_lists_a_holder_is_shown(served: tuple[TestClient, di
         "links": len(full["edges"]),
         "transactions": len(full["transactions"]),
     }
+
+
+# --- What else the explanation carries: citations, the window, what fired a watch alert, the hotlist's entry (rules 3 and 12) ---
+
+#: Words that name a listed party, an identifier, an entity's own node: none may reach a reader without `investigate`.
+LISTED = "PETROVA, Elena"
+HOTLISTED = "+447700900310"
+ALERT_NODE = "al-node-9"
+WINDOW = Interval(valid_from=NOW.replace(day=1), valid_to=NOW.replace(day=5))
+
+SCREENING = _alert("s-1", nodes=["n-a", "n-b"], edges=["e-1"], words=f"Finding s-1 over n-a {SCREENING_MATCH_WORDS}").model_copy(
+    update={
+        "alert_node_id": ALERT_NODE,
+        "window": WINDOW,
+        "citations": [
+            AlertCitation(words=f"“{LISTED}” on a sanctions list (list-a), score 0.95", node_ids=["n-a", "n-b"], edge_ids=["e-1"])
+        ],
+    }
+)
+WATCH = Alert(
+    id="w-1", rule_id="hotlist:h-1", owner_id="deployer", mode=AlertMode.FULL, referent_node_ids=["n-a"],
+    investigation_id=CASE, created_at=NOW, alert_node_id=ALERT_NODE, window=WINDOW,
+)  # fmt: skip
+
+
+class Hotlists:
+    """`HotlistStore.get_authorized`, owner-checked: the entry of `h-1`, the alert's own hotlist."""
+
+    async def get_authorized(self, hotlist_id: str, principal: Principal) -> Hotlist:
+        assert hotlist_id == "h-1"
+        return Hotlist(id="h-1", identifier=HOTLISTED, owner_id="deployer", review_date=NOW.date(), created_at=NOW)
+
+
+WITHHELD_WORDS = (LISTED, HOTLISTED, ALERT_NODE, "sanctions list", SCREENING_MATCH_WORDS, "Finding s-1", *GRAPH_WORDS)
+
+
+def _words_in(body: Any) -> list[str]:
+    text = json.dumps(body)
+    return [w for w in WITHHELD_WORDS if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", text)]
+
+
+def _routes_of(alert: Alert) -> dict[str, str]:
+    return {"explain": f"/v1/investigations/{CASE}/alert-queue/{alert.id}", "address": f"/v1/alerts/{alert.id}"}
+
+
+def _read(client: TestClient, who: dict[str, Principal], reader: Principal, alert: Alert, name: str) -> dict[str, Any]:
+    who["as"] = reader
+    response = client.get(_routes_of(alert)[name])
+    assert response.status_code == 200, (name, response.text)
+    body = response.json()
+    return body["explanation"] if name == "address" else body
+
+
+@pytest.mark.parametrize("name", ["explain", "address"])
+@pytest.mark.parametrize("reader", sorted(WITHOUT))
+def test_a_screening_alerts_citations_window_and_own_node_are_not_given_without_investigate(reader: str, name: str) -> None:
+    """Rule 12: `citations`, `window` and `alert_node_id` were cleared by a line no test could miss (the alert under test had none).
+    A screening alert's citation names a listed party and its list; without `investigate` the alert has no citation, no window,
+    no node of its own, and its words (which carry the finding) are gone."""
+    with routes_over([SCREENING]) as (client, who, _):
+        given = _read(client, who, WITHOUT[reader], SCREENING, name)
+        assert _words_in(given) == [], _words_in(given)
+        shown = given["alert"]
+        assert shown["citations"] == [] and shown.get("window") is None and shown.get("alert_node_id") is None
+        assert shown.get("words") is None and shown["referent_node_ids"] == [] and shown["edge_ids"] == []
+        assert given["graph_withheld"] == {"entities": 2, "links": 1, "transactions": 0}
+
+
+@pytest.mark.parametrize("name", ["explain", "address"])
+def test_a_holder_of_investigate_is_given_the_citations_window_and_own_node(name: str) -> None:
+    """The same alert, as the analyst: the other half, so the test above cannot pass by the alert having none."""
+    with routes_over([SCREENING]) as (client, who, _):
+        given = _read(client, who, ANALYST, SCREENING, name)
+        shown = given["alert"]
+        assert [c["words"] for c in shown["citations"]] == [f"“{LISTED}” on a sanctions list (list-a), score 0.95"]
+        assert shown["window"] is not None and shown["alert_node_id"] == ALERT_NODE
+        assert LISTED in shown["words"]
+
+
+@pytest.mark.parametrize("name", ["explain", "address"])
+@pytest.mark.parametrize("reader", sorted(WITHOUT))
+def test_a_watch_alerts_fired_on_hotlist_entry_and_window_are_not_given_without_investigate(reader: str, name: str) -> None:
+    """Rule 12: what fired a watch alert (the matched node's label and files) and the hotlist's entry (the identifier) were
+    cleared by lines no test reached (no hotlist store, no watch alert). A reader without `investigate` gets neither."""
+    with routes_over([WATCH], hotlists=Hotlists()) as (client, who, _):
+        given = _read(client, who, WITHOUT[reader], WATCH, name)
+        assert _words_in(given) == [], _words_in(given)
+        assert given.get("fired_on") is None and given.get("hotlist") is None
+        assert given["alert"].get("window") is None and given["alert"].get("alert_node_id") is None
+        assert given["summary"] == "A hotlisted identifier appeared"
+        assert given["graph_withheld"] == {"entities": 1, "links": 0, "transactions": 0}
+
+
+def test_a_holder_of_investigate_is_told_what_fired_a_watch_alert_and_its_hotlist_entry() -> None:
+    """The other half, on the route that says it (the explanation): the analyst gets `fired_on` and the hotlist's entry."""
+    with routes_over([WATCH], hotlists=Hotlists()) as (client, who, _):
+        given = _read(client, who, ANALYST, WATCH, "explain")
+        assert [f["label"] for f in given["fired_on"]] == ["Name of n-a"]
+        assert given["fired_on"][0]["files"][0]["name"] == "doc-1"
+        assert given["hotlist"]["identifier"] == HOTLISTED
+        assert given["alert"]["window"] is not None
+
+
+def test_the_counts_leave_out_a_citation_hidden_from_the_reader_and_are_what_a_holder_is_shown() -> None:
+    """Rule 3 (the counts are not widened): a screening alert with two citations, the second naming an entity hidden from the
+    reader. The alert is served with only the citation they may read whole (ADR-146 Amendment 7), so the count leaves the hidden
+    entity out, and is exactly the length of the list a holder of `investigate` is shown with the same clearance. Unhidden, the
+    same alert counts three: the hiding is what the test sees."""
+    two = SCREENING.model_copy(update={
+        "referent_node_ids": ["n-a", "n-b", "n-c"],
+        "citations": [
+            *SCREENING.citations,
+            AlertCitation(words="“HIDDEN, Person” on a list (list-b), score 0.9", node_ids=["n-c"]),
+        ],
+    })  # fmt: skip
+    with routes_over([two], hidden={"n-c"}) as (client, who, _):
+        holder = _read(client, who, ANALYST, two, "explain")
+        assert sorted(n["id"] for n in holder["nodes"]) == sorted(["n-a", "n-b", ALERT_NODE])
+        for reader in WITHOUT.values():
+            for name in ("explain", "address"):
+                given = _read(client, who, reader, two, name)
+                assert given["graph_withheld"] == {
+                    "entities": len([n for n in holder["nodes"] if n["id"] != ALERT_NODE]),
+                    "links": len(holder["edges"]),
+                    "transactions": len(holder["transactions"]),
+                }
+                assert given["graph_withheld"]["entities"] == 2
+                assert "n-c" not in json.dumps(given) and "HIDDEN" not in json.dumps(given) and "list-b" not in json.dumps(given)
+    with routes_over([two]) as (client, who, _):
+        assert _read(client, who, WITHOUT["rule_author"], two, "explain")["graph_withheld"]["entities"] == 3
