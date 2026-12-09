@@ -146,7 +146,7 @@ EXEMPT = {
     # No screen calls the export ledger's route yet, so no place is shown from it. Its right,
     # Admin's (ADR-112 A8), also answers the legacy `compliance` role, which is offered no place;
     # it refuses everyone else (`test_route_rights.py`). Exempt only while no
-    # screen calls it (`test_the_export_ledger_is_exempt_only_while_no_screen_calls_it`).
+    # screen calls it (`test_each_exemption_s_reason_holds_of_its_route`, NO_SCREEN).
     "list_exports_route": "no screen calls it",
     # ADR-141 decision 10: the run API is a service identity's, which no person signs in as, so no
     # place is shown from it; a person's token is refused (403, `service_identity.py`).
@@ -793,3 +793,99 @@ def test_the_gate_asks_for_the_place_s_needs() -> None:
     assert not opens_rules_place(["right:triage_alerts"])
     assert not opens_rules_place(["right:author_rules"])
     assert not opens_rules_place(["right:read_alert_queue"])
+
+
+# ------------------------------------------------------------------------------------- EXEMPT run (the gate sweep, R185 and R188)
+
+#: Each exemption's reason as a check made of its route (the gate sweep: the reasons were prose, checked by nothing).
+CATALOGUE, NO_STORE, NO_SCREEN, SERVICE_IDENTITY = "catalogue", "no store", "no screen", "service identity"
+EXEMPT_KIND = {
+    "list_connectors": CATALOGUE,
+    "list_domain_packs": CATALOGUE,
+    "list_transforms": CATALOGUE,
+    "schedule_preview_route": NO_STORE,
+    "list_exports_route": NO_SCREEN,
+    "start_external_run_route": SERVICE_IDENTITY,
+    "read_external_run": SERVICE_IDENTITY,
+}
+#: Where the page service and the shared Glass code call the Conduit.
+_SCREEN_SOURCES = ("OspreyFlow_Core/apps/pages/server", "OspreyFlow_Core/packages/glass-shared/src")
+
+
+def _deps_of(route: APIRoute) -> set[str]:
+    """Every dependency the route resolves, by name, all the way down."""
+    names: set[str] = set()
+
+    def walk(dependant: object) -> None:
+        for dep in getattr(dependant, "dependencies", []):
+            names.add(getattr(dep.call, "__name__", repr(dep.call)))
+            walk(dep)
+
+    walk(route.dependant)
+    return names
+
+
+def _screen_calls(path: str, sources: dict[str, str]) -> list[str]:
+    """The sources that call `path` (`/v1/a/b`), written as the pages write a call (`v1("a", "b"…)`) or as the path itself."""
+    parts = [p for p in path.split("/")[2:] if p]
+    as_v1 = re.compile(r"v1\(\s*" + r"\s*,\s*".join(re.escape(f'"{p}"') for p in parts) + r"\s*[,)]")
+    return sorted(name for name, text in sources.items() if as_v1.search(text) or f'"{path}"' in text or f"'{path}'" in text)
+
+
+def _sources() -> dict[str, str]:
+    from tools.layout import REPO
+
+    found = {}
+    for folder in _SCREEN_SOURCES:
+        for file in (REPO / folder).rglob("*.ts"):
+            if ".test." not in file.name and "node_modules" not in file.parts:
+                found[str(file.relative_to(REPO))] = file.read_text(encoding="utf-8")
+    return found
+
+
+def exemption_problems(kinds: dict[str, str], sources: dict[str, str]) -> list[str]:
+    from tests.services.api.test_route_rights import REFERENCE_CATALOGUES
+
+    routes = {r.endpoint.__name__: r for r in _routes()}
+    found = []
+    for name, kind in sorted(kinds.items()):
+        route, deps = routes[name], _deps_of(routes[name])
+        stores = {d for d in deps if d.startswith("get_") and d not in {"get_principal", "get_service_identity"}}
+        if kind == CATALOGUE and name not in REFERENCE_CATALOGUES:
+            found.append(f"{name}: not a reference catalogue (test_route_rights.REFERENCE_CATALOGUES, run for a reader with a role)")
+        elif kind == NO_STORE and stores:
+            found.append(f"{name}: reads {sorted(stores)}")
+        elif kind == NO_SCREEN and (calls := _screen_calls(route.path, sources)):
+            found.append(f"{name}: called by {calls}")
+        elif kind == SERVICE_IDENTITY and ("get_service_identity" not in deps or "get_principal" in deps):
+            found.append(f"{name}: a person's principal is resolved for it, or no service identity is asked")
+    return found
+
+
+def test_each_exemption_s_reason_holds_of_its_route() -> None:
+    """The gate sweep (R185, R188): every EXEMPT entry has a kind, and its reason is checked on the route: a catalogue is one of the
+    reference catalogues (run for a reader with a role in `test_route_rights.py`); the stateless route resolves no store; no screen
+    calls the export ledger's route; a run API route asks the service identity and never resolves a person."""
+    assert set(EXEMPT_KIND) == set(EXEMPT), sorted(set(EXEMPT) ^ set(EXEMPT_KIND))
+    assert exemption_problems(EXEMPT_KIND, _sources()) == []
+
+
+def test_the_schedule_preview_answers_with_no_store_at_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """NO_STORE, run: with every store the app holds taken away, the preview still answers from the text sent."""
+    from services.api import app as app_module
+
+    for name in list(app_module.app.state._state):  # noqa: SLF001 - every store the app holds
+        monkeypatch.setattr(app_module.app.state, name, None)
+    monkeypatch.setitem(app_module.app.dependency_overrides, app_module.get_principal,
+                        lambda: Principal(id="p", clearance="OFFICIAL", org_unit="unit-1", roles=["right:schedule_pipelines"]))  # fmt: skip
+    response = TestClient(app_module.app).post("/v1/ingest/schedule-preview", json={"cron": "0 5 * * *"})
+    assert response.status_code == 200 and len(response.json()["next_runs"]) == 5, response.text
+
+
+def test_each_exemption_check_finds_its_planted_fault() -> None:
+    """Rule 15: each kind's check, planted in the shape EXEMPT holds and the sources the pages write."""
+    assert exemption_problems({"list_investigations": CATALOGUE}, {}) != []
+    assert exemption_problems({"read_alert_queue": NO_STORE}, {}) != []
+    planted = {"server/planted.ts": 'const answer = await ask(conduit, { path: v1("exports") });'}
+    assert exemption_problems({"list_exports_route": NO_SCREEN}, planted) == ["list_exports_route: called by ['server/planted.ts']"]
+    assert exemption_problems({"list_people_route": SERVICE_IDENTITY}, {}) != []
