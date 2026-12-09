@@ -151,6 +151,13 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* F07 (the visual sweep, R205): with nothing selected the Inspector takes only the height of what it says, so Metrics, Query builder
    and Analyse move up under it, rather than an equal share of the side column. */
 .govuk-template .panel-frames__slot[data-panel-slot="inspector"]:has([data-inspector-empty]) { flex: 0 0 auto; }
+/* F15 (the visual sweep, R205): a matrix column's heading stays on one line ("Links in view" was stacked a word to a line and cut at
+   the region's edge at 390); the table scrolls sideways in its region (`#live-matrix`) instead. At phone width the region adds no
+   indent of its own inside the fold, so the table has the fold's whole width. */
+.govuk-template #live-matrix th[scope="col"] { white-space: nowrap; }
+@media (max-width: 40.0525em) {
+  .govuk-template .matrix-view--in-flow { padding-left: 0; padding-right: 0; }
+}
 /* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. */
 .app-case-header__name { font-size: 2rem; line-height: 1.09375; font-weight: 700; margin: 0 0 8px; }
 @media (min-width: 40.0625em) {
