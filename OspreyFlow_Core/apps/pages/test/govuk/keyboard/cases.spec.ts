@@ -52,7 +52,7 @@ test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)"
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The context bar's breadcrumb names the place (by its task name since H1) and the case, from the page's own view (FRAME_SKETCH_v3).
-      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › , Harbour watch");
+      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › Harbour watch");
       // The skip link, the Generic header's home link, then the place (the kit's frame names no service).
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
@@ -275,7 +275,8 @@ test.describe("a case's page saves no view, with scripts (R146)", () => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The settings' link comes after the contents (slice C1), and before every page the case has.
-      await page.getByRole("link", { name: "History", exact: true }).focus();
+      // The contents' own History (`#history`); the case's History page (FS7, from F2/C4) is a link of the same name further on.
+      await page.locator('a[href="#history"]').focus();
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Tab");
