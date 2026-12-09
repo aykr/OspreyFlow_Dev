@@ -1,0 +1,33 @@
+{
+  "pack": "hmp",
+  "case": "HMP fixture (synthetic demo)",
+  "_note": "Placeholder (R200): the pack's first screen only, so the frame runs green. The owner's sweep session's steps replace this list.",
+  "steps": [
+    {
+      "name": "Your cases lists the pack's case",
+      "go": "/cases",
+      "find": [
+        {
+          "role": "heading",
+          "name": "Your cases"
+        },
+        {
+          "role": "link",
+          "name": "{case}"
+        }
+      ]
+    },
+    {
+      "name": "The case opens",
+      "follow": {
+        "role": "link",
+        "name": "{case}"
+      },
+      "find": [
+        {
+          "role": "main"
+        }
+      ]
+    }
+  ]
+}

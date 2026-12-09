@@ -1,0 +1,13 @@
+# The pack walkthroughs' deployment (owner ruling R200, 9 December 2026): what CI's `pack-walkthroughs` job answers
+# `ospreyflow install --mode lite --name <run's own name> --config` with, so every run installs a fresh local-lite deployment
+# with the demo accounts and the three demo packs seeded by the operator's own command (`demo add`, `scripts.seed_internal`).
+# Folders are under the job's own home (`~` is the HOME the job sets, a folder in the run's temporary space).
+mode: lite
+folders:
+  ingest: ~/OspreyFlow/ingest
+  tiles: ~/OspreyFlow/basemap
+  backups: ~/OspreyFlow/backups
+models:
+  local_only: true
+demo_accounts: true
+demo_packs: [hmp, operation-ledger, prison-intelligence]

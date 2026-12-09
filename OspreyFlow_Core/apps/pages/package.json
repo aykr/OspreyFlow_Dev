@@ -11,7 +11,9 @@
     "test:keyboard:govuk": "playwright test --config test/govuk/playwright.config.ts keyboard/ scripts-off/",
     "test:govuk": "playwright test --config test/govuk/playwright.config.ts",
     "test:csp": "playwright test --config test/csp/playwright.config.ts",
-    "test:perf": "playwright test --config test/perf/playwright.config.ts"
+    "test:perf": "playwright test --config test/perf/playwright.config.ts",
+    "test:walkthroughs": "playwright test --config test/walkthroughs/playwright.config.ts --project walkthroughs",
+    "test:walkthroughs:selftest": "playwright test --config test/walkthroughs/playwright.config.ts --project selftest"
   },
   "devDependencies": {
     "@sigma/layer-maplibre": "4.0.1",
