@@ -181,8 +181,12 @@ export const EDITOR_WORDS = {
   writer: "You wrote this draft, so another holder of Deploy alert rules deploys it.",
   needsRight: "Deploying a rule needs the right Deploy alert rules.",
   untested: "It can be deployed once it is tested.",
+  /** FE13 (a), R208 (2): a private rule's owner makes it live alone while its draft keeps it private; no one else can read it. */
+  ownerDeploys: "This rule is private: its alerts reach you alone, so you deploy it yourself.",
+  ownerUntested: "This rule is private, so you deploy it yourself once it is tested.",
   deployedTitle: "Deployed",
   deployed: (name: string): string => `“${name}” is deployed. It now runs, and its alerts reach the case's queue.`,
+  deployedPrivate: (name: string): string => `“${name}” is deployed. It now runs, and its alerts reach you alone.`,
   deployRefused: "This rule could not be deployed: it changed, or is no longer a tested draft. Open it again.",
   deployFailed: "The rule could not be deployed just now. Nothing has changed. Try again in a few minutes.",
   allRules: "All alert rules",
@@ -486,6 +490,31 @@ export interface DraftVersion {
   /** The version of the pattern the draft pinned when saved (ADR-146 Amendment 9, M-R1): the one Test and Deploy run, and so the
    * one the page describes (the M-R1 review's M1). Absent for a draft saved before pinning, until the next start pins it. */
   patternVersion?: number;
+}
+
+/** The rule a draft belongs to, as the rules list gives it: its owner, and its just_me column with its params, which say it private. */
+export interface HeldRule {
+  ownerId: string | undefined;
+  justMe: boolean;
+  params: unknown;
+}
+
+export function readHeldRule(row: Record<string, unknown>): HeldRule {
+  return { ownerId: isText(row["owner_id"]) ? row["owner_id"] : undefined, justMe: row["just_me"] === true, params: row["params"] };
+}
+
+/** Private as the store says it (`typology_rules.kept_just_for_its_owner`): its just_me column, or a sentence scoped just_me. */
+const keptPrivate = (justMe: boolean, sentence: unknown): boolean => justMe || (isObject(sentence) && sentence["scope"] === "just_me");
+
+/**
+ * FE13 (a): whether `reader` makes this draft live alone, as the store's Make live decides it (R208 (2)): the rule private now and
+ * after its draft (the column is never cleared by a draft), and the reader its owner. Only what the page offers and says; the route
+ * decides (rule 3).
+ */
+export function ownerAlone(rule: HeldRule, version: DraftVersion, reader: string | undefined): boolean {
+  const now = keptPrivate(rule.justMe, isObject(rule.params) ? rule.params["sentence"] : undefined);
+  const after = keptPrivate(rule.justMe, version.patternId === undefined ? version.sentence : undefined);
+  return now && after && reader !== undefined && reader === rule.ownerId;
 }
 
 /** A pinned version as the route gives it: a whole number from 1. */

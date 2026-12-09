@@ -15,6 +15,10 @@
  *  - another holder's Deploy not sent, or not said                                                               -> RE7
  *  - a draft said on the list or its page as anything but never running                                          -> RE8
  *  - a draft no one else can reach from the rule's own page, so no one can deploy it                              -> RE9
+ *  - a private rule's owner sent to another holder (no one else can read it), or offered Deploy for a draft that
+ *    would share it (FE13 (a))                                                                                      -> RE11
+ *  - a refusal to share a private rule, at Deploy or at a save, drawn as anything but the route's words, or a save's
+ *    typed frame lost (FE13 (b))                                                                                     -> RE12, RE13
  *  - a link not chosen from the subject's own link types, or sent with its blanks missing                         -> RL1, RL2
  *  - a screening list offered that the dataset may not read, or for a subject that is not screened               -> RL3
  *  - a link's removal taking anything else with it                                                               -> RL4
@@ -38,6 +42,7 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 import type { OpenedPage, Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow, submit } from "../kit/scriptsOff.js";
+import { NOT_SHARED_BODY, privateRule, refusingToShare, swapped } from "./rulePrivateWorlds.js";
 
 afterEach(closeAll);
 
@@ -67,6 +72,10 @@ const SAVED_SENTENCE = (DRAFT_BODY["params"] as { sentence: Record<string, unkno
 /** The body of each draft save the page sent. */
 const puts = (page: OpenedPage): { name: string; sentence: Record<string, unknown> }[] => sent(page, `PUT ${R}/rule-ed-1/draft`) as { name: string; sentence: Record<string, unknown> }[];
 const words = (html: string, selector: string): string[] => Array.from(doc(html).querySelectorAll(selector)).map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
+const buttonsOf = (html: string): string[] => words(html, "main button");
+const ANOTHER_DEPLOYS = "You wrote this draft, so another holder of Deploy alert rules deploys it.";
+const OWNER_DEPLOYS = "This rule is private: its alerts reach you alone, so you deploy it yourself.";
+const OWNER_UNTESTED = "This rule is private, so you deploy it yourself once it is tested.";
 
 describe("the rule editor's conditions and count, one at a time on a draft (R113, parts 1 and 3)", () => {
   it("RE1: the draft lists its conditions and count in words; Add a condition offers the subject's own properties and saves the draft with it", async () => {
@@ -197,6 +206,65 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
     const page = await openPage(`/rules?case=${CASE}&new=1`, { recording: with_({ [`GET ${R}/datasets`]: two }) });
     expect(page.text).toContain("Which dataset does this rule watch?");
     expect(page.text).not.toContain("waits for a second person");
+  });
+
+  // FE13 (a), after R208 (2): the store lets a private rule's owner make it live alone while the draft keeps it private, and no one else
+  // can read the rule, so "another holder deploys it" sent its owner nowhere.
+  it("RE11 (FE13 (a)): a private rule's owner, who wrote its draft, is told they deploy it themselves, and does once it is tested", async () => {
+    const untested = await openPage(DRAFT, { recording: privateRule("sentence") });
+    expect(buttonsOf(untested.html)).not.toContain("Deploy the rule");
+    expect(untested.text).toContain(OWNER_UNTESTED);
+    expect(untested.text).not.toContain(ANOTHER_DEPLOYS);
+    // Private by its sentence, and by its just_me column (a rule live before S1 holding the case's sentence): the owner deploys.
+    for (const shape of ["sentence", "column"] as const) {
+      const page = await openPage(DRAFT, { recording: privateRule(shape, { tested: true }) });
+      expect(buttonsOf(page.html), shape).toContain("Deploy the rule");
+      expect(page.text, shape).toContain(OWNER_DEPLOYS);
+      expect(page.text, shape).not.toContain(ANOTHER_DEPLOYS);
+      const deployed = await submit(page, { button: "Deploy the rule" }, {});
+      expect(called(deployed, `POST ${R}/rule-ed-1/make-live`), shape).toHaveLength(1);
+      expect(deployed.text, shape).toContain("“Okafor's calls” is deployed. It now runs, and its alerts reach you alone.");
+      expect(deployed.text, shape).not.toContain("reach the case's queue");
+    }
+    // The route still asks Deploy alert rules of the owner: without it, the right is named and nothing is offered.
+    const noRight = await openPage(DRAFT, { recording: swapped([{ request: "GET /v1/me/rights", status: 200, body: { rights: ["author_rules", "read_alert_queue", "triage_alerts"] } }], privateRule("sentence", { tested: true })) });
+    expect(buttonsOf(noRight.html)).not.toContain("Deploy the rule");
+    expect(noRight.text).toContain("Deploying a rule needs the right Deploy alert rules.");
+    // A draft that would share the rule (saved before S1): never the owner's alone, so the writer is offered no Deploy, as the store holds.
+    const widening = await openPage(DRAFT, { recording: privateRule("sentence", { draftScope: "this_case", tested: true }) });
+    expect(buttonsOf(widening.html)).not.toContain("Deploy the rule");
+    expect(widening.text).toContain(ANOTHER_DEPLOYS);
+    // A shared rule's writer is still sent to another holder (RE6's world, tested).
+    const shared = await openPage(DRAFT, { recording: with_(TESTED) });
+    expect(buttonsOf(shared.html)).not.toContain("Deploy the rule");
+    expect(shared.text).toContain(ANOTHER_DEPLOYS);
+  });
+
+  it("RE12 (FE13 (b)): Deploy refused as sharing a private rule says the route's words, never that the rule changed", async () => {
+    const page = await openPage(DRAFT, { recording: refusingToShare(privateRule("sentence", { tested: true })) });
+    const refused = await submit(page, { button: "Deploy the rule" }, {});
+    expect(refused.status).toBe(409);
+    expect(refused.text).toContain(NOT_SHARED_BODY.message);
+    expect(refused.text).not.toContain("it changed, or is no longer a tested draft");
+  });
+
+  it("RE13 (FE13 (b), S1): a save that would share a private rule says the route's words and keeps what was typed; an editor's save says them too", async () => {
+    const page = await openPage(DRAFT, { recording: refusingToShare(privateRule("sentence")) });
+    const typed = "Okafor's calls, for the case";
+    const refused = await submit(page, { button: "Save as a draft" }, { name: typed, scope: "this_case" });
+    expect(refused.status).toBe(409);
+    expect(refused.text).toContain(NOT_SHARED_BODY.message);
+    expect(refused.text).not.toContain("Page not found");
+    expect(puts(refused).at(-1)?.sentence["scope"]).toBe("this_case");
+    // The reader's input kept: the name as typed and the scope chosen, on the draft's own page with its editor.
+    const form = doc(refused.html);
+    expect((form.querySelector("input[name=name]") as HTMLInputElement | null)?.value).toBe(typed);
+    expect((form.querySelector("input[name=scope]:checked") as HTMLInputElement | null)?.value).toBe("this_case");
+    expect(buttonsOf(refused.html)).toContain("Test over the last 30 days");
+    // The editor's own saves keep the draft's sentence; one refused as sharing (a draft saved before S1) says the same words.
+    const uncounted = await submit(page, { button: "Remove the count" }, {});
+    expect(uncounted.text).toContain(NOT_SHARED_BODY.message);
+    expect(uncounted.text).not.toContain("This rule cannot be changed now");
   });
 
   it("RE8: a draft is said never to run, on its page and on the list of every alert rule", async () => {

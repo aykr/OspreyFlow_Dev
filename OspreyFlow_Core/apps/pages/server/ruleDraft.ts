@@ -44,8 +44,8 @@ import {
 } from "./views/ruleDraftWords.js";
 import type { Frame, Offer, TeamOffer } from "./views/ruleDraftWords.js";
 import { keptOf } from "./views/ruleDraftWords.js";
-import { EDITOR_WORDS, readDraftVersion } from "./views/ruleEditorWords.js";
-import type { DraftVersion } from "./views/ruleEditorWords.js";
+import { EDITOR_WORDS, readDraftVersion, readHeldRule } from "./views/ruleEditorWords.js";
+import type { DraftVersion, HeldRule } from "./views/ruleEditorWords.js";
 import { editorParts, patternName, sentenceSaid } from "./ruleEditor.js";
 import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -173,7 +173,7 @@ export async function newRuleGet(req: Request, res: Response, caseId: string): P
 }
 
 /** The draft as its route sends it, with its rule's dataset from the list; `undefined` once the page's own answer is sent. */
-export async function readDraft(conduit: Conduit, caseId: string, ruleId: string, res: Response, settings: Settings): Promise<{ datasetId: string; frame: Frame; version: DraftVersion } | undefined> {
+export async function readDraft(conduit: Conduit, caseId: string, ruleId: string, res: Response, settings: Settings): Promise<{ datasetId: string; frame: Frame; version: DraftVersion; held: HeldRule } | undefined> {
   const rules = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "rules"), res, settings);
   if (rules === undefined) return undefined;
   if (!Array.isArray(rules)) return void unreadable(res, settings);
@@ -183,10 +183,11 @@ export async function readDraft(conduit: Conduit, caseId: string, ruleId: string
   if (version === undefined) return undefined;
   const read = readDraftVersion(version);
   // Part 5: a rule over several items has a name and a pattern, and no sentence to frame.
-  if (read?.patternId !== undefined) return { datasetId: rule["dataset_id"], frame: { ...EMPTY_FRAME, name: read.name }, version: read };
+  const held = readHeldRule(rule);
+  if (read?.patternId !== undefined) return { datasetId: rule["dataset_id"], frame: { ...EMPTY_FRAME, name: read.name }, version: read, held };
   const frame = frameOf(version);
   if (frame === undefined || read === undefined) return void notFound(res);
-  return { datasetId: rule["dataset_id"], frame, version: read };
+  return { datasetId: rule["dataset_id"], frame, version: read, held };
 }
 
 /** `GET /rules?case=…&draft=…`. */
@@ -210,7 +211,7 @@ export async function drawDraft(req: Request, res: Response, caseId: string, rul
   if (form === undefined) return;
   const offer = form.offers.find((o) => o.id === draft.datasetId);
   if (offer === undefined) return notFound(res);
-  const editor = await editorParts(conduit, caseId, ruleId, offer, draft.version);
+  const editor = await editorParts(conduit, caseId, ruleId, offer, draft.version, draft.held);
   if (draft.version.patternId !== undefined) {
     const pinned = draft.version.patternVersion;
     const named = await patternName(conduit, caseId, draft.version.patternId, pinned);
@@ -247,11 +248,12 @@ export async function framePost(req: Request, res: Response, caseId: string): Pr
   // The dataset: a new rule's as chosen; a draft's always the rule's own, whatever is posted (it is never changed).
   let datasetId: string | undefined;
   let kept: Record<string, unknown> = {};
+  let draft: Awaited<ReturnType<typeof readDraft>>;
   if (ruleId === undefined) {
     datasetId = identifier(posted);
     if (datasetId === undefined) return notFound(res);
   } else {
-    const draft = await readDraft(conduit, caseId, ruleId, res, settings);
+    draft = await readDraft(conduit, caseId, ruleId, res, settings);
     if (draft === undefined) return;
     datasetId = draft.datasetId;
     // RULE-ED (R113): the conditions, link and count the draft holds are saved again as they are.
@@ -285,6 +287,14 @@ export async function framePost(req: Request, res: Response, caseId: string): Pr
   }
   if (sent.status === 403) return draw(res, 403, { kind: "refused", message: DRAFT_WORDS.level, back: rulesHref(caseId) });
   const problem = problemOf(sent.status, sent.json);
+  // FE13 (b), S1: a draft that would share a private rule is refused at save; the draft's page is drawn again with the frame as typed
+  // (only a draft's save meets it: a new rule is no one's private rule yet).
+  if (problem === "privateShared" && ruleId !== undefined && offer !== undefined && draft !== undefined) {
+    const teamsReply = await ask(conduit, { path: v1("investigations", caseId, "alert-teams") });
+    const teams = (teamsReply?.status === 200 ? readTeams(teamsReply.json) : undefined) ?? [];
+    const editor = await editorParts(conduit, caseId, ruleId, offer, draft.version, draft.held);
+    return drawFrame(res, 409, caseId, back, offer, teams, frame, { title: DRAFT_WORDS.draftTitle(draft.frame.name), problem: DRAFT_WORDS.problems["privateShared"], editor });
+  }
   if (problem !== undefined) return res.redirect(303, `${back}&problem=${problem}`);
   if (sent.status >= 400 && sent.status < 500) return notFound(res);
   return unreadable(res, settings, DRAFT_WORDS.notSaved);

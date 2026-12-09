@@ -12,6 +12,8 @@
  *  - RW6, an area (part 4): present at a place inside an area whose corners are typed; the draft saved with it.
  *  - RW7, a pattern rule (part 5), its severity High chosen by keyboard, sent and said on its draft (the S4 review's M4).
  *  - RW16, Show the drawn pattern followed by the writer from the draft to the query builder (the S4 review's M4).
+ *  - RW17, a private rule's owner deploys their own tested draft (FE13 (a)).
+ *  - RW18, a save that would share a private rule refused in the route's words, the frame kept as typed (FE13 (b)).
  */
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -19,6 +21,7 @@ import type { Locator, Page } from "@playwright/test";
 import { recording } from "../kit/page.js";
 import type { RecordedConduit, Recording } from "../kit/page.js";
 import type { Reach } from "./caseFlowWalk.js";
+import { NOT_SHARED_BODY, privateRule, refusingToShare } from "./rulePrivateWorlds.js";
 
 const CASE = "case-b4";
 const R = `/v1/investigations/${CASE}/rules`;
@@ -255,6 +258,28 @@ export async function deployByAnother(page: Page, reach: Reach, base: string): P
   await expect(page).toHaveURL(`${base}/rules?case=${CASE}`);
 }
 
+export async function deployByOwner(page: Page, reach: Reach, base: string): Promise<void> {
+  await page.goto(`${base}${DRAFT}`);
+  await expect(page.getByText("This rule is private: its alerts reach you alone, so you deploy it yourself.")).toBeVisible();
+  await press(page, reach, page.getByRole("button", { name: "Deploy the rule" }));
+  await expect(page.getByText("“Okafor's calls” is deployed. It now runs, and its alerts reach you alone.")).toBeVisible();
+  await press(page, reach, page.getByRole("link", { name: "All alert rules" }).last());
+  await expect(page).toHaveURL(`${base}/rules?case=${CASE}`);
+}
+
+export async function wideningRefused(page: Page, reach: Reach, base: string): Promise<void> {
+  await page.goto(`${base}${DRAFT}`);
+  const name = page.locator("input[name=name]");
+  await reach(page, name);
+  await page.keyboard.press("End");
+  await page.keyboard.type(", for the case");
+  await choose(page, reach, "scope", "this_case");
+  await press(page, reach, page.getByRole("button", { name: "Save as a draft" }));
+  await expect(page.getByText(NOT_SHARED_BODY.message)).toBeVisible();
+  await expect(page.locator("input[name=name]")).toHaveValue("Okafor's calls, for the case");
+  await expect(page.locator('input[name="scope"][value="this_case"]')).toBeChecked();
+}
+
 export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reach, base: string, conduit: RecordedConduit) => Promise<void>][] = [
   ["RW1: from the draft, a condition added by its own page, the draft saved with it", WRITER, addCondition],
   ["RW2: the count changed by its own page, the draft saved with it", WRITER, setCount],
@@ -274,4 +299,6 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW14: a pattern draft tested now by its writer, who is offered no Deploy", PATTERN_TESTED_WORLD, (p, r, b) => patternTest(p, r, b)],
   ["RW15: a tested pattern draft deployed by another holder", PATTERN_DEPLOYER_WORLD, (p, r, b) => patternDeploy(p, r, b)],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
+  ["RW17: a private rule's owner deploys their own tested draft (FE13 (a))", privateRule("sentence", { tested: true }), (p, r, b) => deployByOwner(p, r, b)],
+  ["RW18: a save that would share a private rule is refused in the route's words, the frame kept as typed (FE13 (b))", refusingToShare(privateRule("sentence")), (p, r, b) => wideningRefused(p, r, b)],
 ];
