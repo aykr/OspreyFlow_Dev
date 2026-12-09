@@ -45,9 +45,9 @@ ROUTED = TypologyRule(id="r-team", investigation_id=CASE, owner_id=OWNER, name="
                       dataset_id="ds-1", params=SentenceRuleParams(pattern_id="p", sentence=RuleSentence.model_validate({"subject": "Vehicle", "team": "team", "team_id": "team-7", "runs": "schedule", "schedule": {"every": "daily", "hour": 5}})))  # fmt: skip
 RUNS = {
     "r-mine": [RuleRun(id="run-1", rule_id="r-mine", rule_version=1, slot=NOW, ran_at=NOW, run_as=OWNER, outcome="ran", alerts=3,
-                       words="Ran as analyst-1 over the last day: 3 alert(s) raised.")],  # fmt: skip
+                       words="Ran as analyst-1 over the last day: 3 alert(s) raised.")],
     "r-team": [RuleRun(id="run-2", rule_id="r-team", rule_version=1, slot=NOW, ran_at=NOW, run_as=OWNER, outcome="ran", alerts=4,
-                       words="Ran as analyst-1 over the last day: 4 alert(s) raised.")],  # fmt: skip
+                       words="Ran as analyst-1 over the last day: 4 alert(s) raised.")],
 }
 TESTED = RuleVersion(rule_id="r-mine", version=1, action="change", name="Mine", params=JUST_ME.params, trigger="schedule",
                      budget_ms=1000, proposed_by=OWNER, proposed_at=NOW, status="draft", tested_at=NOW, tested_by=OWNER, would_raise=5)  # fmt: skip
@@ -83,7 +83,6 @@ class _Rules:
 
     async def rule_files(self, rule_id: str, version: int) -> None:
         """A version saved before the editor keeps no files: the export makes them from the rule (`TypologyRuleStore.rule_files`)."""
-        return None
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("__"):
