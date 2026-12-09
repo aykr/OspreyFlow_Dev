@@ -34,15 +34,15 @@ export const WELCOME_ROLES: Readonly<Record<string, WelcomeRole>> = {
     ],
   },
   data_engineer: {
-    name: "Data engineer",
+    name: "Data Engineer",
     steps: [
       step("Load data into a dataset", "Connect a source, map it to the domain model, and test the pipeline before it loads.", "Sources and pipelines", "/studio"),
-      step("Review submitted data", "Analysts promote what they draw on a case's board. Approve and commit each one, reject it with a reason, or keep it waiting.", "Review submitted data", "/studio/runs/promotions"),
+      step("Review submitted data", "What analysts draw on a case's board is submitted data, verified by another analyst. Merge it into the dataset after a dry run, or reject it with a reason.", "Review submitted data", "/studio/review-submitted"),
       step("See where the data came from", "The provenance report shows each dataset's sources, changes and runs.", "Provenance report", "/studio"),
     ],
   },
   reports_viewer: {
-    name: "Reports viewer",
+    name: "Reports Viewer",
     steps: [
       step("Read published reports", "Charts and tables built by analysts, frozen when published.", "Reports", "/reports"),
       step("Read published dossiers", "Hypotheses with the evidence and the conclusion, as published.", "Published", "/reports/published"),

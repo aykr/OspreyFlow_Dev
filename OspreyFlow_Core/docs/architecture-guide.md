@@ -98,10 +98,12 @@ its own.
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.19** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 1.21** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.21 | 2026-12-09 | The role table's Data Engineer merges the submitted data analysts have verified (C3), as the role list says. Version set at merge. |
+| 1.20 | 2026-12-09 | §3: a release's images are built for `linux/amd64` and `linux/arm64`, and Lite builds on an Apple Silicon Mac, every hashed package of the recogniser naming a wheel for each. §4: Load data's five steps (FE9). §6: a rule kept just for one person is theirs alone in the store, and the audit's read leaves out another's private rule (the owner's R202 and R208). Version set at merge. |
 | 1.19 | 2026-12-08 | The ledger's exports are *report, assessment and feed* exports, as report packs are gone (R124; ADR-113 Amendment 6). Version set at merge. |
 | 1.18 | 2026-12-07 | *Nothing is cut silently*: a result over the working set's limit is refused with two choices, filter first or run it as a batch job, whose result is kept with the job; there are no saved views in 0.7.5 (the owner's ruling R146). |
 | 1.17 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
@@ -138,7 +140,7 @@ a person do):
 | Role | What they do in it |
 | --- | --- |
 | **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. |
+| **Data Engineer** | Builds and runs pipelines, merges the submitted data analysts have verified and decides held rows. |
 | **Administrator** | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. |
 | **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. |
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. |
@@ -205,6 +207,9 @@ sign-in, online map tiles, and on Small and Enterprise the cloud's managed servi
 **One set of images, three modes.** Lite runs on one computer under Docker; Small runs on one
 server, in your cloud or your own network; Enterprise runs on Kubernetes (EKS or AKS). The same images
 and the same acceptance suite serve all three. The administration guide's section 1 compares them.
+A release's images are built for `linux/amd64` and `linux/arm64`, and Lite builds its own on the computer
+it is installed on, an Apple Silicon Mac among them: every package the recogniser installs by hash names
+a wheel for each of the two platforms.
 A namespace on an organisation's own shared Kubernetes platform is a profile of its own, `cloud-platform`
 (the administration guide's section 6a): the platform's managed services, non-root containers, sign-in
 through the organisation's Entra ID, and a single-copy shape for a proof of concept. There the Conduit's image is built without Java (so no basemap
@@ -218,7 +223,7 @@ them is one whose every route also refuses them, so hiding is never the control.
 | Place | For | Holds |
 | --- | --- | --- |
 | **Analyse networks** | Investigate a case: search, expand, map, read its figures and its boards | Case · Boards |
-| **Load data** | Bring data in: sources, pipelines, the domain model and held rows | 1 Model · 2 Sources · 3 Pipelines · 4 Runs |
+| **Load data** | Bring data in: sources, pipelines, the domain model and held rows | 1 Domain model · 2 Sources and pipelines · 3 Runs, releases and lists · 4 Review submitted data · 5 Provenance report |
 | **Rules and alerts** | Work the alerts that rules and watches raise, and see what raises them | Alerts · What raises alerts · Held rows · Changes |
 | **Admin** | Run the deployment: people, roles, teams, datasets, models, maps and operations | Sections, each shown only to the holder of its right |
 
@@ -280,6 +285,11 @@ person confirms it. No confidence threshold promotes it on anyone's behalf.
   holds it to that.
 - **Seeing is not doing.** A case level and a right are checked before a route runs (a missing level
   answers as a missing case); neither widens what the reader may see.
+- **A rule kept just for one person is theirs alone, in the store.** Its owner is part of the query
+  that reads it, so to anyone else it is absent; a change, test or retirement by anyone else is
+  refused in the store, under the rule's lock, and so is a change that would share it. The audit's
+  own read leaves out every entry naming another person's private rule, administrators included
+  (the owner's R202 and R208).
 - **The Glass never sees** a store's query language, a source system's identifier or an unfiltered
   count.
 - **Nothing is cut silently.** A result over the working set's limit is refused with a typed

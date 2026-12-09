@@ -37,10 +37,14 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.53** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 1.57** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.57 | 2026-12-09 | §1.1 names the roles as the role list does ("Reports Viewer", "Data Engineer"). Version set at merge. |
+| 1.56 | 2026-12-09 | §6.1: a rule that holds rows is shown as having fired to those who work in Load data, and in the rule audit (R192); a rule an analyst keeps just for themselves is never named in held rows or given to anyone but its owner in the audit (the owner's R208). Version set at merge. |
+| 1.55 | 2026-12-09 | §3: Load data's five steps, as the strip "Load data, in order:" draws them (they replaced the four tabs, FE9), each of steps 1 to 3 with its status: **Done**, **Not started**, **Not known** or **Loaded by the demo seed** (the owner's R208 item 4; the visual sweep's F09); the demo seed's load said beside the state line, the last load's own counts and never a sum, the counts said only to a reader who may see every marking the seed wrote (R208 B5 (a)). §3.7: a seed's load report. §9.1: the dataset's loads routes, with `seed`. §9.3: HMP and Ledger record their load. Version set at merge. |
+| 1.54 | 2026-12-09 | §1.1, **How data reaches a dataset**, the data engineers' explainer of the service's page *How this works* (the owner's R91; FE13): who sees what you load; markings; your datasets; what analysts submit to you, verified by another analyst and merged by you from Load data's step 4, Review submitted data (C3); provenance. Version set at merge. |
 | 1.53 | 2026-12-08 | §7.8 and the rights by route: a board's writes and a new drawing ask `submit_data` and `investigate`; the board's *Promote…* sheet and its post are gone, with `promote_to_dataset` (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
 | 1.52 | 2026-12-08 | § on demonstration seeds: a plain wording change, so that no sentence reads as if report packs were live (R124; ADR-113 Amendment 6). Version set at merge. |
 | 1.51 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): the extraction model is the model catalogue's default, `granite4:tiny-h`, with a GPU and without, and Ask has its own, `granite4:micro` (ADR-135 Amendment 16); an `osprey.yaml` naming a retired Qwen model reads as not naming it, and says so, rather than keeping it. |
@@ -135,6 +139,53 @@ Glass never sees a store's own query language or a source system's identifiers.
 codes** (what they may see), their **level on a case** — Viewer, Editor or Author (where they may
 act), and their **rights** (what they may do). A right never widens what a person may see.
 
+### 1.1 How data reaches a dataset
+
+A dataset changes only through Load data: your own pipelines, and what you merge of what analysts submit
+from their cases.
+
+#### Who sees what you load
+
+- Your units. Every dataset belongs to one unit and a person belongs to one or more. You see only your
+  units' datasets and the cases on them. Anything else is not there for you.
+- Your role. It decides what you can do with them: an Analyst works cases, a Reports Viewer reads
+  reports, a Data Engineer loads the data.
+- Your clearance and codes. They decide, item by item, what you see. An item marked above your clearance,
+  or carrying a handling code you do not hold, is left out and never hinted at.
+
+#### What the markings do
+
+The marking and handling codes you give each source decide, item by item, who sees it. Check them before
+a source's first load.
+
+#### Your datasets
+
+- A dataset belongs to one unit. Only someone who holds Manage the organisation can give it to another
+  unit.
+- Every Analyst in the unit can start cases on it, and every Reports Viewer can read the reports made
+  from them.
+- New datasets are made only here, in Load data. Analysts cannot make one.
+
+#### What analysts submit to you
+
+Analysts draw new items and links on a case's board. Each is submitted data: another analyst verifies it,
+with a comment, and then it waits for you.
+
+- Review it in Load data, step 4, Review submitted data. You need the right Merge submitted data.
+- Choose verified items of one case, do a dry run, then merge them into the dataset. Or reject one with a
+  reason, which goes back to the analyst who added it.
+- Nobody merges an item they added or verified. Records are never merged with each other.
+- A promotion sent before submitted data began is still reviewed from Runs, under Analyst promotions.
+  Each one approved is one load; an operator reverts one with a command, with the Conduit stopped.
+- A whole drawing is merged in Load data under Drawn merges: map its types, tick the matches you are sure
+  of, do a dry run, then merge.
+
+#### Where an item came from
+
+The provenance report in Load data shows each dataset's sources, changes and runs. Each item also has its
+own Provenance page.
+The same words are the service's own page **How this works** (*How data reaches a dataset*), linked from **About**.
+
 ## 2. The Data Engineer role
 
 | The role holds | What it lets you do |
@@ -159,14 +210,30 @@ The Studio is one of the four places (key `I`). It works for one **dataset** at 
 **Dataset** switch, and is reached for a case: the context banner says "You are in the Ingest Studio",
 and **← Back to case ‹name› in the Glass** returns to it. Under the switch, a **readiness strip** says
 where the dataset stands: its domain model, its sources (and how many files are not registered), its
-pipelines (and how many are untested) and its last run. Its four steps are tabs:
+pipelines (and how many are untested) and its last run. Its five steps are a strip, "Load data, in order:",
+each a link to its pages on the same dataset:
 
 | Step | What it holds |
 | --- | --- |
-| **1 Model** | The dataset's **domain model**: the POLE core and the packs over it (section 3.3), and the link types analysts proposed, to accept into the draft or decline (section 7.8) |
-| **2 Sources** | **Source tables**, each registered with **Register a source** and given a page of its own; the **screening lists** (section 8); and **Files added to the dataset**, with **Add files** |
-| **3 Pipelines** | Each pipeline, built in a drawer beside it: **guided** mode (a numbered list of steps, the default) or **expert** mode (the canvas). The choice is kept for you in this browser |
-| **4 Runs** | One row per deployed pipeline and one cell per day; **Run now**, its schedule and its folder watch; held rows; the command that reverts a load; and, under the grid, **Analyst promotions** and **Removed cases' layers** (section 7.8) |
+| **1 Domain model** (*What a dataset holds*) | The dataset's **domain model**: the POLE core and the packs over it (section 3.3), and the link types analysts proposed, to accept into the draft or decline (section 7.8) |
+| **2 Sources and pipelines** (*Connect, map and test*) | **Source tables**, each registered with **Register a source** and given a page of its own; the **screening lists** (section 8); **Files added to the dataset**, with **Add files**; and each pipeline, built in **guided** mode (a numbered list of steps, the default) or **expert** mode (the canvas) |
+| **3 Runs, releases and lists** (*Load, undo, promote*) | One row per deployed pipeline and one cell per day; **Run now**, its schedule and its folder watch; held rows; the command that reverts a load; releases (below) and reference lists |
+| **4 Review submitted data** (*From analysts' cases*) | What analysts submitted, once another analyst has verified it, to merge or reject (section 1.1); **Promotions from cases** sent before submitted data began, and **Drawn merges** (section 7.8) |
+| **5 Provenance report** (*Where it all came from*) | The dataset's sources, changes and runs |
+
+**Where each step stands.** Under the names of steps 1 to 3 a status says where it stands, from what the
+page read and nothing else: step 1 **Done** for a live domain model, step 2 **Done** for a deployed
+pipeline, step 3 **Done** for a run; what was read and found none is **Not started**, or, for steps 2 and
+3, **Loaded by the demo seed** where the demo seed's load is on record (below); what could not be read, or
+was not read because you do not hold its right, is **Not known**, never *Not started*. Steps 4 and 5 carry
+no status (the owner's R208 item 4).
+
+**The demo seed's load.** A dataset the demo seed loaded (`ospreyflow demo add`, the HMP and Ledger packs)
+has a load on record, so Load data says so beside its state line to a holder of Edit pipelines: "Loaded by
+the demo seed on 9 December 2026: 1,203 items and 2,210 links.", or with more than one "Loaded by the demo
+seed 2 times, last on ‹day›: …", the last load's own counts, never a sum. The counts are said only to a
+reader who may see every marking the seed wrote; to anyone else the sentence ends at the date. A seed run
+that added nothing records no load (spec 09, §1.2).
 
 **A recipe** is what a pipeline is stored as: a declarative YAML description of how one source
 becomes part of the dataset's graph. What it loads goes into the dataset. **Releases** move a
@@ -362,6 +429,9 @@ The load writes into the case's dataset. It is **idempotent** — running the sa
 nothing new — and every element it writes carries its load's id, so a load can be reverted as a
 whole.
 
+A load the demo seed recorded has no steps: its report says "Loaded by the demo seed, not by a pipeline.",
+and it is shown only to the people of the unit that seeded it (section 3, *The demo seed's load*).
+
 ### 3.8 Verify
 
 ![Verify: what the recipe would create and reference, and the graph it would make](images/developer/08-verify.png)
@@ -473,6 +543,10 @@ Studio's 4 Runs), which shows why each row was held. **Release and load** writes
 held a second time); **Reject** needs a written reason. Listing held rows needs `read_held_rows` and
 **deciding them `decide_held_rows`**, the Data Engineer's alone (an Analyst holds neither), each asked
 with the dataset's own gate, not a level on a case.
+
+A rule that holds rows is shown as having fired to those who work in Load data, and in the rule audit
+(R192). A rule an analyst keeps just for themselves is never named: no held row names it, and the audit
+gives no entry of it to anyone but its owner (the owner's R208).
 
 **Row numbers.** The Glass counts rows from 1: the row under the header is row 1, in held rows,
 Verify's rejected rows and a source's `row N`. The API and what is stored count from 0: a `row N`
@@ -898,6 +972,7 @@ signed in like every other route. Its `info.version` is the release the deployme
 | `PATCH …/schedule`; `POST …/schedule/pause`, `…/resume`; `POST /v1/ingest/schedule-preview` | `schedule_pipelines` (a pipeline's, the dataset's own gate) |
 | `GET /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/runs` | `run_pipelines`, the dataset's own gate |
 | `GET …/data-feeds` | `read_data_feeds`, Viewer |
+| `GET /v1/datasets/{dataset_id}/loads`, `GET …/loads/{load_id}` | `edit_pipelines`, the dataset's own gate: the dataset's loads, each with its steps, or, for a load the demo seed recorded, its `seed` (`name`, `items`, `links`, `withheld`): the counts are null and `withheld` true unless the reader may see every marking the seed wrote |
 | `GET /v1/datasets/{dataset_id}/held-rows` | `read_held_rows`, the dataset's own gate |
 | `POST …/ingest/recipes/{recipe_id}/held-rows/release`; `POST /v1/datasets/{dataset_id}/held-rows/reject` | `decide_held_rows`, the dataset's own gate (the release also the loader's role) |
 | `GET /v1/admin/schedules` and its actions | `operate_schedules` |
@@ -945,7 +1020,7 @@ signed in like every other route. Its `info.version` is the release the deployme
 
 | Command | What it does |
 | --- | --- |
-| `ospreyflow demo list`, `ospreyflow demo add <id>` | The synthetic demo packs, each loaded into its own case |
+| `ospreyflow demo list`, `ospreyflow demo add <id>` | The synthetic demo packs, each loaded into its own case. HMP and Ledger record their load for Load data ("Recorded the load for Load data: N items and M links."); one run again that adds nothing records none ("Nothing was added, so no load is recorded for Load data.") |
 | `python -m scripts.seed_ingest_folder` | Writes the demo packs' synthetic source files into the ingest folder |
 | `python -m scripts.load_screening_list <file.yaml>` | Loads or replaces a screening list (section 8) |
 | `python -m scripts.make_home_cases` | Gives every existing dataset its home case, dry run first |

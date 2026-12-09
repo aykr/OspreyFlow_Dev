@@ -27,7 +27,7 @@ export const PLACE_WORDS = {
  * never copied here. */
 const SAID_ROLES: Record<string, { name: string; says: string }> = {
   analyst: { name: "Analyst", says: "Investigates cases, works alerts and keeps watches. Reads figures and boards." },
-  data_engineer: { name: "Data Engineer", says: "Builds and runs pipelines, reviews promotions into a dataset and decides held rows." },
+  data_engineer: { name: "Data Engineer", says: "Builds and runs pipelines, merges the submitted data analysts have verified and decides held rows." },
   "osprey-admin": { name: "Administrator", says: "Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one." },
   reports_viewer: { name: "Reports Viewer", says: "Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert." },
   rule_author: { name: "Rule author", says: "Writes the rules that raise alerts, and works the alerts in the queue." },

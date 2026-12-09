@@ -46,10 +46,15 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.73** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
+**Version 2.78** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.78 | 2026-12-09 | §4 (step 5), §13 and §14: the install, `update` and a restore wait for the graph store as `start --build` does: their search index rebuild tries again, for up to five minutes, through refused connections and unanswered calls, since ArcadeDB can pass its health check before it answers (the upgrade fix, 59c3d801f). The rights table's Data Engineer and the opening's explainer: the Data Engineer merges the submitted data analysts have verified (C3), and the roles are named as the role list names them ("Reports Viewer", "Data Engineer"). Version set at merge. |
+| 2.77 | 2026-12-09 | §2.1: on a Mac with an Apple chip, Lite builds its images for `linux/arm64` on the Mac itself (the recogniser's lock names both platforms' wheels). §10a: only a laptop install and an install on a server of your own fetch the map fonts and planetiler; a tiles folder that cannot be written is skipped and said as the rest are; the closing `map build` line carries `--name` for a deployment kept by name. §11: HMP and Ledger record their load for Load data; Prison Intelligence seeds its two alert rules (none, said, without the demo accounts), its three dossiers, one published, and a saved answer one cites. Version set at merge. |
+| 2.76 | 2026-12-09 | §13: a backup set holds the deployment's own `osprey.yaml`, and a restore registers the deployment's sign-in from it; §5a.1 and §16: `repair-sign-in` after a wipe, with `--name` for a deployment kept by name, and the sign-in row names the named deployment's settings file (the owner's "sweep" lockout, 9 December 2026). Version set at merge. |
+| 2.75 | 2026-12-09 | §9.4 and §9.6: a tested draft is made live by another holder of `deploy_rules` at Editor level or above, never its writer, with nothing waiting (R113, ADR-146 Amendment 9); a rule kept just for its author is theirs alone, in the store: unread by anyone else, administrators included, changed, tested, retired and made live by its owner alone, never shared ("A private rule can't be shared. Make a new rule for the case."); versions numbered from the highest kept (the owner's R202 and R208). §9.9: a leaver's private rules are retired at **Transfer and disable**, not handed on. §9.11: Audit shows no entry of another's private rule. Version set at merge. |
+| 2.74 | 2026-12-09 | The opening: **How access works**, the administrators' explainer of the service's page *How this works* (the owner's R91; FE13): units, roles, clearance and codes; what each role can do; what an administrator does and cannot do; common questions. Version set at merge. |
 | 2.73 | 2026-12-09 | §14's Lite row: `start --build` registers the sign-in from the deployment's own settings, so one installed by name keeps its own address and service name (the owner's "sweep", locked out after an upgrade, 9 December 2026), and the search index rebuild waits up to five minutes for the graph store to answer after the restart. Numbered at the merge of landing R. |
 | 2.72 | 2026-12-09 | §4 and the 2.70 row: `--quiet` keeps the deployment's own steps' output as it was, and the map downloads' lines (refused, skipped, broken off) are still said under it (the final review of landing R, S6). Version set at merge. |
 | 2.71 | 2026-12-09 | §10a: the install's two downloads give up alike: one that gets no answer within 60 seconds, or is still downloading after 30 minutes, is skipped and said, as an unreachable one is; one that breaks off before it is whole is said as that, never as a refusal of a release that is not the pinned one, and nothing is written; a copy that fails after the checksum leaves nothing behind (the review of landing R, S2 and S7). Version set at merge. |
@@ -308,6 +313,58 @@ language, a source system's identifier or an unfiltered count reach the Glass.
 | **Updates** | `ospreyflow update` → the repository's releases on GitHub and its images on `ghcr.io` | HTTPS | The list of releases, the release's lock and its images | The release's signature, made by this repository's own release workflow, checked with cosign before anything changes (§14) |
 | **Outside services** | A container on the egress network → model and speech-model downloads, a provider you configure, mail, your organisation's sign-in, online map tiles, the cloud's managed services | HTTPS | Only what the feature needs | A container joins the egress network only when its feature is switched on |
 
+## How access works
+
+Nobody is given a dataset or a case one person at a time: people get units and a role, and their
+clearance and handling codes do the rest.
+
+### Three things decide what a person sees
+
+- Your units. Every dataset belongs to one unit and a person belongs to one or more. You see only your
+  units' datasets and the cases on them. Anything else is not there for you.
+- Your role. It decides what you can do with them: an Analyst works cases, a Reports Viewer reads
+  reports, a Data Engineer loads the data.
+- Your clearance and codes. They decide, item by item, what you see. An item marked above your clearance,
+  or carrying a handling code you do not hold, is left out and never hinted at.
+
+### What each role can do
+
+| The role | Datasets of the unit | Cases on those datasets |
+| --- | --- | --- |
+| Analyst | Starts cases on them. Adds to them only through a case: what they draw on its board is submitted data, which another analyst verifies and a data engineer merges. | Works every case. |
+| Reports Viewer | No direct use. | Reads reports and published dossiers. Changes nothing. |
+| Data Engineer | Loads them, marks them, and merges the submitted data analysts have verified. | Can also start and work cases, for example to check a load. |
+| Rule author | No direct use. | Writes the alert rules that watch them. |
+| Administrator | Their settings, never their contents. | Names, datasets and Authors, never contents. Names a new Author for a case that has none. |
+
+### What you do as an administrator
+
+- Keep the list of units in Admin › Organisation and units. Only someone who holds Manage the
+  organisation can add a unit or remove one. A unit can be removed only when nothing belongs to it.
+- Set each person up in Admin › People: their units, their roles, their clearance and the handling codes
+  they may see. You can give only the codes you hold yourself.
+- Look after cases without an Author in Admin › Cases. When an Author leaves, choose another Analyst in
+  the unit. An Author can also hand a case over from Case settings.
+- See that those who check analysts' submitted data hold Verify submitted data, and those who merge it
+  into a dataset hold Merge submitted data.
+
+### What you cannot do, by design
+
+- See what is inside a case or a dataset.
+- Give a person a single case or dataset. Access always comes from their unit and role.
+- Act outside your own unit, unless you hold Manage the organisation.
+
+### Common questions
+
+| Question | Where to look |
+| --- | --- |
+| Someone cannot see a case | Check, in order: one of their units is the case's unit; they have the Analyst or Reports Viewer role; their clearance and codes allow the items they expect. A unit that is not on the list opens nothing. |
+| Someone can see too much | Within a unit, everyone in a role sees every case. Narrow sensitive work with a handling code that only the right people hold, or give it its own unit. |
+| Someone is leaving | Disable their account in Admin › People (Disable…), or Transfer and disable to hand their cases on first. A case left with no Author shows as No Author in Admin › Cases: choose a new Author. |
+| A new team starts work | If they must not see the existing work, add a unit for them, then put their people and their datasets in it. Someone who works across both belongs to both units. |
+The same words are the service's own page **How this works** (*How access works*), linked from **About**.
+Section 9 gives each step in full.
+
 ## 1. Choosing a mode
 
 | | Lite | Small | Small, on your own server | Enterprise |
@@ -520,7 +577,8 @@ first line.
 ### 2.1 Lite
 
 - **Docker**: Docker Desktop on macOS and Windows (on Windows with the WSL 2 back end); Docker
-  Engine with the Compose v2 plugin on Linux. Set it to start when you sign in: the stack comes
+  Engine with the Compose v2 plugin on Linux. On a Mac with an Apple chip, Lite builds its images for
+  `linux/arm64` on the Mac itself. Set it to start when you sign in: the stack comes
   back after a reboot only once Docker does.
 - **Memory**: at least 16 GB available to Docker (32 GB is comfortable).
 - **Disk**: at least 60 GB free, plus the demo packs you choose (PaySim is about 0.5 GB to download
@@ -639,8 +697,8 @@ basemap, which demo packs — then (`--starter <theme>-<domain>` fills these in 
    says it is done;
 4. makes the demo accounts (unless `--no-demo-accounts`);
 5. where the deployment searches with OpenSearch (`components.search: opensearch`, the default),
-   rebuilds the search index from the graph, so search answers from the index at once; a rebuild that
-   fails fails the install, saying so;
+   rebuilds the search index from the graph, so search answers from the index at once, waiting up to five minutes for the graph store (ArcadeDB) to answer, through refused connections and unanswered calls, since it can pass its health check before it answers; a
+   rebuild that fails fails the install, saying so;
 6. loads the chosen demo packs.
 
 It ends by saying the address and that the sign-in details are in `deployment.env`.
@@ -964,8 +1022,8 @@ an account holds are refused again, and you join them by hand.
 it as well as the usual public authorities, so a provider on the organisation's own certificates
 (ADFS, an internal Keycloak) is trusted too.
 
-**After a wipe or a restore**, `ospreyflow repair-sign-in` registers the organisation's provider
-again, with its client secret from `deployment.env` — safe to run again, and it prints no secret.
+**After a wipe**, `ospreyflow repair-sign-in` registers the organisation's provider again (a restore
+registers the sign-in itself, section 13; for a deployment kept by name, add `--name <name>`), with its client secret from `deployment.env` — safe to run again, and it prints no secret.
 To change the secret, put the new one in `deployment.env` (`OSPREY_ORG_SIGN_IN_SECRET=`), then run
 `ospreyflow repair-sign-in`. A Small deployment is never given demo accounts by `repair-sign-in` or
 `start --build`.
@@ -2549,7 +2607,7 @@ says anything different.
 | Role | What it is for | Places it opens |
 | --- | --- | --- |
 | **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. | Analyse networks, Rules and alerts |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. | Analyse networks, Load data, Admin (Operations) |
+| **Data Engineer** | Builds and runs pipelines, merges the submitted data analysts have verified and decides held rows. | Analyse networks, Load data, Admin (Operations) |
 | **Administrator** (`osprey-admin`) | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. | Admin, Analyse networks |
 | **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. | Analyse networks |
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | Analyse networks, Rules and alerts |
@@ -2666,7 +2724,7 @@ case reads. Who may do each, by right:
 | What | Right, and the case level it needs | Built-in roles holding it |
 | --- | --- | --- |
 | Write a rule and test it | `author_rules`, an Author of the case | Rule author |
-| Make a rule live, or approve another's | `deploy_rules`, and Rules and Monitoring itself; an Author of the case | Analyst. A Data Engineer holds `deploy_rules` but cannot open Rules and Monitoring |
+| Make a rule live (*Deploy the rule*), once its draft is tested | `deploy_rules`, and Rules and Monitoring itself; an Editor of the case or above, **never the draft's writer** | Analyst. A Data Engineer holds `deploy_rules` but cannot open Rules and Monitoring |
 | Work an alert (claim, give, close) | `triage_alerts`, an Editor of the case | Analyst, Rule author |
 | Read the alerts | `read_alert_queue`, and Rules and Monitoring itself (the Reports Viewer's Home lists the alerts on the cases they read) | Analyst, Rule author, Reports Viewer. A Data Engineer holds `read_alert_queue` but reads the queue's counts only, not its alerts |
 
@@ -2681,6 +2739,17 @@ load, a schedule, a list's refresh, *Test*) its author must still hold `author_r
 `deploy_rules`, or it raises nothing and the run says why ("the rule's author, ‹owner›, no longer holds
 author_rules or deploy_rules"). Check that each rule's owner holds one, and transfer the rules of
 someone leaving at **Disable…** (section 9.9).
+
+**A rule kept just for its author is theirs alone** (the owner's R202 and R208), enforced in the store.
+Nobody else reads it, administrators included: to them it is absent from the case's rules, the rule
+audit and Admin → Audit, and no held row names it. Only its owner changes, tests or retires it ("A rule
+kept just for one person is changed, tested or retired by them alone."), and its owner makes it live
+alone, with no second person, while the draft keeps it to them. It cannot be shared: a draft or change
+that would send its alerts to the case or a team is refused ("A private rule can't be shared. Make a new
+rule for the case."). Its alerts reach its owner alone, whatever its sentence says, and its counts are
+given to its owner alone. A rule's versions are numbered on from the highest kept; a draft older than the
+rule's latest live change is refused ("a newer change to this rule went live after this draft was
+written; save the draft again and test it to make it live").
 
 A rule that holds rows is shown as having fired to those who work in Load data, and in the audit.
 
@@ -2796,23 +2865,25 @@ A rule can also run **when a screening list refreshes** (user guide, section 7).
 
 ### 9.6 Approval rights: a second person
 
-Three decisions wait for a second person with the right, and **the person who proposed one can never
-approve it** (ADR-133 decision 7):
+Two decisions wait for a second person with the right, and **the person who proposed one can never
+approve it** (ADR-133 decision 7). Making a rule live waits for no one: the person who deploys a tested
+draft is never its writer, so they are the second person (R113; section 9.4).
 
 | Decision | Who proposes it | Who approves it |
 | --- | --- | --- |
-| Making a rule live on a dataset that asks for a second person (its **Promotion of drawn items** setting, *Second person reviews*; a composite asks if any member does) | An Author of the case who holds `deploy_rules` and opens Rules and Monitoring (an Analyst), once the draft is tested | **Another** Author of the case who holds `deploy_rules` and opens Rules and Monitoring (an Analyst): never the draft's author, or whoever asked for it to go live (on the rule's row in Rules and Monitoring → **What raises alerts**: **Approve**, or **Reject** and **Send the rejection** with words; each step is on the **Changes** tab) |
 | Closing a **high-severity** alert another person may see | A member of the case who triages alerts (`triage_alerts`, Editor) | **Another** member who triages alerts in that case |
 | A new version of the **installation-wide connection-strength influencers** (ADR-139) | Anyone holding `manage_strength_influencers` (the Analyst and Admin roles hold it) | **Another** person holding it |
 
-A rule on a dataset that does not ask, or one kept just for its author, needs no approval. An alert only its owner may see (their
+A rule kept just for its author is made live by its owner alone. A change waiting on a rule for the whole
+deployment, made before these pages, is approved by an administrator other than its proposer, through the
+API. An alert only its owner may see (their
 own hotlist's, kept to them) is closed by its owner alone, since no second person may read it. Writing
 and testing a rule needs `author_rules`; making it live needs `deploy_rules` and Rules and Monitoring
 itself (section 9.4). A data
 engineer attaches rules to pipelines (Checks on load) but does not write them.
 
-**So a dataset that asks for a second person needs at least two Authors of the case who hold
-`deploy_rules` and open Rules and Monitoring (Analysts)**; with one, a rule there can be tested but never made live.
+**So a shared rule needs two people**: its writer, and another holder of `deploy_rules` at Editor level or
+above who opens Rules and Monitoring (an Analyst); with one, a rule can be tested but never made live.
 
 **Approving influencers.** In the Glass's **Connection strength** (the top bar's view switch, under **More**, or in the switch itself for someone offered nothing else there, as the built-in Administrator is), a version waiting for a second
 person shows what it would put in force, who proposed it and why. Another holder of the right chooses
@@ -2870,7 +2941,9 @@ they own nothing (and **Cancel**). It lists:
 - the cases of which they are the only Author, a dataset's home case among them;
 - the teams they lead;
 - their hotlists, watches and saved patterns;
-- the typology rules they own;
+- the typology rules they own (a rule kept just for them is not offered: **Transfer and disable** retires
+  each such rule of the cases in your unit, audited by its id alone as `retire_leavers_private_rule`, and
+  hands it to no one);
 - their pipeline and screening-list schedules;
 - their views and boards, private or shared;
 - the link types they proposed that still wait for a decision;
@@ -2943,7 +3016,8 @@ datasets and loads*; the *Rule audit of one case*; or the *Engines' history*, wh
 reads and refusals), a person, a case, a dataset and a period; then **Show entries**. Each entry gives
 when, who, what, its kind, its case and its words. Entries about another unit's cases are not shown, and
 where your own read of a record would not show its words, the entry says "Withheld: your own read of
-this record would not show them".
+this record would not show them". An entry naming another person's rule kept just for them is not shown
+at all, to anyone, administrators included (the owner's R208).
 
 ## 10. Models
 
@@ -3168,7 +3242,8 @@ line (section 8).
   them…"). On screen, the case's map shows **Gazetteers in this case's dataset** beside its place
   search, each "added" or "not added", with **Add** and **Remove** for holders of `run_pipelines`; a
   case reading a composite dataset or a drawing takes none.
-- **What the install fetches.** `ospreyflow install` fetches the map's place-name fonts itself into
+- **What the install fetches.** A laptop install and an install on a server of your own (not Enterprise
+  or a shared platform) fetch the map's place-name fonts themselves into
   the tiles folder (`<tiles>/fonts`, from the OpenMapTiles fonts release pinned by version and
   SHA-256) and planetiler v0.10.2 (`<tiles>/planetiler/planetiler.jar`, its SHA-256 checked against
   the licence register's pin). A download whose checksum differs is refused and nothing is written;
@@ -3176,12 +3251,12 @@ line (section 8).
   the deployment). A download that breaks off before it is whole is said as that, never as a
   refusal, and nothing is written either. The jar is never put in an image, and a jar already there,
   yours included, is left as it is. The command has no offline setting: an install that cannot reach
-  either download, gets no answer within 60 seconds, or is still downloading after 30 minutes skips
-  it and says so in one line, and an offline install stays manual: put the fonts there with
+  either download, gets no answer within 60 seconds, is still downloading after 30 minutes, or cannot
+  write the tiles folder skips it and says so in one line, and an offline install stays manual: put the fonts there with
   `python -m scripts.fetch_basemap_glyphs --tiles-root <tiles> --from-zip <the release's zip>`, and
   give planetiler's jar with `ospreyflow map build <region> --planetiler-jar <path>`. The install
   ends by naming the one command left, with the unit filled in: `ospreyflow map build <region>
-  --unit verify` (it is not run for you). `--quiet` leaves that line out.
+  --unit verify` (with `--name <name>` for a deployment kept by name; it is not run for you). `--quiet` leaves that line out.
 - **Prefetch areas**: areas whose tiles are fetched ahead of use, and **Fetch every area** by hand
   only, every 6 hours, every day or every week.
 
@@ -3214,7 +3289,9 @@ Choose them at install (`demo_packs`), or later: `ospreyflow demo list`, `osprey
 <id>`. Each loads into its own case, with the installing administrator as Author: the demo
 administrator where there are demo accounts (the demo analyst its Editor), and otherwise the first
 administrator, `admin`, in their own unit, with no Editor (section 1a); they hold the Analyst role
-as well as Admin, so the case opens for them. Adding **HMP** again is safe: a deployment that already has its prison network is left as it is. **PaySim** is a
+as well as Admin, so the case opens for them. Adding **HMP** again is safe: a deployment that already has its prison network is left as it is.
+**HMP** and **Ledger** record their load, so Load data says the dataset was loaded by the demo seed
+("Recorded the load for Load data: N items and M links."); a run that adds nothing records none. **PaySim** is a
 download: get `PS_20174392719_1491204439457_log.csv` from its Kaggle page and pass it with
 `ospreyflow demo add paysim --file <path>`; it is checked by size and checksum before anything
 starts. PaySim is CC BY-SA 4.0 (E. A. Lopez-Rojas, A. Elmir and S. Axelsson, 2016); its licence and
@@ -3228,7 +3305,12 @@ automatic "same as" links and every rehearsal reset then refuses. An install who
 names it (the `crime` starter's does) writes the setting off itself (section 1a). Added later, on a
 deployment where it is on, `ospreyflow demo add prison-intelligence` refuses, in words, with nothing
 added: set `post_ingest_resolution: false` under `components:` in the deployment's `osprey.yaml`, run
-`ospreyflow apply`, then add it again. Resolution is the whole deployment's setting; no case or
+`ospreyflow apply`, then add it again. After its data it seeds two alert rules in its case, one
+deployed and one a draft, written by the demo administrator and deployed by the demo analyst, since a
+rule's writer never deploys it; an install without the demo accounts seeds none and says "No demo alert
+rules: they need a second person to deploy them." It also writes the case's three dossiers, publishes
+one, and saves a *How are these connected?* answer that the first cites; a case that already holds a
+dossier is left as it is. Resolution is the whole deployment's setting; no case or
 dataset can turn it off on its own. Its **scale cohort** (`prison-intelligence-scale`) is
 written straight into the graph in a case of its own, with no pipeline runs, so the rehearsal reset
 does not touch it; adding it again changes nothing, and a run that stopped part-way says so rather
@@ -3313,8 +3395,9 @@ install's prompt), offering
 `<deployment>` is the `deployment.name` you gave (`--name`), or the profile (`local-lite`,
 `small`), so two deployments' sets never mix. The set holds the graph
 store, every PostgreSQL database (the identity provider's accounts as their own export), the
-analytics database, the object store (each object with its checksum), the configuration, and a
-manifest of checksums. Taken while the Conduit runs, the stores may be captured at slightly
+analytics database, the object store (each object with its checksum), the configuration (the
+deployment's own `osprey.yaml`, the copy kept beside its compose file, so a deployment kept by name is
+backed up with its own settings), and a manifest of checksums. Taken while the Conduit runs, the stores may be captured at slightly
 different instants — it says so; `--require-quiesced` refuses to run unless the Conduit is stopped.
 
 `ospreyflow restore <set>` is a **dry run** first: it checks every checksum and estimates how long
@@ -3323,7 +3406,8 @@ match, a deployment that is not empty, and a set from another ontology version. 
 restored: the deployment's own are kept. Once PostgreSQL is restored, the restore starts the
 identity provider (Keycloak) again and waits until it answers before it brings the accounts back: a
 Keycloak left running while the database under it was replaced refused the restore, with "could not
-authenticate to Keycloak: 500" (section 16).
+authenticate to Keycloak: 500" (section 16). It then registers the deployment's sign-in again from the
+deployment's own `osprey.yaml`, so a deployment kept by name keeps its own address and service name.
 
 **Lite's own certificate authority is in no set.** A laptop install's authority (`pki/` in the
 deployment's folder: `root.pem`, its key `root-key.pem`, and the site's certificate) stays where it
@@ -3370,7 +3454,7 @@ brings back the queues, the change stream and the sessions as they were when it 
 flush empties them. **Not in a backup either:** OpenSearch's search index, which is rebuilt from the
 graph instead: a restore's last step, once the graph and the texts are back, runs `python -m scripts.rebuild_search_index` in the
 Conduit's container, in a deployment that runs an OpenSearch (`components.search: opensearch`, the
-default). With `postgres-fulltext` there is no index to rebuild.
+default), waiting up to five minutes for the graph store (ArcadeDB) to answer, through refused connections and unanswered calls, since it can pass its health check before it answers. With `postgres-fulltext` there is no index to rebuild.
 
 **A backup that fails** removes the set it had started, and says
 so, so no half-written set is left beside the good ones. If it cannot remove all of it, it says what
@@ -3431,7 +3515,7 @@ deployment moves to a later release.
 | Your install | How it is updated |
 | --- | --- |
 | Lite, installed from a release tag | `ospreyflow update` (below) |
-| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. It registers the sign-in again from the deployment's own settings: with `--name`, that deployment's address and service name, never the checkout's. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to answer after the restart. If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
+| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. It registers the sign-in again from the deployment's own settings: with `--name`, that deployment's address and service name, never the checkout's. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to answer after the restart, through refused connections and unanswered calls (as `install`, `update` and a restore do). If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
 | Small | **Not yet by `update`**: its first step, the backup, refuses a deployment on a managed database (section 13). The cloud's own backups protect the data |
 | Small on your own server, installed from a release tag | `ospreyflow update`, as Lite: its backup is written to `<server.backups>/<deployment>/` first |
 | Enterprise | Move the checkout to the release's tag and run the install again: the chart is upgraded in place, every password and account kept |
@@ -3455,7 +3539,7 @@ that can read it first; without one the check cannot answer, and says so.
   nothing). It checks every image's signature first and changes nothing if one fails; refuses if a
   local change to a file would be overwritten ("commit or undo them first"); **backs everything up**;
   moves the checkout to the tag; starts the release's images and checks each service runs them; and,
-  where the deployment searches with OpenSearch, rebuilds the search index from the graph. If anything fails after the backup it **rolls back** — the previous release and its data restored
+  where the deployment searches with OpenSearch, rebuilds the search index from the graph, waiting up to five minutes for the graph store (ArcadeDB) to answer, through refused connections and unanswered calls, since it can pass its health check before it answers. If anything fails after the backup it **rolls back** — the previous release and its data restored
   from the backup just taken — and says so.
 - **Without internet**: on a machine with it, `ospreyflow update --make-bundle <file> --to
   vX.Y.Z` writes the release, verified, to one file; carry it over and run
@@ -3493,7 +3577,7 @@ Admin → Operations lists every one.
 | `install` stops at the checks | The crossed line says what to fix; nothing was changed |
 | A service is not healthy | `ospreyflow status`, then `ospreyflow logs <service>` |
 | The page does not open | `ospreyflow status`; that port 80 (Lite) or the DNS records (Small) are right |
-| Nobody can sign in | `ospreyflow logs keycloak`; that the address in `osprey.yaml` is the one in the browser; then `ospreyflow repair-sign-in` |
+| Nobody can sign in, after an upgrade or otherwise | `ospreyflow logs keycloak`; that the address in the deployment's `osprey.yaml` (for one kept by name, `~/.ospreyflow/deployments/<name>/osprey.yaml`) is the one in the browser; then `ospreyflow repair-sign-in`, with `--name <name>` for a deployment kept by name, which registers its sign-in from its own settings |
 | Rules say "the rule's deployer could not be resolved", a hotlist reads **Stopped** with "Its owner's sign-in could not be checked at three loads in a row. It is tried again at the next." beside it, or a list refresh re-screens 0 customers — typically after the stores were wiped; Admin → System's **Acting for people** says "The Conduit cannot act for people" | The Conduit cannot act for people: the identity provider no longer holds its client secret. Run `ospreyflow repair-sign-in`, then run the rule again. The System line turns green within half a minute |
 | Someone signing in through the organisation is told "This email address already belongs to an account" | An account you made holds their email, and the service does not join the two by itself (section 5a.1). Join them in Admin → People' *Refused organisation sign-ins*, or remove that account and they arrive again, or they sign in with that account (section 9.7) |
 | *Refused organisation sign-ins* does not list someone who was refused | It lists the last seven days. Someone refused more than seven days ago is not listed: ask them to sign in through the organisation once more, then look again. Someone already joined to an account is not listed either |
