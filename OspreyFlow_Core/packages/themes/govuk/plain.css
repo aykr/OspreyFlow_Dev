@@ -158,10 +158,10 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 @media (max-width: 40.0525em) {
   .govuk-template .matrix-view--in-flow { padding-left: 0; padding-right: 0; }
 }
-/* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. */
-.app-case-header__name { font-size: 2rem; line-height: 1.09375; font-weight: 700; margin: 0 0 8px; }
+/* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2; drawn as a div elsewhere (`case-tabs.njk`), it is no heading and keeps the page's size. */
+h1.app-case-header__name { font-size: 2rem; line-height: 1.09375; font-weight: 700; margin: 0 0 8px; }
 @media (min-width: 40.0625em) {
-  .app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
+  h1.app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
 }
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
 .app-case-links { flex-basis: 100%; }

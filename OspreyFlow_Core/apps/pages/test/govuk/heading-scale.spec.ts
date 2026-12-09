@@ -42,3 +42,23 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+// F05 (review): where `caseHeading` is false (the case's own page, `/cases?case=…`), `views/case-tabs.njk` draws the name as a div, which is
+// no heading, so it is not at the h1 scale. Red before: the rule was on `.app-case-header__name`, and the div took the h1's size.
+for (const width of [1440, 390]) {
+  test(`HS2 (F05): at ${width}, the case's name drawn as a div, on the case's own page, is not at the h1 size`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      const own = await page.evaluate(() => {
+        const name = document.querySelector("main .app-case-header__name");
+        return name === null ? null : { tag: name.tagName.toLowerCase(), size: Number.parseFloat(getComputedStyle(name).fontSize) };
+      });
+      expect(own, "the case's name is drawn in the case bar").not.toBeNull();
+      expect(own?.tag, "drawn as a div here").toBe("div");
+      await openCases(page, base, "/cases/graph?case=k-harbour");
+      const heading = (await sizes(page)).h1[0] as number;
+      expect(own?.size, "the div's size against the h1's on the graph").toBeLessThan(heading);
+    });
+  });
+}
