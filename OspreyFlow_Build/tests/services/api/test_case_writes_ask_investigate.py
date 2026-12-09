@@ -8,9 +8,9 @@ what the reads refuse it. Each route the sweep closed is in `CLOSED`, and is ref
 `investigate`, before anything else, to someone holding exactly its own right (built through `custom_roles.expand`, as the Conduit
 resolves a custom role).
 
-Every other case route without `investigate` is either in a place a built-in role reaches without it by design (its right is held
-by a built-in role that lacks `investigate`: Rules and alerts, Reports, the feeds, the rule audit, removing a case), or in `LEFT`
-with the reason its answer, refusals and computation rest on nothing `investigate` guards. A new case route without `investigate`
+Every other case route without `investigate` is either in `BY_DESIGN`, one by one, a place a built-in role reaches without it by
+design (Rules and alerts, Reports, the feeds, the rule audit, removing a case), with the role and the right, checked to be held by
+that role without `investigate`; or in `LEFT` with the reason its answer, refusals and computation rest on nothing it guards. A new case route without `investigate`
 in neither fails `test_every_case_route_without_investigate_is_accounted_for` (rule 12), shown red by a planted route.
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
@@ -19,6 +19,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
@@ -115,10 +116,49 @@ LEFT: dict[tuple[str, str], str] = {
 }
 
 
-def _held_without_investigate() -> set[str]:
-    """Each right a built-in role holds without `investigate`: its place is reached without it by design."""
-    tables = (ROLE_RIGHTS, LEGACY_ROLE_RIGHTS)
-    return {r.value for t in tables for rights in t.values() if Right.INVESTIGATE not in rights for r in rights}
+#: (method, path under the case): (the right, the built-in role holding it without `investigate`, why its place is reached without it).
+#: Listed one by one (the review's S3), so a new route carrying one of these rights fails the gate until someone places it.
+BY_DESIGN: dict[tuple[str, str], tuple[str, str, str]] = {
+    ("DELETE", ""): ("remove_case", "osprey-admin", "removing a case, done without investigate by design"),
+    ("GET", "/alert-assignees"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("GET", "/alert-queue"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-queue/counts"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-queue/{alert_id}"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-sources"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-teams"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/data-feeds"): ("read_data_feeds", "reports_viewer", "the data feeds, read without investigate by design"),
+    ("GET", "/published/dossiers"): ("read_reports", "reports_viewer", "Reports: published reports and dossiers, read without investigate by design (R100)"),
+    ("GET", "/published/dossiers/{dossier_id}"): ("read_reports", "reports_viewer", "Reports: published reports and dossiers, read without investigate by design (R100)"),
+    ("GET", "/published/reports"): ("read_reports", "reports_viewer", "Reports: published reports and dossiers, read without investigate by design (R100)"),
+    ("GET", "/published/reports/{report_id}"): ("read_reports", "reports_viewer", "Reports: published reports and dossiers, read without investigate by design (R100)"),
+    ("GET", "/reports"): ("read_reports", "reports_viewer", "Reports: published reports and dossiers, read without investigate by design (R100)"),
+    ("GET", "/reports/feed"): ("read_report_feed", "reports_viewer", "the report feed, read without investigate by design"),
+    ("GET", "/rules"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/rules/audit"): ("read_rule_audit", "osprey-admin", "the rule audit, read without investigate by design"),
+    ("GET", "/rules/datasets"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
+    ("GET", "/rules/{rule_id}/draft"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/rules/{rule_id}/export.{kind}"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/rules/{rule_id}/runs"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/rules/{rule_id}/versions"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/approve-close"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/assign"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/canvas"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/claim"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/disposition"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/release"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/send-back"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/alert-queue/{alert_id}/suppress"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
+    ("POST", "/rules/drafts"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
+    ("POST", "/rules/import"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
+    ("POST", "/rules/{rule_id}/test"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
+    ("PUT", "/rules/{rule_id}/draft"): ("author_rules", "rule_author", "Rules and alerts: the rule editor, used without investigate by design"),
+}
+
+
+def _held_without_investigate(role: str) -> set[str]:
+    """The rights a built-in role holds without `investigate`."""
+    rights = ROLE_RIGHTS.get(role) or LEGACY_ROLE_RIGHTS.get(role) or frozenset()
+    return set() if Right.INVESTIGATE in rights else {r.value for r in rights}
 
 
 def _rights_of(route: APIRoute) -> set[str]:
@@ -129,10 +169,10 @@ def _rights_of(route: APIRoute) -> set[str]:
     }
 
 
-def case_routes() -> list[tuple[str, str, set[str]]]:
-    """(method, path under the case, rights) of every case route the app serves."""
+def case_routes(served: Any = None) -> list[tuple[str, str, set[str]]]:
+    """(method, path under the case, rights) of every case route the app (or `served`, for a plant) serves."""
     found = []
-    for route in app.routes:
+    for route in (served or app).routes:
         if isinstance(route, APIRoute) and route.path.startswith(CASE):
             for method in sorted(route.methods):
                 found.append((method, route.path[len(CASE):], _rights_of(route)))
@@ -140,11 +180,10 @@ def case_routes() -> list[tuple[str, str, set[str]]]:
 
 
 def unaccounted(routes: list[tuple[str, str, set[str]]]) -> list[str]:
-    by_design = _held_without_investigate()
     return [
         f"{method} …{path} ({sorted(rights)})"
         for method, path, rights in routes
-        if "investigate" not in rights and not (rights & by_design) and (method, path) not in LEFT
+        if "investigate" not in rights and (method, path) not in LEFT and (method, path) not in BY_DESIGN
     ]
 
 
@@ -182,7 +221,43 @@ def test_every_closed_route_asks_investigate_after_its_own_right() -> None:
 
 def test_every_case_route_without_investigate_is_accounted_for() -> None:
     assert unaccounted(case_routes()) == []
-    assert sorted(set(LEFT) & set(CLOSED)) == []
+    assert sorted(set(LEFT) & set(CLOSED)) == [] and sorted(set(BY_DESIGN) & (set(LEFT) | set(CLOSED))) == []
+
+
+def test_each_by_design_route_is_served_with_its_right_held_by_its_role_without_investigate() -> None:
+    """The listed reason holds: the route is served, asks its right and not `investigate`, and its role holds that right without it."""
+    routes = {(m, p): r for m, p, r in case_routes()}
+    for key, (right, role, _) in BY_DESIGN.items():
+        assert key in routes and right in routes[key] and "investigate" not in routes[key], key
+        assert right in _held_without_investigate(role), (key, role, right)
+
+
+def test_a_known_left_route_reads_as_exactly_its_own_right() -> None:
+    """The N-fixes review's S2: `_rights_of` itself, on a real route: PUT …/datasets asks `work_cases` and nothing else."""
+    assert {(m, p): r for m, p, r in case_routes()}[("PUT", "/datasets")] == {"work_cases"}
+
+
+def test_a_real_route_planted_without_investigate_is_found() -> None:
+    """The review's S2 (rule 15): a real route, added with `add_api_route` to an app of its own beside the Conduit's routes, read
+    through `case_routes` and `_rights_of` as the gate reads the Conduit's, is reported with its right."""
+    from fastapi import Depends, FastAPI
+    from services.api.app import require_right
+
+    planted = FastAPI()
+    planted.router.routes.extend(app.router.routes)
+
+    async def planted_write() -> dict[str, str]:
+        return {}
+
+    planted.add_api_route(CASE + "/planted", planted_write, methods=["POST"], dependencies=[Depends(require_right(Right.EDIT_GRAPH))])
+    assert unaccounted(case_routes(planted)) == ["POST …/planted (['edit_graph'])"]
+
+
+def test_a_new_route_with_a_right_some_role_holds_without_investigate_is_found() -> None:
+    """The review's S3: "by design" is a listed route, not a right, so a new route carrying `triage_alerts` (which rule_author holds
+    without `investigate`) fails the gate until someone places it."""
+    planted = [*case_routes(), ("POST", "/planted-alerts", {"triage_alerts"})]
+    assert unaccounted(planted) == ["POST …/planted-alerts (['triage_alerts'])"]
 
 
 def test_a_new_case_route_without_investigate_is_found() -> None:
