@@ -249,9 +249,10 @@ def test_a_place_wrongly_opened_is_caught() -> None:
 
 def test_roles_ts_changed_is_caught() -> None:
     """The drift from the other side: roles.ts reworded, every copy left."""
-    source = ROLES_TS.read_text(encoding="utf-8").replace('"Draw on a case\'s boards."', '"Draw on boards."', 1)
+    # Since FC8 on `submit_data`'s words: `draw_on_boards`, the right this planted on first, is no right at all.
+    source = ROLES_TS.read_text(encoding="utf-8").replace('"Submit what they add on a board, for others to check."', '"Submit data."', 1)
     text = RIGHTS_COPIES[0].read_text(encoding="utf-8")
-    assert rights_drift(text, roles_ts(source)) == ["draw_on_boards: \"Draw on a case's boards.\" is not 'Draw on boards.'"]
+    assert rights_drift(text, roles_ts(source)) == ["submit_data: 'Submit what they add on a board, for others to check.' is not 'Submit data.'"]
 
 
 def test_a_role_renamed_or_dropped_is_caught() -> None:

@@ -81,6 +81,24 @@ class MemoryStore:
             raise ProposalNotFoundError(pid)
         return p
 
+    async def discard(self, pid: str, case: str) -> bool:
+        p = self.rows.get(pid)
+        if p is None or p.investigation_id != case or p.status is not ProposalStatus.PENDING:
+            return False
+        del self.rows[pid]
+        return True
+
+    async def reopen(self, pid: str) -> bool:
+        # As the store's: only from accepted or merged, the decision cleared.
+        p = self.rows.get(pid)
+        if p is None or p.status not in (ProposalStatus.ACCEPTED, ProposalStatus.MERGED):
+            return False
+        self.rows[pid] = p.model_copy(
+            update={"status": ProposalStatus.PENDING, "decided_by": None, "decided_at": None,
+                    "decision_reason": None, "basis": None}
+        )  # fmt: skip
+        return True
+
     async def give_back(self, before: LinkTypeProposal) -> None:
         if self.rows[before.id].status is ProposalStatus.ACCEPTED:
             self.rows[before.id] = before

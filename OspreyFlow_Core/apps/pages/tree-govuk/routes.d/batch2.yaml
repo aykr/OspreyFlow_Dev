@@ -1,3 +1,0 @@
-# Batch 2's own GOV.UK routes (0.7.5, the graph family; slice L2): read after ../routes.yaml.
-routes:
-  - /cases/link-types

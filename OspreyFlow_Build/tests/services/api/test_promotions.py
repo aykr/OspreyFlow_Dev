@@ -29,6 +29,19 @@ What a mistake here would do, and the case that catches it (each red by its plan
   withdrawn whole;
 - any route reachable by a non-member, a member of another case of the same dataset, or someone
   the dataset's gate is not for (rule 4): `test_every_promotion_route_refuses_...`.
+
+**A stand-in for two removed routes (FC8; R94, R127 Q3; the conductor's ruling (a), 6 December
+2026).** The board's *Promote…* sheet (`GET …/boards/{id}/promotion-sheet`) and its post (`POST
+…/boards/{id}/promotions`) went with `promote_to_dataset`: nothing a person does makes a new
+promotion now. A promotion already in flight is still decided and reverted (R127 Q2), through the
+commit, review, picture, match, composite and gazetteer rules these cases hold. So each case still
+makes its promotion as the removed post did: `_promote` and `_sheet` ask `_STAND_IN`, the two
+removed routes' own bodies, word for word, on a test-only router mounted by the `pw` fixture for its
+own life alone (so no other module, and no walk of `app.routes`, ever sees it), at `/_stand-in/…`.
+The route-level right they asked, `promote_to_dataset`, no longer exists; the stand-in asks
+`investigate` and the case's Author level, as the post did besides. The two routes' own cases (who
+might reach them, and the board's `may_promote`) went with them. **The stand-in goes with FC11**,
+which merges submitted data and retires `Promotions.promote` and `.sheet`.
 """
 
 from __future__ import annotations
@@ -41,17 +54,29 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import APIRouter, Depends, status
 from services.api import promotions as promotions_module
-from services.api.app import app
+from services.api.app import (
+    AuditDep,
+    BoardsDep,
+    InvestigationAuthorDep,
+    PrincipalDep,
+    PromotionsDep,
+    _audit_promotion,
+    app,
+    require_right,
+)
 from services.api.datasets import COMPOSITE, Dataset
 from services.api.investigations import AccessLevel
 from services.api.promotion_store import InMemoryPromotionStore
-from services.api.promotions import Promotions
+from services.api.promotions import PromotionRefused, Promotions
 from services.api.submissions import PROMOTED, InMemorySubmissionStore
 
 from ports.graph import DatasetFootprint, PromotionReverted
 from schemas.dataset_model import HomeCase
 from schemas.domain import Principal
+from schemas.promotions import Promotion, PromotionInput, PromotionSheet
+from schemas.rights import Right
 
 from .test_boards import (
     PEOPLE,
@@ -92,9 +117,108 @@ class _InFlight(InMemorySubmissionStore):
         return self.items[item_id]
 
 
+# --- the stand-in for the two removed routes (see the module's docstring; it goes with FC11) -------
+
+async def _sheet_of(promotions: Promotions, board: Any, reader: Principal) -> PromotionSheet:
+    """The removed `Promotions.sheet`, word for word but its warnings (`_warnings` went with it): what the service still
+    holds, composed as the sheet composed it (FC11; the 17:58 ruling (a))."""
+    dataset, refused = await promotions._target(board.case_id)
+    top = promotions._top()
+    if dataset is None:
+        return PromotionSheet(
+            board_id=board.id, dataset_id=None, dataset_name=None,
+            highest_marking=promotions.highest_told(top, reader),
+            policy="author_promotes", items=[], checks=[], recorded_as="", refused=refused,
+        )  # fmt: skip
+    reads = await promotions._seen(board.case_id, board.id, reader)
+    problems = await promotions._problems(reads, dataset, board.case_id, reader)
+    return PromotionSheet(
+        board_id=board.id, dataset_id=dataset.id, dataset_name=dataset.name,
+        highest_marking=promotions.highest_told(promotions.highest(dataset), reader),
+        policy=dataset.promotion_policy, items=[promotions._sheet_item(r, problems[r.item.item_id]) for r in reads],
+        checks=promotions._checks(reads, problems, dataset, reader), warnings=[],
+        recorded_as=promotions._recorded_as(dataset, "analyst_promotion"),
+    )  # fmt: skip
+
+
+async def _promote_of(promotions: Promotions, board: Any, ticked: Sequence[str], proposer: Principal) -> Any:
+    """The removed `Promotions.promote`, word for word: a promotion recorded as the old flow recorded one, for the cases
+    that decide promotions still in flight (commit, revert, review, pictures, matches, composites, gazetteers)."""
+    dataset, refused = await promotions._target(board.case_id)
+    if dataset is None:
+        raise PromotionRefused("nothing_to_promote_into", refused or "", status=409)
+    reads = await promotions._seen(board.case_id, board.id, proposer)
+    problems = await promotions._problems(reads, dataset, board.case_id, proposer)
+    goes, left = await promotions._plan(reads, problems, list(dict.fromkeys(ticked)), dataset, proposer)
+    layer = goes[0].item.dataset_id if goes else ""
+    record = await promotions._record(
+        trigger="analyst_promotion", case_id=board.case_id, board_id=board.id,
+        dataset=dataset, layer_id=layer, proposer=proposer, goes=goes, left=left,
+    )  # fmt: skip
+    if promotions.commits_at_once(dataset):
+        return await promotions._commit(record, by=None)
+    return record
+
+
+_STAND_IN = APIRouter()
+_STAND_IN_BASE = "/_stand-in/v1/investigations/{investigation_id}/boards/{board_id}"
+
+
+@_STAND_IN.get(f"{_STAND_IN_BASE}/promotion-sheet", dependencies=[Depends(require_right(Right.INVESTIGATE))])
+async def _promotion_sheet_stand_in(
+    investigation: InvestigationAuthorDep,
+    board_id: str,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    promotions: PromotionsDep,
+) -> PromotionSheet:
+    """The removed `promotion_sheet` route's body, word for word."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    return await _sheet_of(promotions, board, principal)
+
+
+@_STAND_IN.post(
+    f"{_STAND_IN_BASE}/promotions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def _promote_stand_in(
+    investigation: InvestigationAuthorDep,
+    board_id: str,
+    body: PromotionInput,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    promotions: PromotionsDep,
+    audit: AuditDep,
+) -> Promotion:
+    """The removed `promote_drawn_items` route's body, word for word."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    record = await _promote_of(promotions, board, body.item_ids, principal)
+    await _audit_promotion(
+        audit, principal, "promote_drawn_items", investigation.id,
+        len(record.node_ids) + len(record.edge_ids), board_id=board_id,
+        promotion_id=record.id, load_id=record.load_id, dataset_id=record.dataset_id,
+        status=record.status, node_ids=list(record.node_ids), edge_ids=list(record.edge_ids),
+    )  # fmt: skip
+    return await promotions.view(record, principal, with_board=True, show_case=True)
+
+
+def test_fc11_the_service_no_longer_offers_promote_or_its_sheet() -> None:
+    """The conductor's 17:58 ruling (a), carried out by FC11: no route has reached `Promotions.promote` or `.sheet` since FC8
+    (R127 Q3), and FC11's merge (`submitted_merge.py`) is how verified items reach a dataset now, so both go from the
+    service. The cases below keep their coverage through the stand-ins, which compose what the service still holds
+    (`_target`, `_seen`, `_problems`, `_plan`, `_record`, `_commit`) for the promotions still in flight."""
+    assert not hasattr(Promotions, "promote")
+    assert not hasattr(Promotions, "sheet")
+    assert not hasattr(Promotions, "_warnings")
+
+
 @pytest.fixture
 def pw(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:  # noqa: F811
     monkeypatch.setattr(app.state, "submissions", _InFlight(), raising=False)
+    # The stand-in (see the docstring), mounted for this fixture's life alone.
+    before = list(app.router.routes)
+    app.include_router(_STAND_IN)
     cases, datasets = world.cases, world.datasets
     cases.seed(HOME, {"dana": AccessLevel.AUTHOR, "erin": AccessLevel.AUTHOR,
                       "sam": AccessLevel.AUTHOR})  # fmt: skip
@@ -135,6 +259,7 @@ def pw(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[Simp
     monkeypatch.setattr(app.state, "promotions", store, raising=False)
     monkeypatch.setattr(app.state, "link_types", None, raising=False)
     yield SimpleNamespace(**vars(world), store=store, removed=removed)
+    app.router.routes[:] = before
 
 
 def _policy(pw: SimpleNamespace, policy: str) -> None:
@@ -157,14 +282,15 @@ def _drawn(who: str = "alice") -> tuple[str, dict[str, Any], str, str]:
 
 
 def _sheet(board: str, who: str = "alice") -> dict[str, Any]:
-    answer = _as(who).get(f"/v1/investigations/{K}/boards/{board}/promotion-sheet")
+    answer = _as(who).get(f"/_stand-in/v1/investigations/{K}/boards/{board}/promotion-sheet")
     assert answer.status_code == 200, answer.text
     return dict(answer.json())
 
 
 def _promote(board: str, *item_ids: str, who: str = "alice") -> Any:
     return _as(who).post(
-        f"/v1/investigations/{K}/boards/{board}/promotions", json={"item_ids": list(item_ids)}
+        f"/_stand-in/v1/investigations/{K}/boards/{board}/promotions",
+        json={"item_ids": list(item_ids)},
     )
 
 
@@ -932,14 +1058,10 @@ def test_every_promotion_route_refuses_a_non_member_as_a_missing_case(pw: Simple
     _policy(pw, "second_person_reviews")
     board, made, link_item, _ = _drawn()
     promotion = _promote(board, made["item_id"], link_item).json()["id"]
-    # Carol: a member of B, reading the same source, no level on K.
-    for answer in (
-        _as("carol").get(f"/v1/investigations/{K}/boards/{board}/promotion-sheet"),
-        _as("carol").post(f"/v1/investigations/{K}/boards/{board}/promotions",
-                          json={"item_ids": [made["item_id"]]}),
-        _as("carol").get(f"/v1/investigations/{K}/boards/{board}/promotions"),
-    ):  # fmt: skip
-        assert answer.status_code == 404, answer.text
+    # Carol: a member of B, reading the same source, no level on K. (The sheet and its post went
+    # with `promote_to_dataset`, FC8: the board's list is its one promotion route left.)
+    answer = _as("carol").get(f"/v1/investigations/{K}/boards/{board}/promotions")
+    assert answer.status_code == 404, answer.text
     # Zed: another unit; the dataset's gate is not for him, whatever the id.
     for path in ("", f"/{promotion}"):
         assert _studio("zed", path).status_code == 404
@@ -957,13 +1079,7 @@ def test_every_promotion_route_refuses_a_non_member_as_a_missing_case(pw: Simple
         assert getattr(_as("zed"), method)(path, **kwargs).status_code == 404, (method, path)
     # A promotion of another dataset is not found through this one.
     assert _as("dana").get("/v1/datasets/src/promotions/no-such").status_code == 404
-    # Bob, K's Editor, may not promote (Author level, I12); Rita, a Viewer, neither.
-    assert (
-        _as("bob").get(f"/v1/investigations/{K}/boards/{board}/promotion-sheet").status_code == 403
-    )
-    bob_sends = _as("bob").post(f"/v1/investigations/{K}/boards/{board}/promotions",
-                                json={"item_ids": [made["item_id"]]})  # fmt: skip
-    assert bob_sends.status_code == 403 and len(pw.store.records) == 1
+    assert len(pw.store.records) == 1
 
 
 # --- a removed case's layer (Amendment 2 decision 1) -----------------------------------------
@@ -1389,7 +1505,9 @@ async def test_reverting_a_promotion_leaves_the_items_in_the_layer_and_clears_th
                         pw.views, pw.items, pw.datasets, app.state.ontology,
                         app.state.handling_scheme, pw.models,
                         InMemorySubmissionStore())  # type: ignore[arg-type]  # fmt: skip
-    from scripts.revert_promotion import revert_promotion  # the operator module's own core
+    from scripts.revert_promotion import (
+        revert_promotion,  # the operator module's own core
+    )
 
     async def revert(record: Any) -> Any:
         return await revert_promotion(record, boards.graph, pw.store, boards.items)
@@ -1958,6 +2076,28 @@ def test_a_picture_goes_with_its_own_node_and_never_with_another(pw: SimpleNames
     assert _depicts(pw) in with_x.edge_ids
 
 
+def test_r127_q4_an_in_flight_node_takes_its_picture_by_the_old_route(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R127 Q4 with Q2: a picture has no submission of its own, so whether the old route takes it
+    is its node's: a node held before submitted data began (the migration's) goes with its picture,
+    which is drawn after; a node drawn now is refused, picture and all."""
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    board = _board()
+    x = _item(board)
+    subs.items[x["item_id"]] = replace(subs.items[x["item_id"]], migrated=True)
+    _picture(board, x["element_id"])
+    went = _promote(board, x["item_id"])
+    assert went.status_code == 201, went.text
+    assert _depicts(pw) in pw.store.records[went.json()["id"]].edge_ids
+    board = _board()
+    y = _item(board, label="Y", properties={"family_name": "Y"})
+    _picture(board, y["element_id"])
+    refused = _promote(board, y["item_id"])
+    assert (refused.status_code, refused.json()["error"]) == (409, "submit_instead")
+
+
 def _picture_follows_any_landed_node(monkeypatch: pytest.MonkeyPatch) -> None:
     real = Promotions.ends_land
 
@@ -2313,38 +2453,3 @@ def test_the_proposed_type_branch_fails_with_the_model_check_applied_to_every_ty
     refused = _promote(board, *ticked)
     assert refused.status_code == 422 and refused.json()["error"] == "check_failed"
 
-
-# --- CARRIES (docs, D2a): Promote… offered only to those the routes admit ----------------------
-
-
-@pytest.mark.parametrize(
-    ("who", "own", "may_promote"),
-    [
-        ("alice", True, True),  # an Author holding promote_to_dataset, on her own board
-        ("bob", True, False),  # an Editor: draws on his own board, may not promote
-        ("drew", True, False),  # an Author who draws but holds no promote_to_dataset
-        ("sam", False, False),  # an Author holding every right, on another's shared board
-        ("erin", False, False),  # a Data Engineer Author, on another's shared board
-    ],
-)
-def test_an_opened_board_offers_promote_only_to_one_the_promotion_routes_admit(
-    pw: SimpleNamespace, who: str, own: bool, may_promote: bool
-) -> None:
-    """Each of the routes' conditions on its own (the fourth review, minor 10): the creator, the
-    rights, the Author level."""
-    PEOPLE.setdefault("drew", Principal(id="drew", clearance="SECRET", org_unit=UNIT,
-                                        roles=["right:draw_on_boards", "right:investigate"]))  # fmt: skip
-    pw.cases.grants[K]["drew"] = AccessLevel.AUTHOR
-    pw.cases.grants[K]["erin"] = AccessLevel.AUTHOR
-    if own:
-        board = _board(who)
-    else:
-        board = _board("alice")
-        shared = _as("alice").post(f"/v1/investigations/{K}/views/{board}/share")
-        assert shared.status_code == 200, shared.text
-    opened = _as(who).get(f"/v1/investigations/{K}/boards/{board}")
-    assert opened.status_code == 200, opened.text
-    assert opened.json()["may_promote"] is may_promote
-    # The flag says what the route answers: the sheet admits exactly those it offers it to.
-    sheet = _as(who).get(f"/v1/investigations/{K}/boards/{board}/promotion-sheet")
-    assert (sheet.status_code == 200) is may_promote, sheet.text

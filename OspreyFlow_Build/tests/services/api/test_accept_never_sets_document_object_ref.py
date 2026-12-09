@@ -7,19 +7,21 @@ What a mistake here would do, and the case that catches it (each planted at `acc
 merge, or at the route that reaches it; rule 15):
 
 - today's merge, a caller's `properties_override` written as given:
-  `test_the_extract_route_to_the_written_node_refuses_an_overridden_object_ref` (case 1);
+  `test_an_extracted_finding_with_an_overridden_object_ref_is_refused` (case 1);
 - the check reading the override alone, so the model's own extracted `object_ref` is written:
   `test_the_models_own_extracted_object_ref_is_refused` (case 2);
 - a check of `object_ref` alone: the `media_kind` cases (case 3);
 - the check applied to every type: `test_another_entity_types_properties_are_accepted_as_before`
   (case 4);
-- the check made in one route, or a route answering it another way: the five route cases (case 5);
+- the check made in one route, or a route answering it another way: the two route cases (case 5);
 - the file's reference, dataset or marking in the words: every refusal is compared whole (case 6).
 
-Five routes reach `accept_candidate`: the review queue's, the document reader's one and bulk, a
-question's and an email's. The bulk one reports a refusal for its item, in the same words, and goes
-on with the rest (ADR-108 ruling Q1, `03_CONDUIT_MIDDLEWARE.md` §3.4); the other four answer 422
-`engine_only_property`.
+Two routes reach `accept_candidate` since FC10 (R94; C-0529): a question's and an email's, each
+answering 422 `engine_only_property`. The review queue's accept and the document reader's one and
+bulk accept are gone, since a document's finding is a suggestion placed on the board, never accepted
+into the graph (`test_document_findings_are_suggestions.py` holds them closed). Cases 1 to 4 drive
+`accept_candidate` itself, the merge both routes reach, on a finding the review queue's own extract
+route made.
 
 Pure: the real routes and services over the fakes the service tests keep. The graph fake refuses
 what the adapter refuses (every property is checked against the ontology), and sits under the
@@ -54,7 +56,13 @@ from services.api.app import (
 from services.api.dataset_scope import stamping
 from services.api.email_extraction import email_document_id
 from services.api.investigations import Investigation, InvestigationNotFoundError
-from services.api.review import CandidateStatus, ExtractionCandidate
+from services.api.review import (
+    CandidateStatus,
+    EngineOnlyPropertyError,
+    ExtractionCandidate,
+    ExtractionCandidateNotFoundError,
+    accept_candidate,
+)
 
 from adapters.media_objectstore import reference_for
 from adapters.media_objectstore.testing import InMemoryMediaStore
@@ -74,7 +82,6 @@ from schemas.domain import (
     TxId,
 )
 
-from .test_document_content import _service as _document_service
 from .test_email_extraction import HANDLING, ONTOLOGY, FixedModel, InMemoryCandidates, WritingGraph
 from .test_email_extraction import _build as _email_service
 from .test_questions import _service as _questions_service
@@ -291,10 +298,29 @@ def _review_queue(
     return candidates, graph, asked
 
 
-def _accept(served: _App, finding: str, override: dict[str, Any] | None) -> Any:
-    return served.client.post(
-        f"{BASE}/ingest/candidates/{finding}/accept", json={"properties_override": override}
-    )
+async def _accept(
+    candidates: InMemoryCandidates,
+    graph: WritingGraph,
+    finding: str,
+    override: dict[str, Any] | None,
+    principal: Principal = ANALYST,
+) -> str | EngineOnlyPropertyError:
+    """`accept_candidate`, the merge the question's and the email's accept routes reach: the node's
+    id, or the refusal it raised."""
+    try:
+        return await accept_candidate(
+            candidates,  # type: ignore[arg-type]
+            graph,
+            finding,
+            principal,
+            properties_override=override,
+        )
+    except EngineOnlyPropertyError as refused:
+        return refused
+
+
+def _refused_with(result: str | EngineOnlyPropertyError, *names: str) -> bool:
+    return isinstance(result, EngineOnlyPropertyError) and str(result) == _words(*names)
 
 
 # --- case 1: the caller's override ---------------------------------------------------------------
@@ -304,7 +330,7 @@ def _accept(served: _App, finding: str, override: dict[str, Any] | None) -> Any:
     ("override", "named"),
     [*ATTEMPTS[:1], pytest.param({"object_ref": None}, ("object_ref",), id="object_ref-null")],
 )
-async def test_the_extract_route_to_the_written_node_refuses_an_overridden_object_ref(
+async def test_an_extracted_finding_with_an_overridden_object_ref_is_refused(
     served: _App,
     monkeypatch: pytest.MonkeyPatch,
     override: dict[str, Any],
@@ -313,18 +339,16 @@ async def test_the_extract_route_to_the_written_node_refuses_an_overridden_objec
     candidates, graph, asked = _review_queue(served, monkeypatch)
     finding = _extract_a_document(served, {})
 
-    response = _accept(served, finding, override)
+    result = await _accept(candidates, graph, finding, override)
 
-    written = [n.properties for n in graph.nodes.values()]
-    assert (response.status_code, written) == (422, [])
-    assert response.json() == _refusal(*named)
+    assert _refused_with(result, *named), result
+    assert [n.properties for n in graph.nodes.values()] == []
     assert asked == _Writes()
     assert candidates.records[finding].status is CandidateStatus.PENDING
-    assert "accept_extraction_candidate" not in served.audit.actions
 
     # Refused, not spent: the finding is still there to accept without the override.
-    again = _accept(served, finding, None)
-    assert again.status_code == 200, again.text
+    again = await _accept(candidates, graph, finding, None)
+    assert isinstance(again, str), again
     assert [n.properties for n in graph.nodes.values()] == [{"title": TITLE}]
 
 
@@ -342,10 +366,10 @@ async def test_the_models_own_extracted_object_ref_is_refused(
     finding = _extract_a_document(served, model_says)
 
     # An override of something else does not clear what the model set.
-    response = _accept(served, finding, {"title": "Another title"})
+    result = await _accept(candidates, graph, finding, {"title": "Another title"})
 
-    assert (response.status_code, graph.nodes) == (422, {})
-    assert response.json() == _refusal(*named)
+    assert _refused_with(result, *named), result
+    assert graph.nodes == {}
     assert asked == _Writes()
     assert candidates.records[finding].status is CandidateStatus.PENDING
 
@@ -360,10 +384,10 @@ async def test_an_overridden_media_kind_is_refused(
     candidates, graph, asked = _review_queue(served, monkeypatch)
     finding = _extract_a_document(served, {})
 
-    response = _accept(served, finding, override)
+    result = await _accept(candidates, graph, finding, override)
 
-    assert (response.status_code, graph.nodes) == (422, {})
-    assert response.json() == _refusal(*named)
+    assert _refused_with(result, *named), result
+    assert graph.nodes == {}
     assert asked == _Writes()
     assert candidates.records[finding].status is CandidateStatus.PENDING
 
@@ -375,12 +399,12 @@ async def test_a_documents_other_properties_are_accepted_as_before(
     served: _App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`Document` stays a type a caller may extract: only the two properties are refused."""
-    _, graph, _ = _review_queue(served, monkeypatch)
+    candidates, graph, _ = _review_queue(served, monkeypatch)
     finding = _extract_a_document(served, {})
 
-    response = _accept(served, finding, {"title": "Another title"})
+    result = await _accept(candidates, graph, finding, {"title": "Another title"})
 
-    assert response.status_code == 200, response.text
+    assert isinstance(result, str), result
     assert [n.properties for n in graph.nodes.values()] == [{"title": "Another title"}]
 
 
@@ -422,17 +446,15 @@ class _GraphOf(WritingGraph):
 async def test_another_entity_types_properties_are_accepted_as_before(served: _App) -> None:
     candidates = InMemoryCandidates()
     graph = _GraphOf(_where_a_person_has_those_properties_too())
-    # The review queue accepts only a finding of a Document the reader can read (the review of 5
-    # December 2026, M1): `doc-1`, held, in the fake's world.
-    graph.expand_result = Subgraph(nodes=[_held(InMemoryMediaStore())], edges=[])
-    served.serve(candidates=candidates, graph=stamping(graph))
     finding = await _pending(
         candidates, "Person", {"family_name": "MERCER", "media_kind": "text"}, "doc-1"
     )
 
-    response = _accept(served, finding, {"given_names": "Dana", "object_ref": OTHER_FILE})
+    result = await _accept(
+        candidates, graph, finding, {"given_names": "Dana", "object_ref": OTHER_FILE}
+    )
 
-    assert response.status_code == 200, response.text
+    assert isinstance(result, str), result
     assert [n.properties for n in graph.nodes.values()] == [
         {
             "family_name": "MERCER",
@@ -445,69 +467,6 @@ async def test_another_entity_types_properties_are_accepted_as_before(served: _A
 
 
 # --- case 5: every route that accepts -------------------------------------------------------------
-
-
-async def test_the_review_queues_accept_route_refuses(
-    served: _App, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    candidates, graph, asked = _review_queue(served, monkeypatch)
-    finding = await _pending(
-        candidates, "Document", {"title": TITLE, "object_ref": OTHER_FILE}, "doc-1"
-    )
-
-    response = _accept(served, finding, None)
-
-    assert (response.status_code, graph.nodes) == (422, {})
-    assert response.json() == _refusal("object_ref")
-    assert asked == _Writes()
-    assert candidates.records[finding].status is CandidateStatus.PENDING
-    assert served.audit.actions == []
-
-
-async def test_the_document_readers_accept_route_refuses(
-    served: _App, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    service, _, _, candidates, graph, _ = await _document_service()
-    asked = _watch(graph, monkeypatch)
-    served.serve(documents=service)
-    finding = await _pending(
-        candidates, "Document", {"title": TITLE, "object_ref": OTHER_FILE}, "text-1"
-    )
-
-    response = served.client.post(f"{BASE}/documents/text-1/candidates/{finding}/accept")
-
-    assert (response.status_code, graph.nodes) == (422, {})
-    assert response.json() == _refusal("object_ref")
-    assert asked == _Writes()
-    assert candidates.records[finding].status is CandidateStatus.PENDING
-    assert served.audit.actions == [] and served.valkey.published == []
-
-
-async def test_the_document_readers_bulk_accept_refuses_that_item_and_goes_on(
-    served: _App, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    service, _, _, candidates, graph, _ = await _document_service()
-    asked = _watch(graph, monkeypatch)
-    served.serve(documents=service)
-    refused = await _pending(
-        candidates, "Document", {"title": TITLE, "object_ref": OTHER_FILE}, "text-1"
-    )
-    person = await _pending(candidates, "Person", {"family_name": "MERCER"}, "text-1")
-
-    response = served.client.post(
-        f"{BASE}/documents/text-1/candidates/accept",
-        json={"candidate_ids": [refused, person]},
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["refusals"] == [{"candidate_id": refused, "words": _words("object_ref")}]
-    (accepted,) = body["accepted"]
-    # Nothing of the refused finding was asked of the graph: the person and its one link alone.
-    assert [(n.id, n.type) for n in asked.nodes] == [(accepted["node_id"], "Person")]
-    assert [e.source for e in asked.edges] == [accepted["node_id"]]
-    assert candidates.records[refused].status is CandidateStatus.PENDING
-    assert candidates.records[person].status is CandidateStatus.ACCEPTED
 
 
 async def test_a_questions_accept_route_refuses(
@@ -561,15 +520,15 @@ async def test_another_units_finding_is_not_found_whatever_the_override_holds(
     served: _App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Green before the rule and after it: a check made before the finding is read as this caller
-    would answer 422 here, where there must be no difference from a finding that does not exist."""
-    candidates, _, asked = _review_queue(served, monkeypatch)
+    would refuse it as engine-only here, where there must be no difference from a finding that
+    does not exist. At `accept_candidate`, the merge the question's and the email's routes reach."""
+    candidates, graph, asked = _review_queue(served, monkeypatch)
     finding = await _pending(candidates, "Document", {"title": TITLE}, "doc-1")
-    app.dependency_overrides[get_principal] = lambda: OTHER_UNIT
-    app.dependency_overrides[get_investigations] = lambda: _AnyonesCase()
 
-    theirs = _accept(served, finding, {"object_ref": OTHER_FILE})
-    missing = _accept(served, "no-such-finding", {"object_ref": OTHER_FILE})
+    with pytest.raises(ExtractionCandidateNotFoundError) as theirs:
+        await _accept(candidates, graph, finding, {"object_ref": OTHER_FILE}, OTHER_UNIT)
+    with pytest.raises(ExtractionCandidateNotFoundError) as missing:
+        await _accept(candidates, graph, "no-such-finding", {"object_ref": OTHER_FILE}, OTHER_UNIT)
 
-    assert (theirs.status_code, theirs.json()) == (404, missing.json())
-    assert theirs.json()["error"] == "extraction_candidate_not_found"
+    assert type(theirs.value) is type(missing.value)
     assert asked == _Writes()

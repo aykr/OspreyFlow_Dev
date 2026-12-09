@@ -11,6 +11,8 @@ export const MENU_SECTION_HREF = "/admin?section=menu";
 type Level = "hidden" | "read" | "work";
 const LEVELS: readonly Level[] = ["hidden", "read", "work"];
 const PLACES: readonly PlaceId[] = ["glass", "ingest", "rules", "admin"];
+/** The rights a row may show without giving them (C-2205 (c)): each is given on a role's own page. */
+const SHOWN_RIGHT: Readonly<Record<string, string>> = { verify_submitted: "Verify" };
 
 export const ADMIN_MENU_WORDS = {
   title: "Menu",
@@ -23,6 +25,8 @@ export const ADMIN_MENU_WORDS = {
   custom: "Custom",
   level: { hidden: "Hidden", read: "Read", work: "Work" } satisfies Record<Level, string>,
   cellLabel: (row: string, role: string): string => `${row} for ${role}`,
+  /** A row that only shows a right, for a role holding it: the right named, and where it is given. */
+  shownHeld: (rights: string): string => `${rights}, given on each role's page`,
   save: "Save the custom roles",
   fixed: "Built-in roles are fixed. To change one,",
   basedOn: "make a new role based on it",
@@ -45,7 +49,7 @@ export const ADMIN_MENU_WORDS = {
 } as const;
 
 export interface MenuView {
-  rows: { id: string; name: string; levels: Level[] }[];
+  rows: { id: string; name: string; levels: Level[]; shown: string[] }[];
   roles: { id: string; name: string; builtIn: boolean; levels: Record<string, Level> }[];
   order: PlaceId[];
 }
@@ -60,7 +64,9 @@ export function menuOf(body: unknown): MenuView | undefined {
   const rows: MenuView["rows"] = [];
   for (const row of body["rows"] as unknown[]) {
     if (!isObject(row) || !isText(row["id"]) || !isText(row["name"]) || !Array.isArray(row["levels"]) || !(row["levels"] as unknown[]).every(isLevel)) return undefined;
-    rows.push({ id: row["id"], name: row["name"], levels: row["levels"] as Level[] });
+    const shown = row["shown"];
+    if (!Array.isArray(shown) || !shown.every((r) => isText(r) && SHOWN_RIGHT[r] !== undefined)) return undefined;
+    rows.push({ id: row["id"], name: row["name"], levels: row["levels"] as Level[], shown: shown as string[] });
   }
   const roles: MenuView["roles"] = [];
   for (const role of body["roles"] as unknown[]) {
@@ -85,6 +91,11 @@ export function menuPage(view: MenuView, chosen: Record<string, string> = {}) {
       name: row.name,
       cells: view.roles.map((role) => {
         const level = role.levels[row.id] as Level;
+        // C-2205 (c): a row that only shows a right is words for every role; the grid never gives it.
+        if (row.shown.length > 0 && row.levels.length === 0) {
+          const named = row.shown.map((r) => SHOWN_RIGHT[r] as string).join(", ");
+          return { fixed: true, level, words: level === "hidden" ? ADMIN_MENU_WORDS.level.hidden : ADMIN_MENU_WORDS.shownHeld(named) };
+        }
         if (role.builtIn) return { fixed: true, level, words: ADMIN_MENU_WORDS.level[level] };
         const name = cellName(role.id, row.id);
         const picked = chosen[name] !== undefined && (row.levels as string[]).includes(chosen[name] as string) ? (chosen[name] as Level) : level;

@@ -619,19 +619,17 @@ async def _held_text_document(fx: Fx) -> str:
 
 
 @pytest.mark.parametrize("using", ["recogniser", "model"])
-async def test_a_finding_an_accepted_entity_and_its_link_take_none(using: Any) -> None:
+async def test_a_finding_takes_none(using: Any) -> None:
+    """A finding, a suggestion since FC10 (nothing is accepted from it into the graph), takes its
+    Document's marking and never its legal basis."""
     fx = Fx()
     document_id = await _held_text_document(fx)
     found = await fx.content.extract("inv-1", document_id, ANALYST, using=using)
     (candidate,) = found.candidates
     assert candidate.handling.legal_basis is None
     assert [r.handling.legal_basis for r in fx.candidates.records.values()] == [None]
-
-    accepted = await fx.content.accept("inv-1", document_id, candidate.id, ANALYST)
-    assert fx.graph.held[accepted.node_id].handling.legal_basis is None
-    (mention,) = fx.graph.links
-    assert (mention.type, mention.handling.legal_basis) == ("MENTIONED_IN", None)
-    # The Document still holds its own.
+    # Nothing written; the Document still holds its own.
+    assert fx.graph.links == []
     assert fx.graph.held[document_id].handling.legal_basis == BASIS
 
 
@@ -653,7 +651,9 @@ def test_a_finding_however_it_is_made_takes_none() -> None:
 
 
 @pytest.mark.usefixtures("in_a_case_with_a_layer")
-async def test_an_entity_marked_by_hand_and_its_link_take_none() -> None:
+async def test_words_marked_by_hand_take_none() -> None:
+    """Marked words are a suggestion since FC10, written nowhere in the graph; the suggestion takes
+    the Document's marking and never its legal basis."""
     fx = Fx()
     document_id = await _held_text_document(fx)
     reader = DocumentReaderService(
@@ -670,8 +670,8 @@ async def test_an_entity_marked_by_hand_and_its_link_take_none() -> None:
         # Unscoped: the fixture gives the writer a layer, but no case scope adds it to a reader.
         ANALYST.model_copy(update={"datasets": None}),
     )
-    assert fx.graph.held[made.node_id].handling.legal_basis is None
-    assert [e.handling.legal_basis for e in fx.graph.links] == [None]
+    assert fx.candidates.records[made.suggestion_id].handling.legal_basis is None
+    assert fx.graph.links == []
     assert [r.handling.legal_basis for r in fx.candidates.records.values()] == [None]
 
 

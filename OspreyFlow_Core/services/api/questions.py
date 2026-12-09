@@ -96,6 +96,7 @@ from .review import (
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
     accept_candidate,
+    as_read_by,
     reject_candidate,
 )
 from .working_set.models import DeltaAdd, NarrowingFilter
@@ -285,7 +286,9 @@ class QuestionAnswer(BaseModel):
     its proposals with their present state (those of the reader's unit)."""
 
     id: str
-    author: str
+    #: The asker's account: sent to the asker alone (`answer_as_read_by`; rule 7); others read
+    #: `author_name`.
+    author: str | None
     #: Resolved at read time, never stored (`06_DECISIONS.md` ADR-106).
     author_name: str | None = None
     question: str
@@ -305,6 +308,10 @@ class QuestionAnswer(BaseModel):
     read: ReadSummary | None = None
     #: ADR-129 Amendment 5: the `[S-n]` it cites, under *Whole case*.
     search_citations: list[SearchCitation] = Field(default_factory=list)
+    #: FC10, the owner's ruling of 9 December 2026: the pending proposals already in the case's
+    #: datasets, read as the reader (rule 3), so the page says so and offers no action on them.
+    #: Filled by the routes (`app.py`'s `_proposals_in_dataset`), never stored.
+    in_dataset: list[str] = Field(default_factory=list)
 
 
 class QuestionAccepted(BaseModel):
@@ -1322,7 +1329,8 @@ class QuestionsService:
             question=question,
             answer=answer,
             citations=[Citation(document_id=d, title=titles.get(d)) for d in entry.document_ids],
-            candidates=records,
+            # The rule in one place (the conductor's addition): as the conversation sends them.
+            candidates=[as_read_by(r, principal) for r in records],
             unplaced=unplaced,
             created_at=entry.created_at,
             graph_citations=graph_citations,
@@ -1401,7 +1409,14 @@ class QuestionsService:
             records: list[ExtractionCandidateRecord] = []
             for candidate_id in entry.candidate_ids:
                 try:
-                    records.append(await self._candidates.get_authorized(candidate_id, principal))
+                    # Landing C3's re-check (rules 3, 7): a placed proposal's board, item and placer
+                    # go to its placer alone, as the findings list sends them (`as_read_by`).
+                    records.append(
+                        as_read_by(
+                            await self._candidates.get_authorized(candidate_id, principal),
+                            principal,
+                        )
+                    )
                 except ExtractionCandidateNotFoundError:
                     continue
             out.append(
@@ -1500,6 +1515,12 @@ class QuestionsService:
     async def reject(self, investigation_id: str, candidate_id: str, principal: Principal) -> None:
         await self._proposal(investigation_id, candidate_id, principal)
         await reject_candidate(self._candidates, candidate_id, principal)
+
+
+def answer_as_read_by(answer: QuestionAnswer, reader_id: str) -> QuestionAnswer:
+    """An answer as it leaves the Conduit (the conductor's ruling on accounts; rule 7): the asker's
+    account to the asker alone. The routes resolve `author_name` from it first."""
+    return answer if answer.author == reader_id else answer.model_copy(update={"author": None})
 
 
 __all__: Sequence[str] = (

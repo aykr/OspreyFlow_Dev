@@ -61,3 +61,5 @@ routes:
   - /cases/assessment
   - /cases/history
   - /reports/canvas
+  - /cases/submitted
+  - /studio/review-submitted

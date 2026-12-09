@@ -94,8 +94,8 @@ export interface RolesConduit {
 
 /** The built-in roles and the preset, in the real ids and labels (`BUILT_IN_ROLE_LABELS`); their rights are synthetic, in real names. */
 export const BUILT_IN = [
-  { id: "analyst", label: "Analyst", rights: ["create_case", "promote_to_dataset", "record_assessment"], gives: [] as string[] },
-  { id: "data_engineer", label: "Data Engineer", rights: ["edit_pipelines", "review_promotions", "run_pipelines"], gives: [] as string[] },
+  { id: "analyst", label: "Analyst", rights: ["create_case", "propose_types", "record_assessment", "submit_data"], gives: [] as string[] },
+  { id: "data_engineer", label: "Data Engineer", rights: ["accept_types", "edit_pipelines", "review_promotions", "run_pipelines"], gives: [] as string[] },
   { id: "osprey-admin", label: "Admin", rights: ["administer_system", "manage_people", "read_audit"], gives: [] as string[] },
   { id: "reports_viewer", label: "Reports Viewer", rights: ["read_reports"], gives: [] as string[] },
   { id: "rule_author", label: "Rule author", rights: ["author_rules"], gives: [] as string[] },
@@ -103,7 +103,8 @@ export const BUILT_IN = [
 ];
 const ALL_RIGHTS = new Set([...BUILT_IN.flatMap((r) => r.rights), "propose_types", "accept_types", "manage_models"]);
 const ADMINISTRATION = new Set(["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"]);
-const PAIRS: [string, string][] = [["promote_to_dataset", "review_promotions"], ["propose_types", "accept_types"]];
+// The real `FORBIDDEN_PAIRS` (`packages/schemas/rights.py`): (`promote_to_dataset`, `review_promotions`) went with the Promote… sheet (FC8).
+const PAIRS: [string, string][] = [["propose_types", "accept_types"]];
 const rightName = (r: string): string => {
   const words = r.replace(/_/g, " ");
   return words.slice(0, 1).toUpperCase() + words.slice(1);

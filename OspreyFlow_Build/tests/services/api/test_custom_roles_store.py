@@ -97,6 +97,37 @@ async def test_a_role_is_versioned_and_its_rights_are_read_as_they_are_now(world
     assert "right:read_reports" in expanded.roles and "right:investigate" not in expanded.roles
 
 
+async def test_a_role_stored_with_a_retired_drawing_right_reads_as_holding_submit_data(world: SimpleNamespace) -> None:
+    """R127 Q3 (FC8): `submit_data` replaces `draw_on_boards` and `promote_to_dataset`. A custom role saved before keeps
+    what it was for, drawing on boards, read as `submit_data` once, never as a right that no longer exists."""
+    made = await world.roles.create("Board desk", [Right.INVESTIGATE], by="adm-1")
+    for table, key in (("custom_roles", "id"), ("custom_role_versions", "role_id")):
+        await world.raw.execute(f"UPDATE {table} SET rights = $2 WHERE {key} = $1", made.id,
+                                ["investigate", "draw_on_boards", "promote_to_dataset"])  # fmt: skip
+    role = await world.roles.get(made.id, date(2026, 12, 6))
+    assert role is not None
+    assert role.rights == [Right.INVESTIGATE, Right.SUBMIT_DATA]
+    expanded = await world.roles.expand(_who("p", [f"role:{made.id}"]))
+    assert "right:submit_data" in expanded.roles
+    assert not {"right:draw_on_boards", "right:promote_to_dataset"} & set(expanded.roles)
+
+
+async def test_a_role_stored_with_the_retired_link_type_right_gains_nothing(world: SimpleNamespace) -> None:
+    """C-2332 (the conductor, 23:32, revising 15:27's answer 3): `propose_link_type` guarded no route, so it retires to nothing. A
+    role saved naming it reads as holding nothing in its place: mapping it to `submit_data` would give it a power it never had.
+    Red: the role read as holding `submit_data`."""
+    made = await world.roles.create("Type desk", [Right.INVESTIGATE], by="adm-1")
+    for table, key in (("custom_roles", "id"), ("custom_role_versions", "role_id")):
+        await world.raw.execute(f"UPDATE {table} SET rights = $2 WHERE {key} = $1", made.id,
+                                ["investigate", "propose_link_type"])  # fmt: skip
+    role = await world.roles.get(made.id, date(2026, 12, 6))
+    assert role is not None
+    assert role.rights == [Right.INVESTIGATE]
+    expanded = await world.roles.expand(_who("p", [f"role:{made.id}"]))
+    assert "right:submit_data" not in expanded.roles
+    assert "right:propose_link_type" not in expanded.roles
+
+
 async def test_the_store_refuses_a_second_role_of_the_same_name(world: SimpleNamespace) -> None:
     """The route's check reads names first; two at once still meet the store's own key."""
     await world.roles.create("Intel desk", [Right.INVESTIGATE], by="adm-1")

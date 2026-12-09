@@ -53,7 +53,7 @@ from adapters.extract_laurium.composed import laurium_reads
 from ports.graph import GraphPort
 from ports.model import ModelPort
 from ports.recognise import RecognisePort
-from schemas.domain import Handling, NodeId, OntologySchema, Principal
+from schemas.domain import Grading, Handling, NodeId, OntologySchema, Principal
 from schemas.model import ExtractionRequest
 
 from .dataset_scope import reach_clause, refuse_in_a_composite_case, view_clause
@@ -83,6 +83,11 @@ ALTER TABLE extraction_candidates ADD COLUMN IF NOT EXISTS dataset_id TEXT;
 -- ADR-144 decision 4 (L3.2's Q2): a proposal from a case view's conversation, read only through
 -- that view. NULL: read as before.
 ALTER TABLE extraction_candidates ADD COLUMN IF NOT EXISTS view_id TEXT;
+-- FC10 (R94; C-0529): a finding placed on a board keeps the board and the drawn item it became; a
+-- dismissal keeps its reason. NULL for every row before.
+ALTER TABLE extraction_candidates ADD COLUMN IF NOT EXISTS placed_board_id TEXT;
+ALTER TABLE extraction_candidates ADD COLUMN IF NOT EXISTS placed_item_id TEXT;
+ALTER TABLE extraction_candidates ADD COLUMN IF NOT EXISTS review_reason TEXT;
 """
 
 # Phase 6a Stage 4 (B6, the Dossier): `run_extraction`'s own `text` argument was discarded once
@@ -110,6 +115,9 @@ class CandidateStatus(StrEnum):
     PENDING = "pending"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
+    #: FC10 (R94; C-0529): a document's finding a person placed on their board, where it is
+    #: submitted data (Added); it is never accepted.
+    PLACED = "placed"
 
 
 class ExtractionCandidateNotFoundError(Exception):
@@ -204,6 +212,10 @@ class RejectedResponse(BaseModel):
     status: str = "rejected"
 
 
+#: A mark made by hand is kept with `model` "analyst:<the maker's account>" (FC10 step 1).
+HAND_MODEL_PREFIX = "analyst:"
+
+
 class ExtractionCandidateRecord(ExtractionCandidate):
     """`ExtractionCandidate` (`services/extract/candidates.py`) plus the review-queue's own
     lifecycle fields — a candidate before it has been accepted or rejected is still just an
@@ -211,7 +223,8 @@ class ExtractionCandidateRecord(ExtractionCandidate):
 
     status: CandidateStatus
     owning_unit: str
-    created_by: str
+    #: Always stored; sent only to its own holder (`as_read_by`), `None` to anyone else (rule 7).
+    created_by: str | None
     created_at: datetime
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
@@ -222,6 +235,58 @@ class ExtractionCandidateRecord(ExtractionCandidate):
     #: The case view whose conversation proposed it (ADR-144 decision 4); read only through that
     #: view (`dataset_scope.view_clause`). `None` for every other candidate.
     view_id: str | None = None
+    #: FC10: the board a placed finding went to, and the drawn item it became (set once drawn).
+    placed_board_id: str | None = None
+    placed_item_id: str | None = None
+    #: FC10: why it was dismissed, if the person said.
+    review_reason: str | None = None
+
+
+def as_read_by(record: ExtractionCandidateRecord, reader: Principal) -> ExtractionCandidateRecord:
+    """A finding as it leaves the Conduit for `reader` (landing C3's clearance, M2, its re-check and
+    the conductor's ruling on `created_by`; rules 3 and 7): a board is its maker's own, so the board
+    and the item a placed finding became go to its placer alone; and an account goes to its own
+    holder alone: the one that placed or dismissed it (`reviewed_by`), the one that made it
+    (`created_by`), and a hand mark's maker named in its `model` (`analyst:<id>`, to anyone else
+    `analyst`). A page says who by the directory's name. Every route that sends a finding sends it
+    through this: the findings list and the conversation of questions."""
+    update: dict[str, object] = {}
+    if record.reviewed_by != reader.id:
+        update.update(placed_board_id=None, placed_item_id=None, reviewed_by=None)
+    if record.created_by != reader.id:
+        update["created_by"] = None
+        if record.model.startswith(HAND_MODEL_PREFIX):
+            update["model"] = HAND_MODEL_PREFIX.rstrip(":")
+    return record.model_copy(update=update) if update else record
+
+
+class DismissBody(BaseModel):
+    """FC10: Dismiss, with the person's reason if they give one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class PlaceFindingBody(BaseModel):
+    """FC10 (R94; C-0529): *Place on the board*: which of the placer's own boards, and the marking
+    and grading every drawn item is given (never defaulted for them)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    board_id: str = Field(min_length=1)
+    marking: str = Field(min_length=1)
+    grading: Grading
+
+
+class DocumentFinding(ExtractionCandidateRecord):
+    """A finding as the findings list says it (FC10): who placed or dismissed it, by name; and, for
+    a suggestion, whether an item of its type holding one of its identifiers is already in the
+    case's datasets as the reader reads them (C-0529 Q2 (a): exact; never said of what they may not
+    read). `in_dataset` is `None` for a finding no longer a suggestion."""
+
+    reviewed_by_name: str | None = None
+    in_dataset: bool | None = None
 
 
 def _row_to_record(row: asyncpg.Record) -> ExtractionCandidateRecord:
@@ -245,6 +310,9 @@ def _row_to_record(row: asyncpg.Record) -> ExtractionCandidateRecord:
         node_id=data["node_id"],
         dataset_id=data.get("dataset_id"),
         view_id=data.get("view_id"),
+        placed_board_id=data.get("placed_board_id"),
+        placed_item_id=data.get("placed_item_id"),
+        review_reason=data.get("review_reason"),
     )
 
 
@@ -375,15 +443,61 @@ class ExtractionCandidateStore:
         *,
         status: CandidateStatus,
         node_id: NodeId | None,
+        reason: str | None = None,
     ) -> None:
+        """A finding reviewed once (FC10): only from pending, in the one `UPDATE`, so two reviews at
+        once never both land; the loser is `CandidateNotPendingError`."""
         async with self._pool.acquire() as conn:
-            await conn.execute(
+            done = await conn.execute(
                 "UPDATE extraction_candidates SET status = $1, reviewed_by = $2, "
-                "reviewed_at = $3, node_id = $4 WHERE id = $5",
+                "reviewed_at = $3, node_id = $4, review_reason = $5 "
+                "WHERE id = $6 AND status = 'pending'",
                 status.value,
                 principal.id,
                 datetime.now(UTC),
                 node_id,
+                reason,
+                candidate_id,
+            )
+        if done != "UPDATE 1":
+            raise CandidateNotPendingError(candidate_id)
+
+    async def claim_placement(
+        self, candidate_id: str, principal: Principal, *, board_id: str
+    ) -> None:
+        """FC10: the finding taken for placing on `board_id` by `principal`, only from pending, in
+        one `UPDATE`: of two places at once, one claims and the other is `CandidateNotPendingError`.
+        The caller has already read it as `principal` (`get_authorized`)."""
+        async with self._pool.acquire() as conn:
+            done = await conn.execute(
+                "UPDATE extraction_candidates SET status = 'placed', reviewed_by = $1, "
+                "reviewed_at = $2, placed_board_id = $3 WHERE id = $4 AND status = 'pending'",
+                principal.id,
+                datetime.now(UTC),
+                board_id,
+                candidate_id,
+            )
+        if done != "UPDATE 1":
+            raise CandidateNotPendingError(candidate_id)
+
+    async def set_placed_item(self, candidate_id: str, item_id: str) -> None:
+        """FC10: the drawn item a claimed finding became; from then on the placement stands."""
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE extraction_candidates SET placed_item_id = $1 "
+                "WHERE id = $2 AND status = 'placed' AND placed_item_id IS NULL",
+                item_id,
+                candidate_id,
+            )
+
+    async def give_back_placement(self, candidate_id: str) -> None:
+        """FC10: a claim whose drawing was refused or failed is a suggestion again; one already
+        drawn (`placed_item_id` set) is left as it is."""
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE extraction_candidates SET status = 'pending', reviewed_by = NULL, "
+                "reviewed_at = NULL, placed_board_id = NULL "
+                "WHERE id = $1 AND status = 'placed' AND placed_item_id IS NULL",
                 candidate_id,
             )
 
@@ -623,14 +737,19 @@ async def accept_candidate(
 
 
 async def reject_candidate(
-    store: ExtractionCandidateStore, candidate_id: str, principal: Principal
+    store: ExtractionCandidateStore,
+    candidate_id: str,
+    principal: Principal,
+    *,
+    reason: str | None = None,
 ) -> None:
+    """Dismiss (FC10's word for it): marked so, with who and, if given, why; nothing written."""
     record = await store.get_authorized(candidate_id, principal)
     await refuse_in_a_composite_case()  # ADR-099 Amendment 15
     if record.status is not CandidateStatus.PENDING:
         raise CandidateNotPendingError(candidate_id)
     await store.mark_reviewed(
-        candidate_id, principal, status=CandidateStatus.REJECTED, node_id=None
+        candidate_id, principal, status=CandidateStatus.REJECTED, node_id=None, reason=reason
     )
 
 
@@ -638,6 +757,9 @@ __all__ = [
     "AcceptCandidateRequest",
     "CandidateNotPendingError",
     "CandidateStatus",
+    "DismissBody",
+    "DocumentFinding",
+    "PlaceFindingBody",
     "DocumentNotFoundError",
     "EngineOnlyPropertyError",
     "ExtractionCandidateNotFoundError",
@@ -648,6 +770,7 @@ __all__ = [
     "RejectedResponse",
     "RunExtractionRequest",
     "accept_candidate",
+    "as_read_by",
     "reject_candidate",
     "run_extraction",
     "run_recognition",

@@ -54,7 +54,7 @@ afterEach(async () => {
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
 
-async function open(path: string, over: Partial<BoardsConduitOptions> = {}, rights = ["investigate", "draw_on_boards", "promote_to_dataset"]): Promise<OpenedPage> {
+async function open(path: string, over: Partial<BoardsConduitOptions> = {}, rights = ["investigate", "submit_data"]): Promise<OpenedPage> {
   const token = bearer();
   const conduit = await boardsConduit({
     readers: [{ token, id: ALEX, unit: UNIT, rights, cases: [CASE], clearance: "OFFICIAL-SENSITIVE" }],
@@ -63,7 +63,6 @@ async function open(path: string, over: Partial<BoardsConduitOptions> = {}, righ
     items: ITEMS,
     links: LINKS,
     matches: [{ drawn: "d-tall", loaded: "n-tallis", score: 0.8, why: "a name alike" }],
-    promotion: { dataset_name: "Quay ledger", policy: "author_promotes" },
     ...over,
   });
   conduits.push(conduit);
@@ -85,7 +84,7 @@ async function problemsOf(page: Pick<OpenedPage, "html" | "url">): Promise<strin
 
 // The kit\'s accessibility check is slow on a busy machine: each case has a minute.
 describe("every state of the boards pages passes the every-page check", { timeout: 60_000 }, () => {
-  it("EP1: the list, a board, each drawing page, each confirmation, the sheets and the refusals", { timeout: 60_000 }, async () => {
+  it("EP1: the list, a board, each drawing page, each confirmation and the refusals", { timeout: 60_000 }, async () => {
     const states: [string, () => Promise<OpenedPage>][] = [
       ["the list", () => open(LIST)],
       ["the list, no boards", () => open(LIST, { boards: [] })],
@@ -103,7 +102,6 @@ describe("every state of the boards pages passes the every-page check", { timeou
       ["the withdrawal's confirmation", () => open(`${QUAY}&withdraw=i-tall`)],
       ["a decision", () => open(`${QUAY}&decide=different&drawn=d-tall&loaded=n-tallis`)],
       ["a picture", () => open(`${QUAY}&picture=i-tall`)],
-      ["the promotion sheet", () => open(`${QUAY}&promote=1`)],
     ];
     const found: string[] = [];
     for (const [name, opening] of states) {

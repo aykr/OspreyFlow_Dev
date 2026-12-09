@@ -34,7 +34,7 @@ export const EMPTY_TAB_ORDER = [
   "a: Home",
   ...GLASS_PLACE_STOPS,
   ...NAV_SEARCH_STOPS, "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null),
+  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { submitted: true }),
   "input: ",
   "button: Propose a pattern",
   // Batch 2 (0.7.5, REQ-006): three types are radios; the group is one stop, its chosen radio.

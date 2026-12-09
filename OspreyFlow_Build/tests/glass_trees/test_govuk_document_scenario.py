@@ -97,9 +97,9 @@ ADD_IDS = [f"DR{n}" for n in range(21, 37)]
 #: Marking words as an entity (slice GG3f1), proved by its own page test.
 MARK_IDS = [f"DR{n}" for n in range(37, 50)]
 #: A document's findings (slice GG3f2), proved by their own page test.
-FINDINGS_IDS = [f"DR{n}" for n in range(50, 63)]
+FINDINGS_IDS = [f"DR{n}" for n in range(50, 67)]
 PATH = "/cases/document"
-EXPECTED_IDS = [f"DR{n}" for n in range(1, 63)]
+EXPECTED_IDS = [f"DR{n}" for n in range(1, 67)]
 JOURNEYS = ["A6", "B6"]
 ROW = "documents"
 ROW_NAME = "Documents: reader, a node's Messages, adding files"

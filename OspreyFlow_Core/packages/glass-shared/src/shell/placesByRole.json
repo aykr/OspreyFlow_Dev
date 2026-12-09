@@ -8,7 +8,6 @@
     "confirm_inferred",
     "create_case",
     "deploy_rules",
-    "draw_on_boards",
     "edit_graph",
     "export",
     "export_override",
@@ -16,8 +15,6 @@
     "investigate",
     "keep_watches",
     "manage_strength_influencers",
-    "promote_to_dataset",
-    "propose_link_type",
     "propose_types",
     "read_alert_queue",
     "read_data_feeds",
@@ -67,7 +64,6 @@
     "merge_datasets",
     "merge_submitted",
     "operate_schedules",
-    "propose_link_type",
     "publish_pipelines",
     "read_alert_queue",
     "read_data_feeds",
@@ -230,13 +226,6 @@
   "right:deploy_rules": {
    "rights": [
     "deploy_rules"
-   ],
-   "places": [],
-   "answered_hidden": []
-  },
-  "right:draw_on_boards": {
-   "rights": [
-    "draw_on_boards"
    ],
    "places": [],
    "answered_hidden": []
@@ -434,6 +423,7 @@
    ],
    "places": [],
    "answered_hidden": [
+    "merge_submitted_route",
     "reject_queued_submission_route",
     "submissions_queue_route"
    ]
@@ -445,20 +435,6 @@
    "places": [
     "admin"
    ],
-   "answered_hidden": []
-  },
-  "right:promote_to_dataset": {
-   "rights": [
-    "promote_to_dataset"
-   ],
-   "places": [],
-   "answered_hidden": []
-  },
-  "right:propose_link_type": {
-   "rights": [
-    "propose_link_type"
-   ],
-   "places": [],
    "answered_hidden": []
   },
   "right:propose_types": {
@@ -740,7 +716,6 @@
     "create_case",
     "decide_held_rows",
     "deploy_rules",
-    "draw_on_boards",
     "edit_graph",
     "edit_pipelines",
     "edit_target_model",
@@ -754,8 +729,6 @@
     "merge_datasets",
     "merge_submitted",
     "operate_schedules",
-    "promote_to_dataset",
-    "propose_link_type",
     "propose_types",
     "publish_pipelines",
     "read_alert_queue",

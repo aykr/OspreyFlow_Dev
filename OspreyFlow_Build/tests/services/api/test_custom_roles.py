@@ -52,14 +52,14 @@ def test_a_right_that_is_not_one_is_refused() -> None:
     assert _refused("unknown_right", rights=["investigate", "fly"]).detail["rights"] == ["fly"]
 
 
-@pytest.mark.parametrize("pair", [("promote_to_dataset", "review_promotions"),
-                                  ("propose_types", "accept_types")])  # fmt: skip
+# (`promote_to_dataset`, `review_promotions`) went with the Promote… sheet (FC8; R127 Q3).
+@pytest.mark.parametrize("pair", [("propose_types", "accept_types")])
 def test_both_rights_of_a_propose_and_approve_pair_are_refused(pair: tuple[str, str]) -> None:
     assert _refused("forbidden_pair", rights=["investigate", *pair]).detail["pair"] == list(pair)
 
 
 def test_each_half_of_a_pair_alone_is_accepted() -> None:
-    for half in ("promote_to_dataset", "review_promotions", "propose_types", "accept_types"):
+    for half in ("review_promotions", "propose_types", "accept_types"):
         assert role_refusal("Desk", [half], giver_rights=ADMIN, names_taken=()) == [Right(half)]
 
 

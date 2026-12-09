@@ -64,6 +64,8 @@ import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
 import { assessmentPage } from "./assessment.js";
 import { caseHistoryPage } from "./caseHistory.js";
+import { submittedPage } from "./submitted.js";
+import { studioReviewSubmitted } from "./reviewSubmitted.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -119,4 +121,6 @@ export const PAGES: readonly PageModule[] = [
   studioConnect,
   assessmentPage,
   caseHistoryPage,
+  submittedPage,
+  studioReviewSubmitted,
 ];

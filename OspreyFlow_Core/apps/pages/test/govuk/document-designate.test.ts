@@ -6,7 +6,7 @@
  * the designations route does, and checks the words at the places it is sent in the text it gives that reader, counted in code points.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - the body anything but `{entity_type, text, start, end}`, or the places not the words' in the page's read         -> DR37
+ *  - the body anything but `{entity_type, text, start, end}`, or "a suggestion now" not said, or a mark drawn in the text       -> DR37
  *  - places counted in UTF-16 units where the route counts code points                                                  -> DR38
  *  - the first place always sent where the words are in the text more than once                                        -> DR39
  *  - words not in the text sent, and the route's refusal drawn raw                                                      -> DR40
@@ -16,7 +16,7 @@
  *  - a refused read told apart from a path nothing serves                                                               -> DR44
  *  - places found in a read made once and shared                                                                         -> DR45
  *  - the route's refusal said in other words, or the words lost                                                         -> DR46
- *  - the new node's id said                                                                                               -> DR47
+ *  - the new suggestion's id said, or the words said marked in the text                                                                                             -> DR47
  *  - a form that needs a script                                                                                           -> DR48 (and the keyboard specs)
  *  - a fixture that accepts any places                                                                                    -> DR49
  * Each check is a function of what the page answered and what the Conduit was asked, run on the real answer and on the real answer with
@@ -116,7 +116,7 @@ const pointsOf = (text: string, words: string, nth = 0): { start: number; end: n
 };
 
 describe("marking words in a document as an entity (scenario DR, GG3f1)", () => {
-  it("DR37: an Editor marks words once in the text: one POST of exactly the four fields; a 303; the reader says so and marks them", async () => {
+  it("DR37: an Editor marks words once in the text: one POST of exactly the four fields; a 303 back to the mark page, which says the words are a suggestion now; nothing is marked in the text", async () => {
     const w = await signedIn();
     const form = await getAs(w, markOf("d-once"));
     expect(form.status).toBe(200);
@@ -124,13 +124,20 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
     expect(form.text).toMatch(/for="mark-type">\s*A person\s*<\/label>/);
     const res = await mark(w, "d-once", "Ada Volkov");
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(readerOf("d-once"));
+    // FC10 (R94): the person stays on the mark page, and what they marked is a suggestion, never data.
+    expect(res.headers["location"]).toBe(markOf("d-once"));
     const at = ONCE.indexOf("Ada Volkov");
     expect(bodyProblems(w, [{ entity_type: "Person", text: "Ada Volkov", start: at, end: at + 10 }])).toEqual([]);
+    const again = await getAs(w, markOf("d-once"));
+    expect(textOf(again.text)).toContain(MARK_WORDS.suggested("Ada Volkov"));
+    expect(MARK_WORDS.suggested("Ada Volkov")).toBe("Ada Volkov is a suggestion now.");
+    // Said once; and the old words, "marked as a person", are said nowhere.
+    expect(textOf((await getAs(w, markOf("d-once"))).text)).not.toContain("is a suggestion now");
+    expect(textOf(again.text)).not.toContain("The words are marked");
+    // The reader's text has no mark: a suggestion is no node and draws no span (the route answers `{suggestion_id}`).
     const reader = await getAs(w, readerOf("d-once"));
-    expect(textOf(reader.text)).toContain("The words are marked as a person.");
-    expect(reader.text).toContain("<mark>Ada Volkov</mark>");
-    expect(textOf((await getAs(w, readerOf("d-once"))).text)).not.toContain("The words are marked");
+    expect(reader.text).not.toContain("<mark>");
+    expect(textOf(reader.text)).not.toContain("is a suggestion now");
     // Planted: the body with a field of the page's own.
     expect(bodyProblems({ ...w, conduit: { ...w.conduit, designations: [{ document: "d-once", body: { entity_type: "Person", text: "Ada Volkov", start: at, end: at + 10, view: "x" } }] } }, [{ entity_type: "Person", text: "Ada Volkov", start: at, end: at + 10 }])).not.toEqual([]);
   });
@@ -277,13 +284,13 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
     expect(res.text.replaceAll("the words are not at that place in the text", "Something went wrong")).not.toContain("the words are not at that place");
   });
 
-  it("DR47: no id in the page's words: not the new node's, the document's or the case's", async () => {
+  it("DR47: no id in the page's words: not the suggestion's, the document's or the case's", async () => {
     const w = await signedIn();
     await mark(w, "d-once", "Ada Volkov");
-    const pages = [(await getAs(w, readerOf("d-once"))).text, (await getAs(w, markOf("d-thrice"))).text, (await mark(w, "d-thrice", "Ada Volkov")).text];
-    const problems = (html: string): string[] => ["n-marked-1", "d-once", "d-thrice", CASE].filter((id) => textOf(html).includes(id));
+    const pages = [(await getAs(w, markOf("d-once"))).text, (await getAs(w, readerOf("d-once"))).text, (await getAs(w, markOf("d-thrice"))).text, (await mark(w, "d-thrice", "Ada Volkov")).text];
+    const problems = (html: string): string[] => ["s-marked-1", "d-once", "d-thrice", CASE].filter((id) => textOf(html).includes(id));
     for (const html of pages) expect(problems(html)).toEqual([]);
-    expect(problems(`${pages[0]!}n-marked-1`)).not.toEqual([]);
+    expect(problems(pages[0] + "s-marked-1")).not.toEqual([]);
   });
 
   it("DR48: whole without a script: the forms are plain HTML, every field labelled, no script but the data block", async () => {
@@ -315,6 +322,10 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
     expect(await refused.json()).toEqual({ detail: { error: "right_required", right: "extract_files" } });
     const viewer = await signedIn("viewer");
     expect((await fetch(`${viewer.conduit.url}${designations("d-once")}`, { method: "POST", headers: { Authorization: `Bearer ${viewer.token}`, "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
+    // A mark kept is answered `{suggestion_id}` and added to the document's findings as a suggestion, never a node (FC10).
+    const kept = await call({ entity_type: "Person", text: "Ada Volkov", start: at, end: at + 10 });
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toEqual({ suggestion_id: "s-marked-1" });
     // The places finder is held to the route's own check over the real texts: every place it finds is the words, in code points.
     for (const text of [ONCE, THRICE, ASTRAL]) for (const p of placesIn(text, "Ada Volkov")) expect(Array.from(text).slice(p.start, p.end).join("")).toBe("Ada Volkov");
   });

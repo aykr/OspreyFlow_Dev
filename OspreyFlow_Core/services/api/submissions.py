@@ -42,7 +42,8 @@ from schemas.domain import Handling, Principal
 from .handling_sql import viewable_handlings_sql
 
 SubmissionStateName = Literal["added", "verified", "merged"]
-SubmissionAction = Literal["added", "verified", "rejected", "merged"]
+#: `merge_given_back`: a merge's claim given back because its load failed (FC11).
+SubmissionAction = Literal["added", "verified", "rejected", "merged", "merge_given_back"]
 #: What a submission's id names (B6's FC8 part 2 question, B3's answer (a), 6 December 2026): a
 #: graph element drawn on a board, or a case's link type proposal (`LinkTypeService`). Both are
 #: filtered in the store's query by the handlings they rest on (a proposal resting on nothing gives
@@ -83,6 +84,9 @@ class Submission:
     #: Made by FS1's migration: an item held before submitted data began (M2's switch reads it).
     migrated: bool = False
     kind: SubmissionKind = "element"
+    #: R127 Q4's review, M1 (b): the node's pictures its verifier read at *Verify*, by item id,
+    #: sorted; only these ride into its merge. Cleared with the verification.
+    verified_pictures: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,13 @@ class SubmissionEvent:
 #: recorded, which is decided as before: the switch is asked when a load is recorded). The one
 #: switch; `promotable` is the one check that reads it (the FS1 review, M2).
 NEW_ITEMS_MAY_BE_PROMOTED = False
+
+
+def registers(kind: str) -> bool:
+    """The owner's R127, Q4 (R94, "each with its artefact"): whether a board item of this kind is
+    submitted data of its own. A picture is not: it goes with its drawn node, verified and merged
+    with it, and makes no submission. Every other kind, those to come included, is its own."""
+    return kind != "picture"
 
 
 def promotable(held: Submission | None) -> bool:
@@ -207,9 +218,12 @@ class SubmissionStore(Protocol):
     async def replace_handlings(
         self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
     ) -> bool: ...
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission: ...
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
     async def sent_back(self, item_id: str, *, by: str, words: str) -> bool: ...
     async def of_case(
@@ -221,6 +235,7 @@ class SubmissionStore(Protocol):
         state: SubmissionStateName | None = None,
     ) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool: ...
 
 
 class InMemorySubmissionStore:
@@ -336,13 +351,20 @@ class InMemorySubmissionStore:
         self.handlings[item_id] = list(handlings)
         return True
 
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission:
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission:
         held = self._held(item_id)
         _check_verify(held, by)
         words = _words(comment, required="Say why the item is right: a comment is required.")
         now = datetime.now(UTC)
         done = replace(
-            held, state="verified", verified_by=by, verified_at=now, verified_comment=words
+            held,
+            state="verified",
+            verified_by=by,
+            verified_at=now,
+            verified_comment=words,
+            verified_pictures=tuple(sorted(set(pictures))),
         )
         self.items[item_id] = done
         self._record(item_id, "verified", by, now, words)
@@ -359,6 +381,7 @@ class InMemorySubmissionStore:
             verified_by=None,
             verified_at=None,
             verified_comment=None,
+            verified_pictures=(),
             rejected_by=by,
             rejected_at=now,
             rejected_reason=words,
@@ -376,6 +399,19 @@ class InMemorySubmissionStore:
         self._record(item_id, "merged", by, now)
         return done
 
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """FC11: a merge claims each item (`merge`) before its load commits; a load that fails gives
+        each claim back, *Verified* again with its verification kept, said in its history. Only a
+        claim `by` made: never another merger's, a promotion's, or an item not merged. Whether it
+        moved."""
+        held = self.items.get(item_id)
+        if held is None or held.state != "merged" or held.merged_by != by:
+            return False
+        now = datetime.now(UTC)
+        self.items[item_id] = replace(held, state="verified", merged_by=None, merged_at=None)
+        self._record(item_id, "merge_given_back", by, now, words)
+        return True
+
     async def sent_back(self, item_id: str, *, by: str, words: str) -> bool:
         """An edit by its adder that a verification landed under (the FS1 recheck, S-B): a
         *Verified* item goes back to *Added*, its verification cleared, said in its history as a
@@ -385,7 +421,12 @@ class InMemorySubmissionStore:
             return False
         now = datetime.now(UTC)
         self.items[item_id] = replace(
-            held, state="added", verified_by=None, verified_at=None, verified_comment=None
+            held,
+            state="added",
+            verified_by=None,
+            verified_at=None,
+            verified_comment=None,
+            verified_pictures=(),
         )
         self._record(item_id, "rejected", by, now, words)
         return True
@@ -426,6 +467,24 @@ class InMemorySubmissionStore:
     async def history(self, item_id: str) -> list[SubmissionEvent]:
         return [e for e in self.events if e.item_id == item_id]
 
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool:
+        """C-0503 (review2's M1): a `type_proposal` row taken back, its history
+        with it, when the board's new type it rests on was not drawn. Only that kind, only while
+        *Added*, and only named with its own case: another case's row, a verified one or an
+        element's is refused and kept. Called by `draw_link`'s undo alone. Whether a row went."""
+        held = self.items.get(item_id)
+        if (
+            held is None
+            or held.kind != "type_proposal"
+            or held.state != "added"
+            or held.case_id != case_id
+        ):
+            return False
+        del self.items[item_id]
+        self.handlings.pop(item_id, None)
+        self.events = [e for e in self.events if e.item_id != item_id]
+        return True
+
 
 _BOOTSTRAP_SQL = f"""
 CREATE TABLE IF NOT EXISTS submission_states (
@@ -448,6 +507,7 @@ CREATE TABLE IF NOT EXISTS submission_states (
     -- table's query). NULL is not known yet, viewable by no one.
     handlings JSONB,
     kind TEXT NOT NULL DEFAULT 'element' CHECK (kind IN ('element', 'type_proposal')),
+    verified_pictures TEXT[] NOT NULL DEFAULT '{{}}',
     -- R94's two-person rule, held by the table whatever writes to it.
     CONSTRAINT submission_verified_by_another CHECK (
         state <> 'verified'
@@ -467,17 +527,37 @@ ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS migrated BOOLEAN NOT NULL
 ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS handlings JSONB;
 ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'element'
     CHECK (kind IN ('element', 'type_proposal'));
+-- R127 Q4's review, M1 (b): a table made before it gains the pictures its verifications read.
+ALTER TABLE submission_states
+    ADD COLUMN IF NOT EXISTS verified_pictures TEXT[] NOT NULL DEFAULT '{{}}';
 CREATE INDEX IF NOT EXISTS submission_states_by_case ON submission_states (case_id);
 CREATE INDEX IF NOT EXISTS submission_states_queue ON submission_states (dataset_id)
     WHERE state = 'verified';
 CREATE TABLE IF NOT EXISTS submission_events (
     id BIGSERIAL PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES submission_states (item_id),
-    action TEXT NOT NULL CHECK (action IN ('added', 'verified', 'rejected', 'merged')),
+    action TEXT NOT NULL CHECK (
+        action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back')
+    ),
     by_account TEXT NOT NULL,
     at TIMESTAMPTZ NOT NULL,
     words TEXT
 );
+-- FC11: a table made before the merge gains its one new action, a claim given back; once, where
+-- the check lacks it (review3's S2: widening locks the table and re-checks every row), as the
+-- promotions table's own check is widened.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+        WHERE t.relname = 'submission_events' AND t.relnamespace = current_schema()::regnamespace
+        AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%merge_given_back%'
+    ) THEN
+        ALTER TABLE submission_events DROP CONSTRAINT IF EXISTS submission_events_action_check;
+        ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check
+            CHECK (action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back'));
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS submission_events_by_item ON submission_events (item_id, id);
 """
 
@@ -506,15 +586,28 @@ UNION ALL
 SELECT item_id, 'merged', merged_by, merged_at FROM made WHERE state = 'merged'
 """
 
+#: R127 Q4: a picture makes no submission (`registers`). Run after the migration at every start,
+#: under the same lock, this is the one place that rule is held for the table: it removes the rows
+#: FS1 made for pictures before Q4, and any the migration just made, their events first.
+_DROP_PICTURE_SUBMISSIONS_SQL = """
+DELETE FROM submission_events
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+DELETE FROM submission_states
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+"""
+
 _COLUMNS = (
     "item_id, case_id, dataset_id, state, added_by, added_at, "
     "verified_by, verified_at, verified_comment, "
-    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated, kind"
+    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated, kind, "
+    "verified_pictures"
 )
 
 
 def _row(record: asyncpg.Record) -> Submission:
-    return Submission(**dict(record))
+    held = dict(record)
+    held["verified_pictures"] = tuple(held.get("verified_pictures") or ())
+    return Submission(**held)
 
 
 def _handlings_json(handlings: Sequence[Handling]) -> str:
@@ -549,6 +642,7 @@ class PostgresSubmissionStore:
             await conn.execute(_BOOTSTRAP_SQL)
             if await conn.fetchval("SELECT to_regclass('board_items')") is not None:
                 await conn.execute(_MIGRATE_BOARD_ITEMS_SQL, first)
+                await conn.execute(_DROP_PICTURE_SUBMISSIONS_SQL)
         return cls(pool)
 
     async def close(self) -> None:
@@ -712,15 +806,18 @@ class PostgresSubmissionStore:
             await self._record(conn, item_id, action, by, now, words)
         return _row(record)
 
-    async def verify(self, item_id: str, *, by: str, comment: str) -> Submission:
+    async def verify(
+        self, item_id: str, *, by: str, comment: str, pictures: Sequence[str] = ()
+    ) -> Submission:
         words = _words(comment, required="Say why the item is right: a comment is required.")
         return await self._move(
             item_id,
             by,
             _check_verify,
             ("added",),
-            "state = 'verified', verified_by = $3, verified_at = $4, verified_comment = $5",
-            (words,),
+            "state = 'verified', verified_by = $3, verified_at = $4, verified_comment = $5, "
+            "verified_pictures = $6",
+            (words, sorted(set(pictures))),
             "verified",
             words,
         )
@@ -733,7 +830,7 @@ class PostgresSubmissionStore:
             _check_reject,
             ("added", "verified"),
             "state = 'added', verified_by = NULL, verified_at = NULL, verified_comment = NULL, "
-            "rejected_by = $3, rejected_at = $4, rejected_reason = $5",
+            "verified_pictures = '{}', rejected_by = $3, rejected_at = $4, rejected_reason = $5",
             (words,),
             "rejected",
             words,
@@ -757,13 +854,29 @@ class PostgresSubmissionStore:
         async with self._pool.acquire() as conn, conn.transaction():
             moved = await conn.fetchval(
                 "UPDATE submission_states SET state = 'added', verified_by = NULL, "
-                "verified_at = NULL, verified_comment = NULL "
+                "verified_at = NULL, verified_comment = NULL, verified_pictures = '{}' "
                 "WHERE item_id = $1 AND state = 'verified' RETURNING item_id",
                 item_id,
             )
             if moved is None:
                 return False
             await self._record(conn, item_id, "rejected", by, now, words)
+        return True
+
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """As the in-memory store's, in one transaction: only from *Merged* by `by`."""
+        now = datetime.now(UTC)
+        async with self._pool.acquire() as conn, conn.transaction():
+            moved = await conn.fetchval(
+                "UPDATE submission_states SET state = 'verified', merged_by = NULL, "
+                "merged_at = NULL WHERE item_id = $1 AND state = 'merged' AND merged_by = $2 "
+                "RETURNING item_id",
+                item_id,
+                by,
+            )
+            if moved is None:
+                return False
+            await self._record(conn, item_id, "merge_given_back", by, now, words)
         return True
 
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:
@@ -848,3 +961,23 @@ class PostgresSubmissionStore:
                 item_id,
             )
         return [SubmissionEvent(**dict(r)) for r in rows]
+
+    async def take_back_type_proposal(self, item_id: str, *, case_id: str) -> bool:
+        """C-0503 (review2's M1): a `type_proposal` row taken back, its history
+        with it, when the board's new type it rests on was not drawn. Only that kind, only while
+        *Added*, and only named with its own case: another case's row, a verified one or an
+        element's is refused and kept. Called by `draw_link`'s undo alone. Whether a row went."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            # The row is held first, as the take-back may have it; its events go before it, since
+            # they refer to it (the table's foreign key refuses the other order).
+            held = await conn.fetchval(
+                "SELECT item_id FROM submission_states WHERE item_id = $1 AND case_id = $2 "
+                "AND kind = 'type_proposal' AND state = 'added' FOR UPDATE",
+                item_id,
+                case_id,
+            )
+            if held is None:
+                return False
+            await conn.execute("DELETE FROM submission_events WHERE item_id = $1", item_id)
+            await conn.execute("DELETE FROM submission_states WHERE item_id = $1", item_id)
+        return True

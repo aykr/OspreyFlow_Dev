@@ -28,7 +28,7 @@ VERDICTS: dict[str, str] = {
     "names it",
     "services/api/email_extraction.py": "an email's Document, by its event's id, written each time at that "
     "event's handling: never changed, and named by no event",
-    "services/api/document_reader.py": "a fresh id",
+    # services/api/document_reader.py wrote a mark's node until FC10 (R94; C-0529): a mark is a suggestion now.
     "services/api/drawn_merge.py": "fresh ids in the dataset merged into",
     "services/api/rule_evaluation.py": "Alert nodes and a screening match's listed party, fresh ids; no event "
     "names an Alert",

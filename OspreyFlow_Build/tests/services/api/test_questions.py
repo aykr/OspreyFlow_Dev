@@ -341,5 +341,91 @@ async def test_the_answer_just_asked_names_its_author_as_the_conversation_does()
         index=None,
         datasets=None,  # type: ignore[arg-type]
         search_working_set=None,
+        # No proposal, so nothing is looked for in the dataset (FC10's `in_dataset`).
+        graph=None,  # type: ignore[arg-type]
+        ontology=None,  # type: ignore[arg-type]
     )
     assert got.author_name == "Demo Analyst"
+
+
+async def test_a_placed_proposals_board_and_its_placer_are_told_to_the_placer_alone() -> None:
+    """Landing C3's re-check (rules 3, 7): a question's proposal is a finding of its real Document, so it can be
+    placed from the findings page (FC10). A board is its maker's own, so the conversation sends the board and
+    the item it became to the person who placed it, and to no other reader; and the account that placed it to
+    nobody but that person (the page says who by the directory's name, from the findings list)."""
+    service, _, candidates, _, _ = await _service()
+    answered = await service.ask("inv-1", "Who?", ANALYST)
+    proposal = answered.candidates[0].id
+    await candidates.claim_placement(proposal, ANALYST, board_id="b-analysts-own")
+    await candidates.set_placed_item(proposal, "i-placed")
+    colleague = Principal(id="analyst-2", clearance="OFFICIAL", org_unit="unit-1")
+
+    (theirs,) = await service.history("inv-1", colleague)
+    (mine,) = await service.history("inv-1", ANALYST)
+
+    seen = next(c for c in theirs.candidates if c.id == proposal)
+    assert seen.status is CandidateStatus.PLACED
+    assert (seen.placed_board_id, seen.placed_item_id, seen.reviewed_by) == (None, None, None)
+    # The account that asked, and so made the proposal, to its holder alone (the conductor's ruling, rule 7).
+    assert all(c.created_by is None for c in theirs.candidates)
+    assert all(c.created_by == ANALYST.id for c in mine.candidates)
+    assert "b-analysts-own" not in theirs.model_dump_json()
+    own = next(c for c in mine.candidates if c.id == proposal)
+    assert (own.placed_board_id, own.placed_item_id, own.reviewed_by) == ("b-analysts-own", "i-placed", ANALYST.id)
+
+
+async def test_the_conversation_names_who_asked_and_sends_their_account_to_them_alone() -> None:
+    """The conductor's addition to the created_by ruling (rule 7): `author`, the asker's account, goes to the
+    asker alone; every other reader gets `author_name`, the directory's name, and `author` null."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from services.api import app as app_module
+    from services.api.questions import QuestionAnswer
+
+    answer = QuestionAnswer(
+        id="q1", author="acct-asker", question="q", answer="a", citations=[], candidates=[],
+        unplaced=0, created_at=datetime(2026, 11, 3, tzinfo=UTC),
+    )  # fmt: skip
+
+    class _Questions:
+        async def history(self, *_: object, **__: object) -> list[QuestionAnswer]:
+            return [answer]
+
+    class _Names:
+        async def display_names(self, ids: object) -> dict[str, str]:
+            return {i: "Asha Asker" for i in ids if i == "acct-asker"}  # type: ignore[attr-defined]
+
+    async def read_as(who: str) -> QuestionAnswer:
+        (got,) = await app_module.list_questions_route(
+            investigation=SimpleNamespace(id="c1"),  # type: ignore[arg-type]
+            principal=SimpleNamespace(id=who),  # type: ignore[arg-type]
+            questions=_Questions(),  # type: ignore[arg-type]
+            principal_names=_Names(),  # type: ignore[arg-type]
+            views=None,  # type: ignore[arg-type]
+            graph=None,  # type: ignore[arg-type]  # no proposal: nothing looked for in the dataset
+            ontology=None,  # type: ignore[arg-type]
+        )
+        return got
+
+    other, own = await read_as("acct-colleague"), await read_as("acct-asker")
+    assert (other.author, other.author_name) == (None, "Asha Asker")
+    assert (own.author, own.author_name) == ("acct-asker", "Asha Asker")
+
+
+async def test_a_new_answers_proposals_leave_through_as_read_by(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The conductor's addition (2): the answer just asked sends its proposals through `as_read_by`, as the
+    conversation does, so the rule lives in one place."""
+    from services.api import questions as questions_module
+
+    seen: list[str] = []
+    real = questions_module.as_read_by
+
+    def watched(record, reader):  # type: ignore[no-untyped-def]
+        seen.append(record.id)
+        return real(record, reader)
+
+    monkeypatch.setattr(questions_module, "as_read_by", watched)
+    service, _, _, _, _ = await _service()
+    answered = await service.ask("inv-1", "Who?", ANALYST)
+    assert answered.candidates and sorted(seen) == sorted(c.id for c in answered.candidates)

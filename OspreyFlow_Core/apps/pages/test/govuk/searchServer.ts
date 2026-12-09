@@ -64,7 +64,7 @@ export const FIRST_TAB_ORDER = [
   "input: Search this case",
   "button: Search",
   "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { submitted: true, investigate: false }),
   // The filters, beside the results: their own form, which keeps the words.
   ...DATE_STOPS,
   "button: Filter",
@@ -79,7 +79,7 @@ export const RESULTS_TAB_ORDER = [
   "input: Search this case",
   "button: Search",
   "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { submitted: true, investigate: false }),
   "input: All (23)",
   "input: Quay ledger (12)",
   "input: Gate camera log (11)",

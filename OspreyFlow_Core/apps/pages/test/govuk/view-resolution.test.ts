@@ -129,16 +129,16 @@ function selects(html: string): { id: string; options: [string, string][] }[] {
   }));
 }
 
-describe("a saved view's link and split, scripts off (GG2h3)", () => {
-  it("GV42: to a holder of resolve_entities at Editor, two forms, each choosing two of the view's own items by name; the rights and the case list read once each", async () => {
+describe("a saved view's Not the same, scripts off (GG2h3; Link as the same moved to the board, FC8 part 2)", () => {
+  it("GV42: to a holder of resolve_entities at Editor, Not the same alone, choosing two of the view's own items by name; Link as the same is the board's (FC8 part 2); the rights and the case list read once each", async () => {
     const w = await worldOf();
     const res = await page(w);
     expect(res.status).toBe(200);
     const text = mainText(res.text);
-    expect(text).toContain("Link two items as the same");
+    expect(text).not.toContain("Link two items as the same");
     expect(text).toContain("Mark two items as not the same");
     const found = selects(res.text);
-    expect(found.map((s) => s.id)).toEqual(["resolve-link-a", "resolve-link-b", "resolve-split-a", "resolve-split-b"]);
+    expect(found.map((s) => s.id)).toEqual(["resolve-split-a", "resolve-split-b"]);
     for (const s of found) expect(s.options).toEqual(ITEMS.map((i) => [i.id, String(i.properties["name"])]));
     // Never an item that is not the view's (Dara Whitley is the case's, not the view's).
     expect(text).not.toContain("Dara Whitley");
@@ -147,28 +147,22 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
     expect(res.text).toContain(`action="${RESOLVE}"`);
   });
 
-  it("GV43: a link sent: one POST of exactly the pair and the trimmed reason, as the person; 303 to the view, which says it once", async () => {
+  it("GV43: a split sent: one POST of exactly the pair and the trimmed reason, as the person; 303 to the view, which says it once", async () => {
     const w = await worldOf();
-    const res = await post(w, form("link", `${ID}dana`, `${ID}dw`, `  ${REASON} `));
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(PATH);
-    expect(w.manual.map((c) => [c.route, c.body, c.status])).toEqual([["link", { node_a: `${ID}dana`, node_b: `${ID}dw`, reason: REASON }, 200]]);
-    const after = await page(w);
-    expect(mainText(after.text)).toContain("Linked Dana Whitlock and D. Whitlock as the same.");
-    expect(mainText((await page(w)).text)).not.toContain("Linked Dana Whitlock");
-    const split = await post(w, form("split", `${ID}dana`, `${ID}north`, "Different firms (synthetic)"));
+    const split = await post(w, form("split", `${ID}dana`, `${ID}north`, "  Different firms (synthetic) "));
     expect(split.status).toBe(303);
-    expect(w.manual.map((c) => c.route)).toEqual(["link", "split"]);
+    expect(split.headers["location"]).toBe(PATH);
+    expect(w.manual.map((c) => [c.route, c.body, c.status])).toEqual([["split", { node_a: `${ID}dana`, node_b: `${ID}north`, reason: "Different firms (synthetic)" }, 200]]);
     expect(mainText((await page(w)).text)).toContain("Marked Dana Whitlock and Northgate Supplies as not the same.");
+    expect(mainText((await page(w)).text)).not.toContain("Marked Dana Whitlock");
   });
 
   it("GV44: the same item twice, no reason and a reason past 1,000 characters are said on the view, and nothing is sent", async () => {
     const w = await worldOf();
     for (const [fields, says] of [
-      [form("link", `${ID}dana`, `${ID}dana`, REASON), "Choose two different items. Nothing was sent."],
-      [form("link", `${ID}dana`, `${ID}dw`, "   "), "Say why before linking. Nothing was sent."],
+      [form("split", `${ID}dana`, `${ID}dana`, REASON), "Choose two different items. Nothing was sent."],
       [form("split", `${ID}dana`, `${ID}dw`, ""), "Say why before marking them as not the same. Nothing was sent."],
-      [form("link", `${ID}dana`, `${ID}dw`, "x".repeat(1001)), "Say why in 1,000 characters or fewer. Nothing was sent."],
+      [form("split", `${ID}dana`, `${ID}dw`, "x".repeat(1001)), "Say why in 1,000 characters or fewer. Nothing was sent."],
     ] as const) {
       const res = await post(w, [...fields]);
       expect(res.status).toBe(303);
@@ -179,19 +173,20 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
     expect(w.manual).toEqual([]);
   });
 
-  it("GV45: an item not in the view, a field the form does not make, a kind it does not offer, or no anti-forgery token: nothing is sent", async () => {
+  it("GV45: an item not in the view, a field the form does not make, a kind it does not offer (Link as the same, the board's since FC8 part 2, among them), or no anti-forgery token: nothing is sent", async () => {
     const w = await worldOf();
     const notFound = [
-      form("link", `${ID}dana`, `${ID}else`, REASON),
-      [...form("link", `${ID}dana`, `${ID}dw`, REASON), ["extra", "1"]] as [string, string][],
+      form("split", `${ID}dana`, `${ID}else`, REASON),
+      [...form("split", `${ID}dana`, `${ID}dw`, REASON), ["extra", "1"]] as [string, string][],
       form("merge", `${ID}dana`, `${ID}dw`, REASON),
-      form("link", `${ID}dana`, `${ID}dw`, REASON).map(([k, v]) => [k, k === "view" ? "v-other" : v] as [string, string]),
+      form("link", `${ID}dana`, `${ID}dw`, REASON),
+      form("split", `${ID}dana`, `${ID}dw`, REASON).map(([k, v]) => [k, k === "view" ? "v-other" : v] as [string, string]),
     ];
     for (const fields of notFound) {
       const res = await post(w, fields);
       expect(res.status, JSON.stringify(fields)).toBe(404);
     }
-    const noToken = await post(w, form("link", `${ID}dana`, `${ID}dw`, REASON), false);
+    const noToken = await post(w, form("split", `${ID}dana`, `${ID}dw`, REASON), false);
     expect(noToken.status).toBe(403);
     expect(w.manual).toEqual([]);
   });
@@ -204,9 +199,9 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
       const w = await worldOf({ level, rights: [...rights] });
       const res = await page(w);
       expect(res.status).toBe(200);
-      expect(mainText(res.text)).not.toContain("Link two items as the same");
+      expect(mainText(res.text)).not.toContain("Mark two items as not the same");
       expect(selects(res.text)).toEqual([]);
-      const sent = await post(w, form("link", `${ID}dana`, `${ID}dw`, REASON));
+      const sent = await post(w, form("split", `${ID}dana`, `${ID}dw`, REASON));
       expect(sent.status).toBe(303);
       expect(w.manual.map((c) => c.status)).toEqual([403]);
       expect(mainText((await page(w)).text)).toContain(words);
@@ -218,7 +213,7 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
   it("GV47: the manual fixture refuses as the routes do: 401, 403 without the right, 403 below Editor, 404 another case, 422 past 1,000 characters, the same item 422, a hidden end 404; an unknown key dropped", async () => {
     const t = "t-editor";
     const calls = (reader: { level?: "viewer" | "editor"; rights: string[]; hidden?: string[] }) =>
-      manualFixture({ caseId: CASE, readers: [{ token: t, ...reader }], items: () => ["a", "b", "s"] });
+      manualFixture({ caseId: CASE, readers: [{ token: t, ...reader }], items: () => ["a", "b", "s"], joined: () => [["a", "b"], ["a", "s"]] });
     const ask = async (fixture: ReturnType<typeof calls>, path: string, body: unknown, auth: string | null = `Bearer ${t}`): Promise<[number, unknown]> => {
       const server = createServer((req, res) => {
         const chunks: Buffer[] = [];
@@ -233,14 +228,24 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
         await new Promise<void>((resolve) => server.close(() => resolve()));
       }
     };
-    const link = `/v1/investigations/${CASE}/resolution/link`;
+    // The split route's refusals; the link route (C-2309: Confirm on a SAME_AS the reader sees, alone) after them.
+    const link = `/v1/investigations/${CASE}/resolution/split`;
+    const confirm = `/v1/investigations/${CASE}/resolution/link`;
     const pair = { node_a: "a", node_b: "b", reason: "r" };
     const editor = calls({ level: "editor", rights: ["investigate", "resolve_entities"], hidden: ["s"] });
     expect((await ask(editor, link, pair, null))[0]).toBe(401);
     expect(await ask(calls({ level: "editor", rights: ["investigate"] }), link, pair)).toEqual([403, { detail: { error: "right_required", right: "resolve_entities" } }]);
     expect(await ask(calls({ level: "viewer", rights: ["resolve_entities"] }), link, pair)).toEqual([403, { detail: "editor needed" }]);
     expect(await ask(calls({ rights: ["resolve_entities"] }), link, pair)).toEqual([404, { error: "investigation_not_found" }]);
-    expect(await ask(editor, `/v1/investigations/c-other/resolution/link`, pair)).toEqual([404, { error: "investigation_not_found" }]);
+    expect(await ask(editor, `/v1/investigations/c-other/resolution/split`, pair)).toEqual([404, { error: "investigation_not_found" }]);
+    // C-2309: a joined pair is confirmed; a pair with no link, and one whose end the reader may not see, answer alike.
+    expect((await ask(editor, confirm, pair))[0]).toBe(200);
+    const noLink = await ask(calls({ level: "editor", rights: ["investigate", "resolve_entities"] }), confirm, { ...pair, node_a: "b", node_b: "s" });
+    const hiddenLink = await ask(editor, confirm, { ...pair, node_b: "s" });
+    expect(noLink[0]).toBe(422);
+    expect(hiddenLink).toEqual(noLink);
+    // A link naming an item not in the case: the real route's answer (its read finds no link), the world's link_not_in_case.
+    expect(await ask(editor, confirm, { ...pair, node_b: "nowhere" })).toEqual(noLink);
     const long = await ask(editor, link, { ...pair, reason: "y".repeat(1001) });
     expect(long[0]).toBe(422);
     expect((long[1] as { detail: { input: string; type: string }[] }).detail[0]).toMatchObject({ type: "string_too_long", input: "y".repeat(1001) });
@@ -249,7 +254,7 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
     expect(await ask(editor, link, { ...pair, node_b: "nowhere" })).toEqual([404, { error: "node_not_in_working_set" }]);
     expect((await ask(editor, link, { ...pair, extra: 1 }))[0]).toBe(200);
     // Every call recorded with its body, in order.
-    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 422, 422, 404, 404, 200]);
+    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 200, 422, 422, 422, 422, 404, 404, 200]);
     expect(editor.calls.at(-1)?.body).toEqual({ ...pair, extra: 1 });
   });
 });

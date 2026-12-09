@@ -265,7 +265,7 @@ function inOrderProblems(text: string, words: string[]): string[] {
 
 const ASKED = (when: string): string => `Asked on ${utcStampOf(when)}`;
 // An accepted proposal is inferred, never confirmed (rule 5): slice GA1c says so in its state.
-const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" };
+const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected", placed: "placed on a board" };
 const PROPOSED = "Proposed by the model";
 const PROPOSAL_NOTE = "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.";
 
@@ -448,6 +448,8 @@ const OTHER: Record<Model, Record<string, unknown>> = {
     id: "q-renamed", author: "acct-other", author_name: "Someone Else", question: "Another question?", answer: "Another answer.",
     citations: [], candidates: [], unplaced: 9, created_at: "2025-01-03T04:05:00Z", graph_citations: [], engine: "openai",
     model: "another-model", read: null, search_citations: [],
+    // FC10 (the owner's ruling of 9 December): the world's pending proposal said to be already in the dataset changes its state words.
+    in_dataset: ["cand-pending"],
   },
   Citation: { document_id: "doc-renamed", title: "Another title" },
   ExtractionCandidateRecord: {
@@ -455,6 +457,7 @@ const OTHER: Record<Model, Record<string, unknown>> = {
     model: "stanza:9", locator: "char span 5-9", excerpt_hash: "b".repeat(64), handling: { classification: "TOP SECRET" }, status: "rejected",
     owning_unit: "another-unit", created_by: "acct-other", created_at: "2025-01-03T04:05:00Z", reviewed_by: "acct-other",
     reviewed_at: "2025-01-03T04:05:00Z", node_id: "n-renamed", dataset_id: "ds-renamed", view_id: "v-renamed",
+    placed_board_id: "b-renamed", placed_item_id: "i-renamed", review_reason: "another reason",
   },
   GraphCitation: { number: 7, label: "[G-7]", node_ids: ["n-renamed"], link_ids: ["l-renamed"], about: "Something else" },
   SearchCitation: { number: 7, label: "[S-7]", name: "Another record", type: "Vessel", why: "Another reason", node_ids: ["n-renamed"] },
@@ -467,9 +470,9 @@ const OTHER: Record<Model, Record<string, unknown>> = {
 /** The fields each model lets be null, which the route then sends as null (`test_govuk_ask_scenario.py` holds this to the
  * models' own annotations): drawn from when null, and no other field is (AC10). */
 const NULLABLE: Record<Model, string[]> = {
-  QuestionAnswer: ["author_name", "engine", "model", "read"],
+  QuestionAnswer: ["author", "author_name", "engine", "model", "read"],
   Citation: ["title"],
-  ExtractionCandidateRecord: ["reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"],
+  ExtractionCandidateRecord: ["created_by", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"],
   GraphCitation: [],
   SearchCitation: [],
   ReadSummary: ["first_selected", "limited_reason"],
@@ -587,6 +590,17 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(mainText((await pageAs("senior", one)).text)).toContain("1 of the model's claims could not be matched to what it read");
   });
 
+  it("AC4b: a proposal placed on a board from the document's findings (FC10) is said so, by its state, with no board of anyone's (landing C3's re-check)", async () => {
+    const sent = askWorld().sent.senior;
+    const first = (sent.flatMap((a) => a.candidates) as unknown as Record<string, unknown>[])[0] as Record<string, unknown>;
+    first["status"] = "placed";
+    const res = await pageAs("senior", sent);
+    expect(res.status).toBe(200);
+    expect(mainText(res.text)).toContain("placed on a board");
+    expect(mainText(res.text)).not.toContain("undefined");
+    expect(proposalProblems(res.text, sent)).toEqual([]);
+  });
+
   it("AC5: a citation sent without a title, or with a blank one, is 'a document with no title', never its id", async () => {
     for (const title of [null, "", "   "]) {
       const sent = askWorld().sent.senior;
@@ -702,7 +716,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
         tried += 1;
       }
     }
-    expect(tried).toBe(14 + 2 + 18 + 5 + 6 + 13);
+    expect(tried).toBe(15 + 2 + 21 + 5 + 6 + 13);
     const wrong: [Model, string, unknown][] = [
       ["QuestionAnswer", "created_at", "yesterday"],
       ["QuestionAnswer", "unplaced", 1.5],
@@ -710,6 +724,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       ["QuestionAnswer", "engine", 4],
       ["QuestionAnswer", "read", []],
       ["QuestionAnswer", "citations", null],
+      ["QuestionAnswer", "in_dataset", [1]],
       ["ExtractionCandidateRecord", "status", "confirmed"],
       ["ExtractionCandidateRecord", "confidence", "high"],
       ["ExtractionCandidateRecord", "properties", []],

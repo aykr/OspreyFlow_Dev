@@ -91,7 +91,7 @@ interface World {
 async function world(more: Partial<BoardsConduitOptions> & { rights?: string[]; as?: string } = {}): Promise<World> {
   const token = bearer();
   const { rights, as, ...rest } = more;
-  const reader: Reader = { token, id: as ?? ALEX, unit: UNIT, rights: rights ?? ["investigate", "draw_on_boards"], cases: [CASE], viewerCases: [], clearance: "OFFICIAL-SENSITIVE" };
+  const reader: Reader = { token, id: as ?? ALEX, unit: UNIT, rights: rights ?? ["investigate", "submit_data"], cases: [CASE], viewerCases: [], clearance: "OFFICIAL-SENSITIVE" };
   const options: BoardsConduitOptions = { readers: [reader], cases: [{ id: CASE, owning_unit: UNIT }], boards: boards(), items: ITEMS, links: LINKS, layout_calls: [], ...rest };
   const conduit = await boardsConduit(options);
   conduits.push(conduit);

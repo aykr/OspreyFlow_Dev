@@ -8,10 +8,15 @@
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/textarea.njk" import textarea %}
 {% block content %}
+{% if said %}
+{% set banner %}<p>{{ said }}</p><p><a href="{{ findingsHref }}">{{ words.toFindings }}</a></p>{% endset %}
+{{ notification({ kind: "success", title: words.noticeTitle, html: banner }) }}
+{% endif %}
 {% if problems and problems.length %}
 {% set errors = [] %}{% for p in problems %}{% set errors = (errors.push({ text: p.text, href: "#" + p.field }), errors) %}{% endfor %}
 {{ errorSummary({ title: words.errorTitle, errors: errors }) }}

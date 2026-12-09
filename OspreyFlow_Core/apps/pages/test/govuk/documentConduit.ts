@@ -46,23 +46,42 @@
  * them; `start` at least 0, `end` above 0: 422 with FastAPI's `detail`; an extra key is ignored, the model not forbidding one); then the
  * service: a type outside `DESIGNATABLE_TYPES` 422 `designation_refused`; the Document as the reader route reads it (404); and the words
  * not at those places **in the text this reader is sent** (`view.text[start:end]`, code points) 422 `designation_refused`. A marking
- * kept is recorded (`designations`), drawn as a new asserted span, and answered `DesignationResult`. A document may hold a different
+ * kept is recorded (`designations`) as the person's own **suggestion** with the document's findings (FC10: never a node, never a span in
+ * the text), and answered `DesignationResult`, `{suggestion_id}`. A document may hold a different
  * text for a reader cleared below a level (`textBelow`), as the route's own read of it for them would.
  *
- * **A document's findings** (slice GG3f2), each in the real route's order after the bearer: `GET …/ingest/candidates?document_id=…`
+ * **A document's findings** (slice GG3f2; FC10 step 3), each in the real route's order after the bearer: `GET …/ingest/candidates?document_id=…`
  * (`extract_files`: 403 naming it; then any level: 404; the reader's own findings of that document, a finding above their clearance left
- * out); `POST …/documents/{document}/extract` (`extract_files`; Editor: 404 the case, 403 below; the Document: 404; the body
- * `ExtractDocumentRequest`, `using` one of `recogniser` or `model`, 422 otherwise, `recogniser` when no body; then the document's scan for
- * that engine added as pending findings, answered `DocumentExtractionResult`); `POST …/candidates/{id}/accept` and `…/reject` (the same
- * right, gate and Document; a finding not of this document, or one the reader may not see, 404 `extraction_candidate_not_found`; one not
- * pending 409 `candidate_not_pending`; accepted as an inferred node, or rejected with nothing written); `POST …/candidates/accept`
- * (`BulkAcceptRequest`, `candidate_ids` a list: each id accepted, or refused in the route's own words per item). The findings are kept per
- * fixture, never on the caller's document. A test can hold the model's extract unanswered (`extract_silent`).
+ * out, each as `DocumentFinding`: its locator, its state (`pending`, `placed`, `rejected` or the historic `accepted`), who reviewed it by
+ * name, the board and item it was placed as, why it was dismissed, and `in_dataset` for a suggestion alone); `POST …/documents/{document}/extract`
+ * (`extract_files`; Editor: 404 the case, 403 below; the Document: 404; the body `ExtractDocumentRequest`, `using` one of `recogniser` or
+ * `model`, 422 otherwise, `recogniser` when no body; then the document's scan for that engine added as pending findings, answered
+ * `DocumentExtractionResult`); `POST …/candidates/{id}/reject` (Dismiss: the same right, gate and Document; the optional body
+ * `DismissBody`, `reason` at most 500 characters, an extra key refused, 422; a finding not of this document, or one the reader may not see,
+ * 404 `extraction_candidate_not_found`; one not pending 409 `candidate_not_pending`; dismissed with who and why, nothing written).
+ * **Accept is closed (R94, FC10):** `…/candidates/{id}/accept` and `…/candidates/accept` are no route: the router's own 404
+ * `{"detail": "Not Found"}`, whatever the method, as FastAPI answers a path nothing serves.
+ * **Place on the board** (`place_document_finding_route`), `POST …/documents/{document}/candidates/{id}/place`, in the real route's order:
+ * the router (POST alone, 405); the bearer (401); the route-level rights of `_DRAWS`, `submit_data` then `investigate` (403
+ * `right_required` naming the first the reader lacks); the case's Editor gate (404 the case, 403 below); the body `PlaceFindingBody`
+ * (`extra="forbid"`, `board_id` and `marking` 1 or more characters, `grading` its three parts: 422, FastAPI's shape); then the service in its
+ * order: the Document as the reader (404 `document_not_found`), the finding (404 `extraction_candidate_not_found` for one not theirs or of
+ * another Document), its state (409 `candidate_not_pending` once placed or dismissed); the board as the items route asks it (`own_board`:
+ * none, another's private one or another case's 404 `board_not_found`, then its creator 403 `not_the_boards_creator`); the grade (422
+ * `grading_scheme`); then the board's own `check_marking` (422 `not_a_marking`, 409 `above_the_ceiling`, 409 `above_your_clearance`). A
+ * drawing refused leaves the finding a suggestion (the claim given back). Placed: 201 `{element_id, item_id, watch_id}`, the finding `placed`
+ * with its board and item, and the placement recorded (`placements`).
+ * **The boards the place form reads** (the board page's own routes, as `boardsConduit.ts` models them): `GET …/boards` (`investigate`; the
+ * case's boards the reader made or that are shared) and `GET …/boards/{id}` (`BoardOpened`: the markings the reader may use, the deployment's
+ * grading scheme, `may_draw`); `GET /v1/me` names the reader by `Reader.id`.
+ * The findings are kept per fixture, never on the caller's document. A test can hold the model's extract unanswered (`extract_silent`).
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+
+import { GRADES_5X5X5, NOT_CREATOR, NOT_FOUND_BOARD, drawingRefused } from "./boardsConduit.js";
 
 export type Level = "viewer" | "editor" | "author";
 export type Provenance = "asserted" | "inferred" | "unresolved";
@@ -77,6 +96,10 @@ export interface Reader {
   clearance: number;
   /** The same clearance as the scheme names it (`GET /v1/me`'s `clearance`); absent, the scheme's marking at `clearance`. */
   clearance_name?: string;
+  /** The reader's principal id (`GET /v1/me`'s `id`, a board's `created_by`); absent, `acct-reader`. */
+  id?: string;
+  /** How the directory names them (`reviewed_by_name` of what they placed or dismissed); absent, `Priya Shah`. */
+  name?: string;
 }
 
 export interface Span {
@@ -142,10 +165,23 @@ export interface Canned {
   body: unknown;
 }
 
+/** A board of the fixture's world (the board page's own, as `boardsConduit.ts` holds it): who made it and whether it is shared. */
+export interface FxBoard {
+  id: string;
+  case_id: string;
+  name: string;
+  created_by: string;
+  shared?: boolean;
+}
+
 export interface DocumentConduitOptions {
   readers: Reader[];
   cases: Case[];
   documents: Doc[];
+  /** The boards the place form offers and the place route draws on. */
+  boards?: FxBoard[];
+  /** The case's ceiling, a marking of the scheme (the board's `above_the_ceiling`); absent, `CEILING`. */
+  case_ceiling?: string;
   reader_answer?: Canned;
   reader_no_answer?: boolean;
   /** The deployment's scheme, lowest first; absent, `SCHEME`. */
@@ -171,8 +207,30 @@ export interface Finding {
   id: string;
   entity_type: string;
   name: string;
-  status: "pending" | "accepted" | "rejected";
+  /** `accepted` is a historic row only: no route makes one now (FC10). */
+  status: "pending" | "placed" | "rejected" | "accepted";
   marking?: number;
+  /** Its place in the document's text, in code points (the locator `char span a-b`); absent, `0-1`. */
+  span?: [number, number];
+  /** An item of its type holding one of its identifiers is already in the case's datasets (said of a suggestion alone). */
+  in_dataset?: boolean;
+  /** Who placed or dismissed it, by name, and why it was dismissed; the board and item a placed one became. */
+  by?: string;
+  /** Who placed or dismissed it, by account (`reviewed_by`); absent, `acct-reader`, the default reader. The board and item a
+   * placed finding became are sent to this person alone, as the route sends them (the clearance's M2; rules 3, 4). */
+  placer?: string;
+  reason?: string;
+  board?: string;
+  item?: string;
+  /** Made by hand (a marking), not by a scan. */
+  hand?: boolean;
+}
+
+/** A placement the place route drew: the finding, and the body it was sent. */
+export interface Placed {
+  document: string;
+  finding: string;
+  body: Record<string, unknown>;
 }
 
 /** A marking the designations route kept: its document and the body it was sent. */
@@ -186,6 +244,9 @@ export interface DocumentConduit {
   calls: Call[];
   uploads: Upload[];
   designations: Marked[];
+  placements: Placed[];
+  /** What each dismissal was sent, by the finding's id (`undefined` for no body). */
+  dismissals: { finding: string; body: Record<string, unknown> | undefined }[];
   stop(): Promise<void>;
 }
 
@@ -239,13 +300,18 @@ export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">, added: r
 });
 
 const ROUTE = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(reader|file)$/;
-const FINDINGS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(extract|candidates\/accept|candidates\/([^/]+)\/(accept|reject))$/;
+/** The routes of the findings: Accept (one and all) is closed, so it is no route here (FC10). */
+const FINDINGS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(extract|candidates\/([^/]+)\/(reject|place))$/;
+const CLOSED = /^\/v1\/investigations\/[^/]+\/documents\/[^/]+\/candidates\/(?:accept|[^/]+\/accept)$/;
+const BOARDS = /^\/v1\/investigations\/([^/]+)\/boards(?:\/([^/]+))?$/;
 const DESIGNATIONS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/designations$/;
 
 export async function documentConduit(options: DocumentConduitOptions): Promise<DocumentConduit> {
   const calls: Call[] = [];
   const uploads: Upload[] = [];
   const designations: Marked[] = [];
+  const placements: Placed[] = [];
+  const dismissals: DocumentConduit["dismissals"] = [];
   /** Each document's findings, copied on first use, so a document shared between fixtures is never changed (slice GG3f2). */
   const findingsOf = new Map<string, Finding[]>();
   const findings = (d: Doc): Finding[] => {
@@ -372,7 +438,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       const canned = options.reads_answer?.[read];
       if (canned) return send(canned.status, canned.body);
       if (read === "rights") return send(200, { rights: [...reader.rights].sort() });
-      if (read === "me") return send(200, { id: "acct-reader", clearance: clearanceOf(reader), org_unit: reader.unit, roles: [], receivable_handling_codes: [] });
+      if (read === "me") return send(200, { id: reader.id ?? "acct-reader", clearance: clearanceOf(reader), org_unit: reader.unit, roles: [], receivable_handling_codes: [] });
       if (read === "scheme") return send(200, { name: "synthetic", classification: scheme, handling_codes: {}, action_codes: {}, sanitisation_codes: {} });
       return send(
         200,
@@ -382,6 +448,10 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
           .map((c) => ({ id: c.id, name: `Case ${c.id.replace(/^c-/, "")}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
       );
     }
+    // Accept is closed (R94, FC10): no route serves it, so the router answers as it does for any path it has not.
+    if (CLOSED.test(path)) return send(404, { detail: "Not Found" });
+    const boards = BOARDS.exec(path);
+    if (boards) return boardsRoute(req, res, method, decodeURIComponent(boards[1] as string), boards[2] === undefined ? undefined : decodeURIComponent(boards[2]));
     const listing = /^\/v1\/investigations\/([^/]+)\/ingest\/candidates$/.exec(path);
     const finding = FINDINGS.exec(path);
     if (listing || finding) return findingsRoute(req, res, method, url, text);
@@ -422,13 +492,47 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     if (options.reader_answer) return send(options.reader_answer.status, options.reader_answer.body);
     send(200, readerViewOf(doc, reader, drawn.get(doc.id)));
   };
-  /** A finding as the route sends it (`ExtractionCandidateRecord`), with every field. */
-  const wireFinding = (d: Doc, f: Finding): Record<string, unknown> => ({
-    id: f.id, document_id: d.id, entity_type: f.entity_type, properties: { name: f.name }, confidence: 0.8, model: "recogniser-1", locator: "char span 0-1",
-    excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: "acct-scanner", created_at: "2026-11-02T09:00:00Z",
-    reviewed_by: f.status === "pending" ? null : "acct-reviewer", reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? `n-${f.id}` : null, dataset_id: null, view_id: null,
-  });
   const UNIT_OF = (d: Doc): string => options.cases.find((c) => c.id === d.case_id)?.owning_unit ?? "";
+
+  /** A finding as the list route sends it (`DocumentFinding`), with every field. */
+  const wireFinding = (d: Doc, f: Finding, reader: Reader): Record<string, unknown> => {
+    const [from, to] = f.span ?? [0, 1];
+    const reviewer = f.status === "pending" ? null : (f.placer ?? "acct-reader");
+    const own = reviewer !== null && reviewer === (reader.id ?? "acct-reader");
+    return {
+      id: f.id, document_id: d.id, entity_type: f.entity_type, properties: { name: f.name }, confidence: 0.8, model: f.hand === true ? "hand" : "recogniser-1",
+      locator: "char span " + String(from) + "-" + String(to),
+      excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: (reader.id ?? "acct-reader") === "acct-scanner" ? "acct-scanner" : null, created_at: "2026-11-02T09:00:00Z",
+      // Landing C3's re-check (rule 7): the account goes to its own holder alone (`as_read_by`).
+      reviewed_by: own ? reviewer : null, reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? "n-" + f.id : null, dataset_id: null, view_id: null,
+      placed_board_id: own ? (f.board ?? null) : null, placed_item_id: own ? (f.item ?? null) : null, review_reason: f.reason ?? null,
+      reviewed_by_name: f.status === "pending" ? null : (f.by ?? null),
+      in_dataset: f.status === "pending" ? (f.in_dataset ?? false) : null,
+    };
+  };
+
+  /** The board page's own reads, as `boardsConduit.ts` answers them: the list of the case's boards, and one opened. */
+  const boardsRoute = (req: IncomingMessage, res: ServerResponse, method: string, caseId: string, boardId: string | undefined): void => {
+    if (method !== "GET") return json(res, 405, { detail: "Method Not Allowed" });
+    const reader = bearerOf(req, res);
+    if (!reader) return;
+    if (!reader.rights.includes("investigate")) return json(res, 403, RIGHT_REFUSAL);
+    const found = options.cases.find((c) => c.id === caseId);
+    if (!found || found.owning_unit !== reader.unit || reader.levels[found.id] === undefined) return json(res, 404, NOT_FOUND_CASE);
+    const me = reader.id ?? "acct-reader";
+    const mine = (options.boards ?? []).filter((b) => b.case_id === caseId && (b.shared === true || b.created_by === me));
+    const wire = (b: FxBoard): Record<string, unknown> => ({ id: b.id, case_id: b.case_id, name: b.name, created_by: b.created_by, created_at: "2026-11-02T09:05:00Z", shared: b.shared === true, drawn: 0, start: "blank" });
+    if (boardId === undefined) return json(res, 200, mine.map(wire));
+    const board = mine.find((b) => b.id === boardId);
+    if (!board) return json(res, 404, NOT_FOUND_BOARD);
+    const ceilingRank = scheme.indexOf(options.case_ceiling ?? ceiling);
+    const within = scheme.filter((_m, i) => i <= reader.clearance && i <= ceilingRank);
+    json(res, 200, {
+      board: wire(board), nodes: [], edges: [], drawn: [], items: {}, layout: {}, missing: 0, node_types: ["Person", "Organisation", "Location", "Endpoint"], link_types: [],
+      markings: within, ceiling: within.at(-1) ?? null, grading_scheme: GRADES_5X5X5.scheme, grading_grades: GRADES_5X5X5,
+      may_draw: board.created_by === me && reader.rights.includes("submit_data"),
+    });
+  };
 
   /** The findings' routes, in their order (the module's comment). */
   const findingsRoute = (req: IncomingMessage, res: ServerResponse, method: string, url: string, text: string): void => {
@@ -438,7 +542,11 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     if (listing ? method !== "GET" : method !== "POST") return json(res, 405, { detail: "Method Not Allowed" });
     const reader = bearerOf(req, res);
     if (!reader) return;
-    if (!reader.rights.includes("extract_files")) return json(res, 403, EXTRACT_REFUSAL);
+    const placing = match?.[5] === "place";
+    // `_DRAWS`: the place route's rights are `submit_data` then `investigate`, not `extract_files`.
+    if (placing) {
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return json(res, 403, { detail: { error: "right_required", right } });
+    } else if (!reader.rights.includes("extract_files")) return json(res, 403, EXTRACT_REFUSAL);
     const caseId = decodeURIComponent((listing ?? match)?.[1] as string);
     const found = options.cases.find((c) => c.id === caseId);
     const level = found && found.owning_unit === reader.unit ? reader.levels[found.id] : undefined;
@@ -448,12 +556,11 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       const documentId = new URLSearchParams(url.split("?")[1] ?? "").get("document_id");
       if (documentId === null) return json(res, 422, { detail: [{ type: "missing", loc: ["query", "document_id"], msg: "Field required" }] });
       const d = options.documents.find((x) => x.case_id === caseId && x.id === documentId);
-      return json(res, 200, d === undefined ? [] : findings(d).filter(sees).map((f) => wireFinding(d, f)));
+      return json(res, 200, d === undefined ? [] : findings(d).filter(sees).map((f) => wireFinding(d, f, reader)));
     }
     if (level === "viewer") return json(res, 403, { detail: LEVEL_TOO_LOW });
     const documentId = decodeURIComponent(match?.[2] as string);
     const d = options.documents.find((x) => x.case_id === caseId && x.id === documentId);
-    if (!d || (d.marking ?? 0) > reader.clearance || (d.type ?? "Document") !== "Document") return json(res, 404, NOT_FOUND_DOCUMENT);
     let body: Record<string, unknown> | undefined;
     try {
       body = text === "" ? undefined : (JSON.parse(text) as Record<string, unknown>);
@@ -461,42 +568,76 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       return json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
     }
     const what = match?.[3] as string;
+    const fastApi = (type: string, loc: string[], msg: string): void => json(res, 422, { detail: [{ type, loc: ["body", ...loc], msg }] });
+    // The body's own model, after the dependencies and before the service (FastAPI): `DismissBody` and `PlaceFindingBody`, both `extra="forbid"`.
+    if (match?.[5] === "reject" && body !== undefined) {
+      const extra = Object.keys(body).find((key) => key !== "reason");
+      if (extra !== undefined) return fastApi("extra_forbidden", [extra], "Extra inputs are not permitted");
+      const reason = body["reason"];
+      if (reason !== undefined && reason !== null && typeof reason !== "string") return fastApi("string_type", ["reason"], "Input should be a valid string");
+      if (typeof reason === "string" && Array.from(reason).length > 500) return fastApi("string_too_long", ["reason"], "String should have at most 500 characters");
+    }
+    if (placing) {
+      const given = body ?? {};
+      const extra = Object.keys(given).find((key) => !["board_id", "marking", "grading"].includes(key));
+      if (extra !== undefined) return fastApi("extra_forbidden", [extra], "Extra inputs are not permitted");
+      for (const field of ["board_id", "marking"]) {
+        const value = given[field];
+        if (value === undefined) return fastApi("missing", [field], "Field required");
+        if (typeof value !== "string") return fastApi("string_type", [field], "Input should be a valid string");
+        if (value.length < 1) return fastApi("string_too_short", [field], "String should have at least 1 character");
+      }
+      const grade = given["grading"];
+      if (typeof grade !== "object" || grade === null || Array.isArray(grade)) return fastApi("missing", ["grading"], "Field required");
+      for (const part of ["source", "intelligence", "handling"]) {
+        const value = (grade as Record<string, unknown>)[part];
+        if (typeof value !== "string" || value.length < 1 || value.length > 16) return fastApi("string_type", ["grading", part], "Input should be a valid string of 1 to 16 characters");
+      }
+    }
+    // The service: the Document as the reader (`_held_document`).
+    if (!d || (d.marking ?? 0) > reader.clearance || (d.type ?? "Document") !== "Document") return json(res, 404, NOT_FOUND_DOCUMENT);
     if (what === "extract") {
       const using = body?.["using"] ?? "recogniser";
       if (using !== "recogniser" && using !== "model") return json(res, 422, { detail: [{ type: "literal_error", loc: ["body", "using"], msg: "Input should be 'recogniser' or 'model'" }] });
       if (using === "model" && options.extract_silent === true) return;
-      const added = (d.scan?.[using] ?? []).map((f) => ({ ...f, id: `${f.id}-${(scanned += 1)}`, status: "pending" as const }));
+      const added = (d.scan?.[using] ?? []).map((f) => ({ ...f, id: f.id + "-" + String((scanned += 1)), status: "pending" as const }));
       findings(d).push(...added);
-      return json(res, 200, { document_id: d.id, text: d.text, candidates: added.filter(sees).map((f) => wireFinding(d, f)) });
-    }
-    if (what === "candidates/accept") {
-      const ids = body?.["candidate_ids"];
-      if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return json(res, 422, { detail: [{ type: "list_type", loc: ["body", "candidate_ids"], msg: "Input should be a valid list" }] });
-      const accepted: unknown[] = [];
-      const refusals: unknown[] = [];
-      for (const id of ids as string[]) {
-        const mine = findings(d).find((f) => f.id === id);
-        const elsewhere = options.documents.some((x) => x !== d && findings(x).some((f) => f.id === id));
-        if (mine === undefined && elsewhere) refusals.push({ candidate_id: id, words: "not a finding of this document" });
-        else if (mine === undefined || !sees(mine)) refusals.push({ candidate_id: id, words: "no such pending finding, or not one this principal may act on" });
-        else if (mine.status !== "pending") refusals.push({ candidate_id: id, words: "already decided; a finding is accepted or rejected once" });
-        else {
-          mine.status = "accepted";
-          accepted.push({ node_id: `n-${id}`, delta: { op: "add", nodes: [], edges: [] } });
-        }
-      }
-      return json(res, 200, { accepted, refusals });
+      return json(res, 200, { document_id: d.id, text: d.text, candidates: added.filter(sees).map((f) => wireFinding(d, f, reader)) });
     }
     const id = decodeURIComponent(match?.[4] as string);
     const target = findings(d).find((f) => f.id === id);
     if (target === undefined || !sees(target)) return json(res, 404, { error: "extraction_candidate_not_found" });
     if (target.status !== "pending") return json(res, 409, { error: "candidate_not_pending" });
-    if (match?.[5] === "accept") {
-      target.status = "accepted";
-      return json(res, 200, { node_id: `n-${id}`, delta: { op: "add", nodes: [], edges: [] } });
+    if (!placing) {
+      target.status = "rejected";
+      target.by = reader.name ?? "Priya Shah";
+      if (typeof body?.["reason"] === "string" && body["reason"] !== "") target.reason = body["reason"];
+      dismissals.push({ finding: id, body });
+      return json(res, 200, { status: "rejected" });
     }
-    target.status = "rejected";
-    json(res, 200, { status: "rejected" });
+    // `own_board`: the board (none, another's private one, another case's alike), then its creator.
+    const given = body as Record<string, unknown>;
+    const me = reader.id ?? "acct-reader";
+    const board = (options.boards ?? []).find((b) => b.id === given["board_id"] && b.case_id === caseId && (b.shared === true || b.created_by === me));
+    if (!board) return json(res, 404, NOT_FOUND_BOARD);
+    if (board.created_by !== me) return json(res, 403, NOT_CREATOR);
+    // `_graded_in_the_deployments_scheme`, then the board's `declare`: `check_marking` (the scheme, the case's ceiling, the reader's clearance).
+    const grade = given["grading"] as Record<string, string>;
+    const fits = (grade["scheme"] ?? "5x5x5") === GRADES_5X5X5.scheme && GRADES_5X5X5.source.includes(grade["source"] ?? "") && GRADES_5X5X5.intelligence.includes(grade["intelligence"] ?? "") && GRADES_5X5X5.handling.includes(grade["handling"] ?? "");
+    if (!fits) {
+      const refused = drawingRefused("grading_scheme", "this deployment grades in " + GRADES_5X5X5.scheme + ": that grade is not one of it", 422);
+      return json(res, refused.status, refused.body);
+    }
+    const marking = given["marking"] as string;
+    if (!scheme.includes(marking)) return json(res, 422, { error: "not_a_marking", detail: marking + " is not a marking of this deployment" });
+    if (scheme.indexOf(marking) > scheme.indexOf(options.case_ceiling ?? ceiling)) return json(res, 409, { error: "above_the_ceiling", detail: marking + " is above this case's ceiling" });
+    if (scheme.indexOf(marking) > reader.clearance) return json(res, 409, { error: "above_your_clearance", detail: marking + " is above your own clearance, " + clearanceOf(reader) });
+    target.status = "placed";
+    target.by = reader.name ?? "Priya Shah";
+    target.board = board.id;
+    target.item = "i-placed-" + String(placements.length + 1);
+    placements.push({ document: documentId, finding: id, body: given });
+    json(res, 201, { element_id: "n-placed-" + String(placements.length), item_id: target.item, watch_id: "w-placed-" + String(placements.length) });
   };
 
   /** `POST …/documents/{document}/designations`, in the route's order (the module's comment). */
@@ -534,9 +675,9 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     if (points.slice(start as number, end as number).join("") !== words) return json(res, 422, { error: "designation_refused", detail: "the words are not at that place in the text" });
     marked += 1;
     designations.push({ document: documentId, body });
-    // Drawn as a span at the same places, in code points, as the dossier answers (DR2).
-    drawn.set(doc.id, [...(drawn.get(doc.id) ?? []), { start: start as number, end: end as number, node_id: `n-marked-${marked}`, entity_type: entity_type as string, provenance_state: "asserted" }]);
-    json(res, 200, { node_id: `n-marked-${marked}`, delta: { op: "add", nodes: [{ id: `n-marked-${marked}`, type: entity_type }], edges: [] } });
+    // FC10: the words become the person's own suggestion, kept with the document's findings: never a node, and no span in the text.
+    findings(doc).push({ id: "s-marked-" + String(marked), entity_type: entity_type as string, name: words as string, status: "pending", span: [start as number, end as number], hand: true });
+    json(res, 200, { suggestion_id: "s-marked-" + String(marked) });
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
@@ -545,6 +686,8 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     calls,
     uploads,
     designations,
+    placements,
+    dismissals,
     stop: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

@@ -236,7 +236,6 @@ export {
   answered,
   boardPromotions,
   promote,
-  promotionSheet,
   send as sendPromotion,
   startingTicks,
 } from "./boards/promotionsApi";

@@ -60,10 +60,9 @@
     },
     {
       "request": "POST /v1/investigations/c-quay/documents/d-gate/designations",
-      "status": 201,
+      "status": 200,
       "body": {
-        "node_id": "n-new",
-        "edge_id": "e-new"
+        "suggestion_id": "s-gate"
       }
     }
   ]

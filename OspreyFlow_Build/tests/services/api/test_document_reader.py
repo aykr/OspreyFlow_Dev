@@ -152,7 +152,6 @@ async def test_an_image_document_says_it_has_a_file_and_no_text_until_extracted(
 
 # --- an entity marked by hand from a document's text (ADR-098 decision 5) ----------------------
 
-import hashlib  # noqa: E402
 
 from services.api.document_reader import Designation, DesignationRefusedError  # noqa: E402
 
@@ -167,35 +166,6 @@ async def _with_writes(documents: list[Node]) -> tuple[DocumentReaderService, Wr
     return reader, reader._graph  # type: ignore[attr-defined, return-value]
 
 
-async def test_marking_a_person_writes_an_asserted_node_of_the_analyst_linked_to_it() -> None:
-    doc = _document(email_document_id("ev-1"), event_id="ev-1")
-    reader, graph = await _with_writes([doc])
-    start = TEXT.index("Dana MERCER")
-    result = await reader.designate(
-        "inv-1",
-        doc.id,
-        Designation(
-            entity_type="Person", text="Dana MERCER", start=start, end=start + len("Dana MERCER")
-        ),
-        ANALYST,
-    )
-    person = graph.nodes[result.node_id]
-    assert person.type == "Person"
-    assert person.properties == {"family_name": "MERCER", "given_names": "Dana"}
-    # A person made it, so it is asserted, and theirs.
-    assert person.provenance.state is ProvenanceState.ASSERTED
-    assert person.created_by == ANALYST.id
-    (source,) = person.provenance.sources
-    assert source.document_id == doc.id
-    # The locator form the Dossier reads, so the reader can mark the words in place.
-    assert source.locator == f"char span {start}-{start + 11}"
-    assert source.excerpt_hash == hashlib.sha256(b"Dana MERCER").hexdigest()
-    assert person.handling == doc.handling
-    (mention,) = [e for e in graph.committed_edges if e.source == result.node_id]
-    assert (mention.type, mention.target) == ("MENTIONED_IN", doc.id)
-    assert {n.id for n in result.delta.nodes} == {result.node_id}
-
-
 @pytest.mark.parametrize(
     ("entity_type", "words", "expected"),
     [
@@ -208,7 +178,8 @@ async def test_each_type_takes_the_words_as_its_name(
     entity_type: str, words: str, expected: dict[str, str]
 ) -> None:
     doc = _document(email_document_id("ev-1"), event_id="ev-1")
-    reader, graph = await _with_writes([doc])
+    candidates = InMemoryCandidates()
+    reader = await _reader([doc], candidates)
     start = TEXT.index(words)
     result = await reader.designate(
         "inv-1",
@@ -216,7 +187,8 @@ async def test_each_type_takes_the_words_as_its_name(
         Designation(entity_type=entity_type, text=words, start=start, end=start + len(words)),
         ANALYST,
     )
-    assert graph.nodes[result.node_id].properties == expected
+    # The suggestion holds them (FC10): nothing is written until a person places it on the board.
+    assert candidates.records[result.suggestion_id].properties == expected
 
 
 async def test_words_not_at_that_place_in_the_text_are_refused_and_nothing_written() -> None:
@@ -258,9 +230,10 @@ async def test_a_hidden_document_cannot_be_marked_and_refuses_as_one_that_does_n
     assert graph.nodes == {}
 
 
-async def test_marked_words_are_marked_in_the_text_when_the_document_is_read_again() -> None:
-    """Found building ADR-098 decision 2: the reader's marks come from accepted findings, so a
-    marking with no record behind it, on an email never extracted, would never be shown."""
+async def test_marked_words_are_not_marked_as_an_item_until_placed() -> None:
+    """FC10 (R94): marked words are a suggestion, not an item, so the text marks no item for them
+    when the document is read again; they wait among the document's findings, pending and the
+    person's own. (Before FC10 they were written at once and marked in the text.)"""
     doc = _document(email_document_id("ev-1"), event_id="ev-1")
     candidates = InMemoryCandidates()
     reader = await _reader([doc], candidates)
@@ -273,6 +246,6 @@ async def test_marked_words_are_marked_in_the_text_when_the_document_is_read_aga
     )
     view = await reader.read("inv-1", doc.id, ANALYST)
     assert view.text == TEXT
-    assert [(s.start, s.end, s.node_id, s.provenance_state) for s in view.spans] == [
-        (start, start + 12, result.node_id, ProvenanceState.ASSERTED)
-    ]
+    assert view.spans == []
+    suggestion = candidates.records[result.suggestion_id]
+    assert (suggestion.status.value, suggestion.created_by) == ("pending", ANALYST.id)

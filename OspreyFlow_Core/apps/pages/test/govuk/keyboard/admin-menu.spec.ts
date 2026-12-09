@@ -19,8 +19,8 @@ test.beforeEach(async ({ context }) => {
 });
 
 const ROWS = [
-  { id: "cases", name: "Cases: graph, map, timeline", levels: ["hidden", "read", "work"] },
-  { id: "board", name: "Board", levels: ["hidden", "work"] },
+  { id: "cases", name: "Cases: graph, map, timeline", levels: ["hidden", "read", "work"], shown: [] },
+  { id: "board", name: "Board", levels: ["hidden", "work"], shown: [] },
 ];
 const MENU = {
   rows: ROWS,

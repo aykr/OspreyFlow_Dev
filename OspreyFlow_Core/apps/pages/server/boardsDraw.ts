@@ -57,7 +57,7 @@ export interface DrawContext {
   ended: () => void;
 }
 
-export type Drawing = { kind: "add"; at?: Position } | { kind: "add-type"; type: string; at?: Position } | { kind: "link"; source?: string; target?: string } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
+export type Drawing = { kind: "add"; at?: Position } | { kind: "add-type"; type: string; at?: Position } | { kind: "link"; source?: string; target?: string } | { kind: "same-as" } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
@@ -82,6 +82,8 @@ export function drawingAsked(query: Request["query"]): Drawing | null | undefine
   for (const end of [source, target]) if (end !== undefined && !plain(end)) return undefined;
   if (add !== undefined) {
     if (add === "item") return type === undefined ? { kind: "add", ...placed } : plain(type) ? { kind: "add-type", type, ...placed } : undefined;
+    // FC8 part 2: *Same as…*, two of the board's items (`POST …/boards/{board}/same-as`).
+    if (add === "same-as") return type === undefined ? { kind: "same-as" } : undefined;
     if (add !== "link" || type !== undefined) return undefined;
     return { kind: "link", ...(typeof source === "string" ? { source } : {}), ...(typeof target === "string" ? { target } : {}) };
   }
@@ -91,7 +93,7 @@ export function drawingAsked(query: Request["query"]): Drawing | null | undefine
   return null;
 }
 
-export const DRAW_ACTIONS: readonly string[] = ["add-item", "draw-link", "change", "withdraw"];
+export const DRAW_ACTIONS: readonly string[] = ["add-item", "draw-link", "same-as", "change", "withdraw"];
 
 // ------------------------------------------------------------------------------------------------ the ontology
 
@@ -133,14 +135,14 @@ interface Option {
   text: string;
   selected: boolean;
 }
-type Field =
+export type Field =
   | { kind: "text"; id: string; name: string; label: string; value: string; error: string | undefined }
   | { kind: "textarea"; id: string; name: string; label: string; hint: string; value: string; error: string | undefined }
   | { kind: "select"; id: string; name: string; label: string; options: Option[]; error: string | undefined }
   | { kind: "radios"; id: string; name: string; legend: string; options: { id: string; value: string; checked: boolean }[]; error: string | undefined }
   | { kind: "grades"; legend: string; error: string | undefined; selects: { id: string; name: string; label: string; options: Option[] }[] };
 
-interface Problem {
+export interface Problem {
   /** The field the problem is about: its id is the summary's link. */
   field: string;
   text: string;
@@ -149,6 +151,8 @@ interface Problem {
 export interface DrawForm {
   kind: "draw-form";
   title: string;
+  /** A line under the heading (FC8 part 2: what *Same as…* does to each item). */
+  hint?: string;
   action: string;
   hidden: { name: string; value: string }[];
   fields: Field[];
@@ -157,11 +161,11 @@ export interface DrawForm {
   errors: { href: string; text: string }[];
 }
 
-type Kept = Record<string, string | undefined>;
+export type Kept = Record<string, string | undefined>;
 const PARTS = ["source", "intelligence", "handling"] as const;
 
 /** The assertion's fields (decision 4): what it is called, its marking, its grade and its source note, each with its own problem. */
-function assertedFields(prefix: string, draw: DrawView, kept: Kept, markings: string[], problems: Problem[], labelText: string, noteHint: string): Field[] {
+export function assertedFields(prefix: string, draw: DrawView, kept: Kept, markings: string[], problems: Problem[], labelText: string, noteHint: string): Field[] {
   const grades = draw.grades;
   const said = (field: string): string | undefined => problems.find((p) => p.field === field)?.text;
   return [
@@ -248,6 +252,9 @@ function linkForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Proble
     hidden: [{ name: "action", value: "draw-link" }, { name: "scheme", value: draw.grades?.scheme ?? "" }],
     fields: [
       { kind: "select", id: "link-type", name: "type", label: BOARDS_WORDS.linkTypeLabel, options: [{ value: "", text: BOARDS_WORDS.chooseGrade, selected: !kept["type"] }, ...draw.linkTypes.map((t) => ({ value: t, text: t, selected: kept["type"] === t }))], error: said("type") },
+      // FC8 part 2: a new kind of link, the case's proposal, submitted for another person to check (R94).
+      { kind: "text", id: "link-new_type_name", name: "new_type_name", label: BOARDS_WORDS.newTypeLabel, value: kept["new_type_name"] ?? "", error: said("new_type_name") },
+      { kind: "textarea", id: "link-new_type_reason", name: "new_type_reason", label: BOARDS_WORDS.newTypeReasonLabel, hint: BOARDS_WORDS.newTypeReasonHint, value: kept["new_type_reason"] ?? "", error: said("new_type_reason") },
       end("source", BOARDS_WORDS.linkFromLabel),
       end("target", BOARDS_WORDS.linkToLabel),
       label as Field,
@@ -256,6 +263,30 @@ function linkForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Proble
     button: BOARDS_WORDS.linkButton,
     back: boardHref(ctx.caseId, ctx.boardId),
     errors: errorsOf("link", problems),
+  };
+}
+
+/** *Same as…* (FC8 part 2; R94): two of the board's items, each id only in an option's value, submitted as the same. */
+function sameAsForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Problem[]): DrawForm {
+  const said = (field: string): string | undefined => problems.find((p) => p.field === field)?.text;
+  const one = (name: "a" | "b", label: string): Field => ({
+    kind: "select",
+    id: `same-as-${name}`,
+    name,
+    label,
+    options: [{ value: "", text: BOARDS_WORDS.chooseGrade, selected: !kept[name] }, ...draw.ends.map((e) => ({ value: e.id, text: e.label, selected: kept[name] === e.id }))],
+    error: said(name),
+  });
+  return {
+    kind: "draw-form",
+    title: BOARDS_WORDS.sameAsTitle,
+    hint: BOARDS_WORDS.sameAsHint,
+    action: boardHref(ctx.caseId, ctx.boardId),
+    hidden: [{ name: "action", value: "same-as" }],
+    fields: [one("a", BOARDS_WORDS.sameAsFirst), one("b", BOARDS_WORDS.sameAsSecond)],
+    button: BOARDS_WORDS.sameAsButton,
+    back: boardHref(ctx.caseId, ctx.boardId),
+    errors: errorsOf("same-as", problems),
   };
 }
 
@@ -311,6 +342,11 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
     const onBoard = (id: string | undefined): id is string => id !== undefined && draw.ends.some((e) => e.id === id);
     const kept: Kept = { ...(onBoard(drawing.source) ? { source: drawing.source } : {}), ...(onBoard(drawing.target) ? { target: drawing.target } : {}) };
     const form = linkForm(ctx, draw, kept, []);
+    return ctx.render(form.title, form);
+  }
+  if (drawing.kind === "same-as") {
+    if (draw.sameAsHref === undefined) return ctx.notFound();
+    const form = sameAsForm(ctx, draw, {}, []);
     return ctx.render(form.title, form);
   }
   const own = draw.mine.find((m) => m.itemId === drawing.item);
@@ -396,20 +432,27 @@ const itemBody = (kept: Kept, type: string, properties: Record<string, string>, 
 });
 
 /** `DrawnLinkInput`, built from the form's named fields. */
-const linkBody = (kept: Kept) => ({
-  type: kept["type"] ?? "",
-  source: kept["source"] ?? "",
-  target: kept["target"] ?? "",
-  label: kept["label"] ?? "",
-  marking: kept["marking"] ?? "",
-  grading: gradeOf(kept),
-  source_note: kept["source_note"] ?? "",
-});
+const linkBody = (kept: Kept) => {
+  // FC8 part 2: a new kind named is the link's type, and the route makes it the case's proposal (`new_type`).
+  const newName = (kept["new_type_name"] ?? "").trim();
+  return {
+    type: newName !== "" ? newName : (kept["type"] ?? ""),
+    source: kept["source"] ?? "",
+    target: kept["target"] ?? "",
+    label: kept["label"] ?? "",
+    marking: kept["marking"] ?? "",
+    grading: gradeOf(kept),
+    source_note: kept["source_note"] ?? "",
+    ...(newName !== "" ? { new_type: { name: newName, reason: (kept["new_type_reason"] ?? "").trim() } } : {}),
+  };
+};
 
 /** The route's refusal (`{"error", "detail"}`, or FastAPI's list) as the page's own sentence and the field it is about. */
 export function refusalOf(body: unknown): Problem {
   if (isObject(body) && typeof body["error"] === "string") {
     const code = body["error"];
+    // FC8 part 2: a new kind's refusal is the proposal service's own words, written for the person (its name, its reason).
+    if (code === "proposal_refused" && typeof body["detail"] === "string") return { field: "new_type_name", text: body["detail"] };
     const text = BOARDS_WORDS.refusals[code];
     if (text === undefined) return { field: "label", text: BOARDS_WORDS.refusedOther };
     const fieldOf: Record<string, string> = {
@@ -459,7 +502,7 @@ function forgetAsked(req: Request, board: string, item: string): void {
 export async function drawPost(ctx: DrawContext, action: string): Promise<void> {
   const body = ctx.req.body as unknown;
   const kept: Kept = {};
-  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
+  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "a", "b", "new_type_name", "new_type_reason", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
     const value = field(body, name);
     if (value !== undefined) kept[name] = value;
   }
@@ -499,7 +542,10 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
     };
   } else if (action === "draw-link") {
     problems = [];
-    if (!kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.needsLinkType });
+    const newName = (kept["new_type_name"] ?? "").trim();
+    if (newName !== "" && kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.typeOrNew });
+    else if (newName !== "" && (kept["new_type_reason"] ?? "").trim() === "") problems.push({ field: "new_type_reason", text: BOARDS_WORDS.needsNewTypeReason });
+    else if (newName === "" && !kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.needsLinkType });
     if (!plain(kept["source"]) || !plain(kept["target"])) problems.push({ field: "source", text: BOARDS_WORDS.needsEnds });
     else if (kept["source"] === kept["target"]) problems.push({ field: "target", text: BOARDS_WORDS.refusals["same_item"] as string });
     problems.push(...assertedProblems(kept, true, false));
@@ -510,7 +556,21 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
       const view = await ctx.read();
       if (view === undefined) return;
       if (view.draw === undefined || view.draw.grades === undefined) return view.draw === undefined ? ctx.notFound() : ctx.unreadable();
-      const form = linkForm(ctx, view.draw, kept, found.map((p) => (["label", "marking", "grade", "note", "type", "source", "target"].includes(p.field) ? p : { ...p, field: "source" })));
+      const form = linkForm(ctx, view.draw, kept, found.map((p) => (["label", "marking", "grade", "note", "type", "source", "target", "new_type_name", "new_type_reason"].includes(p.field) ? p : { ...p, field: "source" })));
+      ctx.render(`${BOARDS_WORDS.errorPrefix} ${form.title}`, form, status);
+    };
+  } else if (action === "same-as") {
+    problems = [];
+    if (!plain(kept["a"]) || !plain(kept["b"])) problems.push({ field: "a", text: BOARDS_WORDS.needsSameAsItems });
+    else if (kept["a"] === kept["b"]) problems.push({ field: "b", text: BOARDS_WORDS.sameAsTwice });
+    call = { method: "POST", path: v1("investigations", ctx.caseId, "boards", ctx.boardId, "same-as"), json: { a: kept["a"], b: kept["b"] } };
+    wanted = 201;
+    said = () => BOARDS_WORDS.sameAsSaid;
+    redraw = async (found, status) => {
+      const view = await ctx.read();
+      if (view === undefined) return;
+      if (view.draw === undefined || view.draw.sameAsHref === undefined) return ctx.notFound();
+      const form = sameAsForm(ctx, view.draw, kept, found.map((p) => (["a", "b"].includes(p.field) ? p : { ...p, field: "a" })));
       ctx.render(`${BOARDS_WORDS.errorPrefix} ${form.title}`, form, status);
     };
   } else if (action === "change") {

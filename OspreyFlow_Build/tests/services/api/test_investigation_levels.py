@@ -53,6 +53,10 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/board-items/{item_id}/withdraw"): E,
     ("GET", P + "/boards/{board_id}/matches"): V,
     ("POST", P + "/boards/{board_id}/matches"): E,
+    ("POST", P + "/boards/{board_id}/same-as"): E,
+    ("POST", P + "/boards/{board_id}/references"): E,
+    ("POST", P + "/boards/{board_id}/evidence"): E,
+    ("POST", P + "/boards/{board_id}/analysis-links"): E,
     ("PUT", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("POST", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("GET", P + "/boards/{board_id}/pictures"): V,
@@ -65,8 +69,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/submissions/{item_id}/reject"): E,
     # ADR-143 decision 8 (L3.4): promoting is the case's Author's (ADR-112 Amendment 4, I12, with
     # promote_to_dataset); the board's own promotions are read at Viewer.
-    ("GET", P + "/boards/{board_id}/promotion-sheet"): A,
-    ("POST", P + "/boards/{board_id}/promotions"): A,
+    # The Promote… sheet and its post went with `promote_to_dataset` (FC8; R127 Q3): the list stays.
     ("GET", P + "/boards/{board_id}/promotions"): V,
     # Closing or reopening a tab (ADR-084) changes only the caller's own strip, so Viewer suffices.
     ("PUT", P + "/tab"): V,
@@ -79,6 +82,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("DELETE", P + "/nodes"): E,
     ("GET", P + "/resolution/threshold"): V,
     ("PUT", P + "/resolution/threshold"): E,
+    # C-2309: Confirm on a scored SAME_AS alone; a new same-as is the board's (`…/boards/{board_id}/same-as`).
     ("POST", P + "/resolution/link"): E,
     ("POST", P + "/resolution/split"): E,
     ("GET", P + "/resolution/explain/{cluster_id}"): V,
@@ -90,7 +94,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/strength-influencers"): A,
     ("POST", P + "/ingest/extract"): E,
     ("GET", P + "/ingest/candidates"): V,
-    ("POST", P + "/ingest/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/ingest/candidates/{candidate_id}/reject"): E,
     ("GET", P + "/dossier/documents/{document_id}"): V,
     # The security batch S6: an item's documents are a read, at Viewer (and `investigate`).
@@ -185,8 +188,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
     # what the case offers. Withdrawing is the proposer's or an Author's, checked in the service.
     ("GET", P + "/link-types"): V,
-    ("POST", P + "/link-types"): E,
-    ("POST", P + "/link-types/{proposal_id}/withdraw"): E,
+    # The case's own proposal and its withdrawal went with FC8 part 2 (a new kind is drawn on a board).
     ("POST", P + "/link-types/promotable"): V,
     ("GET", P + "/links/{edge_id}/history"): V,
     ("GET", P + "/links/{edge_id}/events"): V,
@@ -201,11 +203,11 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/nodes/{node_id}/picture"): V,
     ("POST", P + "/pictures"): V,
     ("POST", P + "/documents/{document_id}/extract"): E,
-    ("POST", P + "/documents/{document_id}/candidates/accept"): E,
-    ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/accept"): E,
     # Owner, 6 October 2026: a finding rejected writes nothing, but changes the case's review list.
     ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/reject"): E,
+    # FC10 (R94; C-0529): a finding placed on the placer's own board, as a board item is drawn.
+    ("POST", P + "/documents/{document_id}/candidates/{candidate_id}/place"): E,
     ("POST", P + "/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/reject"): E,
     # ADR-098: adds links to the case's working set.
     ("POST", P + "/links-among"): E,
@@ -520,7 +522,8 @@ def test_a_viewer_is_refused_a_route_that_changes_the_case_with_a_403_and_an_aud
 ) -> None:
     client, store = _client(AccessLevel.VIEWER, audit)
 
-    response = client.post("/v1/investigations/inv-1/link-types/p-1/withdraw")
+    # The board's share (Editor): the case's link-type withdrawal, this case's example once, went with FC8 part 2.
+    response = client.post("/v1/investigations/inv-1/boards/b-1/share")
 
     assert response.status_code == 403
     assert store.asked == [AccessLevel.EDITOR]

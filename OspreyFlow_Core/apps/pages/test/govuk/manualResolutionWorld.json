@@ -1,5 +1,5 @@
 {
- "about": "GG2h3: the manual link and split routes' answers, as the real routes gave them run in process over GG4i3's resolution world; tests/glass_trees/test_govuk_manual_resolution_routes.py holds each refusal equal and each answer to its shape. Synthetic.",
+ "about": "GG2h3: the manual link and split routes' answers, as the real routes gave them run in process over GG4i3's resolution world; tests/glass_trees/test_govuk_manual_resolution_routes.py holds each refusal equal and each answer to its shape; since C-2309 the link route confirms only a pair joined by a SAME_AS the reader sees, so a pair with none (no_link) and one whose link or end the reader may not see (hidden_end) answer alike. Synthetic.",
  "calls": {
   "link": {
    "asked": {
@@ -136,9 +136,26 @@
      "reason": "r"
     }
    },
-   "status": 404,
+   "status": 422,
    "body": {
-    "error": "node_not_in_working_set"
+    "error": "no_link_to_confirm",
+    "detail": "There is no suggested link between these two to confirm. To say two items are the same, draw it on a board with Same as…."
+   }
+  },
+  "no_link": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dara",
+     "node_b": "p-dana-3",
+     "reason": "r"
+    }
+   },
+   "status": 422,
+   "body": {
+    "error": "no_link_to_confirm",
+    "detail": "There is no suggested link between these two to confirm. To say two items are the same, draw it on a board with Same as…."
    }
   },
   "not_in_case": {
@@ -154,6 +171,22 @@
    "status": 404,
    "body": {
     "error": "node_not_in_working_set"
+   }
+  },
+  "link_not_in_case": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "no-such-item",
+     "reason": "r"
+    }
+   },
+   "status": 422,
+   "body": {
+    "error": "no_link_to_confirm",
+    "detail": "There is no suggested link between these two to confirm. To say two items are the same, draw it on a board with Same as…."
    }
   },
   "same_node": {

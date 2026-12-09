@@ -7,8 +7,9 @@ through the stamping graph the Conduit gives it.
 
 What a mistake here would do, and the case that catches it:
 
-- an entity marked by hand (ADR-098) landing in the source dataset, so promotion and every other
-  case reading that source would see it: `test_an_entity_marked_by_hand_is_written_into_the_layer`;
+- an entity marked by hand (ADR-098; a suggestion since FC10) kept in the source dataset, so
+  every other case reading that source would see it:
+  `test_an_entity_marked_by_hand_is_written_into_the_layer`;
 - an analyst's `SAME_AS` or `NOT_SAME_AS` landing in the source:
   `test_a_manual_link_and_a_manual_split_are_written_into_the_layer`;
 - accepted proposals and extractions following the analyst's writes into the layer, each through
@@ -136,20 +137,21 @@ async def test_the_layer_is_held_for_the_request_and_only_inside_a_case(
     assert analyst_layer() is None
 
 
-async def _mark_by_hand(principal: Principal) -> tuple[WritingGraph, Any]:
-    """`DocumentReaderService.designate` under the case `principal` is scoped to: the graph it
-    wrote, and its result."""
+async def _mark_by_hand(principal: Principal) -> tuple[WritingGraph, Any, InMemoryCandidates]:
+    """`DocumentReaderService.designate` under the case `principal` is scoped to: the graph (which
+    FC10 leaves unwritten), its result, and the suggestions it kept."""
     doc = _document(email_document_id("ev-1"))
     working = FakeWorkingSetStore()
     await working.add_nodes(CASE, [_in("src", node("a")), _in("src", node("b")), doc])
     await working.add_edges(CASE, [edge("e1", "a", "b").model_copy(update={"datasets": ["src"]})])
     written = WritingGraph()
     graph = stamping(written)
+    candidates = InMemoryCandidates()
     reader = DocumentReaderService(
         WorkingSetService(graph, working, SCHEME),
         RecordingAnalytics([_event("ev-1")]),  # type: ignore[arg-type]
         graph,
-        InMemoryCandidates(),  # type: ignore[arg-type]
+        candidates,  # type: ignore[arg-type]
     )
     start = TEXT.index("Dana MERCER")
     result = await reader.designate(
@@ -158,7 +160,7 @@ async def _mark_by_hand(principal: Principal) -> tuple[WritingGraph, Any]:
         Designation(entity_type="Person", text="Dana MERCER", start=start, end=start + 11),
         principal,
     )
-    return written, result
+    return written, result, candidates
 
 
 async def test_an_entity_marked_by_hand_is_written_into_the_layer(
@@ -166,12 +168,10 @@ async def test_an_entity_marked_by_hand_is_written_into_the_layer(
 ) -> None:
     principal = await _case_reading(store, "src")
     layer = await store.layer_of_case(CASE)
-    written, result = await _mark_by_hand(principal)
-    assert written.nodes[result.node_id].datasets == [layer]
-    (mention,) = [e for e in written.committed_edges if e.source == result.node_id]
-    assert mention.datasets == [layer]
-    # The canvas's copy is the stored one, so a reader of the case is sent it.
-    assert [n.datasets for n in result.delta.nodes] == [[layer]]
+    written, result, candidates = await _mark_by_hand(principal)
+    # FC10 (R94): the mark is a suggestion kept in the case's layer, and nothing is written.
+    assert candidates.records[result.suggestion_id].dataset_id == layer
+    assert written.nodes == {} and written.committed_edges == []
 
 
 async def test_a_mark_made_by_hand_in_a_case_with_no_layer_goes_into_a_layer_made_for_it(
@@ -181,10 +181,11 @@ async def test_a_mark_made_by_hand_in_a_case_with_no_layer_goes_into_a_layer_mad
     store.cases[CASE] = ["src"]
     principal = await scope_to_case(ANALYST, CASE, store)
     assert await store.layer_of_case(CASE) is None
-    written, result = await _mark_by_hand(principal)
+    written, result, candidates = await _mark_by_hand(principal)
     layer = await store.layer_of_case(CASE)
     assert layer is not None
-    assert written.nodes[result.node_id].datasets == [layer]
+    assert candidates.records[result.suggestion_id].dataset_id == layer
+    assert written.nodes == {}
 
 
 @pytest.mark.parametrize("assertion", ["manual_link", "manual_split"])

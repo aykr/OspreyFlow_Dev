@@ -1,5 +1,6 @@
 /**
- * The fixture Conduit's manual link and split (slice GG2h3; ADR-080; scenario GW160 to GW152 and GV42 to GV47):
+ * The fixture Conduit's manual link (*Confirm* alone since C-2309) and split (slice GG2h3; ADR-080; scenario GW160 to GW169 and GV42 to
+ * GV47):
  * `POST /v1/investigations/{id}/resolution/link` and `…/split`. In the browser cases it is answered in front of the cases fixture by
  * `liveGraphServer.ts`'s front server; in the saved view's Vitest file by `savedViewServer.ts`'s.
  *
@@ -11,8 +12,9 @@
  *  - the case's Editor gate: another case, or one the reader holds no level on, 404 `investigation_not_found`; a Viewer 403;
  *  - the body (`ManualAssertionRequest`, a plain model): a reason over 1,000 characters 422, with the route's own body; an unknown key is
  *    dropped; a body it cannot read is not modelled (500, recorded), never a refusal made up here;
- *  - the service: the same item twice 422 `same_node_assertion`; an end not in the case, **or one this reader may not see**, the one 404
- *    `node_not_in_working_set`, and nothing is written (`_manual_assertion` checks each end as the reader);
+ *  - the service: the same item twice 422 `same_node_assertion`; then, for a link (C-2309: *Confirm* on a scored `SAME_AS` alone), a pair
+ *    this reader sees no `SAME_AS` between (`joined`, each end seen) the one 422 `no_link_to_confirm`, a hidden end or link alike; for a
+ *    split, an end not in the case, **or one this reader may not see**, the one 404 `node_not_in_working_set`; nothing is written;
  *  - kept: the pair and the reason recorded, the real marker sent on every open stream (`reproject`, `manual_resolution`, no group id),
  *    and the real answer's figures.
  * Synthetic throughout (rule 9).
@@ -49,7 +51,7 @@ export interface ManualWrite {
   status: number;
 }
 
-export function manualFixture(options: { caseId: string; readers: ManualReader[]; items: () => string[]; push?: (frame: Json) => void }) {
+export function manualFixture(options: { caseId: string; readers: ManualReader[]; items: () => string[]; joined?: () => [string, string][]; push?: (frame: Json) => void }) {
   const calls: ManualWrite[] = [];
   const handle = (req: IncomingMessage, res: ServerResponse, text: string): void => {
     const path = decodeURIComponent((req.url ?? "").split("?")[0] ?? "");
@@ -89,7 +91,12 @@ export function manualFixture(options: { caseId: string; readers: ManualReader[]
     }
     if (a === b) return as("same_node");
     const seen = (id: string): boolean => options.items().includes(id) && !(reader.hidden ?? []).includes(id);
-    if (!seen(a) || !seen(b)) return as("hidden_end");
+    // C-2309: a link confirms only a SAME_AS the reader sees, read for them first; none, or one they may not see, is the one 422.
+    const joined = (options.joined?.() ?? []).some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+    // A link naming an item not in the case: the real route's own answer (its read finds no link to it), `link_not_in_case`.
+    if (route === "link" && (!options.items().includes(a) || !options.items().includes(b))) return as("link_not_in_case");
+    if (route === "link" && !(joined && seen(a) && seen(b))) return as("no_link");
+    if (!seen(a) || !seen(b)) return as("not_in_case");
     options.push?.({ op: "reproject", reason: "manual_resolution", affected_cluster_ids: {} });
     return as(route === "link" ? "link" : "split");
   };

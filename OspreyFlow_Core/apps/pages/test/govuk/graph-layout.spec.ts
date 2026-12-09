@@ -251,7 +251,8 @@ for (const width of [1280, 1440]) {
         expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         const barBox = await box(bar);
         const actions = bar.locator("button");
-        expect(await actions.count()).toBeGreaterThanOrEqual(6);
+        // C-2309: Link as the same went to the board (Same as…), so the fullest selection of two unlinked items offers these five.
+        expect(await actions.allInnerTexts()).toEqual(["Show links", "How are these connected?", "Remove from the case", "Clear", "Mark as not the same"]);
         for (let i = 0; i < (await actions.count()); i += 1) expect(inside(await box(actions.nth(i)), barBox), await actions.nth(i).innerText()).toBe(true);
         expect(inside(barBox, await box(canvasOf(page)))).toBe(true);
       },

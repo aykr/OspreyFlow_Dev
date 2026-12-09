@@ -99,6 +99,7 @@ from services.api.working_set import service as service_module
 from services.api.working_set.service import WorkingSetService
 
 from ontology.handling import load_uk_le_scheme
+from ontology.loader import load_default_ontology
 from schemas.case_views import CaseViewInput
 from schemas.domain import (
     AuditStub,
@@ -318,7 +319,8 @@ def _node(unit: str, spec: dict[str, Any]) -> Node:
         type=spec["type"],
         properties=spec["properties"],
         provenance=_provenance(),
-        handling=_handling(unit, spec["classification"]),
+        # A node may name its own unit (FC10's other-unit case); the world's otherwise.
+        handling=_handling(spec.get("unit", unit), spec["classification"]),
         audit=_AUDIT,
     )
 
@@ -401,6 +403,33 @@ class _Audit:
         return None
 
 
+class _Found:
+    """The world's graph as the adapter's `find_node` reads it, for FC10's `in_dataset` (the owner's ruling of 9 December): the
+    first node of the type holding the identifier, and none the reader may not read: above their clearance, or of another unit
+    (rule 15: the fake refuses what the adapter's access filter refuses)."""
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        unit = data["unit"]
+        self.nodes = sorted(
+            (_node(unit, spec) for spec in [*data["view"]["nodes"], *data["outside_the_view"]]),
+            key=lambda n: n.id,
+        )
+        self.scheme = load_uk_le_scheme()
+
+    async def find_node(
+        self, entity_type: str, field: str, value: str, principal: Principal, **_: Any
+    ) -> Node | None:
+        for node in self.nodes:
+            if (
+                node.type == entity_type
+                and node.properties.get(field) == value
+                and node.handling.owning_unit == principal.org_unit
+                and self.scheme.clears(principal.clearance, node.handling.classification)
+            ):
+                return node
+        return None
+
+
 class _Names:
     def __init__(self, names: dict[str, str]) -> None:
         self.names = names
@@ -440,6 +469,9 @@ def route_answer(
         conduit.get_questions: lambda: service,
         conduit.get_principal_names: lambda: _Names(data["names"]),
         conduit.get_case_views: lambda: views,
+        # FC10: the proposals already in the dataset, read as the reader from the world's graph.
+        conduit.get_graph: lambda: _Found(data),
+        conduit.get_ontology: lambda: load_default_ontology(),
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)
@@ -1192,6 +1224,9 @@ def post_answer(
         conduit.get_working_set: lambda: _NoModel(),
         conduit.get_search_index: lambda: None,
         conduit.get_search_working_set: lambda: None,
+        # FC10: never read here, since a post that passes reaches `_NoModel`; the route resolves them.
+        conduit.get_graph: lambda: _Found(data),
+        conduit.get_ontology: lambda: load_default_ontology(),
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)
@@ -2222,7 +2257,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     )
     yield (
         "the asker's name no longer held as nullable",
-        _replace("page_test", '["author_name", "engine",', '["engine",'),
+        _replace("page_test", '["author", "author_name", "engine",', '["author", "engine",'),
         nullable_problems,
         "of QuestionAnswer be null",
     )
@@ -2400,3 +2435,25 @@ def test_the_check_fails_for_each_planted_fault(label: str) -> None:
     found = check(data)
     assert found, f"{label}: the check found nothing"
     assert any(expected in message for message in found), (label, found)
+
+
+def test_a_proposal_already_in_another_units_dataset_is_never_said() -> None:
+    """The review of 9 December (rules 4 and 15): FC10's `in_dataset`, read by the real route through the world's graph as the
+    reader (`_Found`, filtering as the adapter does). The pending proposal holds an identifier: an item of the case's own unit
+    holding it is said, and the same item of another unit never is."""
+    base = json.loads(WORLD.read_text())
+    pending = next(c for c in base["candidates"] if c["id"] == "cand-pending")
+    pending["properties"]["nino"] = "AB123456C"
+
+    def said(unit: str) -> list[str]:
+        data = copy.deepcopy(base)
+        data["outside_the_view"].append({
+            "id": "n-held", "type": "Person", "classification": "OFFICIAL", "unit": unit,
+            "properties": {"family_name": "MERCER", "nino": "AB123456C"},
+        })  # fmt: skip
+        status, body = route_answer(data, asyncio.run(_service(data)), "senior")
+        assert status == 200, body
+        return sorted({proposal for answer in body for proposal in answer["in_dataset"]})
+
+    assert said(base["unit"]) == ["cand-pending"]
+    assert said("another-unit") == []

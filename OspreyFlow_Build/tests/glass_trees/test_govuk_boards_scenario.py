@@ -121,8 +121,8 @@ PICTURE_FILES: dict[str, Path] = {
 PAGE_MODULE = PAGES / "server" / "boards.ts"
 DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
-#: The boards page's templates (0.7.5 batch 3, slices M1 to M6): the shell, each part it includes, the new-board form, and the
-#: promotion sheet still in `tree-govuk/` (the pack's checkboxes take no `disabled`). Read as one text, the shell first.
+#: The boards page's templates (0.7.5 batch 3, slices M1 to M6): the shell, each part it includes and the new-board form (the
+#: promotion sheet, once in `tree-govuk/`, went with `promote_to_dataset`: FC8). Read as one text, the shell first.
 TEMPLATES: tuple[Path, ...] = (
     PAGES / "views" / "boards.njk",
     PAGES / "views" / "boards" / "list.njk",
@@ -130,7 +130,6 @@ TEMPLATES: tuple[Path, ...] = (
     PAGES / "views" / "boards" / "forms.njk",
     PAGES / "views" / "boards" / "pages.njk",
     PAGES / "views" / "boards-new.njk",
-    PAGES / "tree-govuk" / "boards" / "promote.njk",
 )
 TEMPLATE = TEMPLATES[0]
 PAGE_LIST = PAGES / "server" / "pageList.ts"
@@ -154,7 +153,9 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 116)]
+#: BD86 to BD94, BD96, BD97 and BD99 are retired with the Promote… sheet (FC8; spec 08 says so); the other ids keep their numbers.
+RETIRED_IDS = {f"BD{n}" for n in (86, 87, 88, 89, 90, 91, 92, 93, 94, 96, 97, 99)}
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 116) if f"BD{n}" not in RETIRED_IDS]
 
 
 def _test_file(row_id: str) -> str:
@@ -193,10 +194,7 @@ MODELS: dict[str, Path] = {
     "MatchSuggestion": BOARDS,
     "DrawnWatch": BOARDS,
     "MeResponse": RIGHTS,
-    # Slice GG4f3: the promotion sheet and the board's promotions (`PROMOTION_CENSUS` in `boardsWords.ts`).
-    "PromotionSheet": PROMOTIONS,
-    "SheetItem": PROMOTIONS,
-    "PromotionCheck": PROMOTIONS,
+    # Slice GG4f3: the board's promotions (`PROMOTION_CENSUS` in `boardsWords.ts`); the sheet's models went with it (FC8).
     "Promotion": PROMOTIONS,
     "LeftOut": PROMOTIONS,
 }
@@ -287,20 +285,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the fixture refuses the pictures as the routes do": ("BD83",),
     "a failed picture write": ("BD84",),
     "each picture check red with one thing changed": ("BD85",),
-    "Promote offered on may_promote alone": ("BD86",),
-    "the sheet: ticks, problems, what follows, the checks": ("BD87",),
-    "a promotion: one post of the ticked ids": ("BD88",),
-    "sent for review, by the answer's status": ("BD89",),
-    "what was left out, every one": ("BD90",),
-    "a refused sheet: the route's words, no button": ("BD91",),
-    "a failed check on the post: the route's words, the ticks kept": ("BD92",),
-    "the warnings, and a Same going": ("BD93",),
-    "more than 500 said before sending": ("BD94",),
     "the board's promotions, with no name or command": ("BD95",),
-    "the deployment's highest marking never named": ("BD96",),
-    "another's sheet, or a level too low: a missing board": ("BD97",),
-    "promotion's anti-forgery token and strict reader": ("BD98",),
-    "the sheet by keyboard and with scripts off": ("BD99",),
+    "the promotions' strict reader": ("BD98",),
     "the fixture refuses promotion as the routes do": ("BD100",),
     "each promotion check red with one thing changed": ("BD101",),
     # GG4e2's table (BD56 to BD69 when it was built; renumbered after BRD1's in the GRAPH bundle).
@@ -353,12 +339,8 @@ DRAWING_WORDS = (
     "No pictures on this board to choose from.",
     "It is marked at least as the picture already is.",
     "Pictures cannot be stored here.",
-    # Promotion (slice GG4f3); the deployment's highest marking named nowhere (the owner's ruling on GG4f3's question 8b).
-    "above the highest marking this deployment holds",
-    "Goes with its items",
+    # Promotions from this board (slice GG4f3); the sheet's words went with it (FC8).
     "Nothing has been promoted from this board yet.",
-    "You can promote up to 500 items at once. Untick some and promote the rest after.",
-    "A Same that goes into the dataset is read by every case that reads it.",
 )
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
@@ -954,8 +936,8 @@ def write_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} no longer stands behind the case's Editor gate (the fixture's second refusal)")
         if owns and "own_board" not in called:
             found.append(f"{name} no longer asks for the board's creator")
-    if "_DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]" not in app:
-        found.append("the drawing rights are not draw_on_boards then investigate, as the fixture asks them")
+    if "_DRAWS = [Depends(require_right(Right.SUBMIT_DATA)), Depends(require_right(Right.INVESTIGATE))]" not in app:
+        found.append("the drawing rights are not submit_data then investigate, as the fixture asks them")
     for name, owns in DRAW_ROUTES.items():
         facts = route_facts(app, name)
         if facts is None:
@@ -1355,7 +1337,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
     ("a match test retitled", _replace("matches_test", 'it("BD59: ', 'it("BD99: '), scenario_problems, "titled BD59"),
     ("a picture test retitled", _replace("pictures_test", 'it("BD73: ', 'it("BD99: '), scenario_problems, "titled BD73"),
-    ("a promotion test retitled", _replace("promote_test", 'it("BD88: ', 'it("BD99: '), scenario_problems, "titled BD88"),
+    ("a promotion test retitled", _replace("promote_test", 'it("BD95: ', 'it("BD94: '), scenario_problems, "titled BD95"),
     ("the promotions' census without a proposer's name", _replace("words", '"proposed_by_name", ', ""), census_problems, "Promotion.proposed_by_name is neither drawn"),
     (
         "the deployment's words changed",
@@ -1379,12 +1361,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     (
         "the rights asked the other way round",
         _app(
-            "Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]",
-            "Right.INVESTIGATE)), Depends(require_right(Right.DRAW_ON_BOARDS))]",
+            "Right.SUBMIT_DATA)), Depends(require_right(Right.INVESTIGATE))]",
+            "Right.INVESTIGATE)), Depends(require_right(Right.SUBMIT_DATA))]",
             "_DRAWS = [",
         ),
         write_problems,
-        "draw_on_boards then investigate",
+        "submit_data then investigate",
     ),
     (
         "an unshare route added",
@@ -1444,7 +1426,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a census name for no field",
-        _replace("words", '"may_draw", "may_promote"]', '"may_draw", "may_promote", "may_share"]'),
+        _replace("words", '"may_draw"]', '"may_draw", "may_share"]'),
         census_problems,
         "BoardOpened.may_share, which the model does not have",
     ),
@@ -1689,7 +1671,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the ceiling no longer said as never read",
-        _in_section("Nothing of drawing reads `ceiling`", "Nothing of drawing reads `may_promote`"),
+        _in_section("Nothing of drawing reads `ceiling`", "Nothing of drawing reads `may_draw`"),
         drawing_read_problems,
         "does not say Nothing of drawing reads",
     ),

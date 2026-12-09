@@ -757,10 +757,39 @@ never merged) and *Delete…*, which shows its dry run's words (what would go, n
 asks once; the delete then says it in words, with no count. Under the GOV.UK brand the lists are summary lists, the ticks
 GOV.UK checkboxes, statuses GOV.UK tags, the table a GOV.UK table and a refusal an error summary.
 
-Proved by keyboard in `keyboard/boards.spec.ts` (`promote-drawn-items-by-keyboard`,
-`close-the-promotion-sheet-by-escape`) and `keyboard/promotions.spec.ts` (`PROMOTION_ACTIONS`); axe
-scans the sheet, the Studio list, its details and rejection, the merge sheet and the delete question in
+Proved by keyboard in `keyboard/promotions.spec.ts` (`PROMOTION_ACTIONS`; the board's promotion by
+keyboard and its sheet's Escape went with the sheet, FC8); axe
+scans the Studio list, its details and rejection, the merge sheet and the delete question in
 dark, light and GOV.UK.
+
+**From the graph or the map: *Attach evidence* and *Add to the board*** (FC9; R94 (2), "right-click an existing item or
+relationship on the graph or the map"; the conductor's C-0525, as revised at 05:26 on 7 December 2026). These are the only
+two ways in, beside the board itself, that an analyst adds data:
+- **The menu.** An item's menu on the graph or the map (right-click, or the item's own menu by keyboard) offers *Attach
+  evidence…* and *Add to the board*; a link's menu offers *Add to the board* alone, which places its two ends. **A limit
+  consistent with the prototype, for 0.7.5:** evidence is attached to items only, as the prototype's own dialog is on an
+  item; a link cannot be the end of a link, so its evidence waits for a later release.
+- **Which board.** Both ask which of the person's own boards, the one they opened last first, and offer *New board* inline
+  to someone with none. **A difference from the prototype**, which has one board per case and so never asks.
+- ***Add to the board*** places the item, or the link's two ends, as live references (`POST …/boards/{board}/references`);
+  nothing is written into the data (rule 6).
+- ***Attach evidence to ‹name›*** asks for the file, *What it shows* (required: "Say what the file shows"), its marking (up
+  to the case's ceiling and the person's clearance) and its grading in the deployment's scheme
+  (`POST …/boards/{board}/evidence`). **A difference from the prototype**, whose dialog asks only for the file and the
+  note: every drawn element is graded (ADR-143 decision 11), and the evidence is drawn. The file is drawn on that board as
+  a Document, the item is linked to it by `MENTIONED_IN` (the page calls it *Evidence*), both are submitted data *Added*
+  by the person, and the item is placed on the board. **A stronger link type** ("evidence of") can follow with the next
+  planned ontology version; for 0.7.5 there is no ontology change (C-0525, as revised).
+
+**From an analysis: *Submit a direct link…*** (FC5; R96, "analysis is data generation: new facts go to Submitted data with the
+analysis as source"; the conductor's C-0853). Under a path *How are these two connected?* found, *Submit a direct link…* asks which
+board (as above), the kind of link (or *Same as*), the marking and the grade, then submits the link between the path's two ends on
+that board, the ends placed there. Its source is the analysis, said in words on the link ("From the analysis 'How are these two
+connected?', run on ‹date›: A → B → C"); the path is re-read as the person, never trusted. **Two differences from the prototype's
+dialog, which asks only for the kind of link** (C-0853 Q3): the **marking** is shown as the path's strictest element, a floor the
+analyst may raise but never lower, so a reader who could not see a step of the path never sees the link or its source's words; and
+the **grade** is asked, as every drawn element's is (ADR-143 decision 11). The page half waits for FC2's Analyse panel; the Conduit
+half is `POST …/boards/{board}/analysis-links` (spec 03).
 
 ### 2.0c The search results page (ADR-145 Amendment 15 Part A; the owner's navigation decision of 13 November 2026)
 

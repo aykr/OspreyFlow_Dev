@@ -152,7 +152,10 @@
    "reviewed_at": null,
    "node_id": null,
    "dataset_id": null,
-   "view_id": null
+   "view_id": null,
+   "placed_board_id": null,
+   "placed_item_id": null,
+   "review_reason": null
   },
   {
    "id": "cand-accepted",
@@ -179,7 +182,10 @@
    "reviewed_at": "2026-09-03T11:00:00Z",
    "node_id": "n-accepted",
    "dataset_id": null,
-   "view_id": null
+   "view_id": null,
+   "placed_board_id": null,
+   "placed_item_id": null,
+   "review_reason": null
   },
   {
    "id": "cand-rejected",
@@ -206,7 +212,10 @@
    "reviewed_at": "2026-09-03T11:00:00Z",
    "node_id": null,
    "dataset_id": null,
-   "view_id": null
+   "view_id": null,
+   "placed_board_id": null,
+   "placed_item_id": null,
+   "review_reason": null
   },
   {
    "id": "cand-foreign",
@@ -233,7 +242,10 @@
    "reviewed_at": null,
    "node_id": null,
    "dataset_id": null,
-   "view_id": null
+   "view_id": null,
+   "placed_board_id": null,
+   "placed_item_id": null,
+   "review_reason": null
   },
   {
    "id": "cand-view-pending",
@@ -261,7 +273,10 @@
    "reviewed_at": null,
    "node_id": null,
    "dataset_id": null,
-   "view_id": "v-berths"
+   "view_id": "v-berths",
+   "placed_board_id": null,
+   "placed_item_id": null,
+   "review_reason": null
   }
  ],
  "entries": [
@@ -712,11 +727,12 @@
     "engine": null,
     "model": "old-model-test",
     "read": null,
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-documents",
-    "author": "acct-junior",
+    "author": null,
     "author_name": null,
     "question": "Which berths does the ledger name?",
     "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
@@ -755,13 +771,16 @@
       },
       "status": "pending",
       "owning_unit": "harbour-unit",
-      "created_by": "acct-junior",
+      "created_by": null,
       "created_at": "2026-09-02T10:00:00Z",
       "reviewed_by": null,
       "reviewed_at": null,
       "node_id": null,
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      },
      {
       "id": "cand-accepted",
@@ -786,13 +805,16 @@
       },
       "status": "accepted",
       "owning_unit": "harbour-unit",
-      "created_by": "acct-junior",
+      "created_by": null,
       "created_at": "2026-09-02T10:00:00Z",
       "reviewed_by": "acct-senior",
       "reviewed_at": "2026-09-03T11:00:00Z",
       "node_id": "n-accepted",
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      },
      {
       "id": "cand-rejected",
@@ -817,13 +839,16 @@
       },
       "status": "rejected",
       "owning_unit": "harbour-unit",
-      "created_by": "acct-junior",
+      "created_by": null,
       "created_at": "2026-09-02T10:00:00Z",
       "reviewed_by": "acct-senior",
       "reviewed_at": "2026-09-03T11:00:00Z",
       "node_id": null,
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      }
     ],
     "unplaced": 2,
@@ -846,7 +871,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-graph-in",
@@ -889,7 +915,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-secret",
@@ -924,11 +951,12 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-case",
-    "author": "acct-junior",
+    "author": null,
     "author_name": null,
     "question": "Where is the Kestrel mentioned?",
     "answer": "The Kestrel is in the ledger [S-1].",
@@ -965,13 +993,14 @@
        "n-vance"
       ]
      }
-    ]
+    ],
+    "in_dataset": []
    }
   ],
   "junior": [
    {
     "id": "q-old",
-    "author": "acct-senior",
+    "author": null,
     "author_name": "Sam Seniorname",
     "question": "What did we hold before the summer?",
     "answer": "Only the ledger [1].",
@@ -988,7 +1017,8 @@
     "engine": null,
     "model": "old-model-test",
     "read": null,
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-documents",
@@ -1037,7 +1067,10 @@
       "reviewed_at": null,
       "node_id": null,
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      },
      {
       "id": "cand-accepted",
@@ -1064,11 +1097,14 @@
       "owning_unit": "harbour-unit",
       "created_by": "acct-junior",
       "created_at": "2026-09-02T10:00:00Z",
-      "reviewed_by": "acct-senior",
+      "reviewed_by": null,
       "reviewed_at": "2026-09-03T11:00:00Z",
       "node_id": "n-accepted",
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      },
      {
       "id": "cand-rejected",
@@ -1095,11 +1131,14 @@
       "owning_unit": "harbour-unit",
       "created_by": "acct-junior",
       "created_at": "2026-09-02T10:00:00Z",
-      "reviewed_by": "acct-senior",
+      "reviewed_by": null,
       "reviewed_at": "2026-09-03T11:00:00Z",
       "node_id": null,
       "dataset_id": null,
-      "view_id": null
+      "view_id": null,
+      "placed_board_id": null,
+      "placed_item_id": null,
+      "review_reason": null
      }
     ],
     "unplaced": 2,
@@ -1122,11 +1161,12 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-graph-in",
-    "author": "acct-senior",
+    "author": null,
     "author_name": "Sam Seniorname",
     "question": "Who is Vance linked to?",
     "answer": "Vance is an associate of Marchbank [G-1].",
@@ -1165,7 +1205,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-case",
@@ -1206,7 +1247,8 @@
        "n-vance"
       ]
      }
-    ]
+    ],
+    "in_dataset": []
    }
   ]
  },
@@ -1498,7 +1540,10 @@
      "reviewed_at": null,
      "node_id": null,
      "dataset_id": null,
-     "view_id": null
+     "view_id": null,
+     "placed_board_id": null,
+     "placed_item_id": null,
+     "review_reason": null
     }
    ],
    "unplaced": 0,
@@ -1532,7 +1577,8 @@
       "n-holdings"
      ]
     }
-   ]
+   ],
+   "in_dataset": []
   },
   "will_read": {
    "read": {
@@ -2237,7 +2283,10 @@
        "reviewed_at": null,
        "node_id": null,
        "dataset_id": null,
-       "view_id": "v-berths"
+       "view_id": "v-berths",
+       "placed_board_id": null,
+       "placed_item_id": null,
+       "review_reason": null
       }
      ],
      "unplaced": 0,
@@ -2260,7 +2309,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     },
     {
      "id": "q-view-tug",
@@ -2290,13 +2340,14 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ],
    "v-crossings": [
     {
      "id": "q-view-crossing",
-     "author": "acct-junior",
+     "author": null,
      "author_name": null,
      "question": "Which crossings were shared?",
      "answer": "Two crossings are in this view.",
@@ -2322,7 +2373,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ]
   },
@@ -2356,7 +2408,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ],
    "v-notes": [
@@ -2388,7 +2441,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ]
   }

@@ -169,6 +169,14 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-146 Amendment 8 | The chosen case flows through; a rule started from a case watches the case's dataset without asking; dataset work is the data engineers' (the owner's R109; reserved by the conductor, 6 Dec 12:04) | v075 b6 | 2026-12-06 | written |
 | ADR-151 Amendment 1 | The cap offers filter and promote to a batch only; the batch result kept in its job's own record, never saved as a view (the owner's R144 and R146; reserved by the conductor, 7 Dec 06:19; the heading in B1's owner diff) | lane B1 | 2026-12-07 | reserved |
 | ADR-144 Amendment 7 | No saved views in 0.7.5: no page lists, links to or makes one; names FC1-C's leftovers (the owner's R96 and R146; reserved by the conductor, 7 Dec 09:55; the heading in B1's owner diff) | lane B1 | 2026-12-07 | reserved |
+| ADR-143 Amendment 13 | A new kind of link, and Same as…, are the board's submissions (FC8 part 2; R94) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-090 Amendment 6 | The case's own link-type proposal routes are retired (FC8 part 2; R94) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-080 Amendment 4 | The link menu's same as moves to the board; Confirm alone stays (C-2309) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-112 Amendment 16 | propose_link_type retires to nothing (C-2332) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-152 Amendment 8 | The case's Link types page and the graph's two ways to it go (FC8 part 2) | v075 B6 (C3; reserved by the conductor, 7 Dec 05:09) | 2026-12-07 | written |
+| ADR-094 Amendment 3 | A document's finding is a suggestion, placed on the board by a person, never accepted (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
+| ADR-098 Amendment 10 | Words marked by hand are the person's suggestion, not a node (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
+| ADR-108 Amendment 7 | Ruling Q1's bulk accept is retired (FC10; R94; C-0529); a draft for the owner | v075 B3 (C3; reserved by the conductor, 8 Dec) | 2026-12-08 | reserved |
 
 ## Baseline
 

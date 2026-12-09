@@ -81,7 +81,10 @@ export const ASK_WORDS = {
   proposed: "Proposed by the model",
   proposalNote: "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.",
   // An accepted proposal is inferred, never confirmed (rule 5; slice GA1c): its state says so.
-  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" },
+  // FC10: a question's proposal is a finding of its Document, so it may be placed on a board from the document's findings.
+  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected", placed: "placed on a board" },
+  // The owner's ruling of 9 December (FC10): a pending proposal the route says is already in the dataset, as this reader reads it. No action.
+  inDataset: "already in the dataset",
   unplaced: (n: number): string => `${n} of the model's claims could not be matched to what it read`,
   unreadable: "This case's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
@@ -93,9 +96,9 @@ export const CENSUS = {
   // An answer's `id` is drawn only as its actions' hidden value (slice GA1e), never as words; its markers' `node_ids` and `link_ids` are never
   // on the Ask page: the server half reads them again after a post (`answerNamed`). Beside the graph (FC3, C-2108), a cited item's id is in
   // a Try link's address alone, as the Analyse panel's own form carries its items' ids: never in words (rule 7).
-  QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id"], left: ["author", "author_name"] },
+  QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id", "in_dataset"], left: ["author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
-  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
+  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"] },
   GraphCitation: { drawn: ["label", "about"], left: ["number", "node_ids", "link_ids"] },
   SearchCitation: { drawn: ["label", "name", "type", "why"], left: ["number", "node_ids"] },
   ReadSummary: { drawn: ["read_from", "documents", "documents_without_text", "items", "links", "events", "found", "passages", "limited_reason", "counts_exact", "more"], left: ["selected", "first_selected"] },
@@ -105,7 +108,7 @@ type Model = keyof typeof CENSUS;
 
 // The values each closed field may take: the models' own (`CandidateStatus`, `ReadSummary.read_from`), which
 // `tests/glass_trees/test_govuk_ask_scenario.py` holds these lists to.
-export const STATUSES = ["pending", "accepted", "rejected"] as const;
+export const STATUSES = ["pending", "accepted", "rejected", "placed"] as const;
 export const READ_FROM = ["selection", "graph", "case"] as const;
 
 // ---------------------------------------------------------------------------------------------------- the strict reader
@@ -134,8 +137,9 @@ const shaped = <M extends Model>(shape: Shape<M>): Check => (value) =>
 const isCitation = shaped<"Citation">({ document_id: isText, title: orNull(isText) });
 const isCandidate = shaped<"ExtractionCandidateRecord">({
   id: isText, document_id: isText, entity_type: isText, properties: isObject, confidence: isNumber, model: isText, locator: isText,
-  excerpt_hash: isText, handling: isObject, status: oneOf(STATUSES), owning_unit: isText, created_by: isText, created_at: isTime,
+  excerpt_hash: isText, handling: isObject, status: oneOf(STATUSES), owning_unit: isText, created_by: orNull(isText), created_at: isTime,
   reviewed_by: orNull(isText), reviewed_at: orNull(isTime), node_id: orNull(isText), dataset_id: orNull(isText), view_id: orNull(isText),
+  placed_board_id: orNull(isText), placed_item_id: orNull(isText), review_reason: orNull(isText),
 });
 const isGraphCitation = shaped<"GraphCitation">({ number: isCount, label: isText, node_ids: isTexts, link_ids: isTexts, about: isText });
 const isSearchCitation = shaped<"SearchCitation">({ number: isCount, label: isText, name: isText, type: isText, why: isText, node_ids: isTexts });
@@ -145,9 +149,9 @@ const isRead = shaped<"ReadSummary">({
   counts_exact: isFlag, more: isFlag,
 });
 const isAnswer = shaped<"QuestionAnswer">({
-  id: isText, author: isText, author_name: orNull(isText), question: isText, answer: isText, citations: listOf(isCitation),
+  id: isText, author: orNull(isText), author_name: orNull(isText), question: isText, answer: isText, citations: listOf(isCitation),
   candidates: listOf(isCandidate), unplaced: isCount, created_at: isTime, graph_citations: listOf(isGraphCitation), engine: orNull(isText),
-  model: orNull(isText), read: orNull(isRead), search_citations: listOf(isSearchCitation),
+  model: orNull(isText), read: orNull(isRead), search_citations: listOf(isSearchCitation), in_dataset: isTexts,
 });
 
 interface Read {
@@ -178,6 +182,8 @@ interface Answer {
   engine: string | null;
   model: string | null;
   read: Read | null;
+  /** FC10, the owner's ruling of 9 December: the pending proposals already in the dataset, as the route reads them for this reader. */
+  in_dataset: string[];
   search_citations: { label: string; name: string; type: string; why: string; node_ids: string[] }[];
 }
 
@@ -248,6 +254,9 @@ export interface Entry {
 
 export type AskView = { kind: "none" } | { kind: "conversation"; entries: Entry[] };
 
+/** Whether the route says this proposal is already in the dataset for this reader (FC10): said so, with no review. */
+const known = (answer: Answer, candidate: EmailCandidate): boolean => candidate.status === "pending" && answer.in_dataset.includes(candidate.id);
+
 function entryOf(answer: Answer): Entry {
   return {
     question: answer.question,
@@ -260,12 +269,12 @@ function entryOf(answer: Answer): Entry {
     citations: answer.citations.map((citation) => (citation.title?.trim() ? citation.title : ASK_WORDS.untitled)),
     proposals: answer.candidates.map((candidate) => ({
       named: `${candidateLabel(candidate)} · ${candidateSource(candidate)}`,
-      state: ASK_WORDS.states[candidate.status],
+      state: known(answer, candidate) ? ASK_WORDS.inDataset : ASK_WORDS.states[candidate.status],
       id: candidate.id,
-      pending: candidate.status === "pending",
+      pending: candidate.status === "pending" && !known(answer, candidate),
     })),
     unplaced: answer.unplaced > 0 ? ASK_WORDS.unplaced(answer.unplaced) : undefined,
-    reviewable: answer.candidates.some((candidate) => candidate.status === "pending"),
+    reviewable: answer.candidates.some((candidate) => candidate.status === "pending" && !known(answer, candidate)),
     items: itemsOf(answer, answerIds(answer)),
   };
 }

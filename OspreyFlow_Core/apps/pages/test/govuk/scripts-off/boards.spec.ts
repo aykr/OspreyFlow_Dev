@@ -8,7 +8,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 // Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -154,15 +154,62 @@ test.describe("the boards page with scripts switched off", () => {
     }, DRAWS);
   });
 
-  test("BO7: the promotion sheet is whole and promotes by its form with no script (slice GG4f3, BD99)", async ({ page }) => {
+  test("BO7: two items are submitted as the same by their form with no script (FC8 part 2)", async ({ page }) => {
     await withBoards(assets, async (base) => {
-      await openBoards(page, base, `${QUAY_PATH}&promote=1`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Promote into Port records");
-      await expect(page.getByText("Link: Boards at night (BOARDS, OFFICIAL)")).toBeVisible();
-      await page.getByRole("button", { name: "Promote" }).focus();
+      await openBoards(page, base, QUAY_PATH);
+      await page.getByRole("link", { name: "Same as…" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("Promoted into Port records.");
-    }, PROMOTES);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Two items that are the same");
+      await page.getByRole("group", { name: "First item", exact: true }).getByRole("radio", { name: "Tall man" }).check();
+      await page.getByRole("group", { name: "Second item", exact: true }).getByRole("radio", { name: "Evening Tide" }).check();
+      await page.getByRole("button", { name: "Submit as the same" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
+    }, DRAWS);
+  });
+
+  test("BO8: a link of a new kind is drawn by its form with no script (FC8 part 2)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, `${QUAY_PATH}&add=link`);
+      await page.getByRole("textbox", { name: "Or a new kind of link" }).fill("MET_AT_NIGHT");
+      await page.getByRole("textbox", { name: "Why no kind of link fits" }).fill("No kind says they met at night.");
+      await page.getByRole("group", { name: "From", exact: true }).getByRole("radio", { name: "Tall man" }).check();
+      await page.getByRole("group", { name: "To", exact: true }).getByRole("radio", { name: "Evening Tide" }).check();
+      await page.getByRole("textbox", { name: /What the link says|Label/ }).first().fill("Met at night");
+      await page.getByRole("group", { name: /marking/i }).getByRole("radio").first().check();
+      await page.getByRole("textbox", { name: /Source note/ }).fill("Harbour log");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
+      }
+      await page.getByRole("button", { name: "Draw the link" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
+    }, DRAWS);
+  });
+
+  test("BO9: an item is added to a board by its form with no script (FC9)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&place=k-mann");
+      await page.getByRole("group", { name: "Which board", exact: true }).getByRole("radio", { name: "Empty start" }).check();
+      await page.getByRole("button", { name: "Add to the board" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Mann added to the board.");
+    }, DRAWS);
+  });
+
+  test("BO10: evidence is attached by its form with no script (FC9)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&board=k-quay&evidence=k-mann");
+      await page.getByLabel("File").setInputFiles({ name: "Cell door.png", mimeType: "image/png", buffer: Buffer.from("photo") });
+      await page.getByRole("textbox", { name: "What it shows" }).fill("The cell door forced");
+      await page.getByRole("group", { name: "Handling marking", exact: true }).getByRole("radio", { name: "OFFICIAL", exact: true }).check();
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
+      }
+      await page.getByRole("button", { name: "Attach" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Evidence attached to Mann.");
+    }, DRAWS);
   });
 
   // FE3 (R94): with no script, Arrange is the same form; the module's hint and the drop's form stay hidden and are never a stop; an item

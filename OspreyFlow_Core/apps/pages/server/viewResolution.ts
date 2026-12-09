@@ -1,12 +1,14 @@
 /**
- * Two items of a saved view linked as the same, or marked as not the same, with scripts off (slice GG2h3; ADR-080; scenario GV42 to GV47):
- * two forms drawn on the saved view's own page (`savedView.ts`, `tree-govuk/saved-view.njk`), where both items are listed by name already
+ * Two items of a saved view marked as not the same, with scripts off (slice GG2h3; ADR-080; scenario GV42 to GV47; *Link as the same*
+ * went to the board as *Same as…*, C-2309): one form drawn on the saved view's own page (`savedView.ts`, `tree-govuk/saved-view.njk`),
+ * where both items are listed by name already
  * (the brief's question 2 (a)), and posted to that page's own path: one page, one row of FUNCTIONS.yaml (`saved-view`). The page's POST is
- * this when its `kind` is `link` or `split`, and the page of a path nothing serves otherwise (R146 took *Save a smaller view*).
+ * this when its `kind` is `split` (or `link`, which it refuses as a kind it no longer offers), and the page of a path nothing serves otherwise
+ * (R146 took *Save a smaller view*).
  *
- *   POST /cases/views   _csrf, case, view, kind (`link` or `split`), node_a, node_b, reason
+ *   POST /cases/views   _csrf, case, view, kind `split`, node_a, node_b, reason
  *       the view read again as the person (`GET /v1/investigations/{id}/views/{view_id}`), both items checked to be the view's own, then
- *       one `POST /v1/investigations/{id}/resolution/link` or `…/split` with `{node_a, node_b, reason}`, as the person, and a `303` back
+ *       one `POST /v1/investigations/{id}/resolution/split` with `{node_a, node_b, reason}`, as the person, and a `303` back
  *       to the view, whose page says once what was done or why nothing was (held in the person's session for that view alone).
  *
  * The Conduit authorises every call (rules 3 and 4): the forms are offered only to a holder of `resolve_entities` at the Editor level,
@@ -45,14 +47,12 @@ interface Settings {
 export const PATH = "/cases/views";
 /** The words the forms and their answers say, beside the live page's (`liveResolution.ts`). */
 export const VIEW_RESOLVE_WORDS = {
-  linkTitle: "Link two items as the same",
   splitTitle: "Mark two items as not the same",
   first: "First item",
   second: "Second item",
   reason: "Why? (required, kept with the change, up to 1,000 characters)",
   hint: "Nothing is merged: the case's graph shows the two as one, or never as one, from now on, for everyone who reads it.",
   sameItem: "Choose two different items. Nothing was sent.",
-  link: RESOLVE_WORDS.link,
   split: RESOLVE_WORDS.split,
 } as const;
 
@@ -86,7 +86,7 @@ export function resolveForms(items: readonly { id: string; label: string }[]): {
   return items.length < 2 ? undefined : { items: items.map(({ id, label }) => ({ id, label })), words: VIEW_RESOLVE_WORDS };
 }
 
-/** Whether a post to the saved view page is this form's: its `kind` is `link` or `split`. */
+/** Whether a post to the saved view page is this form's: its `kind` is `split`, or `link`, which it refuses (FC8 part 2). */
 export function isResolutionPost(req: Request): boolean {
   const body: unknown = req.body;
   if (typeof body !== "object" || body === null) return false;
@@ -100,7 +100,8 @@ export async function viewResolutionPost(req: Request, res: Response): Promise<v
   const fields = body as Record<string, unknown>;
   if (Object.keys(fields).some((key) => !FIELDS.has(key)) || Object.values(fields).some((v) => typeof v !== "string")) return notFound(res);
   const { case: caseId, view: viewId, kind, node_a: nodeA, node_b: nodeB } = fields as Record<string, string>;
-  if (!plain(caseId) || !plain(viewId) || (kind !== "link" && kind !== "split") || typeof nodeA !== "string" || typeof nodeB !== "string") return notFound(res);
+  // *Link as the same* moved to the board (FC8 part 2; R94): a `link` posted here is a kind the page no longer offers.
+  if (!plain(caseId) || !plain(viewId) || kind !== "split" || typeof nodeA !== "string" || typeof nodeB !== "string") return notFound(res);
   const back = viewHref(caseId, viewId);
   const said = (says: string, problem: boolean): void => {
     req.session.viewResolutionSaid = { caseId, viewId, says, problem };

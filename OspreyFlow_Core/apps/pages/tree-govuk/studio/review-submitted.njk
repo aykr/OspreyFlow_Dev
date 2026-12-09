@@ -1,0 +1,85 @@
+{#- Studio › Review submitted data, on the GOV.UK tree (FC11 step 4; R94; scenario RV): the verified items waiting for this dataset, one
+    form and one table for each case (a merge takes one case), a new type first, each row saying what it is, its case, who added it and who
+    verified it with their comment; a box to choose it (the item's id its value, its content token a hidden field and never words), or
+    "You added or verified it" or what a link waits for, and *Reject*, a link to the page that asks for the reason first. A dry run posts the
+    chosen items of a case; the page it answers says what would go and offers *Merge N into the dataset*, which posts the same items and
+    tokens, or *Back*. An outcome is a notification banner, once; a problem is an error summary. No tab, link or strip is added to the
+    frame: the page is reached by its path. Complete without a script. The words are `server/views/reviewSubmittedWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if rv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="review-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="review-banner-title">{{ rw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ rv.banner[0] }}</p></div>
+</div>
+{% endif %}
+{% if rv.kind == "none" %}{% if rv.problem %}<p class="govuk-body">{{ rv.problem }}</p>{% endif %}
+{% elif rv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ rv.problem }}</p>
+<p class="govuk-body"><a class="govuk-link" href="{{ rv.back }}">{{ rw.back }}</a></p>
+{% elif rv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ rv.problem }}</p></div></div>
+{% elif rv.kind == "list" %}
+<h2 class="govuk-heading-l">{{ rw.heading }}</h2>
+{% if rv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ rv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body">{{ rw.intro }}</p>
+{% if rv.empty %}<p class="govuk-body">{{ rv.empty }}</p>
+{% endif %}
+{% for g in rv.groups %}<form method="post" action="{{ rv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+<input type="hidden" name="from" value="{{ g.from }}">
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ g.name }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ rw.choose }}</span></th>{% for column in rw.columns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for r in g.rows %}<tr class="govuk-table__row"><td class="govuk-table__cell">{% if r.box %}<div class="govuk-checkboxes govuk-checkboxes--small"><div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ r.box.boxId }}" name="item" type="checkbox" value="{{ r.box.id }}"{% if r.box.ticked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ r.box.boxId }}"><span class="govuk-visually-hidden">{{ r.chooseWhich }}</span></label></div></div>
+<input type="hidden" name="content:{{ r.box.id }}" value="{{ r.box.token }}">{% endif %}</td><th scope="row" class="govuk-table__header">{{ r.label }}<br><span class="govuk-body-s">{{ r.what }}</span></th><td class="govuk-table__cell">{{ r.caseName }}</td><td class="govuk-table__cell">{{ r.addedBy }}</td><td class="govuk-table__cell">{{ r.verifiedBy }}</td><td class="govuk-table__cell">{% for line in r.note %}<span class="govuk-body-s">{{ line }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.rejectHref %}<a class="govuk-link" href="{{ r.rejectHref }}">{{ rw.reject }}<span class="govuk-visually-hidden">{{ rw.rejectWhich(r.label) }}</span></a>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="dry-run">{{ rw.dryRunButton }}<span class="govuk-visually-hidden"> {{ g.name }}</span></button>
+</form>
+{% endfor %}
+{% elif rv.kind == "reject" %}{% set d = rv.reject %}
+{% if rv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body"><a href="#review-reason">{{ rv.problem }}</a></p></div></div>
+{% endif %}
+<h2 class="govuk-heading-l">{{ d.heading }}</h2>
+<form method="post" action="{{ rv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+<input type="hidden" name="action" value="reject">
+<input type="hidden" name="item" value="{{ d.itemId }}">
+<div class="govuk-form-group{% if rv.problem %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="review-reason">{{ rw.reasonLabel }}</label>
+<div id="review-reason-hint" class="govuk-hint">{{ d.hint }}</div>
+{% if rv.problem %}<p id="review-reason-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ rv.problem }}</p>
+<textarea class="govuk-textarea govuk-textarea--error" id="review-reason" name="reason" rows="4" aria-describedby="review-reason-hint review-reason-error">{{ d.typed }}</textarea>
+{% else %}<textarea class="govuk-textarea" id="review-reason" name="reason" rows="4" aria-describedby="review-reason-hint">{{ d.typed }}</textarea>
+{% endif %}</div>
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--warning">{{ rw.rejectButton }}</button>
+<a class="govuk-link" href="{{ rv.back }}">{{ rw.cancel }}</a>
+</div>
+</form>
+{% else %}{% set d = rv.dry %}
+<h2 class="govuk-heading-l">{{ rw.dryHeading }}</h2>
+<div class="govuk-inset-text" role="status">{{ rw.nothingYet }}</div>
+<dl class="govuk-summary-list">
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ rw.into }}</dt><dd class="govuk-summary-list__value">{{ d.into }}</dd></div>
+{% for row in d.rows %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.key }}</dt><dd class="govuk-summary-list__value">{{ row.value }}</dd></div>
+{% endfor %}</dl>
+{% if d.note %}<p class="govuk-body">{{ d.note }}</p>
+{% endif %}<form method="post" action="{{ rv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+<input type="hidden" name="from" value="{{ d.from }}">
+{% for i in d.items %}<input type="hidden" name="item" value="{{ i.id }}">
+<input type="hidden" name="content:{{ i.id }}" value="{{ i.token }}">
+{% endfor %}<div class="govuk-button-group">
+<button type="submit" class="govuk-button" name="action" value="merge">{{ d.mergeLabel }}</button>
+<a class="govuk-link" href="{{ rv.back }}">{{ rw.back }}</a>
+</div>
+</form>
+{% endif %}
+{% endblock %}

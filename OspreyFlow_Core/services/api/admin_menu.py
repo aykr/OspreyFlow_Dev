@@ -46,15 +46,24 @@ class MenuRow:
     work: frozenset[Right]
     #: The place the row is part of, as the frame names it (`places_table.py`).
     place: str = "glass"
+    #: Rights the row opens on and shows, but never writes: each is on the roles page
+    #: (`ON_THE_ROLES_PAGE`). C-2205, the owner's option (c): Submitted data shows Verify.
+    shown: frozenset[Right] = frozenset()
 
     @property
     def levels(self) -> tuple[Level, ...]:
+        # A row that only shows a right offers no level: the grid never gives or takes that right.
+        if self.shown and not (self.read or self.work):
+            return ()
+        # A row with no right of its own offers Hidden alone.
         return (
             ("hidden", "read", "work")
             if self.read and self.work
             else ("hidden", "read")
             if self.read
             else ("hidden", "work")
+            if self.work
+            else ("hidden",)
         )
 
 
@@ -64,11 +73,19 @@ def _row(
     *,
     read: set[Right] | None = None,
     work: set[Right] | None = None,
+    shown: set[Right] | None = None,
 ) -> MenuRow:
     place = {"loaddata": "ingest", "review": "ingest", "rules": "rules", "admin": "admin"}.get(
         row_id, "glass"
     )
-    return MenuRow(row_id, name, frozenset(read or set()), frozenset(work or set()), place)
+    return MenuRow(
+        row_id,
+        name,
+        frozenset(read or set()),
+        frozenset(work or set()),
+        place,
+        frozenset(shown or set()),
+    )
 
 
 #: Rights the menu's grid never gives: each is a finer right, given on a role's own page by its
@@ -96,16 +113,18 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.EXTRACT_FILES,
             R.RESOLVE_ENTITIES,
             R.ASK_MODEL,
-            R.PROPOSE_LINK_TYPE,
             R.PROPOSE_TYPES,
             R.MANAGE_STRENGTH_INFLUENCERS,
             # ADR-112 Amendment 11: a site plan is added in a case's Maps and sites.
             R.ADD_SITE_PLANS,
         },
     ),
-    _row("board", "Board", work={R.DRAW_ON_BOARDS}),
-    # FS1 (R94): what is added on a board is submitted from here.
-    _row("submitted", "Submitted data", work={R.PROMOTE_TO_DATASET, R.SUBMIT_DATA}),
+    # FC8 (R94, R127 Q3), met at landing C3: drawing on a board is submitting, so the Board row
+    # is Submit data, as the prototype's Board (`work: [submit]`) (the conductor's C-2205).
+    _row("board", "Board", work={R.SUBMIT_DATA}),
+    # C-2205, the owner's option (c) (9 December): Submitted data opens on Verify and the menu
+    # shows it, but Verify stays on the roles page (R94, FS1), so the grid never gives it.
+    _row("submitted", "Submitted data", shown={R.VERIFY_SUBMITTED}),
     _row(
         "reports",
         "Reports",
@@ -196,7 +215,7 @@ def level_of(rights: frozenset[Right], row: MenuRow) -> Level:
     """A role's level in a row, from its rights alone, as the frame shows it: Hidden unless the
     frame offers the row's place
     (`places_table.opens`, held to `places.json`) and the role holds one of the row's rights."""
-    if not opens(row.place, rights) or not rights & (row.read | row.work):
+    if not opens(row.place, rights) or not rights & (row.read | row.work | row.shown):
         return "hidden"
     if rights & row.work and (not row.read or rights & row.read):
         return "work"
@@ -207,6 +226,12 @@ def rights_with(rights: frozenset[Right], row: MenuRow, level: str) -> frozenset
     """The rights a role holds once its level in `row` is `level`: that row's rights replaced,
     every other right kept.
     """
+    if not row.levels:
+        raise MenuRefused(
+            "level_not_offered",
+            f"{row.name} shows {', '.join(sorted(r.value for r in row.shown))}, which is given on "
+            "each role's page, not here",
+        )
     if level not in row.levels:
         raise MenuRefused(
             "level_not_offered", f"{row.name} offers {', '.join(row.levels)}, not {level}"
@@ -243,6 +268,8 @@ class MenuRowAnswer(BaseModel):
     id: str
     name: str
     levels: list[Level]
+    #: The rights the row opens on and shows, given on each role's page (C-2205 (c)).
+    shown: list[str] = []
 
 
 class MenuRoleAnswer(BaseModel):
@@ -301,7 +328,15 @@ def role_answer(
 
 
 def rows_answer() -> list[MenuRowAnswer]:
-    return [MenuRowAnswer(id=row.id, name=row.name, levels=list(row.levels)) for row in MENU_ROWS]
+    return [
+        MenuRowAnswer(
+            id=row.id,
+            name=row.name,
+            levels=list(row.levels),
+            shown=sorted(r.value for r in row.shown),
+        )
+        for row in MENU_ROWS
+    ]
 
 
 __all__ = [

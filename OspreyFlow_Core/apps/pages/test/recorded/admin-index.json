@@ -1319,7 +1319,7 @@
             "label": "Analyst",
             "rights": [
               "create_case",
-              "promote_to_dataset",
+              "submit_data",
               "record_assessment"
             ],
             "gives": []

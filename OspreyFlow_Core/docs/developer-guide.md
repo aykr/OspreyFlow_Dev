@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.52** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 1.53** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.53 | 2026-12-08 | §7.8 and the rights by route: a board's writes and a new drawing ask `submit_data` and `investigate`; the board's *Promote…* sheet and its post are gone, with `promote_to_dataset` (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
 | 1.52 | 2026-12-08 | § on demonstration seeds: a plain wording change, so that no sentence reads as if report packs were live (R124; ADR-113 Amendment 6). Version set at merge. |
 | 1.51 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): the extraction model is the model catalogue's default, `granite4:tiny-h`, with a GPU and without, and Ask has its own, `granite4:micro` (ADR-135 Amendment 16); an `osprey.yaml` naming a retired Qwen model reads as not naming it, and says so, rather than keeping it. |
 | 1.50 | 2026-12-06 | Held rows are the Data Engineer's alone (ADR-112 Amendment 13; the owner's ruling R128): §2's table says an Analyst holds neither right; §6 and §9.1's route table give each held-rows route its right and the dataset's own gate in place of Editor and Author on a case. |
@@ -804,11 +805,11 @@ and it goes live with the next *Make live*; **decline** ends it, with a reason. 
 ‹n› proposed** while proposals wait for you, and the top bar's **Needs you** lists them (user guide,
 section 3).
 
-**Promotion.** An Author of a case who holds `promote_to_dataset` sends items from their own board into
-the case's dataset with **Promote…** (user guide, section 5.14). A promotion is **one load**, all or
-nothing, into the dataset the case reads; each item is checked against the dataset's highest marking
-and its live model, its grading and, for a link, both its ends going too, on the sheet and again when
-it is sent. Each promoted item stays marked as drawn. Under the dataset's promotion policy (Admin →
+**Promotion.** A board's **Promote…** sheet is gone (FC8; the owner's R94 and R127 Q3): each item drawn
+on a board is submitted data, checked by another person and merged from Load data. A promotion already
+in flight when submitted data began is still one load, all or nothing, into the dataset the case reads,
+each item checked against the dataset's highest marking and its live model, its grading and, for a
+link, both its ends going too. Each promoted item stays marked as drawn. Under the dataset's promotion policy (Admin →
 Datasets) the load is committed at once (*Author promotes*) or waits (*Second person reviews*), and
 nothing of it is in the dataset until it is approved.
 
@@ -906,9 +907,8 @@ signed in like every other route. Its `info.version` is the release the deployme
 | `GET`, `POST /v1/strength-influencers`; `POST /v1/strength-influencers/{version}/approve`, `…/send-back` | `manage_strength_influencers`; never the proposer's approval |
 | `GET`, `POST …/views`; `GET …/views/{view_id}`; `POST …/views/{view_id}/share`; `DELETE …/views/{view_id}` | A level on the case to list and open; `investigate` to save, share or delete, and only the view's creator shares or deletes it |
 | `GET …/boards` and a board's reads, its matches, pictures and `…/drawn-watches` | `investigate` |
-| `POST …/boards`, a board's share and delete, `…/items`, `…/links`, `…/layout`, its matches and pictures | `draw_on_boards` and `investigate`; only the board's creator draws |
-| `POST /v1/drawings`; `POST /v1/datasets/drawn` | `create_case` (a drawing also `draw_on_boards` and `investigate`) |
-| `GET …/boards/{board_id}/promotion-sheet`; `POST …/boards/{board_id}/promotions` | `promote_to_dataset` and `investigate`, the case's Author level, and the board your own |
+| `POST …/boards`, a board's share and delete, `…/items`, `…/links`, `…/layout`, its matches and pictures | `submit_data` and `investigate`; only the board's creator draws |
+| `POST /v1/drawings`; `POST /v1/datasets/drawn` | `create_case` (a drawing also `submit_data` and `investigate`) |
 | `GET …/boards/{board_id}/promotions` | as a board's reads |
 | `GET /v1/datasets/{dataset_id}/promotions`, `…/promotions/{promotion_id}`; `POST …/promotions/{promotion_id}/decision` | `review_promotions`; deciding, one of the dataset's Authors, never the promotion's sender |
 | `GET /v1/datasets/{dataset_id}/removed-cases`; `GET …/layer-merges/{grant_id}` | one of the dataset's Authors (owning needs no right) |

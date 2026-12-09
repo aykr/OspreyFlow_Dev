@@ -106,12 +106,29 @@ def test_a_saved_level_is_the_roles_next_version_and_audited(menu: SimpleNamespa
     assert reply.json()["saved"] == 2
     role = menu.roles.roles["r1"]
     assert role.version == 2
-    assert set(role.rights) == {Right.INVESTIGATE, Right.DRAW_ON_BOARDS}
+    assert set(role.rights) == {Right.INVESTIGATE, Right.SUBMIT_DATA}
     entry = menu.audit.entries[-1]
     assert entry["action"] == "change_custom_role"
     assert entry["resolved_query"]["via"] == "menu"
-    assert entry["resolved_query"]["after"]["rights"] == sorted(["investigate", "draw_on_boards"])
+    assert entry["resolved_query"]["after"]["rights"] == sorted(["investigate", "submit_data"])
     assert _levels(reply.json()["menu"], "r1")["board"] == "work"
+
+
+def test_submitted_data_shows_verify_and_a_save_never_gives_it(menu: SimpleNamespace) -> None:
+    """C-2205, the owner's option (c): the row says it opens on Verify, offers no level to set, and a
+    save naming it is refused before anything is written (Verify is the roles page's, R94/FS1)."""
+    body = menu.client.get("/v1/admin/menu", headers=_as("adm-1")).json()
+    row = next(r for r in body["rows"] if r["id"] == "submitted")
+    assert (row["shown"], row["levels"]) == (["verify_submitted"], [])
+    assert next(r for r in body["rows"] if r["id"] == "board")["shown"] == []
+    assert _levels(body, "analyst")["submitted"] == "work"
+    assert _levels(body, "data_engineer")["submitted"] == "hidden"
+    for level in ("work", "hidden"):
+        reply = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "submitted", "level": level}]})
+        assert reply.status_code == 422, reply.text
+        assert reply.json()["detail"]["error"] == "level_not_offered"
+    assert menu.roles.roles["r1"].version == 1
+    assert menu.audit.entries == []
 
 
 def test_a_built_in_role_is_refused_and_nothing_written(menu: SimpleNamespace) -> None:
@@ -134,8 +151,9 @@ def test_work_on_admin_needs_a_role_for_administrators(menu: SimpleNamespace) ->
 
 
 def test_the_role_refusals_hold_through_the_menu(menu: SimpleNamespace) -> None:
-    # Both halves of a pair: Work on Submitted data (promote) and on Review (review promotions).
-    paired = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "submitted", "level": "work"}, {"role": "r1", "row": "review", "level": "work"}]})
+    # Both halves of a pair: Work on Cases (propose types) and on Review (accept types), the pair FC8 left
+    # (`FORBIDDEN_PAIRS`; promote_to_dataset and review_promotions went with the Promote… sheet).
+    paired = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "cases", "level": "work"}, {"role": "r1", "row": "review", "level": "work"}]})
     assert paired.status_code == 409
     assert menu.roles.roles["r1"].version == 1
     # A right the giver does not hold: Manage people alone cannot give Admin's other rights.

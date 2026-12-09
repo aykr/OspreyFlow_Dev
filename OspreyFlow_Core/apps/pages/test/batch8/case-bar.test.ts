@@ -222,9 +222,9 @@ describe("the case bar with scripts off (R50 B)", () => {
 
   it("B8B6: following Ask AI about this case opens the case's Ask page", async () => {
     // From a case page other than the graph, whose Ask opens beside the graph instead (`graph-ask.test.ts`, B8G1).
-    const types = await openPage("/cases/link-types?case=c-harbour", { recording: joined("link-types", "ask-editor") });
+    const sites = await openPage("/cases/sites?case=c-harbour", { recording: joined("sites-list", "ask-editor") });
     // The link's words as a sighted reader sees them: the mark, then its words.
-    const asked = await follow(types, "AI Ask AI about this case");
+    const asked = await follow(sites, "AI Ask AI about this case");
     expect([asked.status, asked.url]).toEqual([200, "/cases/ask?case=c-harbour"]);
     expect(words(doc(asked.html).querySelector("main h1"))).toBe("Ask & Chat");
     await checkPage(asked);

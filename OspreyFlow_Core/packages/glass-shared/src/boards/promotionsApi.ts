@@ -52,8 +52,6 @@ export async function answered<T>(promise: Promise<Response>, fallback: string, 
 
 // --- the board ---------------------------------------------------------------------------------
 
-export const promotionSheet = (api: string, token: string, caseId: string, boardId: string) =>
-  answered<PromotionSheet>(send(board(api, caseId, boardId, "promotion-sheet"), token), "The promotion sheet could not be read");
 
 export const promote = (api: string, token: string, caseId: string, boardId: string, itemIds: string[]) =>
   answered<Promotion>(

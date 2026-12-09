@@ -1,5 +1,5 @@
-"""`POST .../ingest/extract`, `GET .../ingest/candidates`, `POST .../candidates/{id}/accept`,
-`POST .../candidates/{id}/reject`, `POST /v1/nodes/{id}/confirm`, `POST /v1/nodes/{id}/retract`
+"""`POST .../ingest/extract`, `GET .../ingest/candidates`, `POST .../candidates/{id}/reject`
+(its accept closed by FC10), `POST /v1/nodes/{id}/confirm`, `POST /v1/nodes/{id}/retract`
 route wiring — `spec/09_INGEST_STUDIO.md` §4/§7, `spec/01_DOMAIN_MODEL.md` §2.1. The underlying
 logic is proven in `tests/services/api/test_review.py`/`test_review_store.py` and
 `tests/extract/test_writer.py`; this file proves each route calls it with the right arguments,
@@ -8,11 +8,9 @@ audits, and denies a principal without access.
 
 from __future__ import annotations
 
-from typing import Any
-
-from datetime import UTC, datetime
-
 import asyncio
+from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -42,7 +40,6 @@ from services.api.review import (
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from ontology.loader import load_default_ontology
 from ports.graph import NodeIdHeld
-from tests.services.api.repoint_journal_fakes import Journal, WorkingSets
 from schemas.domain import (
     AuditStub,
     EdgeWrite,
@@ -55,6 +52,7 @@ from schemas.domain import (
     SourceRef,
 )
 from schemas.model import ExtractionRequest, ExtractionResult
+from tests.services.api.repoint_journal_fakes import Journal, WorkingSets
 
 ONTOLOGY = load_default_ontology()
 PRINCIPAL = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
@@ -179,11 +177,13 @@ class _FakeExtractionCandidates:
         *,
         status: CandidateStatus,
         node_id: str | None,
+        reason: str | None = None,
     ) -> None:
         record = self.records[candidate_id]
         self.records[candidate_id] = record.model_copy(
-            update={"status": status, "reviewed_by": principal.id, "node_id": node_id}
-        )
+            update={"status": status, "reviewed_by": principal.id, "node_id": node_id,
+                    "review_reason": reason}
+        )  # fmt: skip
 
 
 class _FakeGraphPort:
@@ -393,47 +393,26 @@ def test_list_candidates_denies_a_principal_in_a_different_org_unit(fakes) -> No
     assert response.status_code == 404
 
 
-def test_accept_candidate_writes_a_node_and_returns_its_id(fakes) -> None:
+def test_no_accept_route_is_served_for_a_documents_finding(fakes) -> None:
+    """FC10 (R94; C-0529): a document's finding is a suggestion placed on the board, never accepted
+    into the graph, so the review queue's accept is a path nothing serves. A pending finding, one
+    already decided, one that does not exist and another unit's are the same 404, and nothing is
+    written, decided or audited. `test_document_findings_are_suggestions.py` has the same for the
+    document reader's own accept and accept all."""
     client, _model, candidates, graph, audit = fakes
     candidates.records["cand-1"] = _record("cand-1")
-
-    response = client.post("/v1/investigations/inv-1/ingest/candidates/cand-1/accept", json={})
-
-    assert response.status_code == 200
-    assert response.json()["node_id"] == graph.upserted[0].id
-    assert candidates.records["cand-1"].status == CandidateStatus.ACCEPTED
-    assert audit.records[-1]["action"] == "accept_extraction_candidate"
-
-
-def test_accept_candidate_returns_404_for_an_unknown_candidate(fakes) -> None:
-    client, _model, _candidates, _graph, _audit = fakes
-
-    response = client.post(
-        "/v1/investigations/inv-1/ingest/candidates/no-such-candidate/accept", json={}
-    )
-
-    assert response.status_code == 404
-    assert response.json()["error"] == "extraction_candidate_not_found"
-
-
-def test_accept_candidate_twice_returns_409(fakes) -> None:
-    client, _model, candidates, _graph, _audit = fakes
-    candidates.records["cand-1"] = _record("cand-1", status=CandidateStatus.ACCEPTED)
-
-    response = client.post("/v1/investigations/inv-1/ingest/candidates/cand-1/accept", json={})
-
-    assert response.status_code == 409
-    assert response.json()["error"] == "candidate_not_pending"
-
-
-def test_accept_candidate_denies_a_principal_in_a_different_org_unit(fakes) -> None:
-    client, _model, candidates, _graph, _audit = fakes
-    candidates.records["cand-1"] = _record("cand-1")
+    candidates.records["cand-2"] = _record("cand-2", status=CandidateStatus.ACCEPTED)
+    answers = [
+        client.post(f"/v1/investigations/inv-1/ingest/candidates/{c}/accept", json={})
+        for c in ("cand-1", "cand-2", "no-such-candidate")
+    ]
     app.dependency_overrides[get_principal] = lambda: OTHER_UNIT_PRINCIPAL
+    answers.append(client.post("/v1/investigations/inv-1/ingest/candidates/cand-1/accept", json={}))
 
-    response = client.post("/v1/investigations/inv-1/ingest/candidates/cand-1/accept", json={})
-
-    assert response.status_code == 404
+    assert [(r.status_code, r.json()) for r in answers] == [(404, {"detail": "Not Found"})] * 4
+    assert graph.upserted == []
+    assert candidates.records["cand-1"].status == CandidateStatus.PENDING
+    assert audit.records == []
 
 
 def test_reject_candidate_marks_rejected(fakes) -> None:

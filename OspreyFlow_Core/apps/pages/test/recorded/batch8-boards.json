@@ -1,5 +1,5 @@
 {
- "about": "Batch 8: a case's whiteboards list for an analyst holding investigate (no board yet, and not draw_on_boards, so no form to make one). Synthetic.",
+ "about": "Batch 8: a case's whiteboards list for an analyst holding investigate (no board yet, and not submit_data, so no form to make one). Synthetic.",
  "answers": [
   {
    "request": "GET /v1/investigations/c-quay/boards",

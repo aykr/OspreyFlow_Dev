@@ -24,7 +24,7 @@ async function tabUntil(page: import("@playwright/test").Page, target: import("@
 
 let assets: Assets;
 /** The case's own navigation's stops (FE2), after the case bar's: the Ask page is no view, so each view's tab is a stop. */
-const CASE_NAV = caseNavStops(null);
+const CASE_NAV = caseNavStops(null, { submitted: true });
 
 test.beforeAll(async () => {
   assets = await buildScratchAssets();

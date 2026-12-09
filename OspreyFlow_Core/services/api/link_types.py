@@ -454,6 +454,15 @@ class LinkTypeService:
         await self.refresh()
         return await self._store.get(proposal_id)
 
+    async def discard(self, investigation_id: str, proposal_id: str) -> None:
+        """Take back a proposal this request has just made, when what it was made for could not be
+        written (review2's M1: the board's new type whose submission or link failed). Pending and
+        in its own case alone (the store's query); the revision rises so no process keeps offering
+        it."""
+        if await self._store.discard(proposal_id, investigation_id):
+            await self._store.bump_revision()
+        await self.refresh()
+
     async def proposals(self, principal: Principal) -> list[LinkTypeProposal]:
         """The administrator's list: their own unit's proposals that name no dataset, newest first,
         chosen in the store's query (L2.7)."""
@@ -583,6 +592,27 @@ class LinkTypeService:
         return [await self._store.get(p.id) for p in promoted]
 
     # --- ADR-143 decision 9: the Studio's Model tab, and what may be promoted ------------------
+
+    async def reopen_after_a_failed_merge(
+        self, dataset_id: str, before: dict[str, ProposalStatus], *, names: Sequence[str]
+    ) -> list[str]:
+        """FC11 (C-0919; review3's M2): each of the dataset's proposals a failed merge moved from
+        pending (its own acceptance, and any it merged into it) is pending again, so it can be
+        merged again. `before` is each proposal's status as the merge read it first; `names` the
+        merge's own types (another's acceptance meanwhile is theirs: review3's third pass, S1).
+        Answers the ids given back."""
+        back = [
+            p.id
+            for p in await self._store.for_dataset(dataset_id)
+            if p.name in names
+            and before.get(p.id) is ProposalStatus.PENDING
+            and p.status in (ProposalStatus.ACCEPTED, ProposalStatus.MERGED)
+            and await self._store.reopen(p.id)
+        ]
+        if back:
+            await self._store.bump_revision()
+            await self.refresh()
+        return back
 
     async def dataset_proposals(self, dataset_id: str) -> list[LinkTypeProposal]:
         """The Model tab's list: every proposal of this dataset, newest first. The route has

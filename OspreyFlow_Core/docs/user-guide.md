@@ -38,10 +38,13 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.96** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 1.99** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.99 | 2026-12-08 | §5.14: **Add to a board** and **Attach evidence…** from the graph's item menu and the Inspector, choosing one of your own boards or a new one; evidence is a file added on the board as submitted data (FC9; the owner's R94 (2)). Numbered at C3's merge. |
+| 1.98 | 2026-12-08 | §5.14 and §5.15: a new kind of link is named on a board's link form, and **Same as…** submits two items as the same; the case's *Link types in this case* page and the graph's **Define a new link type** are gone (FC8 part 2; the owner's R94). Numbered at C3's merge. |
+| 1.97 | 2026-12-08 | §5.14: what you draw on a board is submitted data, checked by another person; a board has no *Promote…* any more, and drawing needs the right to submit data (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
 | 1.96 | 2026-12-07 | §9: the case's Reports tabs begin with **Reports**, the case's reports, then Figures, Trends, Published, Data feeds and Dashboards (FC12; relay 14:41, Q-F2). Version set at merge. |
 | 1.95 | 2026-12-07 | §9.1: *Published* lists published reports beside the dossiers, newest first, as "Report · Version n"; a report opens read as it was published, its figures counted for you, and is withdrawn with a reason as a dossier is (ADR-152 Amendment 7 decision 5). |
 | 1.94 | 2026-12-07 | Dossiers replace report packs (the owner's ruling R124; ADR-113 Amendment 6): §9's tabs are Figures, Trends, Published and Data feeds; §9.1 is *Published*, the case's published dossiers, read frozen and withdrawn with a reason; an alert trend is cited in a dossier; §11 exports no pack. |
@@ -411,8 +414,7 @@ measures and cross-filter (query builder)** (section 5.10), **Explore the case**
 between two items** (section 5.8), **Find paths between two items**, **Add many items to the graph by
 their identifiers** (section 5.5), **Saved views, each with its matrix view** (section 5.13),
 **Neighbourhood risk of an item**, **Connection strength** (section 5.12), **History and restore**
-(section 5.9) and, for an Editor or Author who may propose types, **Define a new link type** (section
-5.15). All but Saved views need the right to investigate; without it, the page names the ones it leaves
+(section 5.9). All but Saved views need the right to investigate; without it, the page names the ones it leaves
 out and why. The query builder's link promises measures and a cross-filter, which the query builder does
 not have.
 
@@ -1024,7 +1026,9 @@ a source note or choose a document of the case: where this comes from." **Add to
 "‹name› added to the board, with a watch for it". Dragging an item moves it. To draw a link, drag its
 ⟶ handle onto another item, hold Alt while dragging, right-click and choose **Draw a link from
 here**, or use **Draw a link…** from the keyboard; a link asks the same questions, then **Draw the
-link**. A link may join a drawn item to a loaded one; the loaded item is untouched.
+link**. A link may join a drawn item to a loaded one; the loaded item is untouched. When no type
+fits, leave the type unchosen, type a name under **Or a new kind of link** and say **Why no kind of link
+fits** (section 5.15).
 
 - **The marking ceiling.** A board says the highest marking it may hold. An item, an edit or a
   picture marked above it is refused, in words.
@@ -1036,28 +1040,26 @@ link**. A link may join a drawn item to a loaded one; the loaded item is untouch
 - **Looks like a loaded item.** Where a drawn item resembles something loaded, the board lists the
   pair: **Same: X is Y** keeps a link in this case ("Marked as the same: a link is kept in this
   case, nothing is merged"), and **Not the same** says the opposite. Neither changes the loaded item.
-- **Who may draw.** You need the rights to draw on boards and to investigate, and only a board's
+- **Same as….** With two items or more on the board, **Same as…** asks for a **First item** and a
+  **Second item**, then **Submit as the same**: "Submitted as the same, for another person to check."
+  Each stays as it is; nothing is merged.
+- **Who may draw.** You need the rights to submit data and to investigate, and only a board's
   creator draws on it.
 
-**Promote…** sends what you drew into the case's dataset (it is not chosen: it is the dataset the case
-reads). It is offered to a board's creator; promoting also needs the case's Author level and the right
-to promote (`promote_to_dataset`), and without them you are told "You do not have the right to do
-that here." The sheet, **Promote into ‹dataset›**, says the dataset's highest marking and its policy
-("you promote it", or "a second person reviews it first"), and lists **What goes**: each item, link,
-picture and match decision with its type and marking. Each is checked (its marking within the
-dataset's highest, its type in the dataset's model, its grading, and, for a link, both its ends going
-too), and one that cannot go says why. **Promote** (or **Send for review**) sends what you ticked as
-**one load**, and you are told, for example, "Waiting for review 3 items and 2 links into ‹dataset›,
-load ‹id›. A second person reviews it in the Ingest Studio; nothing of it is in the dataset until
-then." Each item stays marked as drawn, with its marking and grading. **Promotions from this board**
-lists each one as *Waiting for review*, *Committed*, *Rejected* or *Reverted*. A case reading no
-dataset, a case reading a composite, and a drawing that is its own dataset promote nothing, and say
-so. A promotion is reviewed by one of the dataset's Authors who may review promotions, never by you,
-and taken back like any load (the developer guide, section 7.8).
+**What you draw is submitted data.** Each item you draw on a board is submitted data: another person checks it, and it is merged into the dataset from Load data. A board has no **Promote…** any more. **Promotions from this board** still lists a promotion sent before submitted data began, as *Waiting for review*, *Committed*, *Rejected* or *Reverted*, and one waiting is still reviewed by one of the dataset's Authors who may review promotions, never by you.
 
 - **Alerts on a board.** A board shows an **Alerts** panel: the case's open alerts by source and age,
   and the newest, counted for you. Nothing is opened from it. On the canvas, an entity with open
   alerts carries a badge: **!** for one, **!3** for three.
+
+**From the graph: Add to a board and Attach evidence.** On the case's graph, an item's menu (open it with \\ on the
+selected item) and an item open in the Inspector offer **Add to a board** and **Attach evidence…**; a link offers **Add to
+a board**, which places both of its items. Each asks **Which board**: your own boards, the one you opened last first, or
+**A new board** with its name. **Add to the board** places the item as it is in the data ("‹name› added to the board.");
+nothing about it changes. **Attach evidence…** opens the chosen board's form: the **File** (a picture, a video or a text
+file), **What it shows**, its marking and its grade, then **Attach**. The file is added on that board as Evidence of the
+item, with the item placed beside it, and both are submitted data, *Added* with your name ("Evidence attached to ‹name›.
+It's in Submitted data as Added."). Evidence is attached to items, not links, for now. You need the right to submit data.
 
 **When new data meets a drawn item.** What you draw is watched in the case's dataset, with nothing to
 set. When a load writes something that looks like a drawn item (the same identifier, or a like name
@@ -1068,11 +1070,12 @@ and a drawn link meeting new data.
 
 ### 5.15 Your own link types
 
-When no type fits a link, an Editor may choose **Define a new type…** in the link's change form, say
-**Why does no type fit?** and **Propose type**. The type is usable in this case at once, marked
-proposed, while a data engineer of the dataset decides it in the Ingest Studio's **1 Model** (added to
-the draft domain model, or declined); the person who proposed it never decides it. Its links stay in
-the case's analyst layer.
+When no type fits a link you draw on a drawing board (section 5.14), name a new one on the link form:
+**Or a new kind of link**, with **Why no kind of link fits**, then **Draw the link**. The new kind is
+submitted for another person to check and used on this case at once, marked proposed, while a data
+engineer of the dataset decides it in the Ingest Studio's **1 Model** (added to the draft domain
+model, or declined); the person who proposed it never decides it. The case has no page of its own for
+link types any more, and the graph no longer offers **Define a new link type**.
 
 ## 6. Ask & Chat: questions to the model
 

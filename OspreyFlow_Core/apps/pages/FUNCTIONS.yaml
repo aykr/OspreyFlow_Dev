@@ -45,7 +45,9 @@ functions:
     where: "apps/workspace/src/linktypes/DefineLinkType.tsx, defineType.ts; mounted only apps/workspace/src/inspector/LinkChange.tsx:6"
     slice: "none named"
     scenario: "B11"
-    route: "/cases/link-types"
+    # FC8 part 2 (R94; the conductor's 15:27 answer 1): batch 2's `/cases/link-types` page went; a new kind of link is named on
+    # a board's link form ("Or a new kind of link") and submitted as the case's proposal.
+    route: "/cases/boards"
     status: "built"
   # Dead code: mounted nowhere. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: admin-proposed-types
@@ -290,7 +292,7 @@ functions:
     name: "Documents: reader, a node's Messages, adding files"
     where: "apps/workspace/src/reader/, apps/workspace/src/dossier/, apps/workspace/src/content/"
     slice: "R5"
-    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36, DR37, DR38, DR39, DR40, DR41, DR42, DR43, DR44, DR45, DR46, DR47, DR48, DR49, DR50, DR51, DR52, DR53, DR54, DR55, DR56, DR57, DR58, DR59, DR60, DR61, DR62"
+    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36, DR37, DR38, DR39, DR40, DR41, DR42, DR43, DR44, DR45, DR46, DR47, DR48, DR49, DR50, DR51, DR52, DR53, DR54, DR55, DR56, DR57, DR58, DR59, DR60, DR61, DR62, DR63, DR64, DR65, DR66"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -323,7 +325,7 @@ functions:
     name: "Drawing boards (and a watch or alert drawn from them)"
     where: "apps/workspace/src/boards/"
     slice: "GG4"
-    scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31, BD32, BD33, BD34, BD35, BD36, BD37, BD38, BD39, BD40, BD41, BD42, BD43, BD44, BD45, BD46, BD47, BD48, BD49, BD50, BD51, BD52, BD53, BD54, BD55, BD56, BD57, BD58, BD59, BD60, BD61, BD62, BD63, BD64, BD65, BD66, BD67, BD68, BD69, BD70, BD71, BD72, BD73, BD74, BD75, BD76, BD77, BD78, BD79, BD80, BD81, BD82, BD83, BD84, BD85, BD86, BD87, BD88, BD89, BD90, BD91, BD92, BD93, BD94, BD95, BD96, BD97, BD98, BD99, BD100, BD101, BD102, BD103, BD104, BD105, BD106, BD107, BD108, BD109, BD110, BD111, BD112, BD113, BD114, BD115"
+    scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31, BD32, BD33, BD34, BD35, BD36, BD37, BD38, BD39, BD40, BD41, BD42, BD43, BD44, BD45, BD46, BD47, BD48, BD49, BD50, BD51, BD52, BD53, BD54, BD55, BD56, BD57, BD58, BD59, BD60, BD61, BD62, BD63, BD64, BD65, BD66, BD67, BD68, BD69, BD70, BD71, BD72, BD73, BD74, BD75, BD76, BD77, BD78, BD79, BD80, BD81, BD82, BD83, BD84, BD85, BD95, BD98, BD100, BD101, BD102, BD103, BD104, BD105, BD106, BD107, BD108, BD109, BD110, BD111, BD112, BD113, BD114, BD115"
     route: ""
     status: "planned"
   # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.

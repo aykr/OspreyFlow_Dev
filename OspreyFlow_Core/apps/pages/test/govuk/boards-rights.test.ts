@@ -102,27 +102,27 @@ describe("a refusal for want of a right says the right (REQ-044)", { timeout: 60
     await checkPage(page);
   });
 
-  it("RR3: a person without the right to draw on boards is told why there is no new-board form, and whom to ask", async () => {
+  it("RR3: a person without the right to submit data is told why there is no new-board form, and whom to ask", async () => {
     const { page } = await open(LIST, ["investigate"]);
     expect(page.status).toBe(200);
     expect(new JSDOM(page.html).window.document.querySelector("main form:not([data-case-bar])")).toBeNull(); // the case bar is the frame's (0.7.5 batch 8)
-    expect(mainText(page.html)).toContain(`To make a board here, you need the right to draw on boards. ${ASK}`);
+    expect(mainText(page.html)).toContain(`To make a board here, you need the right to submit data. ${ASK}`);
     await checkPage(page);
   });
 
   it("RR4: a make refused by the route for the right says the right, with a way back", async () => {
     // The rights read said both; the route refuses (the right was taken away since): the route decides.
-    const { page } = await open(LIST, ["investigate"], { rights_answer: { status: 200, body: { rights: ["draw_on_boards", "investigate"] } } });
+    const { page } = await open(LIST, ["investigate"], { rights_answer: { status: 200, body: { rights: ["submit_data", "investigate"] } } });
     const refused = await submit(page, { button: "Make the board" }, { name: "Supply routes" });
     expect(refused.status).toBe(403);
     expect(h1(refused.html)).toBe("You cannot make boards in this case");
-    expect(mainText(refused.html)).toContain(`You need the right to draw on boards. ${ASK}`);
+    expect(mainText(refused.html)).toContain(`You need the right to submit data. ${ASK}`);
     expect(refused.text).toContain("Back to this case's boards");
     await checkPage(refused);
   });
 
   it("RR5: a make refused for the case's level says the level and whom to ask", async () => {
-    const { page } = await open(LIST, ["investigate", "draw_on_boards"], { viewerCases: [CASE] });
+    const { page } = await open(LIST, ["investigate", "submit_data"], { viewerCases: [CASE] });
     const refused = await submit(page, { button: "Make the board" }, { name: "Supply routes" });
     expect(refused.status).toBe(403);
     expect(h1(refused.html)).toBe("You cannot make boards in this case");
@@ -131,18 +131,17 @@ describe("a refusal for want of a right says the right (REQ-044)", { timeout: 60
     await checkPage(refused);
   });
 
-  it("RR6: drawing's and promotion's writes refused for the right say the right, never a missing page", async () => {
+  it("RR6: a drawing write refused for the right says the right, never a missing page; a promotion is no write at all (FC8)", async () => {
     const { page } = await open(BOARD, ["investigate"]);
     expect(page.status).toBe(200);
     const drawn = await postAs(page, BOARD, { action: "withdraw", item: "i-tall" });
     expect(drawn.status).toBe(403);
     expect(h1(drawn.text)).toBe("You cannot draw on this board");
-    expect(mainText(drawn.text)).toContain(`You need the right to draw on boards. ${ASK}`);
+    expect(mainText(drawn.text)).toContain(`You need the right to submit data. ${ASK}`);
     await checkPage({ html: drawn.text, url: BOARD });
+    // The Promote… sheet's post went with `promote_to_dataset` (FC8; R127 Q3): a path nothing serves, never a right wanting.
     const promoted = await postAs(page, BOARD, { action: "promote", item: "d-tall" });
-    expect(promoted.status).toBe(403);
-    expect(mainText(promoted.text)).toContain(`You need the right to promote to a dataset. ${ASK}`);
-    expect(promoted.text).not.toContain(NOT_FOUND);
-    await checkPage({ html: promoted.text, url: BOARD });
+    expect(promoted.status).toBe(404);
+    expect(promoted.text).toContain(NOT_FOUND);
   });
 });

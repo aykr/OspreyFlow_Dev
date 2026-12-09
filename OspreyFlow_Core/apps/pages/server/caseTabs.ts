@@ -40,7 +40,8 @@ const VIEWS: readonly { text: string; path: string; also?: readonly string[]; ta
   { text: "Map", path: "/cases/map", also: ["/cases/map/near"], tail: "&graph=now", needs: "investigate" },
   { text: "Timeline", path: "/cases/timeline", needs: "investigate" },
   { text: "Board", path: "/cases/boards", needs: "investigate" },
-  { text: "Submitted data", path: "/cases/submitted" },
+  // The Conduit's list route asks investigate (`_READS_BOARDS`): not offered to a reader without it (R54; the sweep's B8S1).
+  { text: "Submitted data", path: "/cases/submitted", needs: "investigate" },
 ];
 
 /** The case's other pages, under More tools, in the case parts' order (`views/casePartsWords.ts`). */

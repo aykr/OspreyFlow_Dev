@@ -6,7 +6,8 @@ and the case that catches it:
 - an image's entities would be extracted from nothing, not from its description and visible text
   (`test_an_image_is_described_and_its_text_read_then_extracted_from`);
 - a video's from nothing, not its transcript (`test_a_video_is_transcribed_then_extracted_from`);
-- a finding would land in the graph as fact (`test_a_finding_is_inferred_until_accepted`);
+- a finding would land in the graph at all, by reading or by an accept that FC10 removed
+  (`test_a_finding_is_a_suggestion_and_reading_writes_nothing`);
 - a PDF would be shown in the page at this origin, or the download named as a loader named it
   (`test_a_pdf_is_served_as_a_download_under_the_routes_own_name`; slice GG3b, the owner's ruling
   of 26 November 2026);
@@ -283,32 +284,20 @@ async def test_a_text_document_is_extracted_from_its_kept_text() -> None:
     assert extraction.model == "text-model"
 
 
-async def test_a_finding_is_inferred_until_accepted() -> None:
-    service, _, _, _, graph, working = await _service()
+async def test_a_finding_is_a_suggestion_and_reading_writes_nothing() -> None:
+    """R94, FC10 (C-0529): a read's findings are suggestions, never data. Extracting writes nothing
+    to the graph or the case's working set; each finding is pending, a suggestion, and there is no
+    accept on the service to write one (a person places it on the board instead)."""
+    service, _, _, candidates, graph, working = await _service()
+    before = dict(graph.nodes)
     result = await service.extract("inv-1", "image-1", ANALYST)
-    accepted = await service.accept("inv-1", "image-1", result.candidates[0].id, ANALYST)
-    written = graph.nodes[accepted.node_id]
-    assert written.provenance.state == ProvenanceState.INFERRED
-    (mention,) = [e for e in graph.committed_edges if e.source == accepted.node_id]
-    assert (mention.type, mention.target) == ("MENTIONED_IN", "image-1")
-    assert await working.get_node("inv-1", accepted.node_id) is not None
-
-
-async def test_pending_findings_accept_as_one_decision_each_still_inferred() -> None:
-    """ADR-108 ruling Q1's bulk accept: an explicit list of ids as one decision — never a filter
-    or a confidence threshold (spec 09 §7's ban on those stands). Each accepted finding is still
-    written `inferred` (rule 5), and an id that cannot be accepted is refused in words, per item,
-    without failing the rest."""
-    service, _, _, _, graph, _ = await _service()
-    result = await service.extract("inv-1", "image-1", ANALYST)
-    ids = [c.id for c in result.candidates]
-    bulk = await service.accept_all("inv-1", "image-1", [*ids, "no-such"], ANALYST)
-    assert [a.node_id for a in bulk.accepted]
-    for outcome in bulk.accepted:
-        assert graph.nodes[outcome.node_id].provenance.state == ProvenanceState.INFERRED
-    (refusal,) = bulk.refusals
-    assert refusal.candidate_id == "no-such"
-    assert refusal.words
+    assert result.candidates
+    assert graph.nodes == before and graph.committed_edges == []
+    for finding in result.candidates:
+        assert candidates.records[finding.id].status.value == "pending"
+        assert candidates.records[finding.id].node_id is None
+        assert await working.get_node("inv-1", finding.id) is None
+    assert not hasattr(service, "accept") and not hasattr(service, "accept_all")
 
 
 async def test_a_finding_can_be_rejected_and_nothing_is_written() -> None:
@@ -322,11 +311,12 @@ async def test_a_finding_can_be_rejected_and_nothing_is_written() -> None:
 
 
 async def test_a_finding_of_another_document_cannot_be_rejected_through_this_one() -> None:
-    from services.api.document_content import DocumentNotFoundError
+    # Answered as a finding that is not there, as Place answers it (landing C3's clearance, S5).
+    from services.api.review import ExtractionCandidateNotFoundError
 
     service, _, _, candidates, _, _ = await _service()
     result = await service.extract("inv-1", "image-1", ANALYST)
-    with pytest.raises(DocumentNotFoundError):
+    with pytest.raises(ExtractionCandidateNotFoundError):
         await service.reject("inv-1", "text-1", result.candidates[0].id, ANALYST)
     assert candidates.records[result.candidates[0].id].status.value == "pending"
 

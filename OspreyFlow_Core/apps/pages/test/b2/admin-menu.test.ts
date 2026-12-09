@@ -10,6 +10,7 @@
  *  - Move up or Move down sending anything but the four places reordered once; no word said after it                              -> AM4
  *  - the page drawn for a reader the Conduit refuses (rule 4)                                                                    -> AM5
  *  - the frame drawing the places in any order but the one the rights answer gives                                               -> AM6
+ *  - a row that only shows a right (C-2205 (c): Submitted data shows Verify) offered as a choice, or not naming that right          -> AM11
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -32,10 +33,10 @@ const FRAME = (order = ["glass", "ingest", "rules", "admin"]) => [
   { request: "GET /v1/handling-scheme", status: 404, body: { detail: "Not Found" } },
 ];
 const ROWS = [
-  { id: "cases", name: "Cases: graph, map, timeline", levels: ["hidden", "read", "work"] },
-  { id: "board", name: "Board", levels: ["hidden", "work"] },
-  { id: "reports", name: "Reports", levels: ["hidden", "read"] },
-  { id: "admin", name: "Admin", levels: ["hidden", "work"] },
+  { id: "cases", name: "Cases: graph, map, timeline", levels: ["hidden", "read", "work"], shown: [] },
+  { id: "board", name: "Board", levels: ["hidden", "work"], shown: [] },
+  { id: "reports", name: "Reports", levels: ["hidden", "read"], shown: [] },
+  { id: "admin", name: "Admin", levels: ["hidden", "work"], shown: [] },
 ];
 const levels = (cases: string, board: string, reports: string, admin: string) => ({ cases, board, reports, admin });
 const MENU = {
@@ -175,6 +176,24 @@ describe("Admin › Menu: the Conduit's other answers to a save (FC13 review S5)
     expect(after.status).toBe(400);
     expect(errorSummaryOf(after.html)?.items.map((i) => i.words)).toEqual(["A role you changed is no longer there, so nothing was saved. The table shows the roles there are now."]);
     expect(bannerWords(after.html)).toEqual([]);
+  });
+
+  it("AM11: a row that only shows a right (C-2205 (c): Submitted data opens on Verify, given on each role's page) is words for every role, never a choice", async () => {
+    const submitted = { id: "submitted", name: "Submitted data", levels: [], shown: ["verify_submitted"] };
+    const body = {
+      ...MENU,
+      rows: [ROWS[0], ROWS[1], submitted, ROWS[2], ROWS[3]],
+      roles: MENU.roles.map((r) => ({ ...r, levels: { ...r.levels, submitted: r.id === "analyst" ? "work" : "hidden" } })),
+    };
+    const page = await openPage(SECTION, { recording: { answers: [{ request: "GET /v1/admin/menu", status: 200, body }, ...FRAME()] } });
+    expect(page.status).toBe(200);
+    const doc = docOf(page.html);
+    const row = Array.from(doc.querySelectorAll("main table tbody tr")).find((tr) => words(tr.querySelector("th")) === "Submitted data");
+    expect(Array.from(row?.querySelectorAll("td") ?? []).map((td) => words(td))).toEqual(["Verify, given on each role's page", "Hidden", "Hidden"]);
+    // The custom role's cell is words too: the grid never gives or takes Verify, so a save cannot send it.
+    expect(doc.querySelector('select[name="level-r1-submitted"]')).toBeNull();
+    expect(doc.querySelectorAll("main td select").length).toBe(4);
+    await checkPage(page);
   });
 
   it("AM10: a refusal for want of the right at the save (403) is the page a refused reader gets, nothing saved", async () => {

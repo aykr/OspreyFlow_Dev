@@ -63,7 +63,7 @@ afterEach(async () => {
 async function open(path: string, over: Partial<BoardsConduitOptions> = {}): Promise<OpenedPage> {
   const token = bearer();
   const conduit = await boardsConduit({
-    readers: [{ token, id: ALEX, unit: UNIT, rights: ["investigate", "draw_on_boards"], cases: [CASE], clearance: "OFFICIAL-SENSITIVE" }],
+    readers: [{ token, id: ALEX, unit: UNIT, rights: ["investigate", "submit_data"], cases: [CASE], clearance: "OFFICIAL-SENSITIVE" }],
     cases: [{ id: CASE, owning_unit: UNIT }],
     boards: BOARDS,
     items: ITEMS,

@@ -37,7 +37,7 @@ export const EXPLORE_TAB_ORDER = [
   "a: Home",
   ...GLASS_PLACE_STOPS,
   ...NAV_SEARCH_STOPS, "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null),
+  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { submitted: true }),
   "a: Build a query of your own in the query builder",
   "a: Ashby Packaging · Supplier · 3,201 links",
   "a: Northgate Depot · Site · 1,601 links",
@@ -56,7 +56,7 @@ export const EXPLORE_TAB_ORDER = [
 ];
 /** Find connections' first step: the two names and Find matches, then the ways back. */
 // Find connections' form is answered on the case's level alone: its bar offers no About this case (R54 review M1).
-export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, ...caseNavStops(null), "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, ...caseNavStops(null, { submitted: true }), "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withExplore(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
