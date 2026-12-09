@@ -172,7 +172,7 @@ test.describe("playback on the live graph", () => {
   ));
 
   // F02: the sentence beside the strip reads the case's own count, as its summary does: a case with dated events never says it has none.
-  test("GW126: a case with dated events and nothing on its graph says the graph is empty, not that the case has no dated events", run(
+  test("GW170: a case with dated events and nothing on its graph says the graph is empty, not that the case has no dated events", run(
     async (page, server) => {
       await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
@@ -184,7 +184,7 @@ test.describe("playback on the live graph", () => {
     { path: `/cases/graph?case=${CASE}`, snapshot: EMPTY, seen: SEEN, histogram: DATED },
   ));
 
-  test("GW127: a case with dated events whose drawn items are all undated says so of the graph, not of the case", run(
+  test("GW171: a case with dated events whose drawn items are all undated says so of the graph, not of the case", run(
     async (page) => {
       await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
@@ -193,7 +193,7 @@ test.describe("playback on the live graph", () => {
     { path: `/cases/graph?case=${CASE}`, seen: [{}], histogram: DATED },
   ));
 
-  test("GW128: items with dated events drawn after the graph opened empty bring Play, from the same one first-seen read", run(
+  test("GW172: items with dated events drawn after the graph opened empty bring Play, from the same one first-seen read", run(
     async (page, server) => {
       await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing is on the graph yet, so there is nothing to play.");
       server.push({ op: "add", nodes: SNAPSHOT.nodes, edges: SNAPSHOT.edges });

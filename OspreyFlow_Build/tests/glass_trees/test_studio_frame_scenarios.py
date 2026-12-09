@@ -30,6 +30,7 @@ by path:
 `OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py`, and under `OspreyFlow_Core`:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`,
 `apps/pages/test/default/studio-frame.test.ts`, `apps/pages/test/govuk/studio-frame.test.ts`,
+`apps/pages/test/govuk/studio-seeded.test.ts` (SF6's step status: the owner's R208 item 4),
 `apps/pages/test/govuk/keyboard/studio-frame.spec.ts`, `apps/pages/test/govuk/scripts-off/studio-frame.spec.ts`,
 `apps/pages/test/govuk/studio-releases.test.ts`, `apps/pages/test/govuk/keyboard/studio-releases.spec.ts`,
 `apps/pages/test/govuk/scripts-off/studio-releases.spec.ts`,
@@ -70,9 +71,11 @@ PATH = "/studio"
 #: Releases' path, which the GOV.UK tree serves since slice GS3, and which is the `studio-releases` row's route.
 RELEASES = "/studio/releases"
 
-#: The three files a row's page test may be in, by the name a row cites.
+#: The files a row's page test may be in, by the name a row cites.
 PAGE_TESTS = {
     "govuk/studio-frame.test.ts": GOVUK / "studio-frame.test.ts",
+    #: SF6's step status in words (the owner's R208 item 4; the visual sweep's F09), beside the demo seed's line it reads.
+    "govuk/studio-seeded.test.ts": GOVUK / "studio-seeded.test.ts",
     "govuk/studio-releases.test.ts": GOVUK / "studio-releases.test.ts",
     "govuk/keyboard/studio-releases.spec.ts": GOVUK / "keyboard" / "studio-releases.spec.ts",
     "govuk/scripts-off/studio-releases.spec.ts": GOVUK / "scripts-off" / "studio-releases.spec.ts",
@@ -134,6 +137,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
 TREES = {"GOV.UK": ("GOV.UK",)}  # the one tree since 0.7.5 (slice D4)
 GOVUK_TESTS = {
     "govuk/studio-frame.test.ts",
+    "govuk/studio-seeded.test.ts",
     "govuk/studio-releases.test.ts",
     "govuk/keyboard/studio-releases.spec.ts",
     "govuk/scripts-off/studio-releases.spec.ts",
@@ -501,6 +505,14 @@ def test_a_govuk_test_with_its_case_removed_is_caught() -> None:
     tests["govuk/studio-frame.test.ts"] = re.sub(r'it\(\s*"SF8: ', 'it("dropped: ', tests["govuk/studio-frame.test.ts"])
     found = problems(spec, tests, react, functions)
     assert any("SF8 names govuk/studio-frame.test.ts, which has no test titled SF8" in p for p in found), found
+
+
+def test_sf6_s_step_status_cases_removed_are_caught() -> None:
+    """SF6 names `govuk/studio-seeded.test.ts` for its step status (R208 item 4): that file's SF6 cases retitled away is caught."""
+    spec, tests, react, functions = planted()
+    tests["govuk/studio-seeded.test.ts"] = re.sub(r'it\(\s*"SF6: ', 'it("', tests["govuk/studio-seeded.test.ts"])
+    found = problems(spec, tests, react, functions)
+    assert any("SF6 names govuk/studio-seeded.test.ts, which has no test titled SF6" in p for p in found), found
 
 
 def test_a_row_may_claim_no_react_behaviour_only_where_the_page_alone_has_the_duty() -> None:

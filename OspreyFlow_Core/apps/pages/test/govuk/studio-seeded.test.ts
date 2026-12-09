@@ -123,7 +123,7 @@ describe("a seed's counts withheld (the review's S1)", () => {
 });
 
 describe("the five steps' status in words (SF6)", () => {
-  it("SS1: a live model, a deployed pipeline and a run: steps 1 to 3 Done; steps 4 and 5 carry no status", async () => {
+  it("SF6: SS1: a live model, a deployed pipeline and a run: steps 1 to 3 Done; steps 4 and 5 carry no status", async () => {
     const w = await make(
       person({
         pipelines: [{ recipe_id: "r1", status: "published", source_location: "calls.csv" }],
@@ -136,20 +136,20 @@ describe("the five steps' status in words (SF6)", () => {
     expect(steps.map((s) => s.status)).toEqual(["Done", "Done", "Done", null, null]);
   });
 
-  it("SS2: nothing yet (no live model, no pipeline, no run): steps 1 to 3 Not started", async () => {
+  it("SF6: SS2: nothing yet (no live model, no pipeline, no run): steps 1 to 3 Not started", async () => {
     const w = await make(person({ pipelines: [] }));
     const steps = stepsOf((await w.get(`/studio?dataset=${DATASET}`)).text);
     expect(steps.map((s) => s.status)).toEqual(["Not started", "Not started", "Not started", null, null]);
   });
 
-  it("SS3: the demo seed's record, and nothing else: steps 2 and 3 say it was loaded by the demo seed", async () => {
+  it("SF6: SS3: the demo seed's record, and nothing else: steps 2 and 3 say it was loaded by the demo seed", async () => {
     const w = await make(person({ pipelines: [] }));
     w.conduit.loads.set(...seedLoad("load-s1", "2026-12-09T07:30:00Z", 1203, 2210));
     const steps = stepsOf((await w.get(`/studio?dataset=${DATASET}`)).text);
     expect(steps.map((s) => s.status)).toEqual(["Not started", "Loaded by the demo seed", "Loaded by the demo seed", null, null]);
   });
 
-  it("SS4: what was not read is Not known: no Edit pipelines and no Edit domain model, or a pipelines read that fails", async () => {
+  it("SF6: SS4: what was not read is Not known: no Edit pipelines and no Edit domain model, or a pipelines read that fails", async () => {
     const reader = await make(person({ rights: ["add_ingest_files"], pipelines: [] }));
     expect(stepsOf((await reader.get(`/studio?dataset=${DATASET}`)).text).map((s) => s.status)).toEqual(["Not known", "Not known", "Not known", null, null]);
     const failing = await make(person({ pipelines: [] }));

@@ -144,9 +144,11 @@ PICTURE_SPEC_IDS = [f"GW{n}" for n in range(146, 159)]
 PICTURE_TEST_IDS = ["GW159"]
 #: GG2h3's: a person's own same-as decisions, from the selection and a same-as link's menu.
 RESOLVE_SPEC_IDS = [f"GW{n}" for n in range(160, 170)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + FRAME_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS
+#: The visual sweep's F02 (9 December 2026): nothing to play said of what is known, in GG3i's browser spec.
+PLAY_F02_IDS = [f"GW{n}" for n in range(170, 173)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + FRAME_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS + PLAY_F02_IDS
 #: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
-ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS, "panel-frames": FRAME_IDS}
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS + PLAY_F02_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS, "panel-frames": FRAME_IDS}
 #: GG2f2's two pages: their paths and their modules.
 GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
@@ -301,6 +303,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the day said at most once a second": ("GW123",),
     "no dated events: said, no playback": ("GW124",),
     "the playback ids offered and proved; the others listed": ("GW125",),
+    "F02: an empty graph said as the graph's, not the case's": ("GW170",),
+    "F02: undated drawn items said as the graph's": ("GW171",),
+    "F02: items drawn later bring Play from the one read": ("GW172",),
     # GG2f1b's table.
     "seed 1 an Editor adds a hit, scripts off": ("GW126",),
     "seed 2 scripts on, the node from the stream once": ("GW127",),
@@ -424,7 +429,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             else LABELS_NAME if row_id in LABELS_IDS
             else OVERCAP_NAME if row_id in OVERCAP_IDS
             else LIT_NAME if row_id in LIT_IDS
-            else PLAY_NAME if row_id in PLAY_IDS
+            else PLAY_NAME if row_id in PLAY_IDS + PLAY_F02_IDS
             else SEED_NAME if row_id in SEED_IDS
             else FRAME_NAME if row_id in FRAME_IDS
             else PICTURE_SPEC_NAME if row_id in PICTURE_SPEC_IDS
@@ -454,7 +459,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         (LABELS_NAME, "labels_spec", LABELS_IDS),
         (OVERCAP_NAME, "overcap_spec", OVERCAP_IDS),
         (LIT_NAME, "lit_spec", LIT_IDS),
-        (PLAY_NAME, "play_spec", PLAY_IDS),
+        (PLAY_NAME, "play_spec", PLAY_IDS + PLAY_F02_IDS),
         (SEED_NAME, "seed_test", SEED_IDS),
         (FRAME_NAME, "frame_test", FRAME_IDS),
         (PICTURE_SPEC_NAME, "picture_spec", PICTURE_SPEC_IDS),
@@ -686,6 +691,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a GG2h1 browser case retitled", _replace("picture_spec", 'test("GW152: ', 'test("GW1520: '), scenario_problems, "titled GW152"),
     ("a GG2h3 case retitled", _replace("resolve_spec", 'test("GW163: ', 'test("GW1630: '), scenario_problems, "titled GW163"),
     ("GG2h3's hidden-end sentence left out", _in_section("said as \"It could not be done.\" and nothing more**", "said in words**"), prose_problems, "a hidden end said as nothing more"),
+    ("an F02 playback case retitled", _replace("play_spec", 'test("GW171: ', 'test("GW1710: '), scenario_problems, "titled GW171"),
     ("a GG2h1 fixture case retitled", _replace("picture_test", 'it("GW159: ', 'it("GW1590: '), scenario_problems, "titled GW159"),
     ("GG2h1's paragraph left out", _in_section("**An item's own picture and the Icons menu (slice GG2h1).**", "**Pictures.**"), prose_problems, "GG2h1's paragraph"),
     ("the hidden picture's sentence left out", _in_section("nothing on the page says one exists", "nothing is drawn"), prose_problems, "nothing says a hidden picture exists"),

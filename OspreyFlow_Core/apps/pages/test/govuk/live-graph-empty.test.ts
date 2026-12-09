@@ -169,7 +169,8 @@ describe("the empty graph's top five (R201)", () => {
     const w = await world();
     const page = await open(w);
     const csrf = csrfFromPage(page.text);
-    for (const fields of [{ _csrf: csrf, node: "n-handset", extra: "x" }, { _csrf: csrf, node: "" }]) {
+    const posts: Record<string, string>[] = [{ _csrf: csrf, node: "n-handset", extra: "x" }, { _csrf: csrf, node: "" }];
+    for (const fields of posts) {
       const res = await request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form").send(new URLSearchParams(fields).toString());
       expect(res.status).toBe(404);
     }
