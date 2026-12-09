@@ -153,9 +153,10 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .govuk-template .panel-frames__slot[data-panel-slot="inspector"]:has([data-inspector-empty]) { flex: 0 0 auto; }
 /* F15 (the visual sweep, R205): a matrix column's heading stays on one line ("Links in view" was stacked a word to a line and cut at
    the region's edge at 390); the table scrolls sideways in its region (`#live-matrix`) instead. At phone width the region adds no
-   indent of its own inside the fold, so the table has the fold's whole width. */
-.govuk-template #live-matrix th[scope="col"] { white-space: nowrap; }
+   indent of its own inside the fold, so the table has the fold's whole width. Both are phone-width rules: at desktop widths the
+   table has room, and a heading is free to wrap with the width the table is given. */
 @media (max-width: 40.0525em) {
+  .govuk-template #live-matrix th[scope="col"] { white-space: nowrap; }
   .govuk-template .matrix-view--in-flow { padding-left: 0; padding-right: 0; }
 }
 /* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2; drawn as a div elsewhere (`case-tabs.njk`), it is no heading and keeps the page's size. */
