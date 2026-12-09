@@ -488,6 +488,10 @@ class Run:
             service._model = self.routed
             overrides |= {
                 get_questions: lambda: service,
+                # FC10 (landing C3): the question routes say which proposals are already in the dataset, read through the graph
+                # as the reader (`_proposals_in_dataset`), so the ask path needs the graph and the ontology, as a Conduit has.
+                get_graph: lambda: _NothingHeld(),
+                get_ontology: lambda: ONTOLOGY,
                 get_principal_names: lambda: _Names(),
                 get_case_views: lambda: None,
                 get_working_set: lambda: None,
@@ -550,6 +554,15 @@ def _expected(
         for job, role in path.jobs
     ]  # fmt: skip
     return rows if upto is None else rows[:upto]
+
+
+class _NothingHeld:
+    """The graph as the question routes ask it for `in_dataset` (`find_node`, as the reader): here no dataset holds the item a
+    proposal names, so nothing is found, as the real port answers then. Whether one is found is `in_dataset`'s own case
+    (`test_document_findings_placed.py`); this file counts model calls."""
+
+    async def find_node(self, *_: Any, **__: Any) -> None:
+        return None
 
 
 # --- item 2: one record per call, naming who, which case, which engine and model ------------------
