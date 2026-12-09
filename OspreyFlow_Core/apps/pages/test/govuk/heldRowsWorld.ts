@@ -6,7 +6,8 @@
  *  - `GET /v1/datasets`: the unit's datasets, as `DatasetStore.list_for` lists them for a person of the golden world's unit (the held rows'
  *    dataset and another of the unit); for the reader of another unit, theirs alone, so the frame answers the held rows' dataset as one that
  *    does not exist, before the page reads anything of it (rule 3);
- *  - the dataset's pipelines and sources (the readiness strip's reads): none; its model and types: not found.
+ *  - the dataset's pipelines and sources (the readiness strip's reads): none; its model and types: not found;
+ *  - the dataset's loads (R208: the demo seed's record): none.
  *
  * Anything else is a miss, which every test fails on.
  */
@@ -26,5 +27,7 @@ export const heldBeside: Beside = (method, path, reader) => {
   const at = `/v1/datasets/${HELD_DATASET}/`;
   if (path === `${at}ingest/recipe-registry` || path === `${at}sources`) return { status: 200, body: [] };
   if (path === `${at}ontology` || path === `${at}model`) return { status: 404, body: { detail: "Not Found" } };
+  // R208 (B5 (a)): the dataset's loads, for the demo seed's record: none, as the real list answers a dataset nothing has loaded.
+  if (path === `${at}loads`) return { status: 200, body: { loads: [], next_before: null } };
   return undefined;
 };
