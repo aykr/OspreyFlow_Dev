@@ -2,7 +2,7 @@
 // unfolded (after the reader folded it) and in view, with focus on its heading. The walk is `../analyseLandingWalk.ts`'s.
 import { test } from "@playwright/test";
 
-import { walkToAnalyse } from "../analyseLandingWalk.js";
+import { tabBeforeLoad, walkToAnalyse } from "../analyseLandingWalk.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -17,5 +17,9 @@ test.beforeEach(async ({ context }) => {
 test.describe("Analyse's address, with scripts", () => {
   test("AL1 (F10): Analyse by Tab and Enter lands on the Analyse panel, unfolded, in view, focus on its heading", async ({ page }) => {
     await walkToAnalyse(page, assets, true);
+  });
+
+  test("AL2 (F10, review): a reader who presses Tab before the page has loaded is not pulled back to the Analyse panel", async ({ page }) => {
+    await tabBeforeLoad(page, assets);
   });
 });

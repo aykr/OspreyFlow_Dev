@@ -251,6 +251,9 @@ function openAsked(root: HTMLElement, store: ReturnType<typeof createPanelFrameS
   const title = asked[0]?.closest("[data-panel-slot]")?.querySelector<HTMLElement>(".panel-frames__title");
   if (!title) return;
   const land = (): void => {
+    // F10 (review): only while focus is still on nothing. A reader who has pressed Tab before the load is not pulled back to the panel.
+    const held = document.activeElement;
+    if (held !== null && held !== document.body && held !== document.documentElement) return;
     // The heading's own control (the frame draws a panel's name as its fold button), else the heading itself.
     const target = title.querySelector<HTMLElement>("button") ?? title;
     if (target === title) title.setAttribute("tabindex", "-1");

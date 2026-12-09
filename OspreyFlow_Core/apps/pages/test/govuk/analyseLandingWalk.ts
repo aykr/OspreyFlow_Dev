@@ -37,6 +37,50 @@ const inView = (page: Page, selector: string): Promise<boolean> =>
     return box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
   }, selector);
 
+/**
+ * F10's review: a reader who presses Tab before the page's `load` is not pulled back to the Analyse panel when it fires. The graph's own
+ * page gets an image that is held (`page.route`) so `load` cannot fire while the reader tabs; the panel frame has mounted by then and is
+ * waiting for `load`. (The modules cannot be the held thing: they run in order, so holding one holds the panel frame too.) Then it is released, and focus stays where the reader put it (the skip link, the first stop).
+ */
+export async function tabBeforeLoad(page: Page, assets: Assets): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withCases(assets, async (base) => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await page.goto(`${base}/session/sign-in`);
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const late = new Image();
+        late.alt = "";
+        late.src = "/held-until-released.png";
+        document.body.append(late);
+      });
+    });
+    await page.route("**/held-until-released.png", async (route) => {
+      held += 1;
+      await gate;
+      await route.continue();
+    });
+    await page.goto(`${base}/cases/graph?case=${CASE}&analyse=connected#analyse`, { waitUntil: "commit" });
+    // The panel frame has mounted and opened the asked panel (its fold control says so), while `load` is still held.
+    await expect(page.locator("#panel-connections-title button")).toHaveAttribute("aria-expanded", "true");
+    expect(await page.evaluate(() => document.readyState), "load has not fired").not.toBe("complete");
+    expect(held, "the late image is the held resource").toBeGreaterThan(0);
+    await page.keyboard.press("Tab");
+    const before = await focusedStop(page);
+    expect(before, "Tab moved focus off the page").not.toBe("(page)");
+    release();
+    await page.waitForLoadState("load");
+    // Past the frame the deferred landing waits for (`requestAnimationFrame`).
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await focusedStop(page), "focus stays where the reader put it").toBe(before);
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("#panel-connections-title")))).toBe(false);
+  });
+}
+
 export async function walkToAnalyse(page: Page, assets: Assets, scripts: boolean): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await withCases(assets, async (base) => {
