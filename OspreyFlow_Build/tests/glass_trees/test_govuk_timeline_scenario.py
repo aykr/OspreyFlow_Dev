@@ -82,7 +82,8 @@ PAGE_TEST_NAME = "timeline.test.ts"
 PATH = "/cases/timeline"
 #: GG3c's rows, then GG3h's window of dates (TL17 to TL21), then FC6's list, week and event (TL22 to TL27) and Play (TL28 to TL31), each a case of the page test.
 # FC6 part 4: TL32 to TL35, the kinds and the item. FC6 part 5: TL36 and TL37, Save as a trend; S1: TL38, its right.
-EXPECTED_IDS = [f"TL{n}" for n in range(1, 39)]
+# The visual sweep's F06b (the owner's R208, 9 December 2026): TL39, by 7 days past 60 periods; TL40, the table's pages of 26 rows.
+EXPECTED_IDS = [f"TL{n}" for n in range(1, 41)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
@@ -139,6 +140,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "save as a trend: the kinds, by week, over the window's length, said plainly": ("TL36",),
     "no trend form where there is no length or too many kinds": ("TL37",),
     "the right to run analysis said in place of the trend form, before any work": ("TL38",),
+    "past 60 days with events, asked again by 7 days and said so": ("TL39",),
+    "the table pages at 26 rows, every bar on each page; a wrong page the one 404": ("TL40",),
 }
 
 #: What the scenario must say in its own words.
