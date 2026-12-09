@@ -49,12 +49,15 @@ class MenuRow:
 
     @property
     def levels(self) -> tuple[Level, ...]:
+        # A row with no right of its own (Submitted data, without C-2205 (b)) offers Hidden alone.
         return (
             ("hidden", "read", "work")
             if self.read and self.work
             else ("hidden", "read")
             if self.read
             else ("hidden", "work")
+            if self.work
+            else ("hidden",)
         )
 
 
@@ -74,9 +77,10 @@ def _row(
 #: Rights the menu's grid never gives: each is a finer right, given on a role's own page by its
 #: holder (R101: "finer rights stay on the role's page"). C3: Manage the organisation, which no
 #: built-in role holds and only its holder gives, so Work on Admin in the grid never hands it out.
-#: FS1 (R94): Merge, the finer right the prototype names as the roles page's own. Verify was too,
-#: until landing C3 gave it Submitted data's row (FC8 left that row no right of its own).
-ON_THE_ROLES_PAGE: frozenset[Right] = frozenset({R.MANAGE_ORGANISATION, R.MERGE_SUBMITTED})
+#: FS1 (R94): Verify and Merge, the finer rights the prototype names as the roles page's own.
+ON_THE_ROLES_PAGE: frozenset[Right] = frozenset(
+    {R.MANAGE_ORGANISATION, R.VERIFY_SUBMITTED, R.MERGE_SUBMITTED}
+)
 
 MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
@@ -102,10 +106,10 @@ MENU_ROWS: tuple[MenuRow, ...] = (
         },
     ),
     # FC8 (R94, R127 Q3), met at landing C3: drawing on a board is submitting, so the Board row
-    # is Submit data, as the prototype's Board (`work: [submit]`); Submitted data's Work is
-    # Verify, what its page does (FC11), no longer kept to the roles page. Merge stays there.
+    # is Submit data, as the prototype's Board (`work: [submit]`) (the conductor's C-2205). FC8
+    # left Submitted data's row no right of its own: it offers Hidden alone.
     _row("board", "Board", work={R.SUBMIT_DATA}),
-    _row("submitted", "Submitted data", work={R.VERIFY_SUBMITTED}),
+    _row("submitted", "Submitted data"),
     _row(
         "reports",
         "Reports",

@@ -134,8 +134,9 @@ def test_work_on_admin_needs_a_role_for_administrators(menu: SimpleNamespace) ->
 
 
 def test_the_role_refusals_hold_through_the_menu(menu: SimpleNamespace) -> None:
-    # Both halves of a pair: Work on Submitted data (promote) and on Review (review promotions).
-    paired = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "submitted", "level": "work"}, {"role": "r1", "row": "review", "level": "work"}]})
+    # Both halves of a pair: Work on Cases (propose types) and on Review (accept types), the pair FC8 left
+    # (`FORBIDDEN_PAIRS`; promote_to_dataset and review_promotions went with the Promote… sheet).
+    paired = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "cases", "level": "work"}, {"role": "r1", "row": "review", "level": "work"}]})
     assert paired.status_code == 409
     assert menu.roles.roles["r1"].version == 1
     # A right the giver does not hold: Manage people alone cannot give Admin's other rights.
