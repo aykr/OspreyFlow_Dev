@@ -21,6 +21,7 @@
  *  - the board's own refusal said in other words, or the choices lost                                                      -> DR63
  *  - another person's board offered, or taken when posted                                                                 -> DR64
  *  - a board, a marking or a grading defaulted for the person, or sent unchosen                                          -> DR65
+ *  - a finding already in the dataset offered an action, its forms by address included (the owner's ruling of 9 December)   -> DR66
  * Each check is a function of what the page answered and what the Conduit was asked, run on the real answer and on the real answer with
  * one thing changed (rule 15).
  */
@@ -399,6 +400,28 @@ describe("a document's findings are suggestions (scenario DR, GG3f2, FC10)", () 
     const form = await getAs(w, placeAt("f-ada"));
     expect(form.status).toBe(409);
     expect(textOf(form.text)).toContain(LOOK.notPending);
+  });
+
+  it("DR66: a finding already in the dataset offers no action: no Place or Dismiss in the list, and its forms by address are said, not drawn (the owner's ruling of 9 December)", async () => {
+    const w = await signedIn("editor", [...pending(["f-ada"]), { id: "f-known", entity_type: "Organisation", name: "Northgate Supplies", status: "pending", span: [14, 32], in_dataset: true }]);
+    const page = await getAs(w, FINDINGS);
+    expect(rowsOf(page.text).map((r) => [r[3], r[4]])).toEqual([["Suggestion", `${LOOK.place} Ada Volkov ${LOOK.dismiss} Ada Volkov`], ["Already in the dataset", ""]]);
+    for (const at of [placeAt("f-known"), dismissAt("f-known")]) {
+      w.conduit.calls.splice(0);
+      const form = await getAs(w, at);
+      expect(form.status, at).toBe(409);
+      expect(textOf(form.text)).toContain(LOOK.inDatasetTaken);
+      expect(textOf(form.text)).toContain(LOOK.inDatasetTodo);
+      expect(textOf(form.text)).not.toContain(LOOK.notPendingTodo);
+      // No form: no board to choose, no reason to type, and nothing asked of the boards.
+      const doc = dom(form.text);
+      expect(doc.querySelector('main input[name="candidate"]')).toBeNull();
+      expect(doc.querySelector("main textarea")).toBeNull();
+      expect(w.conduit.calls.filter((c) => c.url.includes("/boards") || c.method !== "GET")).toEqual([]);
+      expect(factsOf(form.text)).toContain("Northgate Supplies | Organisation | “Northgate Supplies” | Already in the dataset");
+    }
+    // A suggestion's forms are still drawn.
+    expect((await getAs(w, dismissAt("f-ada"))).status).toBe(200);
   });
 
   it("DR61: no id, no maker and no reviewer on the page: only a name; ids only in a form's value and a link", async () => {

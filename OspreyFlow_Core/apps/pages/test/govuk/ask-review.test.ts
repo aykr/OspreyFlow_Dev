@@ -11,6 +11,7 @@
  *  - accept said as "confirmed", or the proposal not "accepted, inferred" after it (rule 5)                   -> AC34
  *  - reject calling the accept route, or saying something was added                                           -> AC35
  *  - buttons on a proposal already reviewed                                                                   -> AC36
+ *  - buttons on a proposal already in the dataset, or its state not said (the owner's ruling of 9 December)   -> AC36b
  *  - the 409's body shown, or the state not read again                                                         -> AC37
  *  - another unit's candidate told apart from a missing one (an oracle that it exists)                         -> AC38
  *  - buttons drawn from the right alone, or from the level alone                                               -> AC39
@@ -57,6 +58,7 @@ const W = {
   rejected: "Rejected: nothing was added to the case.",
   stateAccepted: "accepted, inferred",
   stateRejected: "rejected",
+  inDataset: "already in the dataset",
   pending: "proposed by the model, not yet reviewed",
   already: "Someone has already reviewed this proposal",
   cannot: "You cannot review the model's proposals in this case",
@@ -240,6 +242,22 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     const form = /<form method="post" novalidate><input type="hidden" name="_csrf"[^>]*><input type="hidden" name="candidate"[\s\S]*?<\/form>/.exec(page.text)?.[0] as string;
     expect(form).toBeDefined();
     expect(formsProblems(planted(page.text, `<p>${W.stateAccepted}</p>`, `<p>${W.stateAccepted}</p>${form}`), [{ candidate: PENDING, answer: AT, named: NAMED }])).not.toEqual([]);
+  });
+
+  it("AC36b: a pending proposal already in the dataset, as the route says for this reader (FC10; the owner's ruling of 9 December), says so and has no buttons", async () => {
+    const world = askWorld();
+    const holding = world.sent.senior.find((a) => a.candidates.some((c) => c["id"] === PENDING));
+    expect(holding).toBeDefined();
+    (holding as Record<string, unknown>)["in_dataset"] = [PENDING];
+    const w = await signedIn({ world });
+    const page = await getAs(w);
+    expect(page.status).toBe(200);
+    expect(reviewForms(page.text)).toEqual([]);
+    expect(mainText(page.text)).toContain(`${NAMED.split(" · ")[1]}`);
+    expect(mainText(page.text)).toContain(W.inDataset);
+    expect(mainText(page.text)).not.toContain(W.pending);
+    // Nothing is left to review in that answer, so its review note is not said either.
+    expect(mainText(page.text)).not.toContain(W.acceptSays);
   });
 
   it("AC37: reviewed meanwhile (the route's 409): 'Someone has already reviewed this proposal', the state read again, no body shown", async () => {
