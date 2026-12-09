@@ -157,6 +157,18 @@ class _Names:
     full_names = display_names
 
 
+class _Rules:
+    """The rules store as the rule audit read asks it (`list_for_case`, as the reader): it records who asked, for which case."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, str]] = []
+        self.listed: list[Any] = []
+
+    async def list_for_case(self, investigation_id: str, principal: Principal) -> list[Any]:
+        self.asked.append((investigation_id, principal.id))
+        return self.listed
+
+
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
     TOKENS.clear()
@@ -171,7 +183,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
              "investigations": _Cases(), "principal_names": _Names(), "custom_roles": None,
              "promotion_ageing": ageing, "waiting_promotions": NoPromotionsYet(),
              "graph": object(), "analytics": object(), "alerts_store": object(),
-             "handling_scheme": load_uk_le_scheme()}  # fmt: skip
+             "handling_scheme": load_uk_le_scheme(), "typology_rules": _Rules()}  # fmt: skip
     for name, value in state.items():
         monkeypatch.setattr(app.state, name, value, raising=False)
 
@@ -334,6 +346,8 @@ def test_the_rule_audit_is_served_as_its_own_read_withholds_it(world: SimpleName
     assert [e["action"] for e in page["entries"]] == ["rule_deployed"] and page["total"] == 1
     assert "J. Doe" not in answer.text
     assert calls[0]["case"] == "c1" and calls[0]["reader"] == "adm-1"
+    # The review of landing R (M1): the audit is given the case's rules as this reader's own list reads them.
+    assert app.state.typology_rules.asked == [("c1", "adm-1")] and calls[0]["rules"] is app.state.typology_rules.listed
     assert page["entries"][0]["held_in"] == "rules" and page["entries"][0]["case_name"] == "Op Kestrel"
     # The administrator reached it through the safety net, which is audited as the route's is.
     assert any(e["action"] == "access_admin_override" for e in world.audit.entries)

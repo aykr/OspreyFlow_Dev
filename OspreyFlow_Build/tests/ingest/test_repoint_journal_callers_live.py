@@ -1034,7 +1034,7 @@ async def test_the_queue_the_audit_and_a_pack_item_agree_on_a_lowered_no_node_al
             listed = alert.id in await _listed(stores, graph, analytics, case, reader)
             explained, events = await alert_queue.explain_with_evidence(store, graph, analytics, case,
                                                                         alert.id, reader)  # fmt: skip
-            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics,
+            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics, rules=await stores["rules"].list_for_case(case, reader),
                                              alerts=store)  # fmt: skip
             fired = [e for e in page.entries if e.action == "rule_fired" and e.detail.get("alert_id") == alert.id]
             floor = raiser_floor(explained.alert, await store.handlings_of(alert.id))

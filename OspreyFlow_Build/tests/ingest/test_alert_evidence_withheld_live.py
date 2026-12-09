@@ -718,15 +718,15 @@ async def test_a_firing_over_a_hidden_link_or_transaction_is_withheld_from_the_r
         alert, _ = await _hidden_world(stores, graph, analytics, case, "RA")
 
         async def fired(reader: Principal) -> list[Any]:
-            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics, alerts=stores["alerts"])
+            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics, rules=await stores["rules"].list_for_case(case, reader), alerts=stores["alerts"])
             return [e for e in page.entries if e.action == "rule_fired"]
 
         (entry,) = await fired(SECRET_LOADER)
         assert entry.detail["alert_id"] == alert.id and entry.detail["edge_ids"] == alert.edge_ids
         assert sorted(entry.detail["event_ids"]) == sorted(alert.event_ids)
         assert await fired(TEAMMATE) == []
-        teammate = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics, alerts=stores["alerts"])
-        cleared = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics, alerts=stores["alerts"])
+        teammate = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics, rules=await stores["rules"].list_for_case(case, TEAMMATE), alerts=stores["alerts"])
+        cleared = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics, rules=await stores["rules"].list_for_case(case, SECRET_LOADER), alerts=stores["alerts"])
         assert teammate.total < cleared.total
         assert all(e.detail.get("alert_id") != alert.id for e in teammate.entries)
 
@@ -749,12 +749,12 @@ async def test_a_firing_recorded_before_its_links_were_keeps_its_entry_without_i
                                          "node_ids": list(loaded.referent_node_ids)}, 1)  # fmt: skip
         # Checked by what its alert cites now (L2.8b's B7): the SECRET loader keeps the entry, its
         # words withheld; the OFFICIAL teammate, who may not see that alert, is not given it.
-        page = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics,
+        page = await readable_rule_audit(stores["audit"], graph, case, SECRET_LOADER, analytics=analytics, rules=await stores["rules"].list_for_case(case, SECRET_LOADER),
                                          alerts=stores["alerts"])  # fmt: skip
         old = [e for e in page.entries if e.action == "rule_fired" and "edge_ids" not in e.detail]
         assert len(old) == 1
         assert "words" not in old[0].detail and old[0].detail["alert_id"] == loaded.id
-        teammate = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics,
+        teammate = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics, rules=await stores["rules"].list_for_case(case, TEAMMATE),
                                              alerts=stores["alerts"])  # fmt: skip
         assert all(e.detail.get("alert_id") != loaded.id for e in teammate.entries)
 
@@ -1005,7 +1005,7 @@ async def test_an_entry_saying_an_alerts_node_was_withheld_is_withheld_with_the_
                     refs=("finding",), words="A quiet payment", node_ids=[quiet.source, quiet.target],
                     edge_ids=[quiet.id]))  # fmt: skip
         assert raised.alert_node_id is None
-        page = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics,
+        page = await readable_rule_audit(stores["audit"], graph, case, TEAMMATE, analytics=analytics, rules=await stores["rules"].list_for_case(case, TEAMMATE),
                                          alerts=stores["alerts"])  # fmt: skip
         assert all(e.detail.get("alert_id") != raised.id for e in page.entries)
 
@@ -1037,7 +1037,7 @@ async def test_a_firing_stays_in_the_audit_when_its_alert_follows_a_link_to_its_
         await service.change(case, link.id, ANALYST,
                              LinkChangeRequest(reason="the amount was wrong", properties={**link.properties,
                                                                                           "amount": 9_600.0}))  # fmt: skip
-        page = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics,
+        page = await readable_rule_audit(stores["audit"], graph, case, ANALYST, analytics=analytics, rules=await stores["rules"].list_for_case(case, ANALYST),
                                          alerts=stores["alerts"])  # fmt: skip
         assert [e.detail["alert_id"] for e in page.entries if e.action == "rule_fired"] == [alert.id]
 
@@ -1056,7 +1056,7 @@ async def test_an_evaluations_count_is_withheld_from_a_reader_who_cannot_see_eve
         rule_id = loaded.rule_id.removeprefix("typology:")
 
         async def evaluated(reader: Principal) -> list[Any]:
-            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics,
+            page = await readable_rule_audit(stores["audit"], graph, case, reader, analytics=analytics, rules=await stores["rules"].list_for_case(case, reader),
                                              alerts=stores["alerts"])  # fmt: skip
             return [e for e in page.entries if e.action == "rule_evaluated" and e.detail.get("rule_id") == rule_id]
 

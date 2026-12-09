@@ -27,6 +27,7 @@ from schemas.domain import (
     Principal,
     RuleAuditEntry,
     RuleAuditPage,
+    TypologyRule,
 )
 from schemas.ingest import LoadReport, Recipe
 
@@ -42,6 +43,7 @@ from .audit import AuditWriter
 from .kyc_sweep import FAILED_WORDS_WITHOUT_COUNTS
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
 from .screening import ListClearance, ScreeningListStore
+from .sentence_rules import is_just_me
 from .studio_publish import LoadSink, load_with_rules, post_commit_notes
 
 
@@ -91,6 +93,7 @@ async def readable_rule_audit(
     *,
     analytics: AnalyticsPort,
     alerts: AlertStore,
+    rules: Sequence[TypologyRule],
     lists: ScreeningListStore | None = None,
     offset: int = 0,
     limit: int = 100,
@@ -103,7 +106,13 @@ async def readable_rule_audit(
     paging, so the total never counts it; one about an alert the store no longer holds is withheld.
     A firing written before its links were recorded keeps its entry, its words withheld (fail
     closed, the orchestrator's call). An evaluation's count of findings is withheld from a reader
-    from whom any of that rule's firings is withheld, and kept for one who may see them all."""
+    from whom any of that rule's firings is withheld, and kept for one who may see them all.
+
+    `rules` is the case's rules as `reader`'s own rules list reads them (`list_for_case`). The
+    review of landing R (M1, rule 3): a just-me rule's counts are withheld from every reader but its
+    owner on every evaluation, decided from the rule, never from whether it has fired, so nobody
+    else can tell whether it ever has; and from a reader whose list does not hold the rule at all
+    (fail closed: a rule they cannot see may be just-me)."""
     await settle_repoints(alerts, graph)
     entries = await audit.list_for_case(investigation_id, RULE_AUDIT_ACTIONS)
     about = sorted({str(e.detail["alert_id"]) for e in entries
@@ -179,6 +188,8 @@ async def readable_rule_audit(
         for e, ok in zip(entries, shown, strict=True)
         if not ok and e.action in _ABOUT_AN_ALERT
     }
+    # M1: counted only for a rule in the reader's own list that is not someone else's just-me rule.
+    counted_rules = {r.id for r in rules if not (is_just_me(r) and r.owner_id != reader.id)}
     kept: list[RuleAuditEntry] = []
     for entry, ok in zip(entries, shown, strict=True):
         if not ok:
@@ -204,7 +215,8 @@ async def readable_rule_audit(
                 **{k: [i for i in _ids(entry, k) if i not in hidden_edges]
                    for k in ("edge_ids",) if k in entry.detail},
             }})  # fmt: skip
-        hidden = str(entry.detail.get("rule_id")) in unseen_rules
+        rule_id = str(entry.detail.get("rule_id"))
+        hidden = rule_id in unseen_rules or rule_id not in counted_rules
         if entry.action == "rule_evaluation_failed":
             # Rule 7: the documents a sweep could not judge are counted across every customer the
             # rule screens, not the reader's, so no reader is given that number, in a field or in

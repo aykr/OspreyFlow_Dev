@@ -21210,14 +21210,18 @@ async def read_rule_audit(
     analytics: AnalyticsDep,
     alerts_store: AlertsStoreDep,
     screening_lists: OptionalScreeningListsDep,
+    typology_rules: TypologyRulesDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> RuleAuditPage:
     """The rule audit inspection read (ruling 1): the case's Authors, and the deployment admin
     through ADR-052 §4's safety net. An entry naming a node, link or transaction the reader cannot
     see is withheld whole, from the page and the total (rule 3; `readable_rule_audit`)."""
+    # M1 (landing R's review): the case's rules as this reader's own list reads them, so a just-me
+    # rule's counts are decided from the rule itself.
     page = await readable_rule_audit(
         audit, graph, investigation.id, principal, analytics=analytics, alerts=alerts_store,
+        rules=await typology_rules.list_for_case(investigation.id, principal),
         lists=screening_lists, offset=offset, limit=limit,
     )  # fmt: skip
     # Who acted, by name — only for the entries this reader is served (ADR-106 decision 3).
@@ -25312,6 +25316,7 @@ async def read_audit_section_rules(
     alerts_store: AlertsStoreDep,
     screening_lists: OptionalScreeningListsDep,
     principal_names: PrincipalNamesDep,
+    typology_rules: TypologyRulesDep,
     case: Annotated[str, Query(min_length=1, max_length=200)],
     who: Annotated[str | None, Query(max_length=200)] = None,
     since: datetime | None = None,
@@ -25329,6 +25334,7 @@ async def read_audit_section_rules(
     )
     whole = await readable_rule_audit(
         audit, graph, case_.id, principal, analytics=analytics, alerts=alerts_store,
+        rules=await typology_rules.list_for_case(case_.id, principal),
         lists=screening_lists, offset=0, limit=10**9,
     )  # fmt: skip
     people, accounts = await _people_choice(
