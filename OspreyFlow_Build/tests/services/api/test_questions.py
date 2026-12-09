@@ -341,6 +341,9 @@ async def test_the_answer_just_asked_names_its_author_as_the_conversation_does()
         index=None,
         datasets=None,  # type: ignore[arg-type]
         search_working_set=None,
+        # No proposal, so nothing is looked for in the dataset (FC10's `in_dataset`).
+        graph=None,  # type: ignore[arg-type]
+        ontology=None,  # type: ignore[arg-type]
     )
     assert got.author_name == "Demo Analyst"
 
@@ -400,6 +403,8 @@ async def test_the_conversation_names_who_asked_and_sends_their_account_to_them_
             questions=_Questions(),  # type: ignore[arg-type]
             principal_names=_Names(),  # type: ignore[arg-type]
             views=None,  # type: ignore[arg-type]
+            graph=None,  # type: ignore[arg-type]  # no proposal: nothing looked for in the dataset
+            ontology=None,  # type: ignore[arg-type]
         )
         return got
 

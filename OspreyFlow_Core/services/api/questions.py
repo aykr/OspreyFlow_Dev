@@ -308,6 +308,10 @@ class QuestionAnswer(BaseModel):
     read: ReadSummary | None = None
     #: ADR-129 Amendment 5: the `[S-n]` it cites, under *Whole case*.
     search_citations: list[SearchCitation] = Field(default_factory=list)
+    #: FC10, the owner's ruling of 9 December 2026: the pending proposals already in the case's
+    #: datasets, read as the reader (rule 3), so the page says so and offers no action on them.
+    #: Filled by the routes (`app.py`'s `_proposals_in_dataset`), never stored.
+    in_dataset: list[str] = Field(default_factory=list)
 
 
 class QuestionAccepted(BaseModel):

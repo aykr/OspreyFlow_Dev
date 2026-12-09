@@ -9777,6 +9777,8 @@ async def ask_question_route(
     index: SearchIndexDep,
     datasets: DatasetsDep,
     search_working_set: SearchWorkingSetDep,
+    graph: GraphDep,
+    ontology: OntologyDep,
 ) -> QuestionAnswer:
     """Asks the model about the case's Documents and graph facts the analyst can see (ADR-098
     decision 4, ADR-129 decision 1): the selection and one link around it, or the whole view. What
@@ -9819,7 +9821,25 @@ async def ask_question_route(
     )
     names = await principal_names.display_names([answer.author or ""])
     named = answer.model_copy(update={"author_name": names.get(answer.author or "")})
-    return answer_as_read_by(named, principal.id)
+    return await _proposals_in_dataset(
+        graph, ontology, answer_as_read_by(named, principal.id), principal
+    )
+
+
+async def _proposals_in_dataset(
+    graph: GraphPort, ontology: OntologySchema, answer: QuestionAnswer, reader: Principal
+) -> QuestionAnswer:
+    """FC10, the owner's ruling of 9 December 2026: a question's proposal is a finding of its
+    Document, so one already in the dataset is said, and offers no action, as on the findings page.
+    Its pending proposals are read exactly as the findings list reads them (`_already_in_dataset`,
+    as the reader, whom `get_principal` scopes to the case's datasets; rule 3)."""
+    known = [
+        c.id
+        for c in answer.candidates
+        if c.status is CandidateStatus.PENDING
+        and await _already_in_dataset(graph, ontology, c, reader)
+    ]
+    return answer.model_copy(update={"in_dataset": known})
 
 
 @app.post(
@@ -9900,6 +9920,8 @@ async def list_questions_route(
     questions: QuestionsDep,
     principal_names: PrincipalNamesDep,
     views: CaseViewsDep,
+    graph: GraphDep,
+    ontology: OntologyDep,
     view_id: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
 ) -> list[QuestionAnswer]:
     """The case's questions and answers, as this reader may see them (ADR-098 decision 4): the
@@ -9910,10 +9932,16 @@ async def list_questions_route(
         read_in_view(view_id)  # its proposals are read only through it
     history = await questions.history(investigation.id, principal, view_id=view_id)
     names = await principal_names.display_names(q.author or "" for q in history)
-    # The asker's account to the asker alone; every reader gets the name (rule 7).
+    # The asker's account to the asker alone; every reader gets the name (rule 7). FC10: the
+    # proposals already in the dataset, as this reader reads them.
     return [
-        answer_as_read_by(
-            q.model_copy(update={"author_name": names.get(q.author or "")}), principal.id
+        await _proposals_in_dataset(
+            graph,
+            ontology,
+            answer_as_read_by(
+                q.model_copy(update={"author_name": names.get(q.author or "")}), principal.id
+            ),
+            principal,
         )
         for q in history
     ]
