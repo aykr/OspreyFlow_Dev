@@ -261,7 +261,10 @@ def test_a_refused_merge_never_names_an_end_whose_submission_the_merger_may_not_
         assert refused.status_code == 422, refused.text
         assert refused.json()["detail"]["error"] == "link_waits"
         assert "Unknown female" not in refused.text
-        assert "a link goes only with both its ends" in refused.json()["detail"]["message"]
+        # The clearance's S3: the exact unnamed sentence, so no other wording can name the end.
+        assert refused.json()["detail"]["message"] == (
+            "seen together waits for its ends: a link goes only with both its ends."
+        )
     for item in (one["item_id"], link):
         assert subs.items[item].state == "verified"
     assert pw.graph.promotions == 0
@@ -464,7 +467,7 @@ def test_a_link_waiting_for_a_type_the_merger_may_not_view_does_not_name_it(
         assert refused.json()["detail"]["error"] == "type_waits"
         assert "MET_AT_NIGHT" not in refused.text
         assert "to be verified" not in refused.text
-        assert "new types come first" in refused.json()["detail"]["message"]
+        assert refused.json()["detail"]["message"] == "seen together waits for its type: new types come first."
     assert subs.items[drawn["link"]].state == "verified"
     assert not _in_src(pw, drawn["one"]["element_id"])
 
