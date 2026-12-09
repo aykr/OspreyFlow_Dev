@@ -56,6 +56,24 @@ export const DAY_SECONDS = 86_400;
 export const HOUR_SECONDS = 3_600;
 export const COARSER = [7 * DAY_SECONDS, 30 * DAY_SECONDS, 365 * DAY_SECONDS] as const;
 export const MOST_PERIODS = 400;
+/** R208 (TL39; the visual sweep's F06b): past this many periods with events by the day, the page asks again by 7 days, the route's own
+ * coarser step (and on by 30 and 365 past `MOST_PERIODS`, as before). */
+export const WEEKLY_PAST = 60;
+/** R208 (TL40): the count over time's table shows this many periods a page; every bar is drawn on every page. */
+export const PERIODS_A_PAGE = 26;
+
+/**
+ * R208 (TL40): the table's page `page` (from 1) of `rows`, 26 a page, with which rows it holds of how many, and how many pages there are;
+ * `undefined` for a page past the last. The one cut the page makes of what the route sent (spec/02 section 2.0f, scenario TL): its pages
+ * together are every row, in the route's order, and the chart beside it draws every bar on every page. With none, one empty page.
+ */
+export function pageOfPeriods<T>(rows: readonly T[], page: number): { rows: T[]; first: number; last: number; of: number; pages: number } | undefined {
+  const pages = Math.max(1, Math.ceil(rows.length / PERIODS_A_PAGE));
+  if (page > pages) return undefined;
+  const from = (page - 1) * PERIODS_A_PAGE;
+  const shown = rows.slice(from, from + PERIODS_A_PAGE);
+  return { rows: shown, first: shown.length === 0 ? 0 : from + 1, last: from + shown.length, of: rows.length, pages };
+}
 
 // The count over time's chart, in its own units.
 export const PLOT_LEFT = 40;
@@ -134,6 +152,10 @@ export const TIMELINE_WORDS = {
   listColumns: ["When (UTC)", "Kind", "What happened"],
   showing: (first: number, last: number, total: number): string => `Showing ${formatNumber(first)} to ${formatNumber(last)} of ${formatNumber(total)} ${total === 1 ? "event" : "events"}.`,
   pages: "Pages of events",
+  // R208 (TL40): the count over time's table, past 26 periods, a page at a time.
+  periodPages: "Pages of the periods",
+  periodsShowing: (first: number, last: number, total: number): string =>
+    `Showing ${total === 1 ? "period" : "periods"} ${formatNumber(first)} to ${formatNumber(last)} of ${formatNumber(total)}.`,
   previousPage: "Previous page",
   nextPage: "Next page",
   weeks: "Weeks",
@@ -584,7 +606,19 @@ interface GridCell {
 }
 
 export type Body =
-  | { kind: "density"; firstDay: string; lastDay: string; counted: string; total: string; chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number }; rows: { head: string; cells: string[] }[] }
+  | {
+      kind: "density";
+      firstDay: string;
+      lastDay: string;
+      counted: string;
+      total: string;
+      chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number };
+      rows: { head: string; cells: string[] }[];
+      /** R208 (TL40): past 26 periods, which rows this page of the table holds, and the pages either side. */
+      showing?: string;
+      previous?: string;
+      next?: string;
+    }
   | { kind: "grid"; total: string; chart: Chart & { cells: GridCell[]; days: { text: string; y: number }[]; hours: { text: string; x: number }[] }; rows: { head: string; cells: string[] }[] }
   | { kind: "none"; sentence: string }
   | { kind: "elsewhere"; lead: string; cases: { name: string; href: string; after: string }[] }

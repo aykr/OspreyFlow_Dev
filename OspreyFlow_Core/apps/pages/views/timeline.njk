@@ -114,9 +114,15 @@
 <text class="timeline-chart__axis timeline-chart__axis--end" x="{{ body.chart.axisRight }}" y="{{ body.chart.axisY }}">{{ body.chart.last }}</text>
 </svg>
 <p>{{ words.notListed }}</p>
+{#- R208 (TL40): past 26 periods the table is a page at a time, which rows of how many said; every bar above stays on every page. -#}
+{% if body.showing %}<p>{{ body.showing }}</p>{% endif %}
 {% set head = [] %}{% for column in words.periodColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
 {{ table({ caption: words.densityCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% if body.previous or body.next %}<nav aria-label="{{ words.periodPages }}"><ul>
+{% if body.previous %}<li><a href="{{ body.previous }}">{{ words.previousPage }}</a></li>
+{% endif %}{% if body.next %}<li><a href="{{ body.next }}">{{ words.nextPage }}</a></li>
+{% endif %}</ul></nav>{% endif %}
 {% elif body.kind == "grid" %}
 <h2 id="grid">{{ words.gridHeading }}</h2>
 <p>{{ body.total }}</p>
