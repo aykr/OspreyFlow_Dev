@@ -36,11 +36,18 @@ CASE_READ = re.compile(
 #: Shared modules a Load data page reaches that are a case page's own, each with its reason.
 NOT_LOAD_DATA = {
     "views/savedViewWords.ts": "a case page's words, reached through the frame's shared `viewOverCap.ts`",
+    "views/submittedWords.ts": "the case's Submitted data tab's words, reached by Review submitted data for its kinds' names alone "
+    "(`kinds`, `kindAndType`); its `?case=` link is the case page's, never drawn by Review submitted data",
 }
 #: Reads inside a Load data module that are a case's name shown as words, never a case reached: each held to its exact hits, so a
 #: second read in the same module is caught. FC15 part 1's One item: an item history entry names the case a correction was made in
 #: (FC4's route, `case`, a name), which the history line says and never links to or asks of.
 NAMED_READS: dict[str, tuple[list[str], str]] = {
+    # FC11 (C-0520; ADR-143 Amendment 10 decision 7): Review submitted data, entered on `?dataset=`, lists the dataset's verified
+    # items and merges them case by case, each from the case it was drawn in: the queue row's `caseId` groups them and is the
+    # merge's `from`, and its words name the case. No case is opened, linked or read (r2 item 8, land-f2c4-c3).
+    "reviewSubmitted.ts": (["caseId"] * 4, "the dataset's queue grouped by the case each item was drawn in, merged from it (FC11)"),
+    "views/reviewSubmittedWords.ts": (["caseId"] * 2, "the queue row's case, as the Conduit's queue names it (FC11 step 4a)"),
     "views/provenanceWords.ts": (['["case"]'], "an item history entry's `case`, the name of the case a correction was made in, said as words"),
 }
 

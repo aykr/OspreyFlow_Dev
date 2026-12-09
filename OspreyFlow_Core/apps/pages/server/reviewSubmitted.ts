@@ -27,15 +27,25 @@
  */
 import type { Request, Response } from "express";
 
-import { v1 } from "./conduit.js";
-import type { Conduit, Reply } from "./conduit.js";
-import { ask } from "./cases.js";
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import type { Call, Conduit, Reply } from "./conduit.js";
 import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { MERGE_MAX, REVIEW_WORDS as W, mergeAnswerOf, queueOf } from "./views/reviewSubmittedWords.js";
 import type { MergeAnswer, QueueRow } from "./views/reviewSubmittedWords.js";
 import { refusalWords } from "./views/studioWords.js";
+
+/** A call of the Conduit; `undefined` when it gave no answer. Its own, as `ruleDraft.ts`'s: a Load data page takes no case page's module
+ * (`tests/glass_trees/test_load_data_reads_no_case.py`), and `cases.ts` would bring the case pages' with it. */
+async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
+  try {
+    return await conduit(call);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return undefined;
+    throw error;
+  }
+}
 
 declare module "express-session" {
   interface SessionData {
