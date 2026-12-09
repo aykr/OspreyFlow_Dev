@@ -19,6 +19,9 @@ What a mistake here would do, and the case that catches it (rule 12):
   `test_dismissing_keeps_who_and_why`;
 - the list saying a hidden or out-of-case item is "already in the dataset" (rule 3), or not saying
   each state: `test_the_list_says_each_state_and_already_in_the_dataset_as_the_reader_reads_it`.
+- a question's proposal already in the dataset not said in the conversation, or said of an item above the
+  reader (the owner's ruling of 9 December; rule 3):
+  `test_a_questions_proposal_already_in_the_dataset_is_said_as_the_reader_reads_it`.
 
 Pure: the real routes, `Boards` and `DocumentContentService` over the boards world's fakes, with the
 candidates' fake refusing what the Postgres store refuses (rule 15; its Postgres twin is the placement
@@ -418,3 +421,56 @@ def test_a_placed_findings_board_is_told_to_its_placer_alone_and_no_account_is_n
     assert board not in str(bob)
     assert alice[to_place]["reviewed_by_name"] == bob[to_place]["reviewed_by_name"] == "Alice Ash"
     assert alice[to_dismiss]["reviewed_by_name"] is None
+
+
+def test_a_questions_proposal_already_in_the_dataset_is_said_as_the_reader_reads_it(
+    placed: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner's ruling of 9 December 2026 on FC10: a finding already in the dataset says so and offers no
+    action, on every page that shows one. A question's proposal is a finding of its Document, so the
+    conversation (and the answer just asked) names the pending proposals already in the case's datasets,
+    `in_dataset`, read as each reader reads them, as the findings list does (rule 3: an item above the
+    reader is never said to be there). Placed or dismissed proposals are not named: they offer nothing."""
+    from datetime import UTC, datetime
+
+    from services.api.questions import QuestionAnswer
+
+    graph = placed.world.graph
+    graph._graph_nodes["p-high"] = _loaded("p-high", "SECRET", family_name="Hidden", nino="ZZ999999Z")
+    known = _finding(placed, {"family_name": "Mercer", "nino": "AB123456C"}, model="question-model")
+    high = _finding(placed, {"family_name": "Hidden", "nino": "ZZ999999Z"}, model="question-model")
+    new = _finding(placed, model="question-model")
+    gone = _finding(placed, {"family_name": "Mercer", "nino": "AB123456C"}, model="question-model")
+    assert _as("alice").post(REJECT.format(c=gone)).status_code == 200
+    answer = QuestionAnswer(
+        id="q1", author="alice", question="Who?", answer="Them.", citations=[],
+        candidates=[placed.candidates.records[c] for c in (known, high, new, gone)],
+        unplaced=0, created_at=datetime(2026, 12, 9, tzinfo=UTC),
+    )  # fmt: skip
+
+    class _Questions:
+        async def history(self, *_: object, **__: object) -> list[QuestionAnswer]:
+            return [answer]
+
+        async def ask(self, *_: object, **__: object) -> QuestionAnswer:
+            return answer
+
+    class _Names:
+        async def display_names(self, ids: object) -> dict[str, str]:
+            return {}
+
+    monkeypatch.setattr(app.state, "questions", _Questions(), raising=False)
+    monkeypatch.setattr(app.state, "principal_names", _Names(), raising=False)
+
+    def conversation(who: str) -> list[str]:
+        reply = _as(who).get(f"/v1/investigations/{K}/questions")
+        assert reply.status_code == 200, reply.text
+        (only,) = reply.json()
+        return only["in_dataset"]
+
+    assert conversation("alice") == [known, high]
+    # Above Bob: never said to him (rule 3).
+    assert conversation("bob") == [known]
+    asked = _as("bob").post(f"/v1/investigations/{K}/questions", json={"question": "Who?"})
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["in_dataset"] == [known]
