@@ -369,3 +369,58 @@ async def test_a_placed_proposals_board_and_its_placer_are_told_to_the_placer_al
     assert "b-analysts-own" not in theirs.model_dump_json()
     own = next(c for c in mine.candidates if c.id == proposal)
     assert (own.placed_board_id, own.placed_item_id, own.reviewed_by) == ("b-analysts-own", "i-placed", ANALYST.id)
+
+
+async def test_the_conversation_names_who_asked_and_sends_their_account_to_them_alone() -> None:
+    """The conductor's addition to the created_by ruling (rule 7): `author`, the asker's account, goes to the
+    asker alone; every other reader gets `author_name`, the directory's name, and `author` null."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from services.api import app as app_module
+    from services.api.questions import QuestionAnswer
+
+    answer = QuestionAnswer(
+        id="q1", author="acct-asker", question="q", answer="a", citations=[], candidates=[],
+        unplaced=0, created_at=datetime(2026, 11, 3, tzinfo=UTC),
+    )  # fmt: skip
+
+    class _Questions:
+        async def history(self, *_: object, **__: object) -> list[QuestionAnswer]:
+            return [answer]
+
+    class _Names:
+        async def display_names(self, ids: object) -> dict[str, str]:
+            return {i: "Asha Asker" for i in ids if i == "acct-asker"}  # type: ignore[attr-defined]
+
+    async def read_as(who: str) -> QuestionAnswer:
+        (got,) = await app_module.list_questions_route(
+            investigation=SimpleNamespace(id="c1"),  # type: ignore[arg-type]
+            principal=SimpleNamespace(id=who),  # type: ignore[arg-type]
+            questions=_Questions(),  # type: ignore[arg-type]
+            principal_names=_Names(),  # type: ignore[arg-type]
+            views=None,  # type: ignore[arg-type]
+        )
+        return got
+
+    other, own = await read_as("acct-colleague"), await read_as("acct-asker")
+    assert (other.author, other.author_name) == (None, "Asha Asker")
+    assert (own.author, own.author_name) == ("acct-asker", "Asha Asker")
+
+
+async def test_a_new_answers_proposals_leave_through_as_read_by(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The conductor's addition (2): the answer just asked sends its proposals through `as_read_by`, as the
+    conversation does, so the rule lives in one place."""
+    from services.api import questions as questions_module
+
+    seen: list[str] = []
+    real = questions_module.as_read_by
+
+    def watched(record, reader):  # type: ignore[no-untyped-def]
+        seen.append(record.id)
+        return real(record, reader)
+
+    monkeypatch.setattr(questions_module, "as_read_by", watched)
+    service, _, _, _, _ = await _service()
+    answered = await service.ask("inv-1", "Who?", ANALYST)
+    assert answered.candidates and sorted(seen) == sorted(c.id for c in answered.candidates)
