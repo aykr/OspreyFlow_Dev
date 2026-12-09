@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import shutil
+import sys
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -105,9 +107,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--from-zip", type=Path, help="a release zip already downloaded")
     args = parser.parse_args(argv)
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = args.from_zip or download_release(Path(tmp))
-        count = install_glyphs(archive, args.tiles_root)
+    # The exit code is the install's to read (R207): 0 fetched, 1 refused (the release is not the
+    # pinned one; nothing was written), 2 the download could not be reached (an offline install).
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = args.from_zip or download_release(Path(tmp))
+            count = install_glyphs(archive, args.tiles_root, expected_sha256=RELEASE_SHA256)
+    except GlyphFetchError as refused:
+        print(f"refused: {refused}. Nothing was written.", file=sys.stderr)
+        return 1
+    except urllib.error.URLError as unreachable:
+        print(f"the map fonts could not be reached ({unreachable.reason}).", file=sys.stderr)
+        return 2
+    except OSError as failed:
+        print(f"the map fonts could not be fetched or written ({failed}).", file=sys.stderr)
+        return 2
     print(f"installed {count} glyph files into {args.tiles_root / 'fonts'}")
     return 0
 

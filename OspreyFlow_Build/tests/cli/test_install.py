@@ -97,7 +97,7 @@ def test_apply_is_built_with_the_demo_analyst_then_the_sign_in_is_registered(rig
     assert rig("install", "--mode", "lite", "--yes", "--force") == 0
     python = str(rig.product / ".venv" / "bin" / "python")
     apply, sign_in = rig.runner.argvs()
-    assert apply == [python, "-m", "harness.apply", "--build", "--demo-analyst"]
+    assert apply == [python, "-m", "harness.apply", "--build", "--progress", "--demo-analyst"]
     assert sign_in == [python, "-m", "harness.register_sign_in"]
     assert all(c.cwd == rig.product for c in rig.runner.calls)
 
@@ -204,7 +204,7 @@ def test_on_the_server_small_installs_onto_the_managed_services(
     assert config["network"]["public_origin"] == "https://osprey.example.org"  # type: ignore[index]
     python = str(rig.product / ".venv" / "bin" / "python")
     apply, identity, admin = rig.runner.argvs()
-    assert apply == [python, "-m", "harness.apply", "--build"]  # no demo accounts on a server
+    assert apply == [python, "-m", "harness.apply", "--build", "--progress"]  # no demo accounts on a server
     # ADR-114 Amendment 16: the identity provider's settings beyond the realm import (Superset's
     # sign-in among them), without demo accounts — Small once had none of it.
     assert identity == [python, "-m", "harness.register_sign_in", "--profile", "small",
@@ -350,7 +350,8 @@ def test_an_install_on_a_release_tag_verifies_the_release_then_runs_its_images(r
     lock = str(rig.product / ".install" / "release.lock")
     assert stepped[0] == [python, "-m", "harness.update", "--deployment", str(rig.deployment),
                           "--verify-install", "v0.5.0", "--lock-out", lock]  # fmt: skip
-    assert stepped[1] == [python, "-m", "harness.apply", "--images-from", lock, "--demo-analyst"]
+    assert stepped[1] == [python, "-m", "harness.apply", "--images-from", lock, "--progress",
+                          "--demo-analyst"]
 
 
 def test_a_release_that_does_not_verify_stops_the_install_before_anything_starts(

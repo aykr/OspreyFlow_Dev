@@ -381,6 +381,10 @@ basemap, which demo packs — then (`--starter <theme>-<domain>` fills these in 
 
 It ends by saying the address and that the sign-in details are in `deployment.env`.
 
+**Progress** (R191): the install shows Docker's own output as it is made, and a line as each stage
+starts and ends with the time it took. **`--quiet`** shows none of it: each step's output is kept and
+shown only if it fails, for scripts and CI.
+
 **Without questions**: `ospreyflow install --mode lite --yes` takes every default;
 `--config install.yaml` takes the answers from a file (section 7). **Building anyway**: `--build`
 builds from the checkout even on a release tag.
@@ -3420,6 +3424,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `deployment` | section | — | Which deployment this is, on a machine that runs more than one. |
 | `deployment.name` | str or none | none | Names this deployment's Compose project, its volumes and its rendered folder, so a second deployment on the same machine shares none of them. |
 | `deployment.graph_port` | int or none | none | The port on this machine (127.0.0.1 only) the graph store's own tools reach it at. A deployment installed beside another with ospreyflow install --name is given one of its own, so the two share no port. |
+| `deployment.map_unit` | str or none | none | The unit `ospreyflow map build` holds the gazetteer's places in when given no --unit. The install records it: the demo unit where demo packs were chosen with the demo accounts, else the starting unit. With none recorded (an install made before this setting) the command asks for --unit; an explicit --unit always wins. |
 | `deployment.highest_marking` | str or none | none | The highest marking this deployment may hold: a load or an import marked above it is refused before anything is written, in words that say this limit and never the item's content. A demo pack that declares no highest marking is judged as the scheme's highest, so under a lower setting it is refused. One of the handling scheme's classifications. Left unset, it is the scheme's highest, or OFFICIAL-SENSITIVE on the cloud-platform profile. |
 | `appearance` | section | — | How every page looks: the deployment's brand, and what its page title names. |
 | `appearance.brand` | `ospreyflow` \| `govuk` | `ospreyflow` | The GOV.UK look, for a service on a gov.uk domain only. |

@@ -98,14 +98,16 @@ def test_build_refuses_a_jar_that_is_not_one(
     assert rig.runner.calls == []
 
 
-def test_build_needs_the_unit_the_gazetteer_is_held_by(
+def test_build_with_no_unit_recorded_and_none_given_asks_for_one(
     rig: Rig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """ADR-147 Amendment 2 (the owner's ruling 8): the unit is the build's setting, never the
-    recipe's `unit-1`; the Conduit refuses one that holds nothing, in words."""
+    recipe's `unit-1`; the Conduit refuses one that holds nothing, in words. R207: left out, it is
+    the one the install recorded (`test_map_install.py`); with none recorded (an install made before
+    it was) the command asks for `--unit` and runs nothing."""
     _installed(rig, tmp_path / "tiles")
-    assert rig("map", "build", "rutland") == 2
-    assert "required: --unit" in capsys.readouterr().err
+    assert rig("map", "build", "rutland") == 1
+    assert "--unit" in capsys.readouterr().err
     assert rig.runner.calls == []
 
 

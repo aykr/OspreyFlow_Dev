@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "8194bd709ecd6cb073e1146848b17eac53578036c9953bf73f4e666b562fa513",
+    "body": "132fc05686f94beaf38cea14f667679b221c6c1ccf5ee7c395709e66a0c242b2",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,9 +12,9 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "61a4503d72555a38999c39c9992e5ea4908b392e88f2d959738a42cf25c4c9ea",
-    "source": "40924d16a6fa19e0328cc871fd84be6710028aecbe41ee5c71cbf2558200fbe2",
-    "version": "2.66"
+    "pdf": "8612e57e81fd20063c47d6c0fd3c23c9d3a13351489a23c41ccf6e7f97d8c868",
+    "source": "be8bdbde3ec4eb6b19f484a6789508a2deb87dc424a96ed9c185de5fef10fe41",
+    "version": "2.67"
   },
   "architecture-guide.md": {
     "body": "1f4d19720ae829eb16bbefb83901a5ac64e9916168785652750cf2ded30f64c8",
@@ -22,7 +22,7 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "e280a7edbb752c4b9be30f2e5a1463222ac6ba6b7f7c520d37789c13d6d0b1db",
+    "pdf": "2b0b5e125c470fef2202a0306ffc3e945fff0f3fc6d9f0b0fd1716e235be5c5c",
     "source": "c16ce2edd9d1671ea2f414abccb5275686cacd6b18c9e15d05a5b2ab3aedaeeb",
     "version": "1.19"
   },
@@ -45,7 +45,7 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "5c5dab9468baffc9f144999dcc6dd514c1b8d037a02599b5caff815a862a492e",
+    "pdf": "98d47e6de26ac894741abb9bf611a9623da9d1a767c09db0e2ebd15d3f75a0bd",
     "source": "d6ecda6e539979e5df0b7b533ee289b926f7de0c614bc8008ce08c7dab95b421",
     "version": "1.52"
   },
@@ -78,7 +78,7 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "b8c5e5fb079dd8b7d06ad553dfa98ade1f7f06214079887c69dc1e72a25736e6",
+    "pdf": "9dddaa7ddcb9e0080b70c08b0d8848324b34f9690f57502f81633edf66661161",
     "source": "bd5cd425e84d8105b687cc1399dbe31ae0a1b895ca0d2bd98e8ae848affe44d7",
     "version": "1.96"
   }

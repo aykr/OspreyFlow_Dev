@@ -50,6 +50,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -379,6 +380,37 @@ class ApplyResult:
         return time.monotonic() - self.started_at
 
 
+#: The clock `Progress` reads; a test replaces it so a timing is exact.
+_clock: Callable[[], float] = time.monotonic
+
+
+class Progress:
+    """`--progress` (what `ospreyflow install` passes unless given `--quiet`): one plain line as
+    each stage starts and one as it ends with the time it took, and Docker's own output shown as it
+    is made. Plain text a pipe reads as well as a terminal does: no cursor movement, no redrawn
+    line, no colour. Disabled, every method says nothing: today's apply."""
+
+    def __init__(self, enabled: bool = False) -> None:
+        self.enabled = enabled
+        self._clock = _clock
+        self._began: dict[str, float] = {}
+
+    def begin(self, stage: str) -> None:
+        if self.enabled:
+            self._began[stage] = self._clock()
+            print(f"apply: {stage}", flush=True)
+
+    def end(self, stage: str, label: str | None = None) -> None:
+        """`label` is what the end line names, where it is not the name the stage began with."""
+        if self.enabled:
+            seconds = self._clock() - self._began.pop(stage)
+            print(f"apply: {label or stage} done in {seconds:.0f}s", flush=True)
+
+
+#: Set by `main`; read by `_run` (when asked to show output) and by the stages that say themselves.
+_PROGRESS = Progress()
+
+
 def _compose(compose_file: Path) -> list[str]:
     """Every compose call reads the deployment's own env file.
 
@@ -404,9 +436,38 @@ def _run(
     cwd: Path | None = None,
     timeout: int = 1800,
     input: str | None = None,
+    live: bool = False,
 ) -> str:
     """One command; `input` is its standard input (a model key's only way in, ADR-135 Amendment 2:
-    never an argument, which `ps` shows)."""
+    never an argument, which `ps` shows). `live`: under `--progress`, the command's own output is
+    shown line by line as it is made rather than kept and shown on failure (nothing is returned)."""
+    if live and _PROGRESS.enabled:
+        with subprocess.Popen(
+            args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            errors="replace",
+        ) as process:  # fmt: skip
+            assert process.stdout is not None
+            # Stopped at its timeout as a kept command is (`subprocess.run`'s): a hung `up --wait`
+            # or build does not hang the install (the coordinator's review of R191).
+            stopped = threading.Event()
+
+            def stop() -> None:
+                stopped.set()
+                process.kill()
+
+            stopper = threading.Timer(timeout, stop)
+            stopper.start()
+            try:
+                for line in process.stdout:
+                    print(line.rstrip("\r\n"), flush=True)
+                code = process.wait()
+            finally:
+                stopper.cancel()
+        if stopped.is_set():
+            raise subprocess.TimeoutExpired(args, timeout)
+        if code != 0:
+            raise ApplyFailed(stage, f"{' '.join(args)} exited {code} (its output is above)")
+        return ""
     result = subprocess.run(
         args, capture_output=True, text=True, cwd=cwd, timeout=timeout, check=False, input=input
     )
@@ -1184,6 +1245,28 @@ def _fetch_models(before: Mapping[str, Any], staged: Path) -> None:
         ) from failed
 
 
+def _build(compose_file: Path) -> None:
+    """The owned images built. Under `--progress` one service at a time, each said as "N of M" with
+    its time and Docker's own output shown as it goes; otherwise one `build`, as before."""
+    command = _compose(compose_file) + ["build", "--pull", *upgrade_stamp.build_args()]
+    if not _PROGRESS.enabled:
+        _run(command, stage="build")
+        return
+    services = _services_to_build(compose_file)
+    for number, service in enumerate(services, start=1):
+        name = f"build {number} of {len(services)}: {service}"
+        _PROGRESS.begin(name)
+        _run([*command, service], stage="build", live=True)
+        _PROGRESS.end(name, f"build {number} of {len(services)}")
+
+
+def _services_to_build(compose_file: Path) -> list[str]:
+    """The compose file's services that name a `build:` (the owned images), in its order."""
+    composed = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
+    services = composed.get("services") or {}
+    return [name for name, body in services.items() if isinstance(body, dict) and "build" in body]
+
+
 def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
     """Waits for the download steps `up` has just started, saying first which extraction model is
     downloading, and its size. The model server's health check is not lengthened to cover it: that
@@ -1196,9 +1279,14 @@ def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:
     if not steps:
         return "no local model to download"
     print(f"apply: {model_downloads.downloading_models_words(config.installed_models)}", flush=True)
+    _PROGRESS.begin(f"model download: {model_downloads.sizes_words(config.installed_models)}")
     try:
         for argv in model_downloads.wait_argvs(_compose(compose_file), steps):
             _run(argv, stage="models", timeout=model_downloads.FETCH_TIMEOUT_SECONDS)
+        _PROGRESS.end(
+            f"model download: {model_downloads.sizes_words(config.installed_models)}",
+            "model download",
+        )
     except (ApplyFailed, subprocess.TimeoutExpired) as failed:
         raise ApplyFailed(
             "models",
@@ -1646,6 +1734,15 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--progress",
+        action="store_true",
+        help=(
+            "Say each stage as it starts and as it ends with the time it took, and show Docker's "
+            "own build and start output as it is made. `ospreyflow install` passes it unless "
+            "given --quiet. Plain text: it reads the same in a pipe."
+        ),
+    )
+    parser.add_argument(
         "--demo-analyst",
         action="store_true",
         help=(
@@ -1665,6 +1762,8 @@ def main(
 ) -> int:
     args = _parse_args(argv if argv is not None else sys.argv[1:])
     environ = os.environ if environ is None else environ
+    global _PROGRESS  # noqa: PLW0603 -- the one run's, read by the stages below
+    _PROGRESS = Progress(args.progress)
     # ADR-095 Amendment 4: a model this release no longer ships, named in osprey.yaml (an earlier
     # install wrote every model out), is said once, on a first apply and a reapply alike.
     # A file that does not load says nothing here: its refusal is the apply's own, below.
@@ -1710,6 +1809,7 @@ def main(
         # rendered into a staging folder beside the deployment's own, at the same depth so a
         # relative storage path reads the same (ADR-054 Amendment 6), checked there, and moved into
         # place only once preflight passes: a refused run writes nothing to the deployment.
+        _PROGRESS.begin("render")
         previous_path = out_dir / SECRETS_FILE
         previous_env = previous_path.read_text(encoding="utf-8") if previous_path.is_file() else ""
         # The baseline is installed fresh (`harness.fresh_only`, v0.7.5): an install over an earlier
@@ -1742,9 +1842,11 @@ def main(
         demo_analyst_password = staged.demo_analyst_password
         demo_admin_password = staged.demo_admin_password
         result.record("render", f"{len(rendered.artefacts) + 1} artefact(s) → {out_dir}")
+        _PROGRESS.end("render")
 
         # 2. Preflight, before anything is built or started, and before the deployment's own folder
         # is touched (ADR-132, ruling 6).
+        _PROGRESS.begin("preflight")
         try:
             preflight(PreflightContext(config=config, out_dir=stage))
             # ADR-114 Amendment 35 point 7: held, so a refused move of the stores puts them back.
@@ -1757,6 +1859,7 @@ def main(
         # its own authority signed: that root trusted here, as the browser is asked to trust it.
         trust_the_local_ca_in(out_dir)
         result.record("preflight", "all checks pass or skip")
+        _PROGRESS.end("preflight")
 
         compose_file = out_dir / "compose.yaml"
 
@@ -1770,10 +1873,7 @@ def main(
         if args.no_build:
             result.record("build", "skipped (--no-build): using the images already in the daemon")
         else:
-            _run(
-                _compose(compose_file) + ["build", "--pull", *upgrade_stamp.build_args()],
-                stage="build",
-            )
+            _build(compose_file)
             result.record("build", "owned images built from this checkout")
 
         # 3b. The Ingest Studio's upload folder, the Conduit's to write before anything starts
@@ -1787,9 +1887,11 @@ def main(
             result.record("stores", f"moved to named volumes: {', '.join(moved.services)}")
 
         # 4. Up, then a per-service wait that names what did not make it.
-        _run(_compose(compose_file) + ["up", "-d", "--wait"], stage="up")
+        _PROGRESS.begin("start")
+        _run(_compose(compose_file) + ["up", "-d", "--wait"], stage="up", live=True)
         health = wait_for_health(compose_file, timeout_seconds=args.health_timeout)
         result.record("up", f"{len(health)} service(s) healthy")
+        _PROGRESS.end("start")
         # ADR-135 Amendment 2 decision 3: the installer's model keys go into the gateway.
         result.record("model keys", move_model_keys_into_gateway(compose_file))
 
@@ -1813,6 +1915,8 @@ def main(
         # 4c. The demo analyst's password — a realm import cannot carry it (harness/realm.py's own
         # "Not in" paragraph), so it is set the same way the client secret is: after import, with
         # the apply-time value this process just minted.
+        if demo_analyst_password is not None or demo_admin_password is not None:
+            _PROGRESS.begin("demo accounts")
         if demo_analyst_password is not None:
             set_demo_analyst_password(
                 issuer=args.keycloak_url,
@@ -1831,6 +1935,8 @@ def main(
                 password=demo_admin_password,
             )
             result.record("demo-admin", "password set on the disposable admin subject")
+        if demo_analyst_password is not None or demo_admin_password is not None:
+            _PROGRESS.end("demo accounts")
 
         # 4d. The search index made again from the graph where the deployment searches with
         # OpenSearch (the CARRIES row "an upgrade must rebuild when the mapping changes"; ADR-150
@@ -1840,8 +1946,12 @@ def main(
         from harness import search_rebuild
 
         if search_rebuild.renders_opensearch(compose_file):
-            _run(search_rebuild.rebuild_argv(_compose(compose_file)), stage="search index")
+            _PROGRESS.begin("search rebuild")
+            _run(
+                search_rebuild.rebuild_argv(_compose(compose_file)), stage="search index", live=True
+            )
             result.record("search index", "rebuilt from the graph")
+            _PROGRESS.end("search rebuild")
 
         # 5. Seed, under the ordering guard.
         datasets = [d for d in args.seed.split(",") if d]
