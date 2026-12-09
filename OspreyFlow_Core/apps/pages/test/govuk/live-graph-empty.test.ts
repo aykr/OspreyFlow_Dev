@@ -59,9 +59,9 @@ interface World {
   ranked: string[];
 }
 
-async function world(level: "viewer" | "editor" = "editor", more: Partial<CasesConduitOptions> = {}): Promise<World> {
+async function world(level: "viewer" | "editor" = "editor", more: Partial<CasesConduitOptions> = {}, rights: string[] = ["investigate"]): Promise<World> {
   const token = bearer();
-  const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: level } };
+  const reader: Reader = { token, unit: UNIT, rights, levels: { [CASE]: level } };
   const adds: unknown[] = [];
   const ranked: string[] = [];
   const conduit = await casesConduit(
@@ -184,5 +184,48 @@ describe("the empty graph's top five (R201)", () => {
     expect(res.status).toBe(403);
     expect(res.text).toContain("You need the Editor level on this case to change its graph.");
     expect(w.adds).toEqual([]);
+  });
+
+  // The review of 246b75b2a, S4: the graph route for a reader without the right to investigate, and a forged post of a hidden id.
+  it("RG9 (rules 3 and 4; R151): a reader without the right to investigate is shown no five and no button, and their ranking is never read", async () => {
+    const w = await world("editor", {}, []);
+    const res = await request(w.app).get(GRAPH).set("Cookie", w.cookie);
+    // R151: the case's own 404 page, the same as a case they cannot see.
+    expect(res.status).toBe(404);
+    const d = new JSDOM(res.text).window.document;
+    expect(emptyOf(d)).toBeNull();
+    expect(d.querySelector(`form[action='${GRAPH}']`)).toBeNull();
+    expect(res.text).not.toContain(EXPLORE_WORDS.putItemOnGraph);
+    for (const r of RANKED) expect(res.text).not.toContain(r.node.properties.name);
+    expect(w.ranked).toEqual([]);
+  });
+
+  it("RG10 (rule 4): that reader's forged Put on graph is told the right to investigate is needed, and nothing is added", async () => {
+    const w = await world("editor", {}, []);
+    // The anti-forgery token from the page they are shown (the 404 page's own Sign out form): a forger has one.
+    const shown = await request(w.app).get(GRAPH).set("Cookie", w.cookie);
+    const res = await request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form")
+      .send(new URLSearchParams({ _csrf: csrfFromPage(shown.text), node: "n-handset" }).toString());
+    expect(res.status).toBe(403);
+    expect(words(new JSDOM(res.text).window.document.body)).toContain("You need the right to investigate");
+    expect(w.adds).toEqual([]);
+  });
+
+  it("RG11 (rule 3): a forged Put on graph of an item hidden from the reader is said in the same words as one of an item that is not there", async () => {
+    const hidden = { node: node("n-secret", "Hidden person"), degree: 40 };
+    const w = await world("editor", { most_connected: { [CASE]: [hidden, ...RANKED] }, most_connected_hidden: [hidden.node.id] });
+    const csrf = csrfFromPage((await open(w)).text);
+    const told: { status: number; location: string | undefined; said: string }[] = [];
+    for (const id of [hidden.node.id, "n-not-there"]) {
+      const res = await request(w.app).post(GRAPH).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: csrf, node: id }).toString());
+      const page = await request(w.app).get(GRAPH).set("Cookie", w.cookie);
+      const said = words(new JSDOM(page.text).window.document.querySelector("[role='status']"));
+      told.push({ status: res.status, location: res.headers["location"], said });
+      expect(page.text).not.toContain(hidden.node.properties.name);
+    }
+    expect(told[0]).toEqual(told[1]);
+    expect(told[0]?.said).toContain(EXPLORE_WORDS.putNotSaid);
+    // Both were sent as asked; the Conduit counted each as not shown, and named neither.
+    expect(w.adds).toEqual([{ node_ids: [hidden.node.id], link_ids: [] }, { node_ids: ["n-not-there"], link_ids: [] }]);
   });
 });

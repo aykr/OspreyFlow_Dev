@@ -762,7 +762,8 @@ async function topFive(conduit: Conduit, caseId: string, members: Reply | undefi
   if (may === "ended") return "ended";
   const where = `/cases/explore?case=${encodeURIComponent(caseId)}`;
   return {
-    rows: ranking.rows.slice(0, 5).map((row) => ({ text: row.text, node: row.node.id, name: row.node.label })),
+    // The read asks for five (`limit=5`), so the rows are its answer as given (the review of 246b75b2a, S5).
+    rows: ranking.rows.map((row) => ({ text: row.text, node: row.node.id, name: row.node.label })),
     mayPut: may,
     action: graphHref(caseId),
     full: `${where}#top`,
