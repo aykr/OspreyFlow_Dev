@@ -1021,3 +1021,40 @@ def test_each_open_write_answers_a_person_with_no_role_with_their_own_state_alon
     assert set(open_writes()) == set(OPEN_WRITE_BODIES), sorted(set(open_writes()) ^ set(OPEN_WRITE_BODIES))
     with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
         assert open_write_problems(client, headers, case, dataset_for(AUTHOR)) == []
+
+
+def _no_role_headers(key: rsa.RSAPrivateKey, sub: str) -> dict[str, str]:
+    from harness.realm import ORGANISATION_ARRIVAL_ATTRIBUTES
+
+    claims = default_claims(sub=sub, roles=[], receivable_handling_codes=[], **ORGANISATION_ARRIVAL_ATTRIBUTES)
+    claims.pop("roles")
+    return {"Authorization": f"Bearer {sign_token(key, claims)}"}
+
+
+def test_the_open_writes_check_finds_the_tabs_case_gate_dropped(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The review of list 4 (S1): the plant the sweep showed red by hand, kept. The case's tab route's own gate, the dependency
+    `_authorized_at(AccessLevel.VIEWER)` made (`required_level` names it), is replaced at the route by one that reads the case and
+    checks nothing: the person with no role then sets the tab of a case they hold no level in, and the check names that write."""
+    from fastapi import Depends
+    from services.api import app as app_module
+
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    tab = _routes()["set_tab_state"]
+    gates = [d.call for d in tab.dependant.dependencies if getattr(d.call, "required_level", None) == AccessLevel.VIEWER]
+    assert len(gates) == 1, "the tab route has no case gate to drop, so this plant would prove nothing"
+
+    async def dropped(
+        investigation_id: str, investigations: InvestigationStore = Depends(app_module.get_investigations)
+    ) -> Any:
+        return await investigations.get(investigation_id)
+
+    app_module.app.dependency_overrides[gates[0]] = dropped
+    try:
+        with TestClient(app_module.app) as client:
+            found = open_write_problems(client, _no_role_headers(key, "from-the-organisation-plant"), case, dataset_for(AUTHOR))
+    finally:
+        app_module.app.dependency_overrides.pop(gates[0], None)
+    assert any(f.startswith("set_tab_state: 2") and f.endswith("written for a person with no role") for f in found), found
