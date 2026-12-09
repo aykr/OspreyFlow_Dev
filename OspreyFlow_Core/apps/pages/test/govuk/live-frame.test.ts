@@ -188,6 +188,8 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       "POST /v1/analytics/histogram",
       // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
       `GET /v1/investigations/${CASE}/working-set/members`,
+      // R201: no items on the graph, so the reader's own top five, once, from Where to start's route.
+      `GET /v1/investigations/${CASE}/explore/most-connected?limit=5&offset=0`,
       ...FRAME_READS,
       // FC2: this fixture answers the members read (no items), so what the graph draws is read, and the strip asks no clearance.
     ]);

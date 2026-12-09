@@ -9,6 +9,7 @@
     { "request": "GET /v1/investigations/c-harbour/resolution/threshold", "status": 200, "body": { "threshold": 0.95 } },
     { "request": "POST /v1/analytics/histogram", "status": 200, "body": { "bucketing": "fixed_interval", "buckets": [], "total": 0 } },
     { "request": "GET /v1/investigations/c-harbour/events/holders", "status": 200, "body": { "has_events": false, "held_by": [] } },
-    { "request": "GET /v1/investigations/c-harbour/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
+    { "request": "GET /v1/investigations/c-harbour/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } },
+    { "request": "GET /v1/investigations/c-harbour/explore/most-connected", "status": 200, "body": { "nodes": [], "total": 0, "offset": 0, "computed_at": null } }
   ]
 }

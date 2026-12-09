@@ -641,6 +641,7 @@
         ]
       }
     },
-    { "request": "GET /v1/investigations/c-harbour/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
+    { "request": "GET /v1/investigations/c-harbour/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } },
+    { "request": "GET /v1/investigations/c-harbour/explore/most-connected", "status": 200, "body": { "nodes": [], "total": 0, "offset": 0, "computed_at": null } }
   ]
 }
