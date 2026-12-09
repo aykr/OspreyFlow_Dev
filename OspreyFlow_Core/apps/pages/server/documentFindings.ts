@@ -156,7 +156,7 @@ async function load(c: Ctx): Promise<Loaded | undefined> {
 }
 
 /** The findings page, from what was read. A finding the route would not take is `over`'s (a 409), said with what to do. */
-function drawList(c: Ctx, loaded: Loaded, over?: { status: number; problem: string }): void {
+function drawList(c: Ctx, loaded: Loaded, over?: { status: number; problem: string; todo?: string }): void {
   const done = c.req.session.findingsDone?.document === c.documentId ? c.req.session.findingsDone : undefined;
   if (done !== undefined && over === undefined) delete c.req.session.findingsDone;
   const rows = loaded.rows.map((r) => {
@@ -172,7 +172,7 @@ function drawList(c: Ctx, loaded: Loaded, over?: { status: number; problem: stri
       showHref: r.kind === "placed" && r.board !== undefined ? boardHref(c.caseId, r.board) : undefined,
     };
   });
-  draw(c, over?.status ?? 200, { kind: "findings", named: loaded.named, rows, act: loaded.act }, { said: over === undefined ? done?.said : undefined, conflict: over?.problem });
+  draw(c, over?.status ?? 200, { kind: "findings", named: loaded.named, rows, act: loaded.act }, { said: over === undefined ? done?.said : undefined, conflict: over?.problem, conflictTodo: over?.todo });
 }
 
 async function drawFindings(c: Ctx, over?: { status: number; problem: string }): Promise<void> {
@@ -242,7 +242,9 @@ async function formGet(c: Ctx, kind: "place" | "dismiss", id: string): Promise<v
   if (!loaded.act || finding === undefined) return notFound(c.res);
   // Place is a drawing: it asks `submit_data`, named when it is not held.
   if (kind === "place" && !loaded.submit) return needsRight(c, "submit_data", FINDINGS_WORDS.rightDoingPlace);
-  if (finding.kind !== "suggestion" && finding.kind !== "known") return drawList(c, loaded, { status: 409, problem: FINDINGS_WORDS.notPending });
+  // The owner's ruling of 9 December: one already in the dataset offers no action, so neither form is drawn for it.
+  if (finding.kind === "known") return drawList(c, loaded, { status: 409, problem: FINDINGS_WORDS.inDatasetTaken, todo: FINDINGS_WORDS.inDatasetTodo });
+  if (finding.kind !== "suggestion") return drawList(c, loaded, { status: 409, problem: FINDINGS_WORDS.notPending });
   if (kind === "place") return placeForm(c, loaded, finding, {}, [], 200);
   dismissForm(c, finding, "", [], 200);
 }

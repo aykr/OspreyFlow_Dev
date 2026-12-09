@@ -366,7 +366,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
   const answerCiting = (ids: string[][]) => ({
     id: "q-cites", author: "acct-reader", author_name: null, question: "Who called the phone?", answer: "Named [G-1].", citations: [], candidates: [], unplaced: 0,
     created_at: "2026-11-05T09:00:00Z", graph_citations: ids.map((node_ids, i) => ({ number: i + 1, label: `[G-${i + 1}]`, node_ids, link_ids: [], about: "named" })),
-    engine: "local", model: "m", read: null, search_citations: [],
+    engine: "local", model: "m", read: null, search_citations: [], in_dataset: [],
   });
   const ASKED = { questions: { [CASE]: [answerCiting([["n-ryan", "n-phone"], ["n-callum"]])] } };
   it("AN12: with via=ai the tool's answer is labelled Asked through AI, above it; the same address without it has no label; the call is the same", async () => {

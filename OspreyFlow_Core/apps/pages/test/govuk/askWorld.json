@@ -727,7 +727,8 @@
     "engine": null,
     "model": "old-model-test",
     "read": null,
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-documents",
@@ -870,7 +871,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-graph-in",
@@ -913,7 +915,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-secret",
@@ -948,7 +951,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-case",
@@ -989,7 +993,8 @@
        "n-vance"
       ]
      }
-    ]
+    ],
+    "in_dataset": []
    }
   ],
   "junior": [
@@ -1012,7 +1017,8 @@
     "engine": null,
     "model": "old-model-test",
     "read": null,
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-documents",
@@ -1155,7 +1161,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-graph-in",
@@ -1198,7 +1205,8 @@
      "counts_exact": true,
      "more": false
     },
-    "search_citations": []
+    "search_citations": [],
+    "in_dataset": []
    },
    {
     "id": "q-case",
@@ -1239,7 +1247,8 @@
        "n-vance"
       ]
      }
-    ]
+    ],
+    "in_dataset": []
    }
   ]
  },
@@ -1568,7 +1577,8 @@
       "n-holdings"
      ]
     }
-   ]
+   ],
+   "in_dataset": []
   },
   "will_read": {
    "read": {
@@ -2299,7 +2309,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     },
     {
      "id": "q-view-tug",
@@ -2329,7 +2340,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ],
    "v-crossings": [
@@ -2361,7 +2373,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ]
   },
@@ -2395,7 +2408,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ],
    "v-notes": [
@@ -2427,7 +2441,8 @@
       "counts_exact": true,
       "more": false
      },
-     "search_citations": []
+     "search_citations": [],
+     "in_dataset": []
     }
    ]
   }

@@ -99,6 +99,7 @@ from services.api.working_set import service as service_module
 from services.api.working_set.service import WorkingSetService
 
 from ontology.handling import load_uk_le_scheme
+from ontology.loader import load_default_ontology
 from schemas.case_views import CaseViewInput
 from schemas.domain import (
     AuditStub,
@@ -401,6 +402,33 @@ class _Audit:
         return None
 
 
+class _Found:
+    """The world's graph as the adapter's `find_node` reads it, for FC10's `in_dataset` (the owner's ruling of 9 December): the
+    first node of the type holding the identifier, and none the reader may not read: above their clearance, or of another unit
+    (rule 15: the fake refuses what the adapter's access filter refuses)."""
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        unit = data["unit"]
+        self.nodes = sorted(
+            (_node(unit, spec) for spec in [*data["view"]["nodes"], *data["outside_the_view"]]),
+            key=lambda n: n.id,
+        )
+        self.scheme = load_uk_le_scheme()
+
+    async def find_node(
+        self, entity_type: str, field: str, value: str, principal: Principal, **_: Any
+    ) -> Node | None:
+        for node in self.nodes:
+            if (
+                node.type == entity_type
+                and node.properties.get(field) == value
+                and node.handling.owning_unit == principal.org_unit
+                and self.scheme.clears(principal.clearance, node.handling.classification)
+            ):
+                return node
+        return None
+
+
 class _Names:
     def __init__(self, names: dict[str, str]) -> None:
         self.names = names
@@ -440,6 +468,9 @@ def route_answer(
         conduit.get_questions: lambda: service,
         conduit.get_principal_names: lambda: _Names(data["names"]),
         conduit.get_case_views: lambda: views,
+        # FC10: the proposals already in the dataset, read as the reader from the world's graph.
+        conduit.get_graph: lambda: _Found(data),
+        conduit.get_ontology: lambda: load_default_ontology(),
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)
@@ -1192,6 +1223,9 @@ def post_answer(
         conduit.get_working_set: lambda: _NoModel(),
         conduit.get_search_index: lambda: None,
         conduit.get_search_working_set: lambda: None,
+        # FC10: never read here, since a post that passes reaches `_NoModel`; the route resolves them.
+        conduit.get_graph: lambda: _Found(data),
+        conduit.get_ontology: lambda: load_default_ontology(),
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)

@@ -24,7 +24,7 @@
 {% set banner %}<p>{{ said }}</p>{% endset %}
 {{ notification({ kind: "success", title: words.bannerTitle, html: banner }) }}
 {% endif %}
-{% if conflict %}{{ problem({ happened: conflict, todo: words.notPendingTodo }) }}{% endif %}
+{% if conflict %}{{ problem({ happened: conflict, todo: conflictTodo or words.notPendingTodo }) }}{% endif %}
 {% if view.kind == "place" %}
 {% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
 <h1>{{ view.heading }}</h1>

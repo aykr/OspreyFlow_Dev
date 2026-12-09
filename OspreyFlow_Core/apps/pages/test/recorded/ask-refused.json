@@ -24,7 +24,8 @@
           "engine": null,
           "model": "old-model-test",
           "read": null,
-          "search_citations": []
+          "search_citations": [],
+          "in_dataset": []
         },
         {
           "id": "q-documents",
@@ -167,7 +168,8 @@
             "counts_exact": true,
             "more": false
           },
-          "search_citations": []
+          "search_citations": [],
+          "in_dataset": []
         },
         {
           "id": "q-graph-in",
@@ -210,7 +212,8 @@
             "counts_exact": true,
             "more": false
           },
-          "search_citations": []
+          "search_citations": [],
+          "in_dataset": []
         },
         {
           "id": "q-secret",
@@ -245,7 +248,8 @@
             "counts_exact": true,
             "more": false
           },
-          "search_citations": []
+          "search_citations": [],
+          "in_dataset": []
         },
         {
           "id": "q-case",
@@ -286,7 +290,8 @@
                 "n-vance"
               ]
             }
-          ]
+          ],
+          "in_dataset": []
         }
       ]
     },

@@ -448,6 +448,8 @@ const OTHER: Record<Model, Record<string, unknown>> = {
     id: "q-renamed", author: "acct-other", author_name: "Someone Else", question: "Another question?", answer: "Another answer.",
     citations: [], candidates: [], unplaced: 9, created_at: "2025-01-03T04:05:00Z", graph_citations: [], engine: "openai",
     model: "another-model", read: null, search_citations: [],
+    // FC10 (the owner's ruling of 9 December): the world's pending proposal said to be already in the dataset changes its state words.
+    in_dataset: ["cand-pending"],
   },
   Citation: { document_id: "doc-renamed", title: "Another title" },
   ExtractionCandidateRecord: {
@@ -713,7 +715,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
         tried += 1;
       }
     }
-    expect(tried).toBe(14 + 2 + 21 + 5 + 6 + 13);
+    expect(tried).toBe(15 + 2 + 21 + 5 + 6 + 13);
     const wrong: [Model, string, unknown][] = [
       ["QuestionAnswer", "created_at", "yesterday"],
       ["QuestionAnswer", "unplaced", 1.5],
@@ -721,6 +723,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       ["QuestionAnswer", "engine", 4],
       ["QuestionAnswer", "read", []],
       ["QuestionAnswer", "citations", null],
+      ["QuestionAnswer", "in_dataset", [1]],
       ["ExtractionCandidateRecord", "status", "confirmed"],
       ["ExtractionCandidateRecord", "confidence", "high"],
       ["ExtractionCandidateRecord", "properties", []],

@@ -65,6 +65,9 @@ export const FINDINGS_WORDS = {
   },
   notPending: "That finding has already been placed or dismissed.",
   notPendingTodo: "Someone else may have decided it first. Its state now is in the list below.",
+  // The owner's ruling of 9 December: a finding already in the dataset offers no action, its forms by address included.
+  inDatasetTaken: "That finding is already in the dataset.",
+  inDatasetTodo: "There is nothing to place or dismiss. It is in the list below.",
   aFinding: "The finding",
   noName: "No name",
   bannerTitle: "Success",
