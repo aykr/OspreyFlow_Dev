@@ -247,9 +247,14 @@ def plan_network(seed: int = 117) -> NetworkPlan:
                 node_key,
                 "Endpoint",
                 {
-                    "handle": f"pin:{number.lower()}",
+                    # The account's own handle, in the form the Prison Intelligence files give
+                    # a PIN account (`PIN-Z2486ZZ`), never the node's key: the Glass names an
+                    # endpoint by its value_normalised, and the key (`pin:HMP-0001`, the source
+                    # locator `_provenance(node.key)` writes) is a source-system identifier
+                    # (rule 7; the owner's visual sweep, F08).
+                    "handle": f"PIN-{number}",
                     "value_raw": f"PIN phone account {number}",
-                    "value_normalised": f"pin:{number.lower()}",
+                    "value_normalised": f"PIN-{number}",
                     "endpoint_kind": "account",
                 },
             )
