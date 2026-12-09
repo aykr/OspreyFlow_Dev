@@ -154,7 +154,7 @@ async function worlds(options: { readers?: (Omit<Partial<InspectorReader>, "leve
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 /** The inspector's box, as the server drew it. */
-const boxOf = (html: string): string => /<div class="inspector" id="inspector" data-inspector>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+const boxOf = (html: string): string => /<div class="inspector" id="inspector" data-inspector(?: data-inspector-empty)?>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 const partOf = (html: string, id: string): string => new RegExp(`<details class="govuk-details inspector__part" data-part="${id}" open>([\\s\\S]*?)</details>`).exec(boxOf(html))?.[1] ?? "";
 const text = (html: string): string => unescape(textOf(html)).replace(/\s+/g, " ").trim();
 const hrefsOf = (html: string): string[] => [...html.matchAll(/href="([^"]*)"/g)].map((m) => unescape(m[1] as string));

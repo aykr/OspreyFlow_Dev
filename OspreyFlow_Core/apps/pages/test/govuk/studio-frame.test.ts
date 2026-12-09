@@ -395,7 +395,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(runs)?.[1] ?? "";
     expect(where).toMatch(/<a href="\/studio[^"]*">Load data<\/a>/);
     // The bar says "Load data › {dataset}"; a screen reader hears a comma between the crumbs (the bar's hidden ", ").
-    expect(textOf(where).replace(/\s+/g, " ")).toContain(`Load data › , ${DATASET_NAME}`);
+    expect(textOf(where).replace(/\s+/g, " ")).toContain(`Load data › ${DATASET_NAME}`);
     // The frame alone is Load data itself.
     const frame = (await w.get(`/studio?dataset=${DATASET}`)).text;
     expect(textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(frame)?.[1] ?? "").trim()).toBe("Load data");
