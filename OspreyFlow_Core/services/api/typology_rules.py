@@ -230,6 +230,11 @@ class NotTheRulesOwner(Exception):
     the refusal."""
 
 
+class PrivateRuleNotShared(Exception):
+    """S1 (the owner, 9 December 2026): a private rule's draft that would share it (with the case,
+    or a team) is refused when it is saved, before anything is written. Says nothing of the rule."""
+
+
 def private_rule_sql(alias: str = "") -> str:
     """R208 (3) and (4): a private rule, in SQL, on the row (`kept_just_for_its_owner`'s test): the
     just_me column, or a sentence scoped just_me. COALESCE, so a rule with no sentence is not
@@ -256,6 +261,18 @@ def kept_just_for_its_owner(rule: TypologyRule) -> bool:
     if rule.just_me:
         return True
     return isinstance(rule.params, SentenceRuleParams) and rule.params.sentence.scope == "just_me"
+
+
+def would_widen(rule: TypologyRule, scope: str | None) -> bool:
+    """S1: whether a draft whose sentence is scoped `scope` (None for a draft that is no sentence, a
+    drawn pattern's) would share `rule`, a private rule. A rule private by its just_me column stays
+    so whatever its draft says (no write clears the column); one private by its sentence alone is
+    shared by any draft not scoped just_me."""
+    return kept_just_for_its_owner(rule) and not rule.just_me and scope != "just_me"
+
+
+def _scope_of(params: TypologyParams) -> str | None:
+    return params.sentence.scope if isinstance(params, SentenceRuleParams) else None
 
 
 class OwnChangeRefused(RuleChangeRefused):
@@ -543,6 +560,8 @@ class TypologyRuleStore:
         applied at once. Either way it is kept, and the rule then runs as `principal`, who wrote
         it."""
         rule = await self.get_to_write(rule_id, investigation_id, principal)
+        if would_widen(rule, _scope_of(spec.params)):
+            raise PrivateRuleNotShared(rule.id)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.pending_action is not None:
@@ -705,6 +724,8 @@ class TypologyRuleStore:
                 await self._keep_files(conn, rule.id, 1, files)
             return await self._read(rule.id)
         rule = await self.get_to_write(rule_id, investigation_id, principal)
+        if would_widen(rule, _scope_of(spec.params)):
+            raise PrivateRuleNotShared(rule.id)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.dataset_id != dataset_id:

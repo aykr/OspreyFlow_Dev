@@ -261,7 +261,9 @@ class _Audit:
     def __init__(self, entries: list[Any]) -> None:
         self.entries = entries
 
-    async def list_for_case(self, investigation_id: str, actions: Any) -> list[Any]:
+    async def list_for_case(self, investigation_id: str, actions: Any, *, reader: Any) -> list[Any]:
+        # S2: the real read withholds another person's private rule's entries for `reader`; these hold no private rule but the
+        # reader's own, or hold `readable_rule_audit`'s own withholding, the layer under it, so every entry is given.
         return list(self.entries)
 
 

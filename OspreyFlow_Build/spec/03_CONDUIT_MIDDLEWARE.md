@@ -1214,6 +1214,14 @@ PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks   choose the 
   changed rule runs as the person who wrote the new version. Closing a high-severity alert that a second
   person may read is proposed (`closing`) and approved by another member with `triage_alerts`
   (`alert_queue.approve_close`); an alert its owner alone may read closes as before.
+- **A private rule** (one kept just for its owner: the `just_me` column, or a sentence scoped "just me";
+  `typology_rules.private_rule_sql`, the one place it is written) is its owner's alone (the owner's
+  rulings R202 item 5, R208 and C-1240's S1 and S2, 9 December 2026). It is never shared: a draft or change
+  that would share it, with the case or a team, is refused when it is saved, on every route that saves
+  one (`PUT …/rules/{rule_id}/draft`, `PUT …/rules/{rule_id}/draft/pattern` and `POST …/rules/{rule_id}/change`),
+  with `409 private_rule_cannot_be_shared` and the words "A private rule can't be shared. Make a new rule
+  for the case." and nothing else of the rule; nothing is written (no draft, version, drawn pattern or
+  audit entry). Its owner makes a new rule for the case instead.
 
 **Screening lists as managed sources (ADR-133 stage (c)).** A list is subscribed through a connector,
 a Knowledge Adapter with golden files (`packages/knowledge_adapters/screening_lists.py`: OFAC SDN, OFSI
@@ -1297,6 +1305,11 @@ typology, never the finding's words.
 `rule_fired`, `rule_failed`, `rows_held`, `rows_released`, `rows_rejected` and
 `alert_node_withheld`. An entry naming a node, link or transaction the reader cannot see is withheld
 whole, before paging, so the total never counts it (one batched read per kind, the queue's check).
+An entry naming another person's private rule (above), by its rule or among a held load's rules, is
+given to no reader but the rule's owner, an administrator included, on the case's rule audit and Admin ›
+Audit's alike: no entry, so no id, actor or time of it, withheld in the audit store's own query
+(`AuditWriter.list_for_case`, as the reader), before paging and counting, so the total counts only what
+the reader may see (S2; rule 3).
 
 **The case team's queue (phase B, ruling 3), since ADR-133 stage (a) the one queue for every kind;
 since L2.10 the only one (the inbox's `GET …/alerts` and `GET …/alerts/{id}` are gone, ADR-146

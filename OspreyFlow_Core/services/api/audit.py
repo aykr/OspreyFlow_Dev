@@ -37,6 +37,8 @@ import asyncpg
 
 from schemas.domain import Principal, RuleAuditEntry
 
+from .typology_rules import private_rule_sql
+
 #: The table, created only when the catalogue lacks it. Its indexes are not here: a
 #: `CREATE INDEX IF NOT EXISTS` takes `SHARE` on `audit_log` before it looks at the name, so at
 #: every start it would queue behind any build under way, and every audit write behind it
@@ -285,18 +287,27 @@ class AuditWriter:
             raise AuditWriteError(f"audit write failed for action {action!r}: {exc}") from exc
 
     async def list_for_case(
-        self, investigation_id: str, actions: Sequence[str]
+        self, investigation_id: str, actions: Sequence[str], *, reader: Principal
     ) -> list[RuleAuditEntry]:
         """Every entry of these actions recorded in one case, newest first — the rule audit's raw
-        read (ADR-109 ruling 1). Unfiltered by the reader: the caller withholds what names a node
-        the reader cannot see (`rule_holds.readable_rule_audit`), and only after that pages."""
+        read (ADR-109 ruling 1) — but one naming another person's private rule (S2, the owner, 9
+        December 2026; rule 3): by its `rule_id`, or among a held load's `rule_ids`, the rule
+        private in either shape (`private_rule_sql`), live or retired. Withheld here, in the query,
+        so no id, actor or time of it reaches anyone but its owner, an administrator included, and
+        nothing pages or counts it. The caller withholds what names a node the reader cannot see
+        (`rule_holds.readable_rule_audit`), and only after that pages."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT recorded_at, principal_id, action, resolved_query, result_cardinality "
-                "FROM audit_log WHERE investigation_id = $1 AND action = ANY($2::text[]) "
-                "ORDER BY recorded_at DESC, id DESC",
+                "SELECT a.recorded_at, a.principal_id, a.action, a.resolved_query, "
+                "a.result_cardinality FROM audit_log a "
+                "WHERE a.investigation_id = $1 AND a.action = ANY($2::text[]) "
+                "AND NOT EXISTS (SELECT 1 FROM typology_rules r "
+                f"WHERE {private_rule_sql('r')} AND r.owner_id <> $3 "
+                "AND (r.id = a.resolved_query->>'rule_id' OR a.resolved_query->'rule_ids' ? r.id)) "
+                "ORDER BY a.recorded_at DESC, a.id DESC",
                 investigation_id,
                 list(actions),
+                reader.id,
             )
         return [
             RuleAuditEntry(

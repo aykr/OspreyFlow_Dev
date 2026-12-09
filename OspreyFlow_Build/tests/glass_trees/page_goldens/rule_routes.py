@@ -209,7 +209,9 @@ def _entries() -> list[Any]:
 class Audit(queue.Audit):
     """The audit store: its rows are written nowhere (the route's own), and its rule audit read is the case's, unfiltered."""
 
-    async def list_for_case(self, investigation_id: str, actions: Sequence[str]) -> list[Any]:
+    async def list_for_case(self, investigation_id: str, actions: Sequence[str], *, reader: Any) -> list[Any]:
+        # S2: the real read withholds another person's private rule's entries for `reader`; these hold no private rule but the
+        # reader's own, or hold `readable_rule_audit`'s own withholding, the layer under it, so every entry is given.
         return [e for e in _entries() if e.action in actions] if investigation_id == CASE else []
 
 

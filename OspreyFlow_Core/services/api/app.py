@@ -1327,6 +1327,7 @@ from .trends import (
 from .typology_rules import (
     NotTheRulesOwner,
     OwnChangeRefused,
+    PrivateRuleNotShared,
     RuleChangeRefused,
     RuleDatasetFixed,
     RuleFiles,
@@ -1334,6 +1335,7 @@ from .typology_rules import (
     RuleWriterCannotDeploy,
     TypologyRuleNotFoundError,
     TypologyRuleStore,
+    would_widen,
 )
 from .value_match import ValueRefused
 from .watch_reach import DatasetReach, owner_reaches_dataset_in
@@ -3749,6 +3751,21 @@ async def _not_the_rules_owner_handler(request: Request, exc: NotTheRulesOwner) 
             "message": (
                 "A rule kept just for one person is changed, tested or retired by them alone."
             ),
+        },
+    )
+
+
+@app.exception_handler(PrivateRuleNotShared)
+async def _private_rule_not_shared_handler(
+    request: Request, exc: PrivateRuleNotShared
+) -> JSONResponse:
+    """S1 (the owner, 9 December 2026): a private rule's draft that would share it, refused at its
+    save, in these words alone: nothing of the rule."""
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "private_rule_cannot_be_shared",
+            "message": "A private rule can't be shared. Make a new rule for the case.",
         },
     )
 
@@ -20298,6 +20315,8 @@ async def change_rule_sentence(
     if not isinstance(current.params, SentenceRuleParams):
         raise ReleaseRefused("only a rule written as a sentence is changed here")
     sentence = normalised(body.sentence)
+    if would_widen(current, sentence.scope):
+        raise PrivateRuleNotShared(current.id)
     _refuse_outside_just_me(sentence, current)
     await _authorize_sentence_scope(sentence, investigation.id, principal, investigations, audit)
     await _refuse_an_unknown_team(sentence, request)
@@ -20741,10 +20760,14 @@ async def _save_rule_draft(
                     "message": "Choose the dataset this rule watches first."},
         )  # fmt: skip
     dataset = await rule_editor.declared_dataset(investigation_id, body.dataset_id, datasets)
+    current: TypologyRule | None = None
     if rule_id is not None:
         # Refused before anything is written, so a refused save leaves no drawn pattern behind
         # (the lane-reviewer's item 20); the store checks the same again under its lock.
         current = await typology_rules.get_to_write(rule_id, investigation_id, principal)
+        # S1: a private rule's draft that would share it, before its drawn pattern is saved.
+        if would_widen(current, normalised(body.sentence).scope):
+            raise PrivateRuleNotShared(current.id)
         if current.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if current.dataset_id != dataset.id:
@@ -20881,6 +20904,9 @@ async def _save_pattern_draft(
     pattern = await patterns_store.get_authorized(body.pattern_id, principal)
     if rule_id is not None:
         current = await typology_rules.get_to_write(rule_id, investigation_id, principal)
+        # S1: a drawn pattern's draft is no sentence, so it shares a rule private by its sentence.
+        if would_widen(current, None):
+            raise PrivateRuleNotShared(current.id)
         if current.dataset_id != dataset.id:
             raise RuleDatasetFixed("a rule's dataset is chosen first and never changed")
         if current.status == "retired":

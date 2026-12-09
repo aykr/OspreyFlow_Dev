@@ -82,7 +82,9 @@ RULES = [
 
 
 class _Audit:
-    async def list_for_case(self, investigation_id: str, actions: Any) -> list[RuleAuditEntry]:
+    async def list_for_case(self, investigation_id: str, actions: Any, *, reader: Principal) -> list[RuleAuditEntry]:
+        # S2: the real read withholds another person's private rule's entries for `reader`. These cases hold
+        # `readable_rule_audit`'s own withholding, the layer under it, so every entry is given (the store's: S2's tests).
         return list(ENTRIES)
 
 
@@ -177,7 +179,9 @@ TEAM_RULES = [
 
 
 class _TeamAudit:
-    async def list_for_case(self, investigation_id: str, actions: Any) -> list[RuleAuditEntry]:
+    async def list_for_case(self, investigation_id: str, actions: Any, *, reader: Principal) -> list[RuleAuditEntry]:
+        # S2: the real read withholds another person's private rule's entries for `reader`. These cases hold
+        # `readable_rule_audit`'s own withholding, the layer under it, so every entry is given (the store's: S2's tests).
         return list(TEAM_ENTRIES)
 
 

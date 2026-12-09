@@ -126,12 +126,15 @@ async def readable_rule_audit(
     from whom any of that rule's firings is withheld, and kept for one who may see them all.
 
     `rules` is the case's rules as `reader`'s own rules list reads them (`list_for_case`). The
+    The audit store's read gives `reader` no entry of another person's private rule (S2). The
     review of landing R (M1, rule 3): a just-me rule's counts are withheld from every reader but its
     owner on every evaluation, decided from the rule, never from whether it has fired, so nobody
     else can tell whether it ever has; and from a reader whose list does not hold the rule at all
     (fail closed: a rule they cannot see may be just-me)."""
     await settle_repoints(alerts, graph)
-    entries = await audit.list_for_case(investigation_id, RULE_AUDIT_ACTIONS)
+    # S2 (the owner, 9 December 2026): another person's private rule's entries are withheld in the
+    # store's own read, so nothing below sees, pages or counts them.
+    entries = await audit.list_for_case(investigation_id, RULE_AUDIT_ACTIONS, reader=reader)
     about = sorted({str(e.detail["alert_id"]) for e in entries
                     if e.action in _ABOUT_AN_ALERT and "alert_id" in e.detail})  # fmt: skip
     current = await alerts.cited_by_ids(about)
