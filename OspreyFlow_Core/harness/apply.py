@@ -460,10 +460,7 @@ def _run(
             def stop() -> None:
                 if process.poll() is None:
                     timed_out.set()
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
+                _kill_tree(process)
 
             stopper = threading.Timer(timeout, stop)
             stopper.start()
@@ -471,10 +468,17 @@ def _run(
                 for line in process.stdout:
                     print(line.rstrip("\r\n"), flush=True)
                 code = process.wait()
+            except KeyboardInterrupt:
+                # N2: in its own session the terminal's Ctrl-C does not reach the command, so it is
+                # stopped here, with what it started, before the interrupt goes on up.
+                _kill_tree(process)
+                raise
             finally:
                 stopper.cancel()
         # A timeout only where the kill is what ended it: a command that ended first keeps its code.
-        if timed_out.is_set() and code == -signal.SIGKILL:
+        # Windows has no SIGKILL (N1): there, a kill while it ran is the timeout.
+        sigkill = getattr(signal, "SIGKILL", None)
+        if timed_out.is_set() and (sigkill is None or code == -sigkill):
             raise subprocess.TimeoutExpired(args, timeout)
         if code != 0:
             raise ApplyFailed(stage, f"{' '.join(args)} exited {code} (its output is above)")
@@ -485,6 +489,31 @@ def _run(
     if result.returncode != 0:
         raise ApplyFailed(stage, f"{' '.join(args)} exited {result.returncode}\n{result.stderr}")
     return result.stdout
+
+
+def _kill_tree(process: subprocess.Popen[str]) -> None:
+    """The live command stopped with everything it started. POSIX: its own session's process group
+    (`os.killpg`). Windows, where `ospreyflow install` also runs directly (install.ps1) and there is
+    no `killpg` or `SIGKILL` (the final review of d3721cd4d, N1): `taskkill /T /F` on its tree, and
+    the command alone if that cannot be run."""
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                capture_output=True, check=False, timeout=30,
+            )  # fmt: skip
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+        return
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def uploads_ready(compose_file: Path) -> str:

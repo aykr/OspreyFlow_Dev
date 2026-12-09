@@ -263,3 +263,110 @@ def test_a_live_command_that_ends_as_its_timer_fires_keeps_its_own_outcome(monke
         apply._run([sys.executable, "-c", "import sys; sys.exit(3)"], stage="up", timeout=1, live=True)
     assert "exited 3" in failed.value.detail
     assert not isinstance(failed.value, subprocess.TimeoutExpired)
+
+
+# The final round on d3721cd4d. N1: `ospreyflow install` run directly on Windows (install.ps1; `doctor.py`'s Windows checks) has no
+# `os.killpg` and no `signal.SIGKILL`. The plant is that platform's shape: `os.name` "nt", both names gone, and `taskkill` on the PATH (a
+# stand-in that records how it was asked and stops the pid it is given, as `taskkill /T /F` does).
+_TASKKILL = (
+    "import os, sys\n"
+    "open(os.environ['TASKKILL_LOG'], 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+    "os.kill(int(sys.argv[sys.argv.index('/PID') + 1]), 9)\n"
+)
+
+
+def test_on_windows_a_hung_live_command_is_stopped_by_taskkill_and_is_a_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """N1: on Windows the timeout stops the command's whole tree with `taskkill /T /F /PID <pid>` and is raised as the timeout, never
+    as an `AttributeError` from `os.killpg` or `signal.SIGKILL`. Red with the POSIX-only stop: the timer's thread dies on `killpg`, the
+    command runs on, and the install waits for it."""
+    import os
+    import signal
+    import subprocess
+    import threading
+    import time
+
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    taskkill = folder / "taskkill"
+    taskkill.write_text(f"#!{sys.executable}\n" + _TASKKILL, encoding="utf-8")
+    taskkill.chmod(0o755)
+    log = tmp_path / "taskkill.log"
+    monkeypatch.setenv("TASKKILL_LOG", str(log))
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setattr(apply, "_PROGRESS", apply.Progress(True))
+    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.delattr(os, "killpg")
+    monkeypatch.delattr(signal, "SIGKILL")
+    outcome: dict[str, object] = {}
+
+    def run() -> None:
+        started = time.monotonic()
+        try:
+            apply._run([sys.executable, "-c", "import time; print('working', flush=True); time.sleep(20)"],
+                       stage="up", timeout=1, live=True)  # fmt: skip
+            outcome["result"] = "returned"
+        except subprocess.TimeoutExpired:
+            outcome["result"] = "timed out"
+        except Exception as other:  # noqa: BLE001
+            outcome["result"] = f"raised {type(other).__name__}: {other}"
+        outcome["seconds"] = time.monotonic() - started
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    assert not worker.is_alive(), "the live command ran on past its timeout"
+    assert outcome["result"] == "timed out", outcome
+    asked = log.read_text(encoding="utf-8").split()
+    assert asked[:3] == ["/T", "/F", "/PID"] and asked[3].isdigit()
+
+
+# N2: the live command runs in its own session (S1), so the terminal's Ctrl-C no longer reaches it. The plant is the real shape: a
+# SIGINT delivered to this process (the CLI) while it reads a docker-shaped command's output, which both the command and the plugin it
+# starts write their pids for.
+_DOCKER_SHAPED_BOTH = (
+    "import os, subprocess, sys\n"
+    "open(sys.argv[1] + '.docker', 'w').write(str(os.getpid()))\n"
+    "child = subprocess.Popen([sys.executable, '-c', "
+    "'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); print(\"plugin working\", flush=True); time.sleep(20)', "
+    "sys.argv[1]])\n"
+    "sys.exit(child.wait())\n"
+)
+
+
+def test_ctrl_c_stops_the_live_command_and_what_it_started_and_is_raised_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """N2: Ctrl-C while a live command runs stops its whole group, then goes on up as the interrupt it is, so compose is not left
+    running after the CLI has gone. Red without the catch: the interrupt is raised, and both processes run on."""
+    import os
+    import signal
+    import threading
+    import time
+
+    monkeypatch.setattr(apply, "_PROGRESS", apply.Progress(True))
+    pids = tmp_path / "plugin.pid"
+    docker_pid = tmp_path / "plugin.pid.docker"
+
+    def interrupt_once_running() -> None:
+        for _ in range(200):
+            if pids.exists() and docker_pid.exists() and pids.read_text() and docker_pid.read_text():
+                break
+            time.sleep(0.05)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    threading.Thread(target=interrupt_once_running, daemon=True).start()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            apply._run([sys.executable, "-c", _DOCKER_SHAPED_BOTH, str(pids)], stage="up", timeout=30, live=True)
+        time.sleep(0.3)
+        for pid_file in (docker_pid, pids):
+            with pytest.raises(ProcessLookupError):
+                os.kill(int(pid_file.read_text()), 0)
+    finally:
+        for pid_file in (docker_pid, pids):
+            try:
+                os.kill(int(pid_file.read_text()), 9)
+            except (ProcessLookupError, FileNotFoundError, ValueError):
+                pass
