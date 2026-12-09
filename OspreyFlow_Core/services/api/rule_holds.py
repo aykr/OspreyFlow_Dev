@@ -90,11 +90,14 @@ def _owners_alone(alert: Alert) -> bool:
 
 def _shared_with(rule: TypologyRule, reader: Principal) -> bool:
     """Whether `rule`'s counts are `reader`'s to read (the review of landing R, M1, and the owner's
-    ruling on team rules): a just-me rule is its owner's alone; a rule routed to a team is that
+    ruling on team rules): a rule's owner always reads them (the owner's ruling after the review of
+    968e8552f); a just-me rule is its owner's alone; a rule routed to a team is its owner's and that
     team's members' (`reader_teams`, the lookup the alert routes use, `_routed_sql`); any other is
     the case's. Decided from the rule, so whether it has fired is never told to anyone else."""
+    if rule.owner_id == reader.id:
+        return True
     if is_just_me(rule):
-        return rule.owner_id == reader.id
+        return False
     team = routed_team_of(rule)
     return team is None or team in reader_teams(reader)
 
@@ -141,10 +144,25 @@ async def readable_rule_audit(
     # words, read by its team's members and the home case's Authors alone, in the store's query.
     routed = await alerts.routed_readable(about, reader) if about else set()
 
-    def cites(entry: RuleAuditEntry) -> tuple[list[str], list[str], list[str]] | None:
+    owned = {r.id for r in rules if r.owner_id == reader.id}
+    # The owner's ruling after the review of 968e8552f: a rule's owner reads its counts even where
+    # a firing goes to a team they are not in. Such a firing, withheld from them for its routing
+    # alone, is kept aside with what it cites, read as the owner below like any other: its count is
+    # told to them only if they may read all it cites (rule 3). Its entry and words stay withheld.
+    routed_only: dict[int, tuple[list[str], list[str], list[str]]] = {}
+
+    def cites(entry: RuleAuditEntry, at: int) -> tuple[list[str], list[str], list[str]] | None:
         if entry.action in _ABOUT_AN_ALERT and "alert_id" in entry.detail:
             alert = current.get(str(entry.detail["alert_id"]))
-            if alert is None or alert.id not in admitted or alert.id not in routed:
+            if alert is None or alert.id not in admitted:
+                return None
+            if alert.id not in routed:
+                if str(entry.detail.get("rule_id")) in owned and not _owners_alone(alert):
+                    routed_only[at] = (
+                        evidence_node_ids(alert),
+                        list(alert.edge_ids),
+                        list(alert.event_ids),
+                    )
                 return None
             # The owner's ruling (landing R, 9 December 2026): a "just me" rule's firing is read by
             # its rule's owner alone, as the queue gives its owner alone the watch alert it raised
@@ -155,14 +173,15 @@ async def readable_rule_audit(
             return evidence_node_ids(alert), list(alert.edge_ids), list(alert.event_ids)
         return _ids(entry, "node_ids"), _ids(entry, "edge_ids"), _ids(entry, "event_ids")
 
-    named = [cites(e) for e in entries]
+    named = [cites(e, at) for at, e in enumerate(entries)]
+    asked = [*named, *routed_only.values()]
     readable = await read_evidence_ids(
         reader,
         graph,
         analytics,
-        node_ids={n for c in named if c for n in c[0]},
-        edge_ids={n for c in named if c for n in c[1]},
-        event_ids_by_scope={investigation_id: {n for c in named if c for n in c[2]}},
+        node_ids={n for c in asked if c for n in c[0]},
+        edge_ids={n for c in asked if c for n in c[1]},
+        event_ids_by_scope={investigation_id: {n for c in asked if c for n in c[2]}},
     )
     cleared = ListClearance.of(reader, alerts.scheme)
     # A list's marking as it stands now as well as when the entry was written (the lane review of
@@ -197,10 +216,13 @@ async def readable_rule_audit(
         return None
 
     shown = [shown_to_reader(e, c) for e, c in zip(entries, named, strict=True)]
+    # A firing withheld from its rule's owner for its routing alone, all of whose citations the
+    # owner may read, hides no count from them; any other withheld firing hides its rule's count.
+    owner_reads = {at for at, cited in routed_only.items() if shown_to_reader(entries[at], cited)}
     unseen_rules = {
         str(e.detail.get("rule_id"))
-        for e, ok in zip(entries, shown, strict=True)
-        if not ok and e.action in _ABOUT_AN_ALERT
+        for at, (e, ok) in enumerate(zip(entries, shown, strict=True))
+        if not ok and e.action in _ABOUT_AN_ALERT and at not in owner_reads
     }
     # M1 and the owner's team ruling: counted only for a rule in the reader's own list that is
     # shared with them, decided from the rule, never from whether it has fired.
