@@ -224,6 +224,21 @@ class RuleChangeRefused(Exception):
     """A change, approval or rejection that may not be made, in words."""
 
 
+class NotTheRulesOwner(Exception):
+    """The owner's ruling R202 (item 5): a private (just-me) rule is changed, drafted, tested or
+    retired by its owner alone. Says nothing of the rule: its name, sentence and params stay out of
+    the refusal."""
+
+
+def kept_just_for_its_owner(rule: TypologyRule) -> bool:
+    """A rule whose alerts are its author's alone (`sentence_rules.is_just_me`'s test, here so the
+    store's write paths hold it without importing the rule engine): a pattern or template rule kept
+    just for them, or a sentence scoped `just_me`."""
+    if rule.just_me:
+        return True
+    return isinstance(rule.params, SentenceRuleParams) and rule.params.sentence.scope == "just_me"
+
+
 class OwnChangeRefused(RuleChangeRefused):
     """ADR-133 decision 7: the person who proposed a change cannot approve it."""
 
@@ -447,11 +462,23 @@ class TypologyRuleStore:
             raise TypologyRuleNotFoundError(rule_id)
         return _row_to_rule(row)
 
+    async def get_to_write(
+        self, rule_id: str, investigation_id: str, principal: Principal
+    ) -> TypologyRule:
+        """A rule as `get_listed` reads it, for a write: a private (just-me) rule to its owner alone
+        (R202 item 5), anyone else refused (`NotTheRulesOwner`) before anything is written or run.
+        Every write path here reads its rule through this."""
+        rule = await self.get_listed(rule_id, investigation_id, principal)
+        if kept_just_for_its_owner(rule) and rule.owner_id != principal.id:
+            raise NotTheRulesOwner(rule_id)
+        return rule
+
     async def retire(
         self, rule_id: str, investigation_id: str, principal: Principal
     ) -> TypologyRule:
         """Retired, never deleted: the audit names it and its alerts cite it. The retirement is
         kept as a version. A whole-deployment rule is retired through `propose_retire`."""
+        await self.get_to_write(rule_id, investigation_id, principal)
         reach, extra = reach_clause(principal, 4)
         now = datetime.now(UTC)
         async with self._pool.acquire() as conn, conn.transaction():
@@ -486,7 +513,7 @@ class TypologyRuleStore:
         it waits for a second person and the rule runs as it stood meanwhile; otherwise it is
         applied at once. Either way it is kept, and the rule then runs as `principal`, who wrote
         it."""
-        rule = await self.get_listed(rule_id, investigation_id, principal)
+        rule = await self.get_to_write(rule_id, investigation_id, principal)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.pending_action is not None:
@@ -510,7 +537,7 @@ class TypologyRuleStore:
     ) -> TypologyRule:
         """Retires a case rule at once; a whole-deployment rule's retirement waits for a second
         person, the rule running meanwhile."""
-        rule = await self.get_listed(rule_id, investigation_id, principal)
+        rule = await self.get_to_write(rule_id, investigation_id, principal)
         if not _deployment_wide(_as_input(rule)):
             return await self.retire(rule_id, investigation_id, principal)
         if rule.status != "active":
@@ -646,7 +673,7 @@ class TypologyRuleStore:
                 )
                 await self._keep_files(conn, rule.id, 1, files)
             return await self._read(rule.id)
-        rule = await self.get_listed(rule_id, investigation_id, principal)
+        rule = await self.get_to_write(rule_id, investigation_id, principal)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if rule.dataset_id != dataset_id:
@@ -742,7 +769,7 @@ class TypologyRuleStore:
     ) -> RuleVersion:
         """*Test*'s result kept on the draft it ran on. Refused when the draft was saved again
         meanwhile (`saved_at` no longer its own): a test never vouches for what it did not run."""
-        rule = await self.get_listed(rule_id, investigation_id, principal)
+        rule = await self.get_to_write(rule_id, investigation_id, principal)
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 "UPDATE typology_rule_versions SET tested_at = $4, tested_by = $5, "

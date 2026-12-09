@@ -1325,6 +1325,7 @@ from .trends import (
     validate_definition,
 )
 from .typology_rules import (
+    NotTheRulesOwner,
     OwnChangeRefused,
     RuleChangeRefused,
     RuleDatasetFixed,
@@ -3735,6 +3736,21 @@ async def _influencer_refused_handler(request: Request, exc: InfluencerRefused) 
         content={"error": "influencer_refused", "influencer": exc.influencer,
                  "reason": exc.reason},
     )  # fmt: skip
+
+
+@app.exception_handler(NotTheRulesOwner)
+async def _not_the_rules_owner_handler(request: Request, exc: NotTheRulesOwner) -> JSONResponse:
+    """The owner's ruling R202 (item 5): a private rule is its owner's alone to change, draft, test
+    or retire. Refused in words, holding nothing of the rule."""
+    return JSONResponse(
+        status_code=403,
+        content={
+            "error": "not_the_rules_owner",
+            "message": (
+                "A rule kept just for one person is changed, tested or retired by them alone."
+            ),
+        },
+    )
 
 
 @app.exception_handler(RuleChangeRefused)
@@ -20135,7 +20151,7 @@ async def retire_typology_rule(
 ) -> TypologyRule:
     """Retires a case rule at once. A whole-deployment rule's retirement waits for a second person
     with the administrator's right (ADR-133 decision 7), and needs that right to propose."""
-    listed = await typology_rules.get_listed(rule_id, investigation.id, principal)
+    listed = await typology_rules.get_to_write(rule_id, investigation.id, principal)
     if is_deployment_wide(listed):
         _require_administrator(principal)
     rule = await typology_rules.propose_retire(rule_id, investigation.id, principal)
@@ -20278,7 +20294,7 @@ async def change_rule_sentence(
     whole-deployment rule waits for a second person (decision 7); any other applies at once. Every
     version is kept with who made it."""
     _require_rule_author(principal)
-    current = await typology_rules.get_listed(rule_id, investigation.id, principal)
+    current = await typology_rules.get_to_write(rule_id, investigation.id, principal)
     if not isinstance(current.params, SentenceRuleParams):
         raise ReleaseRefused("only a rule written as a sentence is changed here")
     sentence = normalised(body.sentence)
@@ -20728,7 +20744,7 @@ async def _save_rule_draft(
     if rule_id is not None:
         # Refused before anything is written, so a refused save leaves no drawn pattern behind
         # (the lane-reviewer's item 20); the store checks the same again under its lock.
-        current = await typology_rules.get_listed(rule_id, investigation_id, principal)
+        current = await typology_rules.get_to_write(rule_id, investigation_id, principal)
         if current.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be changed")
         if current.dataset_id != dataset.id:
@@ -20864,7 +20880,7 @@ async def _save_pattern_draft(
     dataset = await rule_editor.declared_dataset(investigation_id, body.dataset_id, datasets)
     pattern = await patterns_store.get_authorized(body.pattern_id, principal)
     if rule_id is not None:
-        current = await typology_rules.get_listed(rule_id, investigation_id, principal)
+        current = await typology_rules.get_to_write(rule_id, investigation_id, principal)
         if current.dataset_id != dataset.id:
             raise RuleDatasetFixed("a rule's dataset is chosen first and never changed")
         if current.status == "retired":
@@ -20988,7 +21004,7 @@ async def test_rule_draft(
     testing, within that dataset alone, and says how many alerts it would have raised (rule 7: a
     count of what they may see). The result is kept on the draft it ran on. It raises no alert and
     writes no rule, pattern or graph element."""
-    rule = await typology_rules.get_listed(rule_id, investigation.id, principal)
+    rule = await typology_rules.get_to_write(rule_id, investigation.id, principal)
     draft = await typology_rules.draft(rule_id, investigation.id, principal)
     is_pattern = draft is not None and isinstance(draft.params, PatternRuleParams)
     if draft is not None and is_pattern and rule.dataset_id is not None:
