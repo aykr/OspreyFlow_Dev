@@ -263,23 +263,45 @@ NO_ALERT_CONTENT = {
     ("GET", "/alert-teams"): "the teams alerts go to and their members, by name",
     ("GET", "/alert-sources"): "what raises alerts: the rules and watches, by name",
 }
+#: The by-design rule routes (the review's S1), and what each carries: none an alert's content or the graph's, but the rule audit.
+RULE_ROUTES = {
+    ("GET", "/rules"): "the case's rules: names, sentences, states",
+    ("GET", "/rules/datasets"): "the datasets a rule may be written for",
+    ("GET", "/rules/{rule_id}/draft"): "a rule's draft: its sentence or pattern, never a match",
+    ("GET", "/rules/{rule_id}/versions"): "a rule's versions: who changed it, when, its sentence or pattern",
+    ("GET", "/rules/{rule_id}/export.{kind}"): "a rule as a standard file: the rule alone",
+    ("GET", "/rules/{rule_id}/runs"): "its schedule and runs, each with how many alerts it raised (counted as the rule's run, 0.7.6)",
+    ("POST", "/rules/drafts"): "a new draft, saved",
+    ("POST", "/rules/drafts/pattern"): "a new draft from the writer's own saved pattern",
+    ("POST", "/rules/sentence/compile"): "a sentence checked against the ontology; reads no store",
+    ("PUT", "/rules/{rule_id}/draft/pattern"): "a pattern rule's draft, saved again",
+    ("POST", "/rules/import"): "a rule read from a standard file",
+    ("POST", "/rules/{rule_id}/test"): "how many alerts the draft would raise, counted as the tester within their reach (rule 7)",
+    ("PUT", "/rules/{rule_id}/draft"): "a draft, saved again",
+    ("GET", "/rules/audit"): "the rule audit (ADR-052 §4's safety net): its entries may name nodes the reader may read (rule 3), "
+    "not withheld for want of investigate; to the owner (landing R report)",
+}
 #: The place's own rights (`rules_place.py`): an opening right and its needs, held beside a route's own by the reader run below.
 PLACE = {"read_alert_queue", "author_rules"}
 
 
 def unplaced_alert_routes(by_design: Any) -> list[str]:
-    """Each by-design alert route (its path starts `/alert`) neither shaped nor listed as carrying no alert's content."""
-    return [f"{m} {p}" for m, p in sorted(by_design) if p.startswith("/alert") and (m, p) not in WITHOUT_THE_GRAPH | set(NO_ALERT_CONTENT)]
+    """Each by-design alert or rule route (its path starts `/alert` or `/rules`) neither shaped nor listed with what it carries."""
+    placed = WITHOUT_THE_GRAPH | set(NO_ALERT_CONTENT) | set(RULE_ROUTES)
+    return [f"{m} {p}" for m, p in sorted(by_design) if p.startswith(("/alert", "/rules")) and (m, p) not in placed]
 
 
 def test_every_alert_route_without_investigate_is_shaped_or_carries_no_alert() -> None:
     assert unplaced_alert_routes(BY_DESIGN) == []
     assert sorted(WITHOUT_THE_GRAPH & set(NO_ALERT_CONTENT)) == [] and WITHOUT_THE_GRAPH <= set(BY_DESIGN)
+    assert set(RULE_ROUTES) <= set(BY_DESIGN), sorted(set(RULE_ROUTES) - set(BY_DESIGN))
 
 
 def test_a_new_alert_route_neither_shaped_nor_listed_is_found() -> None:
     """Rule 15: a planted by-design alert route, the shape BY_DESIGN holds, is reported."""
     assert unplaced_alert_routes([*BY_DESIGN, ("GET", "/alert-queue/{alert_id}/planted")]) == ["GET /alert-queue/{alert_id}/planted"]
+    # The review's S1: a rule route too.
+    assert unplaced_alert_routes([*BY_DESIGN, ("GET", "/rules/{rule_id}/planted")]) == ["GET /rules/{rule_id}/planted"]
 
 
 def test_each_route_served_without_investigate_without_its_graph_gives_none(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -306,6 +328,27 @@ def test_each_route_served_without_investigate_without_its_graph_gives_none(monk
                 status, body = answer(triage_client, triage_who, reader, by_key[(method, path)])
         assert status == 200 and graph_words_in(body) == [] and reason_words_in(body) == [], (path, status, body)
 
+
+
+def test_each_route_said_to_carry_no_alert_carries_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The review's M2 (rule 15): a route is in NO_ALERT_CONTENT only while its answer, to a reader of exactly its rights and the
+    place's, holds none of the graph and no reason's words, over alerts that carry a close reason and a suppression reason (one of
+    them suppressed today). Red with What raises alerts handing out a suppression's reason (the review's M1)."""
+    from tests.services.api.test_alert_triage_without_investigate import (
+        NO_CONTENT_ROUTES,
+        answer,
+        reason_words_in,
+        triage_routes,
+    )
+
+    routes = {(m, p): r for m, p, r in case_routes()}
+    by_key = {key: name for name, key in NO_CONTENT_ROUTES.items()}
+    assert set(by_key) == set(NO_ALERT_CONTENT), "each route said to carry no alert has a case that runs it"
+    for method, path in sorted(NO_ALERT_CONTENT):
+        reader = custom_reader(routes[(method, path)] | PLACE)
+        with triage_routes(monkeypatch) as (client, who):
+            status, body = answer(client, who, reader, by_key[(method, path)])
+        assert status == 200 and graph_words_in(body) == [] and reason_words_in(body) == [], (path, status, body)
 
 def test_a_known_left_route_reads_as_exactly_its_own_right() -> None:
     """The N-fixes review's S2: `_rights_of` itself, on a real route: PUT …/datasets asks `work_cases` and nothing else."""

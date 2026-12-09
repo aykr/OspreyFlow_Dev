@@ -64,7 +64,7 @@ from tests.services.api.test_monitoring_routes import _Case, _Names, _no_lifespa
 #: An alert citing two entities, a link between them and one transaction, its words naming an entity by its id.
 ALERT = _alert("a-1", nodes=["n-a", "n-b"], edges=["e-1"], events=["t-1"], words="Finding a-1 over n-a")
 #: Every id, label and property value of the graph the alert rests on: none may appear in an answer without `investigate`.
-GRAPH_WORDS = ("n-a", "n-b", "e-1", "t-1", "e-x", "Name of", "PAID", "Person", "doc-1", "row 1")
+GRAPH_WORDS = ("n-a", "n-b", "e-1", "t-1", "e-x", "Name of n-a", "Name of n-b", "PAID", "Person", "doc-1", "row 1")
 
 EXPLAIN = f"/v1/investigations/{CASE}/alert-queue/{ALERT.id}"
 ADDRESS = f"/v1/alerts/{ALERT.id}"

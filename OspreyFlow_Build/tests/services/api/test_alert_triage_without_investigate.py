@@ -58,6 +58,8 @@ ALERTS = {
     "assign": _one("tr-assign"),
     "suppress": _one("tr-suppress", routed_team="team-1"),
 }
+#: Suppressed today (What raises alerts lists it beside its rule), with both reasons as stored (the review's M1).
+QUIET = _one("tr-quiet", suppressed_until=datetime.now(UTC).date() + timedelta(days=3), suppressed_by="lead-1")
 UNTIL = (datetime.now(UTC).date() + timedelta(days=5)).isoformat()
 BODIES: dict[str, dict[str, Any] | None] = {
     "claim": None,
@@ -70,6 +72,13 @@ BODIES: dict[str, dict[str, Any] | None] = {
 }
 #: Each route, as the gate names it: (method, path under the case).
 ROUTES = {name: ("POST", f"/alert-queue/{{alert_id}}/{name}") for name in ALERTS} | {"queue": ("GET", "/alert-queue")}
+#: The alert routes that carry no alert's content (the gate's NO_ALERT_CONTENT), run over the same alerts (the review's M2).
+NO_CONTENT_ROUTES = {
+    "sources": ("GET", "/alert-sources"),
+    "counts": ("GET", "/alert-queue/counts"),
+    "assignees": ("GET", "/alert-assignees"),
+    "teams": ("GET", "/alert-teams"),
+}
 
 
 @contextmanager
@@ -85,8 +94,37 @@ def triage_routes(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient,
 
     monkeypatch.setattr(app_module, "_alert_assignee_ids", allowed)
     monkeypatch.setattr(app_module, "_leads_today", leads)
-    with routes_over(list(ALERTS.values())) as (client, who, _):
+    with routes_over([*ALERTS.values(), QUIET], hotlists=_NoWatches()) as (client, who, _):
+        app_module.app.dependency_overrides.update({
+            app_module.get_typology_rules: lambda: _OneRule(),
+            app_module.get_monitors_store: lambda: _NoWatches(),
+            app_module.get_patterns_store: lambda: _NoWatches(),
+        })  # fmt: skip
         yield client, who
+
+
+class _OneRule:
+    """The case's one rule, `r1`, which every alert here was raised by (`typology:r1`)."""
+
+    async def list_for_case(self, investigation_id: str, principal: Principal) -> list[Any]:
+        from schemas.domain import TypologyRule
+        from schemas.sentences import RuleSentence, SentenceRuleParams
+
+        from tests.services.api.test_alert_evidence_withheld import NOW
+
+        return [TypologyRule(id="r1", investigation_id=CASE, owner_id="deployer", name="Structuring", created_at=NOW,
+                             trigger="post_commit", dataset_id="ds-1",
+                             params=SentenceRuleParams(pattern_id="p", sentence=RuleSentence.model_validate({"subject": "Person"})))]  # fmt: skip
+
+
+class _NoWatches:
+    """The reader's own hotlists and watched patterns, and the patterns store: none here."""
+
+    async def list_authorized(self, principal: Principal) -> list[Any]:
+        return []
+
+    async def get_authorized(self, *_: Any) -> Any:
+        raise AssertionError("no watched pattern here")
 
 
 def answer(client: TestClient, who: dict[str, Principal], reader: Principal, name: str) -> tuple[int, Any]:
@@ -94,6 +132,8 @@ def answer(client: TestClient, who: dict[str, Principal], reader: Principal, nam
     who["as"] = reader
     if name == "queue":
         response = client.get(f"/v1/investigations/{CASE}/alert-queue", params={"status": "all"})
+    elif name in NO_CONTENT_ROUTES:
+        response = client.get(f"/v1/investigations/{CASE}" + NO_CONTENT_ROUTES[name][1])
     else:
         url = f"/v1/investigations/{CASE}/alert-queue/{ALERTS[name].id}/{name}"
         body = BODIES[name]
@@ -135,7 +175,7 @@ def test_the_reports_viewer_s_queue_rows_name_no_entity_and_say_no_reason() -> N
     """The Reports Viewer reads the queue's rows without the place (ADR-145 Amendment 4 decision 10) and without `investigate`."""
     with pytest.MonkeyPatch.context() as mp, triage_routes(mp) as (client, who):
         status, body = answer(client, who, REPORTS_VIEWER, "queue")
-    assert status == 200 and len(body) == len(ALERTS)
+    assert status == 200 and len(body) == len(ALERTS) + 1
     assert graph_words_in(body) == [] and reason_words_in(body) == []
     assert {row["alert"]["disposition_reason"] for row in body} == {app_module.alert_queue.REASON_WITHHELD}
 
@@ -177,3 +217,22 @@ def test_the_explanation_says_a_reason_exists_and_never_its_words(monkeypatch: p
     alert = body["explanation"]["alert"] if where == "address" else body["alert"]
     assert response.status_code == 200 and reason_words_in(body) == [], (where, reason_words_in(body))
     assert (alert["disposition_reason"], alert["suppress_reason"]) == (app_module.alert_queue.REASON_WITHHELD,) * 2
+
+
+@pytest.mark.parametrize("reader", sorted(WITHOUT))
+def test_what_raises_alerts_says_a_suppression_s_reason_exists_and_never_its_words(monkeypatch: pytest.MonkeyPatch, reader: str) -> None:
+    """The review's M1 (R183 item 6): What raises alerts lists each alert suppressed today beside its rule, with its reason, and gave
+    a reader without `investigate` the reason's words. Red before: `SUPPRESS_WHY` in the answer."""
+    with triage_routes(monkeypatch) as (client, who):
+        status, body = answer(client, who, WITHOUT[reader], "sources")
+    assert status == 200, body
+    assert reason_words_in(body) == [] and graph_words_in(body) == [], (reason_words_in(body), graph_words_in(body))
+    suppressed = [s for source in body["sources"] for s in source.get("suppressed", [])]
+    assert [(s["alert_id"], s["reason"]) for s in suppressed] == [("tr-quiet", app_module.alert_queue.REASON_WITHHELD)]
+
+
+def test_a_holder_of_investigate_reads_the_suppression_s_reason() -> None:
+    with pytest.MonkeyPatch.context() as mp, triage_routes(mp) as (client, who):
+        status, body = answer(client, who, ANALYST, "sources")
+    assert status == 200
+    assert [s["reason"] for source in body["sources"] for s in source.get("suppressed", [])] == [SUPPRESS_WHY]

@@ -19659,6 +19659,10 @@ async def read_alert_sources(
     queue = await alert_queue.monitoring_queue(
         alerts_store, graph, analytics, investigation.id, principal
     )
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # R183 item 6 (the review's M1): a suppression's reason is said to exist, never its words.
+        # The counts read each alert's rule, state, disposition and dates, which this leaves as is.
+        queue = [alert_queue.queued_without_graph(row) for row in queue]
     teams = await _team_names(
         request, [t for r in rules if (t := sentence_rules.routed_team_of(r)) is not None]
     )
