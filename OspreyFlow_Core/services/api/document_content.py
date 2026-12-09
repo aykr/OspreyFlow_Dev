@@ -480,7 +480,10 @@ class DocumentContentService:
         try:
             made = await draw(drawn)
         except BaseException:
-            await self._candidates.give_back_placement(record.id)
+            if drawn:
+                await self._candidates.set_placed_item(record.id, drawn[0])
+            else:
+                await self._candidates.give_back_placement(record.id)
             raise
         await self._candidates.set_placed_item(record.id, made.item_id)
         return made
