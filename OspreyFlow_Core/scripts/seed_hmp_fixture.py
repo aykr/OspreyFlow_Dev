@@ -44,9 +44,9 @@ import sys
 from typing import cast
 
 from scripts.case_seed import (
-    CountingGraph,
     add_case_arguments,
     check_case_arguments,
+    counting,
     record_seed_load,
     scope_for,
 )
@@ -112,7 +112,7 @@ async def _run(args: argparse.Namespace) -> int:
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database))
     await client.create_database_if_absent()
     # R208 (B5 (a)): what this run writes, counted for its load record in Load data.
-    counted = CountingGraph(GraphArcadeDBAdapter(client, scheme))
+    counted = counting(GraphArcadeDBAdapter(client, scheme))
     graph = cast(GraphPort, stamping(counted, dataset=HMP.id))
     await graph.apply_schema(ontology)
 

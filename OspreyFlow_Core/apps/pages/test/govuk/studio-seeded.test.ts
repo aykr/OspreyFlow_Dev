@@ -11,10 +11,11 @@
  *
  * What a mistake would do, and the case that catches it:
  *  - a seeded dataset said as nothing loaded                                                                       -> LS1
- *  - two seed loads said as the last one's alone                                                                   -> LS2
+ *  - two seed loads' counts summed (a seed run into a second case writes the same items again: the review's S5)    -> LS2
  *  - the loads read past its first page cut silently, a seed load on the second page missed                         -> LS3
  *  - a reader without Edit pipelines shown it, or the Conduit asked for it                                         -> LS4
  *  - a loads read that fails said as no seed, or as a seed                                                         -> LS5
+ *  - counts the Conduit withheld (the reader may not view a marking the seed wrote at: the review's S1) said        -> LS6
  *  - a step's status claimed where it was not read, or one given to steps 4 and 5                                   -> SS1 to SS4
  * Synthetic throughout (rule 9).
  */
@@ -35,13 +36,17 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const seedLoad = (id: string, at: string, items: number, links: number) =>
+/** A seed's load as the list answers it: its counts, or withheld (`items` and `links` null) for a reader below a marking it wrote. */
+const seedLoad = (id: string, at: string, items: number | null, links: number | null) =>
   [
     id,
     {
       dataset: DATASET,
       hiddenFrom: new Set<string>(),
-      report: { load_id: id, started_by: "hmp-seed-worker", started_at: at, finished_at: at, status: "finished", status_words: "Finished", ran: 0, failed: 0, not_run: 0, seed: { name: "Harbour extract", items, links } },
+      report: {
+        load_id: id, started_by: "hmp-seed-worker", started_at: at, finished_at: at, status: "finished", status_words: "Finished", ran: 0, failed: 0, not_run: 0,
+        seed: { name: "Harbour extract", items, links, withheld: items === null },
+      },
     },
   ] as const;
 const personLoad = (id: string, at: string) =>
@@ -66,13 +71,14 @@ describe("Load data and a demo seed's load", () => {
     expect(seededOf(html)).toBe("Loaded by the demo seed on 9 December 2026: 1,203 items and 2,210 links.");
   });
 
-  it("LS2: two seed loads are said as two, the last one's date and both counts together; a person's load is not a seed's", async () => {
+  it("LS2: two seed loads are said as two, with the last one's date and its own counts, never summed; a person's load is not a seed's", async () => {
+    // The review's S5: Ledger seeded into a second case writes a second record with the full counts of items that exist once.
     const w = await make(person({ pipelines: [] }));
     w.conduit.loads.set(...seedLoad("load-s1", "2026-12-01T07:30:00Z", 1200, 2200));
     w.conduit.loads.set(...personLoad("load-p1", "2026-12-05T10:00:00Z"));
-    w.conduit.loads.set(...seedLoad("load-s2", "2026-12-09T07:30:00Z", 3, 10));
+    w.conduit.loads.set(...seedLoad("load-s2", "2026-12-09T07:30:00Z", 1200, 2200));
     const html = (await w.get(`/studio?dataset=${DATASET}`)).text;
-    expect(seededOf(html)).toBe("Loaded by the demo seed 2 times, last on 9 December 2026: 1,203 items and 2,210 links in all.");
+    expect(seededOf(html)).toBe("Loaded by the demo seed 2 times, last on 9 December 2026: 1,200 items and 2,200 links.");
   });
 
   it("LS3: every page of the loads is read: a seed load past the first page of 50 is found (rule 2)", async () => {
@@ -100,6 +106,19 @@ describe("Load data and a demo seed's load", () => {
     expect(seededOf(html)).toBeNull();
     // Whether the seed loaded it is not known: neither the seed's words nor Not started.
     expect(stepsOf(html).map((s) => s.status).slice(1, 3)).toEqual(["Not known", "Not known"]);
+  });
+});
+
+describe("a seed's counts withheld (the review's S1)", () => {
+  it("LS6: counts the Conduit withheld are not said: the seed's load and its date are, with no number", async () => {
+    const w = await make(person({ pipelines: [] }));
+    w.conduit.loads.set(...seedLoad("load-s1", "2026-12-09T07:30:00Z", null, null));
+    expect(seededOf((await w.get(`/studio?dataset=${DATASET}`)).text)).toBe("Loaded by the demo seed on 9 December 2026.");
+    // Two, the last withheld: the times and the last date, no number.
+    w.conduit.loads.set(...seedLoad("load-s0", "2026-12-01T07:30:00Z", 1200, 2200));
+    expect(seededOf((await w.get(`/studio?dataset=${DATASET}`)).text)).toBe("Loaded by the demo seed 2 times, last on 9 December 2026.");
+    // The steps still say the seed loaded it: that a load happened is the reader's to see, its counts are not.
+    expect(stepsOf((await w.get(`/studio?dataset=${DATASET}`)).text).map((s) => s.status).slice(1, 3)).toEqual(["Loaded by the demo seed", "Loaded by the demo seed"]);
   });
 });
 

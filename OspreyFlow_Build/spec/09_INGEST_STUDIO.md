@@ -395,16 +395,23 @@ screen.
     0 pipelines · no run yet" over a dataset the demo seed had loaded). The HMP and Ledger seeds write the graph directly, with no
     pipeline; each now records its load in the dataset's loads, through the store's own start (the call a Studio load's record goes
     through): one finished load with no steps, started by the seed's principal at the seed's time, carrying `seed` (the seed by its
-    dataset's name, and the distinct items and links that run wrote, counted from the ids the store gave its writes). **A run that
-    added nothing records nothing**, as the seed's own "already here" says: HMP's graph already held writes nothing, and Ledger,
-    whose graph merges on every run, records only when a transaction was not already loaded. The loads' list and report carry `seed`
-    (`null` for a person's load); the report of a seed's load says "Loaded by the demo seed, not by a pipeline." in place of the order.
-    As a load with no step it is shown only to readers of the seeder's unit, behind the same gate and right. **Load data** reads the
-    dataset's loads, every page of them (rule 2), for a holder of Edit pipelines, and says beside the state line "Loaded by the demo
-    seed on 9 December 2026: 1,203 items and 2,210 links." (more than one: "Loaded by the demo seed 2 times, last on …: … in all.").
-    A reader without Edit pipelines is asked nothing of the loads and sees the page as before; a loads read that fails says nothing of
-    a seed (never "no seed"). `apps/pages/test/govuk/studio-seeded.test.ts` LS1 to LS5 and
-    `tests/services/api/test_dataset_load_seed.py` SD1 to SD6 hold it.
+    dataset's name, the distinct items and links that run wrote, counted from the ids the store gave its writes, and the distinct
+    markings it wrote them at). **A run that added nothing records nothing**, as the seed's own "already here" says: HMP's graph
+    already held writes nothing, and Ledger, whose graph merges on every run, records only when a transaction was not already loaded.
+    The loads' list and report carry `seed` (`null` for a person's load); the report of a seed's load says "Loaded by the demo seed,
+    not by a pipeline." in place of the order. As a load with no step it is shown only to readers of the seeder's unit, behind the
+    same gate and right. **Its counts are withheld exactly as a person's load's are** (the review of 21e545aea, S1; rules 3 and 7;
+    `load_records.may_see_counts`, as a run's are judged beside its markings): a count includes every element the seed wrote, so a
+    reader who may not view every marking it wrote at (the HMP seed writes one SECRET link among OFFICIAL elements) is given the
+    load with its counts `null` and `withheld` true, never a number that counts what they may not see; a record with counts and no
+    marking is withheld too. The markings are never sent. **Load data** reads the dataset's loads, every page of them (rule 2), for a
+    holder of Edit pipelines, and says beside the state line "Loaded by the demo seed on 9 December 2026: 1,203 items and 2,210
+    links."; with the counts withheld, "Loaded by the demo seed on 9 December 2026." and no number. With more than one record it gives
+    the times and **the last record's own counts, never a sum** (the review's S5: a seed run into a second case writes the same items
+    again): "Loaded by the demo seed 2 times, last on 9 December 2026: 1,203 items and 2,210 links." A reader without Edit pipelines
+    is asked nothing of the loads and sees the page as before; a loads read that fails says nothing of a seed (never "no seed").
+    `apps/pages/test/govuk/studio-seeded.test.ts` LS1 to LS6, `tests/services/api/test_dataset_load_seed.py` SD1 to SD8 and the
+    live store's `tests/services/api/test_recipe_runs.py` SD9 hold it.
   - **Not in 0.7.0:** stopping a running load, resuming one, re-running only what failed, running pipelines side by side, a schedule, and
     the suggestion of an order (rule 5). The page's action is slice IS6b3's.
 - **The release carries it.** A dataset's release export carries the order among the pipelines the release carries (a link to a pipeline it

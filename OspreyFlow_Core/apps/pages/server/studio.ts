@@ -146,10 +146,11 @@ export interface Frame {
   modelRead?: { status: number; json: unknown };
   /**
    * R208 (B5 (a)): the demo seed's loads on record (`GET /v1/datasets/{id}/loads`, every page), for a holder of Edit pipelines: how
-   * many, the last one's time, and what they wrote between them; `null` when none is on record, absent when not read (no right, or a
-   * read that failed: never said as none).
+   * many, the last one's time, and the last one's own counts (never summed: a seed run into a second case writes the same items
+   * again, the review's S5), `null` where the Conduit withheld them (the review's S1); `null` when none is on record, absent when not
+   * read (no right, or a read that failed: never said as none).
    */
-  seeded?: { times: number; lastAt: string; items: number; links: number } | null;
+  seeded?: { times: number; lastAt: string; last: { items: number; links: number } | null } | null;
   /** R208 item 4 (SF6): what the frame read that says where steps 1 to 3 stand. */
   stepFacts?: StepFacts;
 }
@@ -418,28 +419,32 @@ async function readStrip(frame: Frame, conduit: Conduit, datasetId: string, keep
 
 /**
  * R208 (B5 (a)): the dataset's loads the demo seed wrote, every page of `GET /v1/datasets/{id}/loads` (rule 2: a seed load past the
- * first page is not dropped), summed: `null` when none is on record, `undefined` when any page could not be read (said as nothing).
+ * first page is not dropped): how many, and the last one's time and own counts, never summed (the review's S5: a seed run into a second
+ * case writes the same items again); its counts `null` where the Conduit withheld them for this reader (the review's S1: a marking the
+ * seed wrote at that the reader may not view). `null` when none is on record, `undefined` when any page could not be read (said as
+ * nothing).
  */
 async function readSeedLoads(conduit: Conduit, datasetId: string): Promise<Frame["seeded"]> {
   let before: string | null = null;
-  const seeds: { started_at: string; items: number; links: number }[] = [];
+  const seeds: { started_at: string; counts: { items: number; links: number } | null }[] = [];
   for (;;) {
     const page = (await read(conduit, v1("datasets", datasetId, "loads"), before === null ? undefined : { before })) as
       | { loads?: unknown; next_before?: unknown }
       | undefined;
     if (page === undefined || !Array.isArray(page.loads)) return undefined;
-    for (const line of page.loads as { started_at?: unknown; seed?: { items?: unknown; links?: unknown } | null }[]) {
+    for (const line of page.loads as { started_at?: unknown; seed?: { items?: unknown; links?: unknown; withheld?: unknown } | null }[]) {
       const seed = line.seed;
-      if (seed && typeof line.started_at === "string" && typeof seed.items === "number" && typeof seed.links === "number") {
-        seeds.push({ started_at: line.started_at, items: seed.items, links: seed.links });
-      }
+      if (!seed || typeof line.started_at !== "string") continue;
+      // Counts only as the Conduit gave them: withheld, or not two numbers, is no count (never 0).
+      const shown = seed.withheld !== true && typeof seed.items === "number" && typeof seed.links === "number";
+      seeds.push({ started_at: line.started_at, counts: shown ? { items: seed.items as number, links: seed.links as number } : null });
     }
     if (typeof page.next_before !== "string") break;
     before = page.next_before;
   }
   if (seeds.length === 0) return null;
   const last = seeds.reduce((a, b) => (b.started_at > a.started_at ? b : a));
-  return { times: seeds.length, lastAt: last.started_at, items: seeds.reduce((n, x) => n + x.items, 0), links: seeds.reduce((n, x) => n + x.links, 0) };
+  return { times: seeds.length, lastAt: last.started_at, last: last.counts };
 }
 
 /** The live model's packs as `GET /v1/datasets/{id}/model` answered them: none when no model is live yet (the POLE core alone). */

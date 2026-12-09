@@ -68,7 +68,7 @@ from schemas.dataset_load import (
     DatasetLoadStepView,
     DatasetLoadSummary,
 )
-from schemas.domain import Principal
+from schemas.domain import Handling, Principal
 from schemas.ingest import StudioRecipeDraft
 from schemas.units import unit_among
 
@@ -164,6 +164,10 @@ class SeedRecord:
     name: str
     items: int
     links: int
+    #: The distinct markings of every element the seed wrote (the review of 21e545aea, S1): the
+    #: counts include each, so they are shown only to a reader who may view every one, as a
+    #: person's load's are (`load_records.may_see_counts`). Never sent on the wire.
+    markings: list[Handling] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -537,7 +541,23 @@ def _steps_json(steps: Sequence[LoadStep]) -> str:
 
 
 def _seed_json(seed: SeedRecord | None) -> str | None:
-    return None if seed is None else json.dumps(asdict(seed))
+    if seed is None:
+        return None
+    return json.dumps(
+        {
+            "name": seed.name, "items": seed.items, "links": seed.links,
+            "markings": [m.model_dump(mode="json") for m in seed.markings],
+        }
+    )  # fmt: skip
+
+
+def _seed_of(raw: Any) -> SeedRecord | None:
+    if not raw:
+        return None
+    return SeedRecord(
+        name=raw["name"], items=raw["items"], links=raw["links"],
+        markings=[Handling.model_validate(m) for m in raw.get("markings", [])],
+    )  # fmt: skip
 
 
 def _load_row(row: Any) -> DatasetLoad:
@@ -558,7 +578,7 @@ def _load_row(row: Any) -> DatasetLoad:
         status=row["status"],
         steps=[LoadStep(**s) for s in steps],
         finished_at=row["finished_at"],
-        seed=SeedRecord(**seed) if seed else None,
+        seed=_seed_of(seed),
     )
 
 
@@ -755,9 +775,22 @@ async def record_a_seed(
     return await store.start(load, fresh_after=when)
 
 
-def _seed_view(load: DatasetLoad) -> DatasetLoadSeed | None:
+#: Whether the reader may view every one of a load's markings (`load_records.may_see_counts` for
+#: the reader and the scheme, as the route builds it).
+MayView = Callable[[Sequence[Handling]], bool]
+
+
+def _seed_view(load: DatasetLoad, may_view: MayView | None) -> DatasetLoadSeed | None:
+    """A seed's load on the wire: its name always; its counts only for a reader who may view every
+    marking it wrote at (the review of 21e545aea, S1; rules 3 and 7), withheld as a person's load's
+    are. With no marking recorded, or no judge given, nothing shows the counts are viewable, so
+    they are withheld."""
     s = load.seed
-    return None if s is None else DatasetLoadSeed(name=s.name, items=s.items, links=s.links)
+    if s is None:
+        return None
+    if may_view is None or not s.markings or not may_view(s.markings):
+        return DatasetLoadSeed(name=s.name, items=None, links=None, withheld=True)
+    return DatasetLoadSeed(name=s.name, items=s.items, links=s.links, withheld=False)
 
 
 #: A demo seed's load's report: it ran no pipeline and no run order.
@@ -882,6 +915,7 @@ def report_for(
     runs: Mapping[str, RunRead],
     now: datetime,
     reader_id: str | None = None,
+    may_view: MayView | None = None,
 ) -> DatasetLoadReport:
     """The report of a load the reader may read (`may_read` first): each step by its name in the
     reader's listing (`labels`), in the order it ran or was planned, its outcome in words, and its
@@ -940,11 +974,13 @@ def report_for(
         summary_words=summary,
         where_it_stopped=_where_it_stopped(load.steps, labels),
         steps=views,
-        seed=_seed_view(load),
+        seed=_seed_view(load, may_view),
     )
 
 
-def summary_of(load: DatasetLoad, *, now: datetime) -> DatasetLoadSummary:
+def summary_of(
+    load: DatasetLoad, *, now: datetime, may_view: MayView | None = None
+) -> DatasetLoadSummary:
     """A load's line in the list: its starter, times, state and summary."""
     status = state_of(load, now=now)
     outcomes = [_step_outcome(s, status == "did_not_finish")[0] for s in load.steps]
@@ -952,7 +988,7 @@ def summary_of(load: DatasetLoad, *, now: datetime) -> DatasetLoadSummary:
     return DatasetLoadSummary(
         load_id=load.load_id, started_by=load.started_by, started_at=load.started_at,
         finished_at=load.finished_at, status=status, status_words=_STATUS_WORDS[status],
-        ran=ran, failed=failed, not_run=not_run, seed=_seed_view(load),
+        ran=ran, failed=failed, not_run=not_run, seed=_seed_view(load, may_view),
     )  # fmt: skip
 
 

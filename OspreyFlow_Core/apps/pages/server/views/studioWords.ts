@@ -187,15 +187,17 @@ const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "Ju
 
 /**
  * R208 (B5 (a)): the demo seed's loads on record, in words, for Load data: "Loaded by the demo seed on 9 December 2026: 1,203 items
- * and 2,210 links."; more than one, the times, the last one's date and what they wrote between them. The date is the record's own,
- * in UTC; the counts are the distinct items and links each seed run wrote.
+ * and 2,210 links."; more than one, the times, the last one's date and the last one's own counts, never summed (the review's S5: a seed
+ * run into a second case writes the same items again). Counts the Conduit withheld (the review's S1) are not said: the sentence ends at
+ * the date. The date is the record's own, in UTC; the counts are the distinct items and links that seed run wrote.
  */
-export function seededInWords(seeded: { times: number; lastAt: string; items: number; links: number }): string {
+export function seededInWords(seeded: { times: number; lastAt: string; last: { items: number; links: number } | null }): string {
   const at = new Date(seeded.lastAt);
   const day = `${at.getUTCDate()} ${MONTHS_LONG[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
   const n = (x: number): string => x.toLocaleString("en-GB");
-  const what = `${n(seeded.items)} ${seeded.items === 1 ? "item" : "items"} and ${n(seeded.links)} ${seeded.links === 1 ? "link" : "links"}`;
-  return seeded.times === 1 ? `Loaded by the demo seed on ${day}: ${what}.` : `Loaded by the demo seed ${seeded.times} times, last on ${day}: ${what} in all.`;
+  const c = seeded.last;
+  const what = c === null ? "" : `: ${n(c.items)} ${c.items === 1 ? "item" : "items"} and ${n(c.links)} ${c.links === 1 ? "link" : "links"}`;
+  return seeded.times === 1 ? `Loaded by the demo seed on ${day}${what}.` : `Loaded by the demo seed ${seeded.times} times, last on ${day}${what}.`;
 }
 
 /** The strip's items, in words. */

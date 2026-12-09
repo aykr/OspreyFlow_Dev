@@ -67,13 +67,16 @@ class DatasetLoadStepView(BaseModel):
 class DatasetLoadSeed(BaseModel):
     """A load a demo seed wrote, not a person's pipelines (the owner's R208, B5 (a);
     `spec/09_INGEST_STUDIO.md` section 1.2, "A demo seed's load"): the seed by its dataset's name,
-    and the distinct items and links it wrote in that run."""
+    and the distinct items and links it wrote in that run. **Withheld** (the review of 21e545aea,
+    S1; rules 3 and 7) for a reader who may not view every marking the seed wrote at, as a person's
+    load's counts are: `items` and `links` are then `None`, never 0."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    items: int = Field(ge=0)
-    links: int = Field(ge=0)
+    items: int | None = Field(default=None, ge=0)
+    links: int | None = Field(default=None, ge=0)
+    withheld: bool = False
 
 
 class DatasetLoadReport(BaseModel):

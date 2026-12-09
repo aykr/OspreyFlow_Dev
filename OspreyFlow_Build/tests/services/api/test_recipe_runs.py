@@ -1036,6 +1036,48 @@ async def test_a_loads_steps_round_trip_and_a_step_written_before_its_run_is_kep
     assert await dataset_loads.get("no-such-load") is None
 
 
+@pytest.mark.store
+async def test_sd9_a_seeds_load_round_trips_through_postgres_and_reads_back_through_the_list_and_the_report(
+    dataset_loads: Any,
+) -> None:
+    """SD9 (the review of 21e545aea, S3; R208 B5 (a)): a demo seed's load, written through the store's own `start` with
+    a non-null `seed` (its name, counts and the markings it wrote at), comes back whole from Postgres (the `seed`
+    column's JSONB, the `ALTER TABLE` a store made before it gains), and reads back through the list's line and the
+    report as the routes build them: the counts for a reader who may view every marking, withheld for one who may not.
+    Red with `seed` left out of the insert or the row's reading."""
+    from services.api.dataset_loads import SeedRecord, record_a_seed, report_for, summary_of
+    from services.api.load_records import may_see_counts
+
+    from schemas.domain import Principal
+
+    scheme = load_uk_le_scheme()
+    official = Handling(classification="OFFICIAL", handling_code="P", originator="north", owning_unit="north")
+    secret = Handling(classification="SECRET", handling_code="P", originator="north", owning_unit="north")
+    seeder = Principal(id="hmp-seed-worker", clearance="SECRET", org_unit="north")
+    seed = SeedRecord(name="HMP fixture", items=1203, links=2210, markings=[official, secret])
+    load = await record_a_seed(
+        dataset_loads, dataset_id=new_id(), investigation_id="case-hmp", seeder=seeder, seed=seed
+    )
+    assert load is not None
+    back = await dataset_loads.get(load.load_id)
+    assert back is not None and back.seed == seed and back.steps == [] and back.status == "finished"
+    (listed,) = await dataset_loads.of_dataset(load.dataset_id)
+    assert listed.seed == seed
+
+    def judge(reader: Principal) -> Any:
+        return lambda markings: may_see_counts(markings, reader, scheme)
+
+    cleared = Principal(id="sam", clearance="SECRET", org_unit="north")
+    below = Principal(id="bea", clearance="OFFICIAL", org_unit="north")
+    now = datetime.now(UTC)
+    shown = summary_of(listed, now=now, may_view=judge(cleared)).seed
+    assert shown is not None and (shown.items, shown.links, shown.withheld) == (1203, 2210, False)
+    hidden = summary_of(listed, now=now, may_view=judge(below)).seed
+    assert hidden is not None and (hidden.items, hidden.links, hidden.withheld) == (None, None, True)
+    report = report_for(listed, labels={}, runs={}, now=now, may_view=judge(cleared))
+    assert report.seed == shown and report.order_words == "Loaded by the demo seed, not by a pipeline."
+
+
 async def test_a_run_of_a_dataset_load_is_a_row_the_ledger_accepts(runs: RecipeRunStore) -> None:
     """IS6b1: the trigger `dataset_load` is one the ledger's CHECK admits, on a new ledger and on one made before it
     (the constraint is rebuilt from `RunTrigger` at every start). Red with `dataset_load` left out of `RunTrigger`."""

@@ -16067,6 +16067,7 @@ async def list_dataset_loads(
     principal: PrincipalDep,
     studio_recipes: StudioRecipesDep,
     dataset_loads: DatasetLoadsDep,
+    handling_scheme: HandlingSchemeDep,
     limit: Annotated[int, Query(ge=1, le=MAX_LOADS_A_PAGE)] = MAX_LOADS_A_PAGE,
     before: str | None = None,
 ) -> DatasetLoadList:
@@ -16088,7 +16089,15 @@ async def list_dataset_loads(
             detail="before is not a cursor this list gave: read the list again from its start",
         ) from refused
     now = datetime.now(UTC)
-    return DatasetLoadList(loads=[summary_of(load, now=now) for load in page], next_before=cursor)
+
+    # The review of 21e545aea, S1 (rules 3 and 7): a demo seed's counts, as a run's, only for a
+    # reader who may view every marking it wrote at.
+    def may_view(markings: Sequence[Handling]) -> bool:
+        return may_see_counts(markings, principal, handling_scheme)
+
+    return DatasetLoadList(
+        loads=[summary_of(load, now=now, may_view=may_view) for load in page], next_before=cursor
+    )
 
 
 @app.get(
@@ -16131,6 +16140,7 @@ async def read_dataset_load(
         runs=runs,
         now=datetime.now(UTC),
         reader_id=principal.id,
+        may_view=lambda markings: may_see_counts(markings, principal, handling_scheme),
     )
 
 

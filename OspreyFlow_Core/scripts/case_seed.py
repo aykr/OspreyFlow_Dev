@@ -83,16 +83,26 @@ async def ensure_case_reads(
 
 class CountingGraph:
     """The graph a seed writes through, counting the distinct items (nodes) and links (edges) the
-    store gave ids for in this run: what the seed's load record says it wrote (R208, B5 (a)). A
-    write of something already held returns the id it has, so it is counted once; a run that finds
-    everything already here writes nothing and counts nothing. Every other call is the store's own.
-    `bulk_load_edges` is offered only where the store has it, since the stamping graph chooses the
-    bulk path by its presence (`dataset_scope.stamping`)."""
+    store gave ids for in this run, and the markings it wrote them at: what the seed's load record
+    says it wrote (R208, B5 (a)), and what a reader must be able to view to be shown the counts
+    (the review of 21e545aea, S1; `load_records.may_see_counts`). A write of something already held
+    returns the id it has, so it is counted once; a run that finds everything already here writes
+    nothing and counts nothing. Every write path a seed reaches through the stamping graph is
+    counted (`upsert_nodes`, `insert_nodes`, `upsert_edges`, and the bulk variant's
+    `bulk_load_edges`); every other call is the store's own, passed on unchanged. The supersede,
+    revert, withdraw and restore writes are counted by none: no seed makes them, and an element
+    they write is a change to one already held, not one the seed added.
+
+    **Not a bulk loader.** `stamping` asks `isinstance(inner, BulkGraphLoader)`, which looks the
+    method up statically (Python 3.12), so a method passed on by `__getattr__` would not count and
+    the seeds would take the slow path (`dataset_scope.BulkDatasetStampingGraph`'s note). Build it
+    with `counting`, which gives `BulkCountingGraph` exactly when the store is one."""
 
     def __init__(self, inner: Any) -> None:
         self._inner = inner
         self._items: set[Any] = set()
         self._links: set[Any] = set()
+        self._markings: dict[str, Any] = {}
 
     @property
     def items(self) -> int:
@@ -102,29 +112,63 @@ class CountingGraph:
     def links(self) -> int:
         return len(self._links)
 
+    @property
+    def markings(self) -> list[Any]:
+        """The distinct markings of every element written, in the order first seen."""
+        return list(self._markings.values())
+
+    def _marked(self, writes: Any) -> None:
+        for write in writes:
+            handling = getattr(write, "handling", None)
+            if handling is not None:
+                self._markings.setdefault(handling.model_dump_json(), handling)
+
     async def upsert_nodes(self, nodes: Any, tx: Any) -> Any:
         ids = await self._inner.upsert_nodes(nodes, tx)
         self._items.update(ids)
+        self._marked(nodes)
+        return ids
+
+    async def insert_nodes(self, nodes: Any, tx: Any) -> Any:
+        ids = await self._inner.insert_nodes(nodes, tx)
+        self._items.update(ids)
+        self._marked(nodes)
         return ids
 
     async def upsert_edges(self, edges: Any, tx: Any) -> Any:
         ids = await self._inner.upsert_edges(edges, tx)
         self._links.update(ids)
+        self._marked(edges)
         return ids
 
     def __getattr__(self, name: str) -> Any:
-        if name.startswith("_"):  # never the counter's own state, looked up before it is set
+        # Never the counter's own state, looked up before it is set; and never `bulk_load_edges`,
+        # which only `BulkCountingGraph` has, declared (see the class's note).
+        if name.startswith("_") or name == "bulk_load_edges":
             raise AttributeError(name)
-        found = getattr(self._inner, name)
-        if name != "bulk_load_edges":
-            return found
+        return getattr(self._inner, name)
 
-        async def bulk_load_edges(edges: Any, **options: Any) -> Any:
-            result = await found(edges, **options)
-            self._links.update(result.written)
-            return result
 
-        return bulk_load_edges
+class BulkCountingGraph(CountingGraph):
+    """The same, over a store that is a `BulkGraphLoader`, and so one itself: `bulk_load_edges` is
+    declared here, so `stamping` sees it and takes the bulk path, as it would over the store alone.
+    A bulk load's `written` are the links now stored; its `collisions` were not written (the caller
+    sends them through `upsert_edges`, which counts them there)."""
+
+    async def bulk_load_edges(self, edges: Any, **options: Any) -> Any:
+        result = await self._inner.bulk_load_edges(edges, **options)
+        self._links.update(result.written)
+        self._marked(edges)
+        return result
+
+
+def counting(inner: Any) -> CountingGraph:
+    """The counting graph over `inner`: a `BulkGraphLoader` exactly when `inner` is one (as
+    `dataset_scope.stamping` is), so the seed's stamping graph takes the path it would without
+    it."""
+    from ports.graph import BulkGraphLoader
+
+    return BulkCountingGraph(inner) if isinstance(inner, BulkGraphLoader) else CountingGraph(inner)
 
 
 async def record_seed_load(
@@ -136,10 +180,11 @@ async def record_seed_load(
     added: bool = True,
 ) -> None:
     """The seed's load in the dataset's loads (R208, B5 (a)), as Load data reads it: what `graph`
-    counted, written through the Studio loads' own store. A run that added nothing records nothing:
-    one that wrote nothing (HMP's "already here"), or one whose own test says it added nothing
-    (`added`: Ledger merges its graph again on every run, so its test is the transactions not
-    already loaded). Run inside the deployment, where the Conduit's Postgres is."""
+    counted and the markings it wrote at, written through the Studio loads' own store. A run that
+    added nothing records nothing: one that wrote nothing (HMP's "already here"), or one whose own
+    test says it added nothing (`added`: Ledger merges its graph again on every run, so its test is
+    the transactions not already loaded). Run inside the deployment, where the Conduit's Postgres
+    is."""
     # A run that added nothing reaches no store at all: a rerun needs no Postgres to record nothing.
     if not added or (graph.items == 0 and graph.links == 0):
         print("Nothing was added, so no load is recorded for Load data.")
@@ -151,7 +196,9 @@ async def record_seed_load(
     try:
         load = await record_a_seed(
             store, dataset_id=dataset.id, investigation_id=investigation_id, seeder=seeder,
-            seed=SeedRecord(name=dataset.name, items=graph.items, links=graph.links),
+            seed=SeedRecord(
+                name=dataset.name, items=graph.items, links=graph.links, markings=graph.markings
+            ),
         )  # fmt: skip
     finally:
         await store.close()
