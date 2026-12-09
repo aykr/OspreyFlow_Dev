@@ -474,3 +474,26 @@ def test_a_questions_proposal_already_in_the_dataset_is_said_as_the_reader_reads
     asked = _as("bob").post(f"/v1/investigations/{K}/questions", json={"question": "Who?"})
     assert asked.status_code == 200, asked.text
     assert asked.json()["in_dataset"] == [known]
+
+    # Another unit's item (the review of 9 December; rules 4 and 15). Both items carry the restricted code R, which Alice is
+    # now let receive, at a marking she clears, in the case's dataset: the only difference is the unit, so her own unit's is
+    # said and the other unit's never is.
+    monkeypatch.setitem(PEOPLE, "alice", PEOPLE["alice"].model_copy(update={"receivable_handling_codes": ["R"]}))
+
+    def restricted(node_id: str, unit: str, nino: str) -> Any:
+        item = _loaded(node_id, family_name=node_id, nino=nino)
+        return item.model_copy(
+            update={"handling": item.handling.model_copy(update={"handling_code": "R", "owning_unit": unit, "originator": unit})}
+        )
+
+    graph._graph_nodes["p-ours"] = restricted("p-ours", UNIT, "RR111111R")
+    graph._graph_nodes["p-theirs"] = restricted("p-theirs", "unit-2", "TT222222T")
+    ours = _finding(placed, {"family_name": "Ours", "nino": "RR111111R"}, model="question-model")
+    theirs = _finding(placed, {"family_name": "Theirs", "nino": "TT222222T"}, model="question-model")
+    answer = answer.model_copy(
+        update={"candidates": [*answer.candidates, placed.candidates.records[ours], placed.candidates.records[theirs]]}
+    )
+    assert conversation("alice") == [known, high, ours]
+    asked = _as("alice").post(f"/v1/investigations/{K}/questions", json={"question": "Who?"})
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["in_dataset"] == [known, high, ours]

@@ -319,7 +319,8 @@ def _node(unit: str, spec: dict[str, Any]) -> Node:
         type=spec["type"],
         properties=spec["properties"],
         provenance=_provenance(),
-        handling=_handling(unit, spec["classification"]),
+        # A node may name its own unit (FC10's other-unit case); the world's otherwise.
+        handling=_handling(spec.get("unit", unit), spec["classification"]),
         audit=_AUDIT,
     )
 
@@ -2434,3 +2435,25 @@ def test_the_check_fails_for_each_planted_fault(label: str) -> None:
     found = check(data)
     assert found, f"{label}: the check found nothing"
     assert any(expected in message for message in found), (label, found)
+
+
+def test_a_proposal_already_in_another_units_dataset_is_never_said() -> None:
+    """The review of 9 December (rules 4 and 15): FC10's `in_dataset`, read by the real route through the world's graph as the
+    reader (`_Found`, filtering as the adapter does). The pending proposal holds an identifier: an item of the case's own unit
+    holding it is said, and the same item of another unit never is."""
+    base = json.loads(WORLD.read_text())
+    pending = next(c for c in base["candidates"] if c["id"] == "cand-pending")
+    pending["properties"]["nino"] = "AB123456C"
+
+    def said(unit: str) -> list[str]:
+        data = copy.deepcopy(base)
+        data["outside_the_view"].append({
+            "id": "n-held", "type": "Person", "classification": "OFFICIAL", "unit": unit,
+            "properties": {"family_name": "MERCER", "nino": "AB123456C"},
+        })  # fmt: skip
+        status, body = route_answer(data, asyncio.run(_service(data)), "senior")
+        assert status == 200, body
+        return sorted({proposal for answer in body for proposal in answer["in_dataset"]})
+
+    assert said(base["unit"]) == ["cand-pending"]
+    assert said("another-unit") == []
