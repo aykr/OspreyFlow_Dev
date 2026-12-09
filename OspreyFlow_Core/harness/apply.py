@@ -48,6 +48,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -442,18 +443,27 @@ def _run(
     never an argument, which `ps` shows). `live`: under `--progress`, the command's own output is
     shown line by line as it is made rather than kept and shown on failure (nothing is returned)."""
     if live and _PROGRESS.enabled:
+        # Its own session, so its process group is everything it starts: `docker compose` runs the
+        # compose plugin as a child that holds the output open (the review of 246b75b2a, S1).
         with subprocess.Popen(
             args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            errors="replace",
+            errors="replace", start_new_session=True,
         ) as process:  # fmt: skip
             assert process.stdout is not None
-            # Stopped at its timeout as a kept command is (`subprocess.run`'s): a hung `up --wait`
-            # or build does not hang the install (the coordinator's review of R191).
-            stopped = threading.Event()
+            # Stopped at its timeout as a kept command is (`subprocess.run`'s): a hung `up --wait` or
+            # build does not hang the install (the coordinator's review of R191). The whole group is
+            # stopped, so the read loop sees the output's end. A timer that fires once the command has
+            # ended still clears what it left holding the output, but is no timeout (S1b): the
+            # command's own result stands.
+            timed_out = threading.Event()
 
             def stop() -> None:
-                stopped.set()
-                process.kill()
+                if process.poll() is None:
+                    timed_out.set()
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
 
             stopper = threading.Timer(timeout, stop)
             stopper.start()
@@ -463,7 +473,8 @@ def _run(
                 code = process.wait()
             finally:
                 stopper.cancel()
-        if stopped.is_set():
+        # A timeout only where the kill is what ended it: a command that ended first keeps its code.
+        if timed_out.is_set() and code == -signal.SIGKILL:
             raise subprocess.TimeoutExpired(args, timeout)
         if code != 0:
             raise ApplyFailed(stage, f"{' '.join(args)} exited {code} (its output is above)")
@@ -1261,10 +1272,16 @@ def _build(compose_file: Path) -> None:
 
 
 def _services_to_build(compose_file: Path) -> list[str]:
-    """The compose file's services that name a `build:` (the owned images), in its order."""
+    """The compose file's services that name a `build:` (the owned images), in its order, leaving out
+    a service with a `profiles` as one `docker compose build` does (the render's `ingest`, in the
+    `batch` profile; the review of 246b75b2a, S3): the serial build builds what the one build did."""
     composed = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
     services = composed.get("services") or {}
-    return [name for name, body in services.items() if isinstance(body, dict) and "build" in body]
+    return [
+        name
+        for name, body in services.items()
+        if isinstance(body, dict) and "build" in body and not body.get("profiles")
+    ]
 
 
 def _wait_for_models(compose_file: Path, config: OspreyConfig) -> str:

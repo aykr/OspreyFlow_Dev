@@ -130,6 +130,25 @@ def test_docker_output_is_shown_as_it_is_made_under_progress_and_kept_without_it
     assert "apply: render" not in quiet and "apply: build 1 of" not in quiet
 
 
+def test_the_serial_build_builds_what_the_one_build_does_and_no_profiled_service(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S3 (the review of 246b75b2a): one `docker compose build` leaves out a service with a `profiles` (the render's `ingest`, in
+    the `batch` profile, which `up` never starts), so the serial build under --progress does too: it builds exactly the rendered
+    compose file's services that name a `build:` and no profile. Red with `_services_to_build` listing every `build:`."""
+    import yaml
+
+    assert _install(tmp_path, monkeypatch, "--progress") == 0
+    built = [line.split()[-1] for line in capsys.readouterr().out.splitlines() if line.startswith("docker: build --pull")]
+    composes = list((tmp_path / "generated").rglob("compose.yaml"))
+    assert len(composes) == 1, composes
+    services = (yaml.safe_load(composes[0].read_text(encoding="utf-8")) or {})["services"]
+    profiled = [name for name, body in services.items() if "build" in body and body.get("profiles")]
+    assert "ingest" in profiled, "the render's batch job is built from source and profiled"
+    assert built == [name for name, body in services.items() if "build" in body and not body.get("profiles")]
+    assert not set(built) & set(profiled)
+
+
 def test_a_failed_build_names_the_service(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -166,3 +185,81 @@ def test_a_live_command_still_stops_at_its_timeout(monkeypatch: pytest.MonkeyPat
     worker.join(timeout=10)
     assert not worker.is_alive(), "the live command ran on past its timeout"
     assert outcome["result"] == "timed out" and float(str(outcome["seconds"])) < 10
+
+
+# The shape `docker compose` has (the review of 246b75b2a, S1): the `docker` CLI starts the compose plugin as its own child, which
+# inherits its standard output and is waited on. Killing `docker` alone leaves the plugin holding the pipe open, so the read loop
+# never sees its end. The child writes its pid, so the test can say whether it was stopped too.
+_DOCKER_SHAPED = (
+    "import subprocess, sys\n"
+    "child = subprocess.Popen([sys.executable, '-c', "
+    "'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); print(\"plugin working\", flush=True); time.sleep(20)', "
+    "sys.argv[1]])\n"
+    "sys.exit(child.wait())\n"
+)
+
+
+def test_a_live_command_whose_child_holds_its_output_is_stopped_whole_at_its_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """S1: at its timeout the live command is stopped with every process it started (its own session's group), so a compose plugin
+    holding the output open does not hang the install. Red with `process.kill()`, which stops the parent alone."""
+    import os
+    import subprocess
+    import threading
+    import time
+
+    monkeypatch.setattr(apply, "_PROGRESS", apply.Progress(True))
+    pid_file = tmp_path / "plugin.pid"
+    outcome: dict[str, object] = {}
+
+    def run() -> None:
+        started = time.monotonic()
+        try:
+            apply._run([sys.executable, "-c", _DOCKER_SHAPED, str(pid_file)], stage="up", timeout=2, live=True)
+            outcome["result"] = "returned"
+        except subprocess.TimeoutExpired:
+            outcome["result"] = "timed out"
+        outcome["seconds"] = time.monotonic() - started
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    plugin = int(pid_file.read_text())
+    try:
+        assert not worker.is_alive(), "the live command's child held its output open past the timeout"
+        assert outcome["result"] == "timed out" and float(str(outcome["seconds"])) < 10
+        time.sleep(0.2)
+        with pytest.raises(ProcessLookupError):
+            os.kill(plugin, 0)
+    finally:
+        try:
+            os.kill(plugin, 9)
+        except ProcessLookupError:
+            pass
+
+
+def test_a_live_command_that_ends_as_its_timer_fires_keeps_its_own_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
+    """S1b: the timer firing after the command has already ended stops nothing, so the command's own result stands: a success is a
+    success, and a failure is its own exit code, never a timeout. The timer here fires exactly then (as the race would have it, when the
+    read loop has finished and before the timer is cancelled). Red with a stop that raises the timeout whatever it hit."""
+    import subprocess
+
+    monkeypatch.setattr(apply, "_PROGRESS", apply.Progress(True))
+
+    class FiresAtTheEnd:
+        def __init__(self, interval: float, function: object) -> None:
+            self.function = function
+
+        def start(self) -> None:
+            return None
+
+        def cancel(self) -> None:
+            self.function()  # type: ignore[operator]
+
+    monkeypatch.setattr(apply.threading, "Timer", FiresAtTheEnd)
+    assert apply._run([sys.executable, "-c", "print('done')"], stage="up", timeout=1, live=True) == ""
+    with pytest.raises(apply.ApplyFailed) as failed:
+        apply._run([sys.executable, "-c", "import sys; sys.exit(3)"], stage="up", timeout=1, live=True)
+    assert "exited 3" in failed.value.detail
+    assert not isinstance(failed.value, subprocess.TimeoutExpired)
