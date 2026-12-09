@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -23,7 +24,7 @@ from services.api.investigations import AccessLevel, InvestigationStore
 from schemas.domain import Principal
 from schemas.rights import Right
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import give_case_its_dataset
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset
 
 # endpoint name -> right value (None = any signed-in person; the case level still applies)
 ROUTE_RIGHTS = {
@@ -817,6 +818,9 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     answered: dict[str, object] = {}
     reads = 0
     with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        # The gate sweep (R185, R188), OWN_PRINCIPAL: someone else's Welcome flag is set, through the real route, so an answer that
+        # read anyone's but the caller's would say it.
+        assert client.post("/v1/me/welcome/seen", headers=_token(key, "rights-member", ["analyst"])).status_code == 200
         for name, route in sorted(_routes().items()):
             if "GET" not in route.methods:
                 continue
@@ -844,6 +848,9 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
         # FC16: their own Welcome flag, nobody else's.
         "welcome_seen": False,
     }  # fmt: skip
+    # The gate sweep (R185, R188), OWN_PRINCIPAL's other route: their own Welcome flag, never seen, though another's is.
+    assert answered["my_welcome_route"] == {"seen": False, "seen_at": None}, answered["my_welcome_route"]
+    assert set(answered) >= OWN_PRINCIPAL
 
 
 #: Read routes any signed-in person may call (`ROUTE_RIGHTS` `None`, ADR-112) that hold the
@@ -924,3 +931,36 @@ def test_each_guide_answers_only_whom_its_place_opens_signed_in_for_real(
                 response = client.get(f"/v1/guides/{guide}", headers=who)
                 assert response.status_code == 403, guide
                 assert response.json()["detail"]["error"] == "place_required", guide
+
+
+def case_data_answered(client: TestClient, headers: dict[str, str], names: frozenset[str], case: str, dataset: str) -> dict[str, Any]:
+    """Each named read route, asked by `headers`' reader: what of the case or its dataset (id or name) its answer holds, or its status
+    where it would not answer them at all (a refusal cannot show a catalogue is clean)."""
+    found: dict[str, Any] = {}
+    routes = _routes()
+    for name in sorted(names):
+        path = re.sub(r"\{[a-z_]+(:path)?\}", "x", routes[name].path.replace("{investigation_id}", case))
+        response = client.get(path, headers=headers)
+        if response.status_code in (401, 403):
+            found[name] = response.status_code
+            continue
+        held = [w for w in (case, "Rights case", dataset, "Route test data") if w in response.text]
+        if held:
+            found[name] = held
+    return found
+
+
+def test_each_reference_catalogue_holds_nothing_of_a_case_for_a_reader_with_a_role(
+    api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
+) -> None:
+    """The gate sweep (R185, R188): REFERENCE_CATALOGUES was run only for a person with no role, who holds no case to leak. Here an
+    Author of a real case over a real dataset, an Analyst, asks each catalogue: none answers with the case's or the dataset's id or
+    name. Red (rule 15) with a route that does hold the case planted among the catalogues: `list_investigations`."""
+    key, _ = keypair
+    case = asyncio.run(_case("rights-member"))
+    dataset = dataset_for(AUTHOR)
+    headers = _token(key, "rights-member", ["analyst"])
+    with TestClient(__import__("services.api.app", fromlist=["app"]).app) as client:
+        assert case_data_answered(client, headers, REFERENCE_CATALOGUES, case, dataset) == {}
+        planted = case_data_answered(client, headers, REFERENCE_CATALOGUES | {"list_investigations"}, case, dataset)
+    assert set(planted) == {"list_investigations"} and case in planted["list_investigations"], planted
