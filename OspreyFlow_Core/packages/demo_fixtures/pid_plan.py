@@ -409,6 +409,7 @@ PLACE_POINTS: Mapping[str, tuple[float, float]] = {
     "zone:fenwick-moor-site": _offset(*_SITE_OFFSET),
     "hall:visits": _offset(*_VISITS_HALL_OFFSET),
     **_wing_places(),
+    # Over the computed centre: pinned to WING_F_POINT exactly (test_pid_plan.py:713).
     "wing:F": _WING_F_POINT,
     "zone:wing-f": _WING_F_POINT,
     **{f"yard:{code}": _offset(*off) for code, off in _YARD_OFFSETS.items()},

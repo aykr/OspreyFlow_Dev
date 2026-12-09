@@ -11,6 +11,10 @@ What a mistake would do, and the case that catches it:
 - the prison with no position (`test_the_prison_has_a_position_within_its_wall`);
 - a place of the prison with none, or outside its wall, or outside the yard or wing it belongs to
   (`test_every_place_of_fenwick_moor_lies_within_its_site`);
+- the site's point or the visits hall on a wing, or the hall outside the wall
+  (`test_the_site_and_the_visits_hall_lie_inside_the_wall_and_clear_of_every_wing`);
+- Wing F's rectangle moved away from the point `PLACE_POINTS` pins for it
+  (`test_wing_f_s_pinned_point_lies_inside_wing_f`);
 - every cell of a landing on one spot, so the map draws one pin for thirty
   (`test_no_two_cells_share_a_position`).
 """
@@ -95,6 +99,32 @@ def test_every_place_of_fenwick_moor_lies_within_its_site(
         if point is not None and not (_inside(point, wall) and _inside(point, _ring(_own_site(ref))))
     )
     assert astray == [], f"{len(astray)} places outside their site, among them {astray[:5]}"
+
+
+def _wing_rings() -> dict[str, tuple[tuple[float, float], ...]]:
+    return {part.ref: part.ring for part in pid_plan.SITE_PLAN if part.kind == "wing"}
+
+
+#: The visits hall: a place of the prison, not of any wing.
+VISITS_HALL = f"{PREFIX}hall:visits"
+
+
+@pytest.mark.parametrize("ref", [SITE, VISITS_HALL])
+def test_the_site_and_the_visits_hall_lie_inside_the_wall_and_clear_of_every_wing(
+    positions: dict[str, tuple[float, float] | None], ref: str
+) -> None:
+    point = positions.get(ref)
+    assert point is not None, f"{ref} is seeded with no position"
+    assert _inside(point, _ring(ESTABLISHMENT)), f"{ref} lies outside the wall: {point}"
+    within = sorted(wing for wing, ring in _wing_rings().items() if _inside(point, ring))
+    assert within == [], f"{ref} lies inside {within}: {point}"
+
+
+def test_wing_f_s_pinned_point_lies_inside_wing_f() -> None:
+    """`PLACE_POINTS["wing:F"]` is `_WING_F_POINT`, not the centre `_wing_places()` computes, so
+    nothing else holds that point inside Wing F's rectangle if the rectangle moves."""
+    assert pid_plan.PLACE_POINTS["wing:F"] == pid_plan._WING_F_POINT
+    assert _inside(pid_plan._WING_F_POINT, _ring(f"{PREFIX}wing:F")), pid_plan._WING_F_POINT
 
 
 def test_no_two_cells_share_a_position(
