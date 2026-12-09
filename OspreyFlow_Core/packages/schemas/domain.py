@@ -1747,6 +1747,17 @@ class FiredOn(BaseModel):
     sources_withheld: bool = False
 
 
+class AlertGraphWithheld(BaseModel):
+    """The owner's ruling of 9 December 2026: what an alert rests on, as counts alone, for a reader
+    without `investigate`. Each is the length of the list the same explanation shows a holder of
+    `investigate` (the entities without the alert's own node), read as the reader, so nothing
+    hidden from them is counted (rule 3)."""
+
+    entities: int
+    links: int
+    transactions: int
+
+
 class AlertExplanation(BaseModel):
     """What fired an alert, for the reader (ADR-109 phase B): the entities it concerns and its
     own node, the links it cites (and the `ALERTED_ON` links), and each transaction it cites. Every
@@ -1778,6 +1789,10 @@ class AlertExplanation(BaseModel):
     team_name: str | None = None
     suppressed: bool = False
     lead: bool = False
+    #: The owner's ruling of 9 December 2026: set for a reader without `investigate`, who is given
+    #: the alert, its rule and these counts, and no entity, link or transaction (`alert_queue.
+    #: without_its_graph`). `None` for a holder of `investigate`, who is given the lists.
+    graph_withheld: AlertGraphWithheld | None = None
 
 
 class AlertAtAddress(BaseModel):

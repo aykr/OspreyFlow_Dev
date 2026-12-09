@@ -772,7 +772,10 @@ def test_a_gate_right_without_the_queue_read_is_refused_at_the_gate(granted: str
             route = names[name]
             method = sorted(route.methods or {"GET"})[0]
             response = client.request(method, _path(route), json={})
-            if response.status_code != 403 or "place_required" not in response.text:
+            # The canvas asks `investigate` after its own right and before the place (the owner's
+            # ruling of 9 December 2026): its refusal names that right, and nothing is read.
+            refused_by = '"right":"investigate"' if name == "alert_canvas" else "place_required"
+            if response.status_code != 403 or refused_by not in response.text:
                 not_by_gate.append((name, response.status_code, response.text[:80]))
     finally:
         app.dependency_overrides.pop(get_principal, None)

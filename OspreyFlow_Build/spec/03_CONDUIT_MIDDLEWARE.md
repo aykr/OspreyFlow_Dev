@@ -704,7 +704,7 @@ GET    /v1/documents/{id}               metadata, provenance, extraction results
 GET    /v1/documents/{id}/content       original bytes, access-checked, audited
 POST   /v1/documents/{id}/reextract     re-run with a different model version
 
-POST   /v1/investigations/{id}/judgements. Also `investigate`, asked after the route's own right (the F2/C4 sweep, R162(3): what it reads, refuses or computes is what `investigate` guards).
+POST   /v1/investigations/{id}/judgements   Also `investigate`, asked after the route's own right (the F2/C4 sweep, R162(3): what it reads, refuses or computes is what `investigate` guards).
 GET    /v1/investigations/{id}/judgements   list visible judgements — ADR-046's own hide-in-full rule applies
 POST   /v1/investigations/{id}/gaps         a linked entity the saver cannot confirm as a node they may see is refused, 422 `unverifiable_link` naming only the ids they sent; an absent node and one they may not see are refused alike. Also `investigate`, asked after the route's own right (the F2/C4 sweep, R162(3): what it reads, refuses or computes is what `investigate` guards).
 GET    /v1/investigations/{id}/gaps         list, with only the linked entities this reader may see: one they may not is absent, with no count and no placeholder (rule 3, as ADR-046 hides a judgement), checked through `GraphPort.get_node` as the reader
@@ -1111,7 +1111,7 @@ POST   /v1/investigations/{id}/monitors   create a standing query the evaluator 
 GET    /v1/investigations/{id}/monitors   the calling principal's own monitors of the case's datasets, Viewer
 PUT    /v1/investigations/{id}/monitors/{monitor_id}/schedule   its owner's schedule for the watched pattern (MonitorScheduleInput: daily, the default, weekly on a day, or never, at a whole hour), run one replica per slot as the owner resolved afresh; another's is not found, Viewer and keep_watches (ADR-146 decision 4, G16; Amendment 4)
 POST   /v1/investigations/{id}/raised-alerts   Raise an alert… (RaiseAlertInput): to the case (analyst:case) or the case's dataset (analyst:dataset, into its home case); 403 below Editor, 409 dataset_not_writable, no_home_case or not_the_datasets_own (a drawn item) in words, 404 for an item the raiser may not read, nothing written; investigate (ADR-146 decision 7, Amendment 4)
-GET    /v1/alerts/{alert_id}   an alert at its own address: the case it is worked in and its explanation there (AlertAtAddress); 404 alert_not_found alike for a missing alert and one the reader may not see, read_alert_queue (ADR-146 decision 6, Amendment 2)
+GET    /v1/alerts/{alert_id}   an alert at its own address: the case it is worked in and its explanation there (AlertAtAddress); 404 alert_not_found alike for a missing alert and one the reader may not see, read_alert_queue (ADR-146 decision 6, Amendment 2); without investigate, the explanation without its graph, as GET …/alert-queue/{alert_id} gives it
 ```
 
 **Rules and Monitoring's gate (ADR-146 decision 2, Amendment 2).** Every route of this section and of
@@ -1314,11 +1314,11 @@ POST   /v1/investigations/{id}/alert-queue/{alert_id}/assign   open or claimed �
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/suppress   Suppress until… (AlertSuppressInput: a day at most 90 days ahead and a reason), the team's lead or cover alone, status unchanged and counted open, 422 suppress_refused in words, Editor (ADR-146 Amendment 1)
 GET    /v1/investigations/{id}/alert-teams   the teams a rule's alerts may go to, by name; to a team's lead today, its members who hold the case, Viewer and read_alert_queue (ADR-146 decision 8)
 GET    /v1/investigations/{id}/alert-sources   What raises alerts (AlertSources): the case's rules and the reader's own watches, counted from the reader's own queue, with what is suppressed today, Viewer and read_alert_queue (ADR-146 decision 5)
-GET    /v1/investigations/{id}/alert-queue/{alert_id}   what fired it: nodes, cited links and ALERTED_ON, each transaction; for a watch alert, the hotlist's entry (to its owner) and each matched node's files and rows (fired_on); a routed alert's team and whether the reader leads it, Viewer
+GET    /v1/investigations/{id}/alert-queue/{alert_id}   what fired it: nodes, cited links and ALERTED_ON, each transaction; for a watch alert, the hotlist's entry (to its owner) and each matched node's files and rows (fired_on); a routed alert's team and whether the reader leads it, Viewer. Without investigate (a Rule author; the owner's ruling of 9 December 2026): the alert, its rule and its counts (graph_withheld: entities, links, transactions, each the length of the list a holder of investigate is shown, read as the reader), and no entity, link or transaction: no node, link or event id on the alert, no words or citations (which name entities), no window, fired_on or hotlist entry; the summary from its rule alone (`test_alert_read_without_investigate.py`)
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/claim   open → claimed by the caller, Editor
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/release   claimed (by the caller) → open, Editor
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/disposition   → closed, true or false positive with a reason, Editor. In a case reading a composite, a true positive that would confirm anything not wholly the case's analyst layer's is 409 `composite_read_only` ("do this in a case that reads that dataset"), nothing written and the alert left as it was; one raised there, its node and `SAME_AS` in the layer, is closed (ADR-099 Amendment 15)
-POST   /v1/investigations/{id}/alert-queue/{alert_id}/canvas   its node, entities and cited links into the working set, Editor
+POST   /v1/investigations/{id}/alert-queue/{alert_id}/canvas   its node, entities and cited links into the working set, Editor. triage_alerts, then investigate (the owner's ruling of 9 December 2026), then the place
 ```
 
 Every member of the case reads every rule-raised alert of it, whoever deployed the rule; an alert

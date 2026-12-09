@@ -11413,6 +11413,9 @@ async def _alert_at_address(
         alerts_store, graph, analytics, case_id, alert_id, principal
     )
     explanation = await _named_explanation(explanation, principal_names)
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # As `explain_alert` (the ruling of 9 December 2026): without `investigate`, no graph.
+        explanation = alert_queue.without_its_graph(explanation)
     await audit.record(
         principal=principal,
         action="open_alert_at_address",
@@ -19074,6 +19077,9 @@ async def explain_alert(
     explanation = await _named_explanation(explanation, principal_names)
     explanation = await _with_lead_tools(request, explanation, principal)
     explanation = await with_what_fired_it(explanation, principal, hotlists_store)
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # The ruling of 9 December 2026: the alert, its rule and its counts, never the graph.
+        explanation = alert_queue.without_its_graph(explanation)
     await audit.record(
         principal=principal,
         action="explain_alert",
@@ -19644,6 +19650,7 @@ async def _assignment_refused_handler(
     "/v1/investigations/{investigation_id}/alert-queue/{alert_id}/canvas",
     dependencies=[
         Depends(require_right(Right.TRIAGE_ALERTS)),
+        Depends(require_right(Right.INVESTIGATE)),
         Depends(require_rules_place),
     ],
 )

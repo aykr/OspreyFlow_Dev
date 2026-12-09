@@ -20,14 +20,21 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from typing import Any
+
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from schemas.domain import Principal
+from schemas.rights import LEGACY_ROLE_RIGHTS, ROLE_RIGHTS, Right, rights_for
 from services.api.app import app, get_principal
 from services.api.custom_roles import expand
 
-from schemas.domain import Principal
-from schemas.rights import LEGACY_ROLE_RIGHTS, ROLE_RIGHTS, Right, rights_for
+from tests.services.api.test_alert_read_without_investigate import CASE as ALERT_CASE
+from tests.services.api.test_alert_read_without_investigate import (
+    custom_reader,
+    graph_words_in,
+    routes_over_one_alert,
+)
 
 CASE = "/v1/investigations/{investigation_id}"
 EDITOR = Principal(id="editor-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
@@ -82,6 +89,7 @@ CLOSED: dict[tuple[str, str], str] = {
     ("GET", "/risk/{node_id}"): "reads the node's neighbourhood",
     ("POST", "/trends/preview"): "counts the case's events",
     ("GET", "/trends/{trend_id}/figures"): "counts the case's events",
+    ("POST", "/alert-queue/{alert_id}/canvas"): "puts the alert's node, entities and cited links on the canvas (the owner's ruling, 9 December 2026)",
 }
 
 #: (method, path under the case): case routes without `investigate` whose answer, refusals and computation rest on nothing it guards.
@@ -123,7 +131,7 @@ BY_DESIGN: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/alert-assignees"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
     ("GET", "/alert-queue"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/alert-queue/counts"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
-    ("GET", "/alert-queue/{alert_id}"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
+    ("GET", "/alert-queue/{alert_id}"): ("read_alert_queue", "rule_author", "Rules and alerts: the alert, its rule and its counts, never its graph, without investigate (the owner's ruling, 9 December 2026)"),
     ("GET", "/alert-sources"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/alert-teams"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("GET", "/data-feeds"): ("read_data_feeds", "reports_viewer", "the data feeds, read without investigate by design"),
@@ -142,7 +150,6 @@ BY_DESIGN: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/rules/{rule_id}/versions"): ("read_alert_queue", "reports_viewer", "Rules and alerts: the alert queue, read without investigate by design"),
     ("POST", "/alert-queue/{alert_id}/approve-close"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
     ("POST", "/alert-queue/{alert_id}/assign"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
-    ("POST", "/alert-queue/{alert_id}/canvas"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
     ("POST", "/alert-queue/{alert_id}/claim"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
     ("POST", "/alert-queue/{alert_id}/disposition"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
     ("POST", "/alert-queue/{alert_id}/release"): ("triage_alerts", "rule_author", "Rules and alerts: triage, done without investigate by design"),
@@ -230,6 +237,28 @@ def test_each_by_design_route_is_served_with_its_right_held_by_its_role_without_
     for key, (right, role, _) in BY_DESIGN.items():
         assert key in routes and right in routes[key] and "investigate" not in routes[key], key
         assert right in _held_without_investigate(role), (key, role, right)
+
+
+#: By-design routes served without `investigate` in a shape without the graph (the owner's ruling, 9 December 2026), each run here
+#: as a reader holding exactly its right and the place's, and none of the graph's ids, labels or properties found in its answer.
+WITHOUT_THE_GRAPH = {("GET", "/alert-queue/{alert_id}")}
+
+
+@pytest.fixture
+def alert_routes() -> Iterator[Any]:
+    """The alert routes over one alert citing two entities, a link and a transaction (`test_alert_read_without_investigate.py`)."""
+    with routes_over_one_alert() as routes:
+        yield routes
+
+
+def test_each_route_served_without_investigate_without_its_graph_gives_none(alert_routes: Any) -> None:
+    client, who, _ = alert_routes
+    routes = {(m, p): r for m, p, r in case_routes()}
+    for method, path in sorted(WITHOUT_THE_GRAPH):
+        assert (method, path) in BY_DESIGN and "investigate" not in routes[(method, path)]
+        who["as"] = custom_reader(routes[(method, path)] | {"author_rules"})
+        answer = client.request(method, f"/v1/investigations/{ALERT_CASE}" + path.replace("{alert_id}", "a-1"))
+        assert answer.status_code == 200 and graph_words_in(answer.json()) == [], (path, answer.json())
 
 
 def test_a_known_left_route_reads_as_exactly_its_own_right() -> None:

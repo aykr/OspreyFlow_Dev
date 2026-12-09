@@ -129,6 +129,9 @@ export type SourcesWithheld1 = boolean;
 export type TeamName = string | null;
 export type Suppressed = boolean;
 export type Lead = boolean;
+export type Entities = number;
+export type Links = number;
+export type Transactions1 = number;
 
 /**
  * What fired an alert, for the reader (ADR-109 phase B): the entities it concerns and its
@@ -153,6 +156,7 @@ export interface AlertExplanation {
   team_name?: TeamName;
   suppressed?: Suppressed;
   lead?: Lead;
+  graph_withheld?: AlertGraphWithheld | null;
   [k: string]: unknown;
 }
 /**
@@ -417,5 +421,17 @@ export interface FiredFile {
   row?: Row;
   rows?: Rows;
   records?: Records;
+  [k: string]: unknown;
+}
+/**
+ * The owner's ruling of 9 December 2026: what an alert rests on, as counts alone, for a reader
+ * without `investigate`. Each is the length of the list the same explanation shows a holder of
+ * `investigate` (the entities without the alert's own node), read as the reader, so nothing
+ * hidden from them is counted (rule 3).
+ */
+export interface AlertGraphWithheld {
+  entities: Entities;
+  links: Links;
+  transactions: Transactions1;
   [k: string]: unknown;
 }
