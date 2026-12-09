@@ -63,7 +63,7 @@ from .audit import AuditWriter
 from .entra_people import STALE_ACCESS_WORDS, access_current
 from .investigations import TEAM_GRANT_PREFIX, AccessLevel, InvestigationStore
 from .screening import ListClearance, _admitted_sql, _markings_join
-from .typology_rules import TypologyRuleStore
+from .typology_rules import TypologyRuleStore, private_rule_sql
 
 #: The kinds a person owns that the plan cannot list yet (L3.4's promotions, through L3.8's seam).
 #: Said in the plan, so an administrator is never told the list is whole.
@@ -649,9 +649,8 @@ def _list_marking_words(marking: tuple[str, str] | None) -> dict[str, str]:
     return {"list_classification": marking[0], "list_handling_code": marking[1]}
 
 
-#: R208 (4): a private rule (`typology_rules.kept_just_for_its_owner`, on the row as `r`): the
-#: just_me column, or a sentence scoped just_me.
-_PRIVATE_RULE = "(r.just_me OR COALESCE(r.params->'sentence'->>'scope', '') = 'just_me')"
+#: R208 (4): a private rule, on the row as `r` (`typology_rules.private_rule_sql`, the one place).
+_PRIVATE_RULE = private_rule_sql("r")
 
 _TRANSFER_SQL: Mapping[str, str] = {
     "hotlist": "UPDATE hotlists SET owner_id = $2 WHERE id = $1 AND owner_id = $3",

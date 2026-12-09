@@ -230,10 +230,16 @@ class NotTheRulesOwner(Exception):
     the refusal."""
 
 
-#: R208 (3): a private rule, in the store's own terms (`kept_just_for_its_owner`'s, on the row):
-#: the just_me column, or a sentence scoped just_me. COALESCE, so a rule with no sentence is not
-#: private by a NULL.
-_PRIVATE = "(just_me OR COALESCE(params->'sentence'->>'scope', '') = 'just_me')"
+def private_rule_sql(alias: str = "") -> str:
+    """R208 (3) and (4): a private rule, in SQL, on the row (`kept_just_for_its_owner`'s test): the
+    just_me column, or a sentence scoped just_me. COALESCE, so a rule with no sentence is not
+    private by a NULL. The one place it is written (the review's S3): the owner clause here, the
+    handover (`admin_people`, as `r`) and held rows' names (`held_rows`) all read it."""
+    prefix = f"{alias}." if alias else ""
+    return f"({prefix}just_me OR COALESCE({prefix}params->'sentence'->>'scope', '') = 'just_me')"
+
+
+_PRIVATE = private_rule_sql()
 
 
 def owner_clause(principal: Principal, position: int) -> tuple[str, list[object]]:

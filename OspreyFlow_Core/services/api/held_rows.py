@@ -27,6 +27,7 @@ from ontology.handling import HandlingScheme
 from schemas.domain import Handling, HeldRow, HeldRowStatus, Principal
 
 from .dataset_scope import reach_clause
+from .typology_rules import private_rule_sql
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS held_rows (
@@ -140,7 +141,7 @@ async def _without_finding_words(conn: asyncpg.Connection, held: list[HeldRow]) 
             for r in await conn.fetch(
                 # R208 (3): a private rule's name is its owner's alone; no held row names it.
                 "SELECT id, name FROM typology_rules WHERE id = ANY($1::text[]) "
-                "AND NOT (just_me OR COALESCE(params->'sentence'->>'scope', '') = 'just_me')",
+                f"AND NOT {private_rule_sql()}",
                 sorted({h.rule_id for h in old}),
             )
         }
