@@ -1,0 +1,31 @@
+{#- How this works (FE7; ruling R91): the three explainers, one section for each role, each saying who it is for and which guide it
+    opens; then the words they use. Every word is `server/views/explainerWords.ts`'s. Written against the pack's named components. -#}
+{% extends "layout.njk" %}
+{% from "ui/table.njk" import table %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.lead }}</p>
+<ul class="govuk-list">
+{% for e in words.explainers %}<li><a class="govuk-link" href="#{{ e.id }}">{{ e.heading }}</a> ({{ e.audience | lower }})</li>
+{% endfor %}</ul>
+{% for e in words.explainers %}
+<section id="{{ e.id }}" aria-labelledby="{{ e.id }}-heading">
+<h2 id="{{ e.id }}-heading">{{ e.heading }}</h2>
+<p class="govuk-body-s">{{ e.audience }}. {{ e.guideChapter }}.</p>
+<p>{{ e.lead }}</p>
+{% for b in e.blocks %}
+<h3>{{ b.heading }}</h3>
+{% for para in b.paragraphs or [] %}<p>{{ para }}</p>
+{% endfor %}{% if b.list and b.list.length %}<ul class="govuk-list govuk-list--bullet">{% for item in b.list %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}{% if b.table %}
+{%- set head = [] -%}{%- for col in b.table.head -%}{%- set head = (head.push({ text: col }), head) -%}{%- endfor -%}
+{%- set rows = [] -%}{%- for r in b.table.rows -%}{%- set cells = [] -%}{%- for c in r -%}{%- set cells = (cells.push({ text: c }), cells) -%}{%- endfor -%}{%- set rows = (rows.push(cells), rows) -%}{%- endfor -%}
+{{ table({ caption: b.table.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}{% endfor %}
+</section>
+{% endfor %}
+<h2 id="words-used">{{ words.glossary.heading }}</h2>
+{%- set ghead = [] -%}{%- for col in words.glossary.head -%}{%- set ghead = (ghead.push({ text: col }), ghead) -%}{%- endfor -%}
+{%- set grows = [] -%}{%- for r in words.glossary.rows -%}{%- set grows = (grows.push([{ text: r[0] }, { text: r[1] }]), grows) -%}{%- endfor -%}
+{{ table({ head: ghead, rows: grows, firstCellIsHeader: true }) }}
+{% endblock %}

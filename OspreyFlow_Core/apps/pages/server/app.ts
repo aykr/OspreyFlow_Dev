@@ -5,6 +5,7 @@
  */
 import { createHmac } from "node:crypto";
 import { aboutHandler } from "./about.js";
+import { EXPLAINERS_PATH, explainersHandler } from "./explainers.js";
 import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
@@ -603,6 +604,8 @@ export function createApp(deps: AppDeps): Express {
 
   // About this service (0.7.5, REQ-062): the one page that names the product.
   if (tree === "govuk") app.get(ABOUT_PATH, aboutHandler);
+  // FE7 (R91): the three explainers, one page, a core route as About is.
+  if (tree === "govuk") app.get(EXPLAINERS_PATH, explainersHandler);
   // The front door's pages (0.7.5, slices H3 to H5): Needs you, the launcher, and the Welcome before sign-in, which reads nothing
   // and shows nothing of anyone's (whether it becomes the landing page for a person with no session waits on the owner, with B8).
   if (tree === "govuk") {
