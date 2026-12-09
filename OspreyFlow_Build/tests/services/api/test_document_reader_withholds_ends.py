@@ -13,6 +13,8 @@ asked of the whole of it.
 
 from __future__ import annotations
 
+from services.api.board_store import InMemoryBoardItemStore
+
 import json
 from collections.abc import Sequence
 from types import SimpleNamespace
@@ -258,6 +260,8 @@ async def test_the_route_sends_no_withheld_id(hidden: dict[str, Any], secret_id:
         principal=ANALYST,
         document_reader=reader,
         audit=_Audit(),  # type: ignore[arg-type]
+        # The board's item registry the view finds placed findings' nodes through (r2 item 4): none placed here.
+        board_items=InMemoryBoardItemStore(),
     )
     assert secret_id not in view.model_dump_json()
     assert (view.edge_id, view.event_id) == (None, None)

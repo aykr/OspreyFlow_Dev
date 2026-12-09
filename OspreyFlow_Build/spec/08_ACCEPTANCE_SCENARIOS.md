@@ -177,9 +177,11 @@ whole model tier to it.
 
 **B6's data half is proven; its rendering half was the Glass's**, the split B16 and B18
 carried — closed for B6 below. `test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place`
-extracts from a synthetic transcript, accepts the candidate, and asserts the document view returns
-the submitted text and a span covering the identifier within it — with the span still `inferred`,
-since accepting a candidate does not promote it.
+extracts from a synthetic transcript, places the finding on the analyst's own board (the conductor's
+ruling C-0529, commit 67ab2bd5b: a document's finding is placed, no longer accepted), and asserts the
+document view returns the submitted text and a span covering the identifier within it, at the node the
+placed item became — the analyst's own assertion, and still Added in the case's submitted data: never
+verified or merged on their behalf (rule 5).
 
 **A1's geocode half, and B16/B18's rendering halves.**
 

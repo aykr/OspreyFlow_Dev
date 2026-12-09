@@ -2753,12 +2753,20 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
     # possible at all — `_locate` records what the *document* says, not what the model returned.
     assert re.fullmatch(r"char span \d+-\d+", candidate["locator"]), candidate["locator"]
 
-    accepted = analyst.post(
-        f"/v1/investigations/{investigation}/ingest/candidates/{candidate['id']}/accept",
-        json={},
-    )
-    assert accepted.status_code == 200, accepted.text
-    node_id = accepted.json()["node_id"]
+    # The conductor's ruling C-0529 (commit 67ab2bd5b, R94): a document's finding is no longer
+    # accepted; the analyst places it on their own board, drawn there as Added, asserted by them, the
+    # Document its evidence, never promoted on their behalf (rule 5). So B6 now shows a placed
+    # suggestion rather than a published node, spanned in the document view at the node its board
+    # item became.
+    board = analyst.post(f"/v1/investigations/{investigation}/boards", json={"name": "B6"})
+    assert board.status_code == 201, board.text
+    placed = analyst.post(
+        f"/v1/investigations/{investigation}/documents/{document_id}/candidates/{candidate['id']}/place",
+        json={"board_id": board.json()["id"], "marking": "OFFICIAL",
+              "grading": {"source": "B", "intelligence": "2", "handling": "1"}},
+    )  # fmt: skip
+    assert placed.status_code == 201, placed.text
+    node_id = placed.json()["element_id"]
 
     view = analyst.get(f"/v1/investigations/{investigation}/dossier/documents/{document_id}")
     assert view.status_code == 200, view.text
@@ -2771,7 +2779,7 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
 
     spans = [span for span in document["spans"] if span["node_id"] == node_id]
     assert spans, (
-        f"the accepted candidate's node {node_id} has no span in the document view, so nothing "
+        f"the placed finding's node {node_id} has no span in the document view, so nothing "
         f"would be highlighted: {document['spans']}"
     )
     span = spans[0]
@@ -2800,18 +2808,19 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
         f"{B6_SHARED_ENDPOINT!r}"
     )
     assert span["entity_type"] == "Endpoint", span
-    # `CLAUDE.md` rule 5, visible on this surface: accepting a candidate writes an **inferred**
-    # node (`services/extract/writer.py`), and the document view carries that state through so
-    # the Glass can draw it differently from an asserted one. A model-derived span that arrived
-    # here marked `asserted` would mean something promoted itself.
-    assert span["provenance_state"] == "inferred", (
-        f"a model-derived span reached the document view as {span['provenance_state']!r} — no "
-        "automatic promotion, per rule 5"
+    # `CLAUDE.md` rule 5, visible on this surface: nothing promotes on the analyst's behalf. Placing
+    # is the analyst's own act (C-0529), so the drawn node is their assertion (`asserted`, as the
+    # board draws it); what may never happen for them is its verifying or merging into a dataset:
+    # it stays Added, as the case's submitted data says.
+    assert span["provenance_state"] == "asserted", span
+    states = {s["item_id"]: s["state"] for s in analyst.get(f"/v1/investigations/{investigation}/submissions").json()}
+    assert states.get(placed.json()["item_id"]) == "added", (
+        "the placed finding was verified or merged without anyone doing so, against rule 5"
     )
     # B5's own shared endpoint is the seeded, asserted one; this extraction does not silently
     # become it. ADR-024 makes that link an asserted write, not something an ingest may make.
     assert node_id != seeded_endpoint["id"], (
-        "accepting the candidate resolved it onto the seeded endpoint node, which would be an "
+        "placing the finding resolved it onto the seeded endpoint node, which would be an "
         "identifier link made by extraction rather than by an analyst (ADR-024)"
     )
 

@@ -26,16 +26,17 @@ Glass calls composes correctly, against the live stack, in one session. It does 
 can operate the four screens — a disclosed gap, recorded
 separately, as still outstanding.
 
-**The two entities are minted by accepting real extraction candidates over the real accept
-route — real Postgres, real ArcadeDB, real HTTP — but the candidates themselves are written
+**The two entities are minted by placing real extraction candidates over the real place route
+(C-0529, commit 67ab2bd5b: a document's finding is placed on its reader's board, no longer
+accepted) — real Postgres, real ArcadeDB, real HTTP — but the candidates themselves are written
 directly into Postgres rather than produced by a real model call.** The same choice
 `test_phase6_extraction_and_resolution.py` makes for its own resolution clauses ("written
 directly... since this clause is about the resolution mechanism, not extraction accuracy"): B6/B9/
 B10/B11 are about the four Glass surfaces composing correctly, not about extraction accuracy
 (already Phase 6's own, separately-proven concern), and the real pinned model's own documented
 run-to-run variance would make the two specific entities this scenario threads through all four
-steps nondeterministic for no benefit to what this test actually checks. **Accepting** them is
-real, over HTTP, through the exact route the Glass calls (`accept_extraction_candidate_route`) —
+steps nondeterministic for no benefit to what this test actually checks. **Placing** them is
+real, over HTTP, through the exact route the reader page calls (`place_document_finding_route`) —
 that is the step this scenario needs proven (a pending candidate becoming a real, visible node),
 not the extraction call ahead of it.
 
@@ -167,7 +168,7 @@ async def _seed_candidates(document_id: str) -> tuple[str, str]:
 
 
 async def _fetch_node_json(node_id: str) -> dict[str, Any]:
-    """The node `accept_extraction_candidate_route` (called over HTTP below) just minted, fetched
+    """The node the place route (called over HTTP below) just drew, fetched
     back directly against the same real `ospreyflow` ArcadeDB database the running `TestClient`
     app's own lifespan connects to (`api_env` above) — not `adapters.graph_arcadedb.testing.
     arcadedb_adapter`, which provisions its own, separate, uniquely-named database and would see
@@ -196,7 +197,10 @@ async def _write_document_node(document_id: str, datasets: list[str]) -> None:
         document = NodeWrite(
             id=document_id,
             type="Document",
-            properties={"title": "Depot message"},
+            # A held text file's shape (C-0529, 67ab2bd5b: a finding is placed from an uploaded file,
+            # `DocumentContentService._held_document`). Its text is read from the candidate store,
+            # as the document view always read it; the file itself is not written, as no step reads it.
+            properties={"title": "Depot message", "media_kind": "text", "object_ref": f"documents/{document_id}.txt"},
             provenance=Provenance(
                 state=ProvenanceState.ASSERTED,
                 sources=[SourceRef(document_id=document_id, locator="whole file", excerpt_hash="")],
@@ -235,27 +239,51 @@ def test_phase6a_exit_criterion_end_to_end(
         asyncio.run(give_case_its_dataset(investigation_id, PRINCIPAL))
         asyncio.run(_write_document_node(document_id, [dataset_for(PRINCIPAL)]))
 
-        # === Preamble: two real, pending candidates become two real, visible nodes — over the
-        # === exact HTTP route the Glass's own "Accept" action calls, not a direct GraphPort write.
-        accept_a = client.post(
-            f"/v1/investigations/{investigation_id}/ingest/candidates/{candidate_a_id}/accept",
+        # === Preamble: two real, pending findings become two real, visible nodes — over the
+        # === exact HTTP route the reader's own "Place on the board" calls, not a direct GraphPort
+        # === write. The conductor's ruling C-0529 (commit 67ab2bd5b, R94) removed the document
+        # === findings' accept: a finding is now a suggestion a person places on their own board,
+        # === drawn there as Added, asserted by them, the Document its evidence, never promoted on
+        # === their behalf (rule 5). So the criterion now shows a placed suggestion, not a published
+        # === node; every step after this preamble is as it was.
+        # A finding is placed from its Document as the reader's page shows it: on the case
+        # (`DocumentContentService` reads it in the case's working set), so it is seeded first.
+        on_case = client.post(
+            f"/v1/investigations/{investigation_id}/seed",
             headers=headers,
-            json={},
+            json={"nodes": [asyncio.run(_fetch_node_json(document_id))], "edges": []},
         )
-        assert accept_a.status_code == 200, accept_a.text
-        node_a_id = accept_a.json()["node_id"]
+        assert on_case.status_code == 200, on_case.text
+        board = client.post(
+            f"/v1/investigations/{investigation_id}/boards", headers=headers, json={"name": "Depot"}
+        )
+        assert board.status_code == 201, board.text
+        place = {
+            "board_id": board.json()["id"],
+            "marking": "OFFICIAL",
+            "grading": {"source": "B", "intelligence": "2", "handling": "1"},
+        }
+        placed_a = client.post(
+            f"/v1/investigations/{investigation_id}/documents/{document_id}/candidates/"
+            f"{candidate_a_id}/place",
+            headers=headers,
+            json=place,
+        )
+        assert placed_a.status_code == 201, placed_a.text
+        node_a_id = placed_a.json()["element_id"]
 
-        accept_b = client.post(
-            f"/v1/investigations/{investigation_id}/ingest/candidates/{candidate_b_id}/accept",
+        placed_b = client.post(
+            f"/v1/investigations/{investigation_id}/documents/{document_id}/candidates/"
+            f"{candidate_b_id}/place",
             headers=headers,
-            json={},
+            json=place,
         )
-        assert accept_b.status_code == 200, accept_b.text
-        node_b_id = accept_b.json()["node_id"]
+        assert placed_b.status_code == 201, placed_b.text
+        node_b_id = placed_b.json()["element_id"]
 
         node_a_json = asyncio.run(_fetch_node_json(node_a_id))
         node_b_json = asyncio.run(_fetch_node_json(node_b_id))
-        assert node_a_json["datasets"], "the accept route stamped no dataset of the case"
+        assert node_a_json["datasets"], "the place route stamped no dataset of the case"
 
         seeded = client.post(
             f"/v1/investigations/{investigation_id}/seed",
@@ -325,10 +353,15 @@ def test_phase6a_exit_criterion_end_to_end(
         assert document_view["text"] == MESSAGE_TEXT
         spans_by_node = {span["node_id"]: span for span in document_view["spans"]}
         assert set(spans_by_node) == {node_a_id, node_b_id}
-        # Accepted, never confirmed — `inferred`, not `asserted` (that promotion is `/nodes/{id}/
-        # confirm`'s own, separate action, not part of this exit criterion).
-        assert spans_by_node[node_a_id]["provenance_state"] == "inferred"
-        assert spans_by_node[node_b_id]["provenance_state"] == "inferred"
+        # Placed (C-0529, 67ab2bd5b): each is the placer's own assertion, as drawn (`asserted`),
+        # and stays Added: never verified or merged on anyone's behalf (rule 5).
+        assert spans_by_node[node_a_id]["provenance_state"] == "asserted"
+        assert spans_by_node[node_b_id]["provenance_state"] == "asserted"
+        submitted = client.get(f"/v1/investigations/{investigation_id}/submissions", headers=headers)
+        assert submitted.status_code == 200, submitted.text
+        states = {s["item_id"]: s["state"] for s in submitted.json()}
+        placed_items = {placed_a.json()["item_id"], placed_b.json()["item_id"]}
+        assert {states.get(i) for i in placed_items} == {"added"}, states
         a_start, a_end = spans_by_node[node_a_id]["start"], spans_by_node[node_a_id]["end"]
         assert document_view["text"][a_start:a_end] == NAME_A
         b_start, b_end = spans_by_node[node_b_id]["start"], spans_by_node[node_b_id]["end"]

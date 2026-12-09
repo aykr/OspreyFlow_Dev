@@ -2457,7 +2457,8 @@ untouched), and a legend under the text names each highlighted type in its colou
 dashed means found, not yet accepted (`HighlightLegend`). Focus starts
 on *Close*; Close or Escape returns to the canvas with nothing moved behind it. The text comes from
 `GET .../documents/{id}/reader`. Tests: `src/reader/DocumentReader.test.tsx` and
-`keyboard/reader.spec.ts` (Enter opens it, Escape closes it, Extract, Accept and Reject by keyboard). **Marking an
+`keyboard/reader.spec.ts` (Enter opens it, Escape closes it, Extract, and each finding placed or dismissed, by
+keyboard: C-0529, commit 67ab2bd5b, removed a document finding's Accept). **Marking an
 entity by hand (ADR-098 decision 5):** under the text, *Mark an entity* takes *Words to mark* (filled by
 selecting words in the text, or typed, when their first place is used), a type (*Person*, *Organisation*,
 *Location*, *Endpoint*) and *Mark*: the words become an asserted node of the analyst's, linked to the
@@ -2465,8 +2466,9 @@ Document and drawn on the canvas; words not in the text are refused before anyth
 server refuses words not at the place given (`keyboard/reader.spec.ts`, `keyboard/reader-select.spec.ts`). A Document written from held content (ADR-094) shows in the reader as what it is: an image as a
 picture, a video as a player, both fetched with the analyst's token from `GET .../documents/{id}/file`;
 *Quick scan* describes and reads an image, or transcribes a video, then extracts from that
-text, which the reader then shows with the accepted entities marked (`POST .../documents/{id}/extract`
-and `.../candidates/{id}/accept`). An email opened in the Inspector's Emails section offers *Read full screen* beside *Back to the list*; the reader opens on that email even before it has been written as a Document, and reads it as one from then on (ADR-092 Amendment 3).
+text, which the reader then shows with its findings placed on a board marked, at the node each became
+(`POST .../documents/{id}/extract` and `.../candidates/{id}/place`; C-0529, commit 67ab2bd5b: a document's
+finding is placed on its reader's board, never accepted). An email opened in the Inspector's Emails section offers *Read full screen* beside *Back to the list*; the reader opens on that email even before it has been written as a Document, and reads it as one from then on (ADR-092 Amendment 3).
 
 **What a link reads as (ADR-091).** A link is labelled by its type's display name and a named count,
 "Communicated with · 3 emails": the type's `label` where the ontology declares one, otherwise its

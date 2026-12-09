@@ -129,15 +129,10 @@ async def test_the_response_is_the_same_shape_whether_or_not_another_audiences_l
 
 
 async def test_an_accepted_finding_is_put_on_the_canvas_under_the_stores_link_id() -> None:
-    """Accepting a finding writes a `MENTIONED_IN` link too; its delta names the link the store
-    holds, as the writes above do."""
-    service, _, _, _, graph, _ = await _content_service()
-    graph.__class__ = RenamingGraph
-    graph._counter, graph.sent = 0, []
-    found = await service.extract("inv-1", "image-1", ANALYST)
-    accepted = await service.accept("inv-1", "image-1", found.candidates[0].id, ANALYST)
-    assert [e.id for e in accepted.delta.edges] == ["stored-1"]
-
+    """Accepting an email's finding writes a `MENTIONED_IN` link too; its delta names the link the
+    store holds, as the writes above do. A document's finding is no longer accepted (C-0529, commit
+    67ab2bd5b): it is placed on a board, drawn as a node whose evidence is a source note, and placing
+    writes no link, so this file has no document half; emails' and questions' accept stay."""
     email, egraph, _, candidates, _ = await _build_email()
     egraph.__class__ = RenamingGraph
     egraph._counter, egraph.sent = 0, []
