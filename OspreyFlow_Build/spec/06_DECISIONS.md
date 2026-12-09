@@ -44580,3 +44580,59 @@ left three gaps:
 - for the page, scenario MO's new rows with their vitest cases, the keyboard walk (rule 13) and the scripts-off
   spec;
 - each red first.
+
+### ADR-151, Amendment 1 (7 December 2026) — the batch result is kept in its job's own record, never saved as a view; the cap offers two options — ACCEPTED (the owner's ruling R146 of 7 December 2026; the conductor's C-0154 Q2 (b) and its reserved number)
+
+**Why.** The owner, 7 December 2026, on FC1's held question: "I don't need this feature. Keep everything
+in the case; all slices of the case data go into dossiers. I will consider it as a future feature." No
+saved views of any kind in 0.7.5 (R96 whole). This ADR's decision 5 saved the batch's result as a private
+view of the case (ADR-144); with no saved views, the result has no view to go to, and the cap's
+`save_as_view` option has nothing behind it.
+
+**Decision.**
+1. **The cap offers two options.** `LimitOption` is `filter` and `promote_to_batch`; `save_as_view` is no
+   longer one (`services/api/working_set/models.py`, `03_CONDUIT_MIDDLEWARE.md` §4). The typed
+   `limit_exceeded` is otherwise unchanged (rule 2): the cap, its kind, the reader's own figure and the
+   options. No page offers *Save a smaller view*.
+2. **The batch keeps its result in its job's own record** (decision 5 superseded): the ids of what the
+   requester could read, and nothing else, for the job's day (`JOB_TTL_SECONDS`). No count is kept: one
+   kept for a day is a figure a reader, after a clearance drop, must never be told. No view is saved, and
+   `BatchExpansionInput` carries no `name`.
+3. **Read only by its requester, as they are now (rules 3 and 4).** Decision 4's status route is unchanged in
+   who may read a job. It reads the kept ids again as its reader (`get_nodes`, then `edges_among`), so a node
+   the reader can no longer read since the job ran is counted nowhere and named nowhere: the clearance
+   snapshot's cost, bounded as `open_view` bounded it for the view. `BatchExpansion` carries no `view`; its
+   `nodes` and `links` are those counts, and `words` says what was found, kept for the reader alone for a
+   day, that nothing was added to the case's graph and that no view was saved.
+4. **Its words.** Each refusal and the failure say "nothing was kept" where they said "nothing was saved";
+   a result past the cap is "more than the limit of ‹cap›", not "more than … a view can show". The done
+   audit is `batch_expand_done` with the job's id (was `save_case_view`); an audit that fails fails the job,
+   and nothing is kept.
+5. **Keeping a result in the case** is a dossier's (FS2, FS3), when they land; a way to keep a slice beyond
+   that is a future feature (0.7.6 or later).
+
+**Tests.** `test_batch_expansion.py`: `test_a_hidden_node_never_lands_in_the_batch_result`,
+`test_done_says_what_was_found_and_saves_no_view`, `test_a_batch_result_read_after_a_clearance_drop_hides_what_was_lost`
+and its plant `test_the_clearance_drop_check_fails_with_the_stored_counts_returned`,
+`test_the_done_audit_names_the_job_and_its_justification`, `test_a_result_not_audited_is_not_kept_and_the_job_fails`,
+`test_the_record_keeps_the_ids_alone` and its plant; `test_batch_expansion_live.py` on ArcadeDB, with its leak
+plant and `test_a_kept_result_read_after_a_clearance_drop_counts_only_what_is_readable_now`; `working_set/test_service.py`
+`test_the_cap_never_offers_to_save_a_view`; the pages' `cap-links.test.ts` CL1 to CL3 and
+`batch-expansion.test.ts` GW43, GW46 to GW48.
+
+**Cost.** A finished job's result lives a day and then goes with its record; nothing keeps it in the case until
+dossiers do. The kept ids are re-read on every status read, a `get_nodes` and an `edges_among` over at most the
+cap's figures, where the view's open did the same.
+
+### ADR-144, Amendment 7 (7 December 2026) — no saved views in 0.7.5: no page lists, links to or makes one — ACCEPTED (the owner's rulings R96 and R146; the conductor's C-0154 and its reserved number)
+
+**Decision.** In 0.7.5 no page lists, links to or makes a saved view (FC1's Q1 (a) and R146's Q2 (b)); a saved
+view's own page still answers its own address until FC1-C removes it. The case's
+page lists none and has no save form; Ask has no *Save as a view*; the cap has no *Save a smaller view*; the
+map is the case's own; a batch's result is kept with its job (ADR-151 Amendment 1). Boards stay: they are rows
+of the same `case_views` table (`drawing=true`). A stored view that is not a board stays where it is, unread
+and untouched, so no analyst's work is lost. **Left for FC1-C:** the saved view's own page
+(`/cases/views?case=…&view=…`), its link and split forms, and this ADR's routes and store
+(`POST/GET/DELETE …/views`, `case_views.py`), which no page reaches; Ask's view conversations (a candidate's
+`view_id`) and a board started from a view (`BoardStart = "view"`) still lean on them, so their removal is
+FC1-C's, with B3's and B6's word.
