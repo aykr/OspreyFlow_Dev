@@ -114,6 +114,23 @@ def test_a_saved_level_is_the_roles_next_version_and_audited(menu: SimpleNamespa
     assert _levels(reply.json()["menu"], "r1")["board"] == "work"
 
 
+def test_submitted_data_shows_verify_and_a_save_never_gives_it(menu: SimpleNamespace) -> None:
+    """C-2205, the owner's option (c): the row says it opens on Verify, offers no level to set, and a
+    save naming it is refused before anything is written (Verify is the roles page's, R94/FS1)."""
+    body = menu.client.get("/v1/admin/menu", headers=_as("adm-1")).json()
+    row = next(r for r in body["rows"] if r["id"] == "submitted")
+    assert (row["shown"], row["levels"]) == (["verify_submitted"], [])
+    assert next(r for r in body["rows"] if r["id"] == "board")["shown"] == []
+    assert _levels(body, "analyst")["submitted"] == "work"
+    assert _levels(body, "data_engineer")["submitted"] == "hidden"
+    for level in ("work", "hidden"):
+        reply = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "submitted", "level": level}]})
+        assert reply.status_code == 422, reply.text
+        assert reply.json()["detail"]["error"] == "level_not_offered"
+    assert menu.roles.roles["r1"].version == 1
+    assert menu.audit.entries == []
+
+
 def test_a_built_in_role_is_refused_and_nothing_written(menu: SimpleNamespace) -> None:
     reply = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r1", "row": "board", "level": "work"}, {"role": "analyst", "row": "admin", "level": "work"}]})
     assert reply.status_code == 409

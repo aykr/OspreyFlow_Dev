@@ -66,8 +66,8 @@ def test_the_board_row_is_submit_data() -> None:
 
 
 def test_a_row_with_no_right_of_its_own_offers_hidden_alone() -> None:
-    """A row left with no right (Submitted data, while the owner rules on C-2205) offers Hidden
-    alone: Work there would write no right, so it is refused, and every role reads Hidden."""
+    """A row with no right of its own, read, worked or shown, offers Hidden alone: Work there would
+    write no right, so it is refused, and every role reads Hidden."""
     from services.api.admin_menu import MenuRow
 
     empty = MenuRow("none", "Nothing", frozenset(), frozenset())
@@ -77,11 +77,27 @@ def test_a_row_with_no_right_of_its_own_offers_hidden_alone() -> None:
     assert level_of(ROLE_RIGHTS["analyst"], empty) == "hidden"
 
 
-def test_submitted_data_has_no_right_and_verify_stays_on_the_roles_page() -> None:
-    """Without C-2205 (b): FC8 left Submitted data's row no right of its own, and FS1's Verify stays
-    one of the roles page's finer rights. This case is replaced by (b)'s pin while (b) stands."""
-    assert not _row("submitted").read and not _row("submitted").work
+def test_submitted_data_shows_verify_and_never_gives_it() -> None:
+    """C-2205, the owner's option (c) (9 December): Submitted data's row opens on Verify and the
+    menu shows it, but Verify stays one of the roles page's finer rights (R94, FS1), so no level
+    set in the grid gives or takes it."""
+    row = _row("submitted")
+    assert row.shown == {Right.VERIFY_SUBMITTED}
+    assert not row.read and not row.work
     assert {Right.VERIFY_SUBMITTED, Right.MERGE_SUBMITTED} <= ON_THE_ROLES_PAGE
+    # Shown: a role holding Verify, where the frame opens the Glass, reads Work; one without, Hidden.
+    opened = frozenset({Right.INVESTIGATE})
+    assert level_of(opened | {Right.VERIFY_SUBMITTED}, row) == "work"
+    assert level_of(opened, row) == "hidden"
+    assert level_of(ROLE_RIGHTS["analyst"], row) == "work"
+    assert level_of(ROLE_RIGHTS["data_engineer"], row) == "hidden"
+    # Never given or taken in the grid: every level is refused, Hidden included.
+    assert row.levels == ()
+    for level in ("hidden", "read", "work"):
+        with pytest.raises(MenuRefused) as refused:
+            rights_with(opened | {Right.VERIFY_SUBMITTED}, row, level)
+        assert refused.value.error == "level_not_offered"
+        assert "role's page" in refused.value.message
 
 
 def test_a_roles_level_is_read_from_its_rights() -> None:
