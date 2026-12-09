@@ -58,6 +58,8 @@ SWEEP = {
 #: its realm is named with the product's name.
 DEFAULT_ADDRESS = "https://ospreyflow.localhost"
 DEFAULT_SETTINGS = "network:\n  public_origin: https://ospreyflow.localhost\n"
+#: The name the default deployment's rendered copy of its settings holds, and its checkout's not.
+RENDERED_NAME = "Rendered copy's service"
 
 
 class SignInKeycloak(FakeKeycloak):
@@ -237,11 +239,13 @@ def test_a_restore_into_a_named_deployment_registers_its_own_sign_in_too(
     assert status == 200, page
 
 
-def test_start_build_on_the_default_deployment_still_reads_the_checkouts_settings(
+def test_start_build_on_the_default_deployment_reads_its_rendered_copy_of_the_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The other side of the fix: `default` (rendered under `deploy/generated/<profile>/`, its
-    `osprey.yaml` copied beside its compose file) is registered from its own settings, as before."""
+    """The other side of the fix: `default`, rendered under `deploy/generated/<profile>/` with a
+    copy of its `osprey.yaml` beside its compose file, is registered from that rendered copy, the
+    file every other refresh step reads. Here the copy names a service the checkout's own file does
+    not (an edit to the checkout not yet applied), so the realm's name says which was read."""
     settings = {"network": {"public_origin": DEFAULT_ADDRESS}}
     config = OspreyConfig.model_validate(settings)
     checkout = tmp_path / "checkout"
@@ -260,7 +264,8 @@ def test_start_build_on_the_default_deployment_still_reads_the_checkouts_setting
         for name in sorted(set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?", compose)) - held):
             env += f"{name}=held-{name.lower()}\n"
         folder.mkdir(parents=True)
-        (folder / "osprey.yaml").write_text(DEFAULT_SETTINGS, encoding="utf-8")
+        rendered_copy = DEFAULT_SETTINGS + f"appearance:\n  service_name: {RENDERED_NAME}\n"
+        (folder / "osprey.yaml").write_text(rendered_copy, encoding="utf-8")
         (folder / "compose.yaml").write_text(compose, encoding="utf-8")
         (folder / "deployment.env").write_text(env, encoding="utf-8")
         (folder / "litellm.yaml").write_text(render_litellm_config(config), encoding="utf-8")
@@ -273,4 +278,4 @@ def test_start_build_on_the_default_deployment_still_reads_the_checkouts_setting
     assert redirect.startswith(DEFAULT_ADDRESS)
     assert keycloak.client(GLASS_CLIENT_ID)["redirectUris"] == [redirect]
     assert keycloak.authorise(GLASS_CLIENT_ID, redirect)[0] == 200
-    assert keycloak.realm["displayName"] == "OspreyFlow"
+    assert keycloak.realm["displayName"] == RENDERED_NAME, "the rendered copy, not the checkout's"
