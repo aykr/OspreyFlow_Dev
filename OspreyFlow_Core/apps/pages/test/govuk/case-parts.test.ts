@@ -37,6 +37,23 @@ function mainLinks(html: string): string[] {
   }
 }
 
+/** Names (a link's own text, which is its accessible name) that two or more links with different destinations share. */
+function sharedNames(links: readonly { name: string; href: string }[]): string[] {
+  const byName = new Map<string, Set<string>>();
+  for (const l of links) byName.set(l.name, (byName.get(l.name) ?? new Set()).add(l.href));
+  return [...byName].filter(([, hrefs]) => hrefs.size > 1).map(([name]) => name);
+}
+
+/** Every link in the main landmark, by accessible name (its text) and destination. */
+function namedLinks(html: string): { name: string; href: string }[] {
+  const dom = new JSDOM(html);
+  try {
+    return Array.from(dom.window.document.querySelectorAll("main a")).map((a) => ({ name: (a.textContent ?? "").replace(/\s+/g, " ").trim(), href: a.getAttribute("href") ?? "" }));
+  } finally {
+    dom.window.close();
+  }
+}
+
 /** Every path the service's table names, unclassified ones first in the message. */
 function unclassified(paths: readonly string[]): string[] {
   return paths.filter((p) => classify(p) === undefined);
@@ -101,5 +118,17 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
   it("C1e: a page added to the table and named in no list is found (C1a shown red)", () => {
     const planted = [...ALL_PAGES.map((p) => p.path), "/cases/a-new-page"];
     expect(unclassified(planted)).toEqual(["/cases/a-new-page"]);
+  });
+
+  it("C1f: no two links on the case page with different destinations share a name (WCAG 2.4.4): the contents' History and the part Case history", async () => {
+    const page = await openPage(`/cases?case=${CASE}`, { recording: "case-page" });
+    expect(page.status).toBe(200);
+    expect(namedLinks(page.html).length).toBeGreaterThan(15);
+    expect(sharedNames(namedLinks(page.html))).toEqual([]);
+  });
+
+  it("C1g: the check in C1f finds two links of one name going to two places, and lets two going to one place be (C1f shown red)", () => {
+    expect(sharedNames([{ name: "History", href: "#history" }, { name: "History", href: "/cases/case-history?case=c" }])).toEqual(["History"]);
+    expect(sharedNames([{ name: "Brief", href: "#brief" }, { name: "Brief", href: "#brief" }])).toEqual([]);
   });
 });
