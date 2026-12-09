@@ -27,7 +27,7 @@ came from.
 | Role | What they do |
 | --- | --- |
 | **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. |
+| **Data Engineer** | Builds and runs pipelines, merges the submitted data analysts have verified and decides held rows. |
 | **Administrator** | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. |
 | **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. |
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. |

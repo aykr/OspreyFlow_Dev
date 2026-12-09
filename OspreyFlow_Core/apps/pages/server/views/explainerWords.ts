@@ -1,14 +1,17 @@
 /**
  * The words of OspreyFlow's three explainers, served as one page, "How this works" (owner ruling R91; task FE7). One model, told three
- * ways: Administrator "How access works", Data engineer "How data reaches a dataset", Analyst "How cases and data work". Each is the first
+ * ways: Administrator "How access works", Data Engineer "How data reaches a dataset", Analyst "How cases and data work". Each is the first
  * chapter of its guide. The glossary is said once, for the page. British English, no real data, no import: a plain data module.
  *
  * Brought up to this release from the 5 December v2 text (HOW_ACCESS_CASES_AND_DATA_WORK_2026-12-05_v2.html), each statement resting on a
  * page this base serves (paths under OspreyFlow_Core/apps/pages/server; landing R's review went through each one):
- *  - What analysts add: drawn on a case's board and promoted to the dataset, reviewed in Load data › Analyst promotions (Runs): Approve
- *    and commit, Reject with a reason, Keep it waiting; each one load; under Second person reviews never by the person who sent it;
- *    reverted by an operator's command with the Conduit stopped, not in the pages: views/promotionsWords.ts:160-192 (R93's interim; the
- *    Submitted data page, a verify step and an analysis's findings going to it are C3's, not this release's).
+ *  - What analysts add (C3; R94; brought up to it by FE13, after C3 merged into this release): what an analyst draws on a case's board
+ *    is submitted data, listed on the case's Submitted data tab with where each item stands; another analyst verifies it, with a comment,
+ *    and a data engineer holding Merge submitted data merges it from Load data's step 4, Review submitted data (a dry run first), or
+ *    rejects it with a reason that goes back to its adder: views/submittedWords.ts:8-13, views/reviewSubmittedWords.ts:70,
+ *    views/loadDataNav.ts:81; nobody merges an item they added or verified: services/api/submissions.py `_check_merge`. A promotion sent
+ *    before submitted data began is still reviewed in Load data › Analyst promotions (Runs), each one load, reverted by an operator's
+ *    command with the Conduit stopped: views/promotionsWords.ts:160-192.
  *  - A whole drawing merged into a dataset: Load data › Drawn merges: map its types, tick the matches (each proposed as the same), dry
  *    run, merge: views/drawnMergeWords.ts:246-276.
  *  - Analyse adds a found path's items to the case, which keeps them: views/analyseWords.ts:23-26.
@@ -39,7 +42,7 @@ const THREE_THINGS: ExplainerBlock = {
   heading: "Three things decide what a person sees",
   list: [
     "Your units. Every dataset belongs to one unit and a person belongs to one or more. You see only your units' datasets and the cases on them. Anything else is not there for you.",
-    "Your role. It decides what you can do with them: an Analyst works cases, a Reports viewer reads reports, a Data engineer loads the data.",
+    "Your role. It decides what you can do with them: an Analyst works cases, a Reports Viewer reads reports, a Data Engineer loads the data.",
     "Your clearance and codes. They decide, item by item, what you see. An item marked above your clearance, or carrying a handling code you do not hold, is left out and never hinted at.",
   ],
 };
@@ -48,7 +51,7 @@ const ACCESS: Explainer = {
   id: "access",
   heading: "How access works",
   audience: "For administrators",
-  guideChapter: "Chapter 1 of the administration guide",
+  guideChapter: "The opening of the administration guide, before section 1",
   lead: "Nobody is given a dataset or a case one person at a time: people get units and a role, and their clearance and handling codes do the rest.",
   blocks: [
     THREE_THINGS,
@@ -58,9 +61,9 @@ const ACCESS: Explainer = {
         caption: "What each role can do with a unit's datasets and cases",
         head: ["Role", "Datasets of the unit", "Cases on those datasets"],
         rows: [
-          ["Analyst", "Starts cases on them. Adds to them only through a case: what they draw on its board is promoted to the dataset for review.", "Works every case."],
-          ["Reports viewer", "No direct use.", "Reads reports and published dossiers. Changes nothing."],
-          ["Data engineer", "Loads them, marks them, and reviews what analysts promote to them.", "Can also start and work cases, for example to check a load."],
+          ["Analyst", "Starts cases on them. Adds to them only through a case: what they draw on its board is submitted data, which another analyst verifies and a data engineer merges.", "Works every case."],
+          ["Reports Viewer", "No direct use.", "Reads reports and published dossiers. Changes nothing."],
+          ["Data Engineer", "Loads them, marks them, and merges the submitted data analysts have verified.", "Can also start and work cases, for example to check a load."],
           ["Rule author", "No direct use.", "Writes the alert rules that watch them."],
           ["Administrator", "Their settings, never their contents.", "Names, datasets and Authors, never contents. Names a new Author for a case that has none."],
         ],
@@ -72,7 +75,7 @@ const ACCESS: Explainer = {
         "Keep the list of units in Admin › Organisation and units. Only someone who holds Manage the organisation can add a unit or remove one. A unit can be removed only when nothing belongs to it.",
         "Set each person up in Admin › People: their units, their roles, their clearance and the handling codes they may see. You can give only the codes you hold yourself.",
         "Look after cases without an Author in Admin › Cases. When an Author leaves, choose another Analyst in the unit. An Author can also hand a case over from Case settings.",
-        "Choose, for each dataset, how what analysts promote to it is reviewed, for example Second person reviews.",
+        "See that those who check analysts' submitted data hold Verify submitted data, and those who merge it into a dataset hold Merge submitted data.",
       ],
     },
     {
@@ -89,7 +92,7 @@ const ACCESS: Explainer = {
         caption: "Common questions and where to look",
         head: ["Question", "Where to look"],
         rows: [
-          ["Someone cannot see a case", "Check, in order: one of their units is the case's unit; they have the Analyst or Reports viewer role; their clearance and codes allow the items they expect. A unit that is not on the list opens nothing."],
+          ["Someone cannot see a case", "Check, in order: one of their units is the case's unit; they have the Analyst or Reports Viewer role; their clearance and codes allow the items they expect. A unit that is not on the list opens nothing."],
           ["Someone can see too much", "Within a unit, everyone in a role sees every case. Narrow sensitive work with a handling code that only the right people hold, or give it its own unit."],
           ["Someone is leaving", "Disable their account in Admin › People (Disable…), or Transfer and disable to hand their cases on first. A case left with no Author shows as No Author in Admin › Cases: choose a new Author."],
           ["A new team starts work", "If they must not see the existing work, add a unit for them, then put their people and their datasets in it. Someone who works across both belongs to both units."],
@@ -103,8 +106,8 @@ const DATA: Explainer = {
   id: "data",
   heading: "How data reaches a dataset",
   audience: "For data engineers",
-  guideChapter: "Chapter 1 of the data engineer guide",
-  lead: "A dataset changes only through Load data: your own pipelines, and what you approve of what analysts promote from their cases.",
+  guideChapter: "Section 1 of the developer guide, for data engineers",
+  lead: "A dataset changes only through Load data: your own pipelines, and what you merge of what analysts submit from their cases.",
   blocks: [
     { ...THREE_THINGS, heading: "Who sees what you load" },
     {
@@ -115,20 +118,20 @@ const DATA: Explainer = {
       heading: "Your datasets",
       list: [
         "A dataset belongs to one unit. Only someone who holds Manage the organisation can give it to another unit.",
-        "Every Analyst in the unit can start cases on it, and every Reports viewer can read the reports made from them.",
+        "Every Analyst in the unit can start cases on it, and every Reports Viewer can read the reports made from them.",
         "New datasets are made only here, in Load data. Analysts cannot make one.",
       ],
     },
     {
-      heading: "What analysts promote to you",
+      heading: "What analysts submit to you",
       paragraphs: [
-        "Analysts draw new items and links on a case's board and promote them to the dataset. Each promotion waits for review; under Second person reviews it is never reviewed by the person who sent it.",
+        "Analysts draw new items and links on a case's board. Each is submitted data: another analyst verifies it, with a comment, and then it waits for you.",
       ],
       list: [
-        "Review them in Load data, from Runs, under Analyst promotions. You need the right Review promotions.",
-        "For each one: Approve and commit, Reject with a reason, or Keep it waiting.",
-        "A possible match is proposed as the same, for a person to confirm later. Records are never merged.",
-        "Each promotion you approve is one load, listed with its load number. An operator reverts one with a command, with the Conduit stopped; it is not undone from these pages.",
+        "Review it in Load data, step 4, Review submitted data. You need the right Merge submitted data.",
+        "Choose verified items of one case, do a dry run, then merge them into the dataset. Or reject one with a reason, which goes back to the analyst who added it.",
+        "Nobody merges an item they added or verified. Records are never merged with each other.",
+        "A promotion sent before submitted data began is still reviewed from Runs, under Analyst promotions. Each one approved is one load; an operator reverts one with a command, with the Conduit stopped.",
         "A whole drawing is merged in Load data under Drawn merges: map its types, tick the matches you are sure of, do a dry run, then merge.",
       ],
     },
@@ -143,8 +146,8 @@ const ANALYST: Explainer = {
   id: "analyst",
   heading: "How cases and data work",
   audience: "For analysts and reports viewers",
-  guideChapter: "Chapter 1 of the analyst guide",
-  lead: "You work on your units' datasets through cases. What you add stays in your case until a data engineer approves it into the dataset.",
+  guideChapter: "Section 1 of the user guide, for analysts",
+  lead: "You work on your units' datasets through cases. What you add stays in your case until another analyst verifies it and a data engineer merges it into the dataset.",
   blocks: [
     { ...THREE_THINGS, heading: "What you can see" },
     { heading: "Two people in one case", paragraphs: ["Two people in the same case can see different items. Each sees what their own clearance and codes allow."] },
@@ -152,7 +155,7 @@ const ANALYST: Explainer = {
       heading: "Cases",
       list: [
         "Start a case on one of your units' datasets. You become its Author: you name it and hand it over from Case settings.",
-        "Every Analyst in the case's unit can work your case, and every Reports viewer there can read its reports. There is no sharing to set up.",
+        "Every Analyst in the case's unit can work your case, and every Reports Viewer there can read its reports. There is no sharing to set up.",
         "A drawing always belongs to a case. Starting one asks which dataset it is about and makes a case for it.",
         "If work must stay with fewer people, ask an administrator. It can be narrowed with a handling code, or worked in its own unit.",
       ],
@@ -160,7 +163,7 @@ const ANALYST: Explainer = {
     {
       heading: "Adding to the data",
       paragraphs: [
-        "A case reads its dataset and never changes it. New items and links are drawn on the case's board and promoted to the dataset, where a data engineer approves or rejects each; the board shows each one's status.",
+        "A case reads its dataset and never changes it. New items and links are drawn on the case's board, and each is submitted data: the case's Submitted data tab shows where each one stands. Another analyst verifies it and a data engineer merges it into the dataset; a rejected item comes back to you with the reason.",
         "Analyse can add the items a found path turns up to the case, which keeps them. You cannot make a new dataset: ask a data engineer to load new data.",
       ],
     },
@@ -195,7 +198,7 @@ export const EXPLAINER_WORDS: {
       ["Unit", "A part of the organisation, and a wall: people see only their own units' datasets and cases. A person can be in several units. Units are the list in Admin."],
       ["Dataset", "The data a unit works on, loaded by data engineers. It belongs to one unit."],
       ["Case", "A piece of work on one dataset. It belongs to the dataset's unit. The person who made it is its Author."],
-      ["Promotion", "Items and links an analyst drew on a case's board and sent to the dataset. It waits until a data engineer approves or rejects it."],
+      ["Submitted data", "Items and links an analyst drew on a case's board. Another analyst verifies them; a data engineer then merges them into the dataset, or sends them back with a reason."],
       ["Dossier", "An analyst's hypothesis: the items for and against it, the gaps, a conclusion with a probability word, and its versions."],
       ["Case record", "The page of a case's dossiers. A closed dossier stays in it, read-only; it never changes the dataset."],
       ["Provenance", "Where a fact came from: its sources, and the steps taken on it."],

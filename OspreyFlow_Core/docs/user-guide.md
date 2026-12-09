@@ -38,10 +38,16 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.99** · 2026-12-08 · For OspreyFlow v0.7.0 · Issued
+**Version 2.05** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.05 | 2026-12-09 | The role table's Data Engineer merges the submitted data analysts have verified (C3), as the role list says; §1.1 names the roles as the role list does ("Reports Viewer", "Data Engineer"). Version set at merge. |
+| 2.04 | 2026-12-09 | §7.2 and §7.4: a rule kept just for you is yours alone: nobody else reads it, in the list, its page, the rule audit or the audit, administrators included; only you change, test or retire it; it cannot be shared ("A private rule can't be shared. Make a new rule for the case."); a leaver's is retired at **Transfer and disable**, not handed on (the owner's R202 and R208). §7.6, §7.8, §7.11 and §7.12: a draft's page has **Preview on the last 90 days**, **Test over the last 30 days** and **Deploy the rule**, deployed once tested by another holder of Deploy alert rules, never its writer, with nothing waiting (R113); the sentences saying these pages cannot preview or make a rule live are gone (FE13). Version set at merge. |
+| 2.03 | 2026-12-09 | §5.4: the case's timeline page, its three views; **Over time** counts by 7 days when the case has events on more than 60 days ("Counted in 7-day periods, from ‹day›."), and its table pages at 26 periods ("Showing periods 1 to 26 of ‹N›.", **Next page**, **Previous page**), every bar drawn on each page (the owner's R208; the visual sweep's F06b). Version set at merge. |
+| 2.02 | 2026-12-09 | §5.2, the timeline strip: when there is nothing to play it says why, of what is known: the case has no dated events only when its own count is none; otherwise the graph is empty, or nothing on it is dated; items drawn later bring **Play** (the visual sweep's F02). Version set at merge. |
+| 2.01 | 2026-12-09 | §5.1 and §5.2: an empty graph says so and lists the case's five **Most connected** items you can see, with **Put on graph** for an Editor or Author (R201); the live graph needs the right to investigate, and without it is the same "not found" page as a case you cannot see (it no longer names the tools it leaves out); the case's views include **Submitted data**. §3: Home says what the service is for. Version set at merge. |
+| 2.00 | 2026-12-09 | §1.1, **How cases and data work**, the analysts' explainer of the service's page *How this works* (the owner's R91; FE13): your units, role, clearance and codes decide what you see; cases on your units' datasets, with no sharing to set up; what you add is submitted data, verified by another analyst and merged by a data engineer (C3); dossiers and the case record; provenance. §1: you see the cases of your units. Version set at merge. |
 | 1.99 | 2026-12-08 | §5.14: **Add to a board** and **Attach evidence…** from the graph's item menu and the Inspector, choosing one of your own boards or a new one; evidence is a file added on the board as submitted data (FC9; the owner's R94 (2)). Numbered at C3's merge. |
 | 1.98 | 2026-12-08 | §5.14 and §5.15: a new kind of link is named on a board's link form, and **Same as…** submits two items as the same; the case's *Link types in this case* page and the graph's **Define a new link type** are gone (FC8 part 2; the owner's R94). Numbered at C3's merge. |
 | 1.97 | 2026-12-08 | §5.14: what you draw on a board is submitted data, checked by another person; a board has no *Promote…* any more, and drawing needs the right to submit data (FC8; the owner's R94 and R127 Q3). Numbered at C3's merge. |
@@ -166,8 +172,8 @@ The service has **four places**, each with one job. You see only the places your
 Three things about the data run through everything below:
 
 - **What you see is decided for you, and nothing hidden is hinted at.** Every record carries a
-  classification and handling codes; you see what your clearance allows, in the cases you have been
-  given. A record you cannot see is not drawn, not counted in a figure, and cannot be found by its
+  classification and handling codes; you see what your clearance allows, in the cases of your units
+  (section 1.1). A record you cannot see is not drawn, not counted in a figure, and cannot be found by its
   links. The status bar says how many items were hidden by handling — never which. The same holds
   for where a record came from: a record's sources are named only when every dataset the record
   belongs to is one this case reads (section 5.6).
@@ -176,6 +182,60 @@ Three things about the data run through everything below:
 - **Records are never merged.** Records that seem to be one person or organisation are linked with a
   score, and shown as one at the strictness the case is set to. Change the strictness and they come
   apart again; nothing was overwritten.
+
+### 1.1 How cases and data work
+
+You work on your units' datasets through cases. What you add stays in your case until another analyst
+verifies it and a data engineer merges it into the dataset.
+
+#### What you can see
+
+- Your units. Every dataset belongs to one unit and a person belongs to one or more. You see only your
+  units' datasets and the cases on them. Anything else is not there for you.
+- Your role. It decides what you can do with them: an Analyst works cases, a Reports Viewer reads
+  reports, a Data Engineer loads the data.
+- Your clearance and codes. They decide, item by item, what you see. An item marked above your clearance,
+  or carrying a handling code you do not hold, is left out and never hinted at.
+
+#### Two people in one case
+
+Two people in the same case can see different items. Each sees what their own clearance and codes allow.
+
+#### Cases
+
+- Start a case on one of your units' datasets. You become its Author: you name it and hand it over from
+  Case settings.
+- Every Analyst in the case's unit can work your case, and every Reports Viewer there can read its
+  reports. There is no sharing to set up.
+- A drawing always belongs to a case. Starting one asks which dataset it is about and makes a case for
+  it.
+- If work must stay with fewer people, ask an administrator. It can be narrowed with a handling code, or
+  worked in its own unit.
+
+#### Adding to the data
+
+A case reads its dataset and never changes it. New items and links are drawn on the case's board, and
+each is submitted data: the case's Submitted data tab shows where each one stands. Another analyst
+verifies it and a data engineer merges it into the dataset; a rejected item comes back to you with the
+reason.
+
+Analyse can add the items a found path turns up to the case, which keeps them. You cannot make a new
+dataset: ask a data engineer to load new data.
+
+#### Dossiers and the case record
+
+A dossier is your hypothesis. You gather items for and against it, with your comments, name the gaps, and
+give a conclusion with a probability word. It is Working, Supported or Not supported, and every change is
+kept as a version.
+
+Dossiers stay in the case and never go to the dataset. The case's dossiers are its case record: a closed
+dossier is read-only and stays in it.
+
+#### Where a fact came from
+
+Open an item's Provenance page from the graph. It shows where each fact came from, the steps taken in
+this case, and your other cases that hold the item.
+The same words are the service's own page **How this works** (*How cases and data work*), linked from **About**.
 
 ## 2. Signing in
 
@@ -216,8 +276,9 @@ themselves; a place your roles do not open is shown as Home. This is kept for th
 
 ![Home: the places your roles open, what needs your attention, and your recent cases](images/user/03-start.png)
 
-After signing in you arrive at **Home**. It greets you, says who you are signed in as, with your
-clearance and your roles, and then shows:
+After signing in you arrive at **Home**. It says what the service is for ("‹service› helps analysts
+**stitch intelligence together to support an investigation**: …"), says who you are signed in as, with
+your clearance and your roles, and then shows:
 
 - **a card for each place your roles open**, each with **Open ‹place›** and its key (`G`, `I`, `R`,
   `A`). An analyst sees the Glass and Rules and Monitoring. With no place at all it says "Your account
@@ -285,7 +346,7 @@ What you may do in a case is your level and your **roles** together:
 | Role | What it is for |
 | --- | --- |
 | **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. |
+| **Data Engineer** | Builds and runs pipelines, merges the submitted data analysts have verified and decides held rows. |
 | **Administrator** | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. |
 | **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. |
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. |
@@ -375,7 +436,7 @@ added from outside, such as a VAST Challenge dataset, is a case of its own named
 
 ### 5.1 Where to start
 
-While the canvas is empty — or any time from the rail's **Explore** — **Where to start** shows what
+**Where to start** (the jump on the graph's title row, or the link in an empty graph's sentence) shows what
 the case holds: counts of each type, the most connected entities, the busiest links and days, groups
 and the entities that bridge them, what is new since the last loads, and starter questions. **Add…**
 on any entity draws it alone, with its 25 or 50 busiest links, or with all of them. **Add many from a
@@ -390,12 +451,24 @@ things and links in this case, follow a link to what is next to it, and add what
 to the case appears here without reloading the page." The graph is the case's own, shared by everyone
 working on it.
 
+**An empty graph.** While nothing is on the case's graph, the canvas says "Nothing is on this case's graph
+yet. Choose Where to start, search this case, or Find connections to put items on it.", its **Where to
+start** a link to that page, and lists the case's five **Most connected** items you can see, each as
+"‹name› · ‹type› · n links", from the same ranking as Where to start, with **See them all in Where to
+start**. An Editor or Author of the case has **Put on graph** on each: it adds that one item to the
+case's graph, as **Add to the case's graph** on a search result does (section 5.5), and the graph then
+says "It has been put on the case's graph." or "It could not be put on the case's graph. Nothing has
+changed, and there is nothing you need to do." A Viewer sees the five with no button. An item you may
+not see is never among them (R201).
+
 **The page** uses the window's width. **The title row** holds the page's heading and the jumps to the graph's own pages,
 on one line.
 
 **The case's views.** Every page of a case opens with the case's name and its views as tabs. On the views themselves the case's
 name is the page's main heading, and the view's own name (the graph's title, say) the heading under it: **Graph**, this page,
-**Map**, the case's graph as it stands now, on a map (section 5.3), **Timeline** and **Board**; a screen reader names
+**Map**, the case's graph as it stands now, on a map (section 5.3), **Timeline** (section 5.4), **Board** and
+**Submitted data** (what this case has added to the board, and where each item stands; it needs the right to
+investigate); a screen reader names
 them *Views of this case*. Under them, *This case* links to **Where to start**, **Reports** and **Case settings**, with the
 case's other pages under **More tools**; each is offered only if your rights open it. Dates chosen on the graph's
 timeline go with **Graph** and **Map**. All are plain links, so they work from the keyboard and without scripts.
@@ -414,8 +487,8 @@ measures and cross-filter (query builder)** (section 5.10), **Explore the case**
 between two items** (section 5.8), **Find paths between two items**, **Add many items to the graph by
 their identifiers** (section 5.5), **Saved views, each with its matrix view** (section 5.13),
 **Neighbourhood risk of an item**, **Connection strength** (section 5.12), **History and restore**
-(section 5.9). All but Saved views need the right to investigate; without it, the page names the ones it leaves
-out and why. The query builder's link promises measures and a cross-filter, which the query builder does
+(section 5.9). The live graph itself needs the right to investigate: without it, the case's graph is the
+same "not found" page as a case you cannot see, with nothing drawn, and none of these pages is opened. The query builder's link promises measures and a cross-filter, which the query builder does
 not have.
 
 **The toolbar**, one or two rows across the graph, starts with **Draw your graph**: '"Draw your graph" opens a whiteboard: sketch people,
@@ -508,6 +581,14 @@ removes, what falls outside them; **Show the whole case**; **Compare with anothe
 lit** (section 5.4); and **The same figures as tables, on the timeline page**. **By day and hour** has
 **Choose cells** (days, from hour, to hour) and **Show these cells on the graph**, **Weekends, all day** and
 **Clear the cells**. With scripts on you can drag across the strip or the grid instead.
+
+**When there is nothing to play**, the strip says why, of what is known, and offers no **Play**: "This case has
+no dated events, so there is nothing to play." only when the case's own count, the one its fold says, is
+none; otherwise it is the graph's: "Nothing is on the graph yet, so there is nothing to play.", or "Nothing
+on the graph has a dated event, so there is nothing to play." ("… a dated event in these dates, …" with
+dates chosen). If when the case's items were first seen could not be read, it says "When this case's items
+were first seen could not be read just now, so there is nothing to play." Items with dated events put on
+the graph later bring **Play**, without reading again (the visual sweep's F02).
 
 **The side column** is the window's height, held in view as the page scrolls, and scrolls on its own. It holds four
 panels, **Inspector**, **Metrics**, **Query builder** and **Find connections**, each with Hide and Show, Full width and
@@ -626,6 +707,28 @@ evidence of taking part." The first 50 are listed and the rest counted. Past wha
 through, nothing is shown, not even part of the answer, and the page says what to narrow.
 
 ### 5.4 The timeline
+
+**The case's timeline** is the case's **Timeline** view (`/cases/timeline?case=…`), a page of its own that
+works without scripts and needs the right to investigate. Its tabs, *Show the timeline*, are **Over time**,
+**By weekday and hour** and **List**; times are in UTC.
+
+- **Over time** counts the case's events by the day ("Counted by the day."), or by the hour when they all
+  fall on one day ("Counted by the hour."). When the case has events on more than 60 days it counts them in
+  7-day periods, "Counted in 7-day periods, from ‹day›.", and in 30-day or 365-day periods past 400 of
+  those; the total is the same either way. A bar is drawn for every period, and a table gives the same
+  figures; periods with no events are not listed. Past 26 periods the table shows 26 a page, says
+  "Showing periods 1 to 26 of ‹N›.", and has **Next page** and **Previous page** under *Pages of the
+  periods*; every bar is still drawn on every page, and the dates, kinds and item you chose are kept from
+  page to page (the owner's R208).
+- **By weekday and hour** is a grid of the case's events, each cell an hour of a day of the week.
+- **List** lists the events, newest first, a page at a time.
+
+**Show a window of dates** (**From** and **To**) narrows each view to those dates; **Show the whole case**
+undoes it, and **Show these dates on the graph** takes the window to the graph. A case with no dated
+events says "This case has no dated events."
+
+The rest of this section describes the timeline strip as it was drawn in the workspace before 0.7.5's
+pages; on these pages the strip under the graph is described in section 5.2.
 
 ![The timeline: daily events across the case](images/user/14-timeline.png)
 
@@ -1403,6 +1506,14 @@ Who may see an alert is said at the top of its page, after its kind and severity
 - **Only its owner**: a hotlist kept to its owner, a drawn item's alert, and a rule kept just for its
   author.
 
+**A rule kept just for you is yours alone** (the owner's R202 and R208). Nobody else in the case reads it:
+to them it is not there, in the list, on its page, in **Changes to this case's rules** or in the audit,
+administrators included, and its alerts and counts are yours alone. Only you change it, test it or retire
+it; another person who tries is told "A rule kept just for one person is changed, tested or retired by them
+alone." It cannot be shared: a change that would send its alerts to the case or a team is refused, "A
+private rule can't be shared. Make a new rule for the case." When an administrator hands on a leaver's work
+with **Transfer and disable**, a rule kept just for the leaver is retired, not handed on.
+
 ### 7.3 Working an alert, and closing it
 
 Open an alert from the queue. Its page is headed with its kind, then its severity and who sees it, and
@@ -1463,7 +1574,7 @@ It lists its **Versions** ("It has no versions yet." for a new one), and a sched
 steps, DMN for the decision.", with **Download as BPMN** and **Download as DMN**, each recorded in the
 export ledger; only a rule written as a sentence, for one dataset, has them. **Show its alerts** opens the
 case's queue. **Changes to this case's rules**, the rule audit, is offered to the case's Authors and
-administrators who may read it, and **Held rows** (§7.7) to an Editor or Author who may read them.
+administrators who may read it (it never shows another person's rule kept just for them), and **Held rows** (§7.7) to an Editor or Author who may read them.
 
 Rules made from the typology templates (§7.9) and rules for the whole deployment, made before these pages,
 are listed here and still run; these pages make neither.
@@ -1601,9 +1712,16 @@ watch yet."
 **Not in the editor yet.** The editor has no blank for conditions on the item, its links, how often or how
 strongly connected; a rule's page shows such conditions on a rule made before these pages (§7.4), but
 nothing here writes them, and the editor's hint that "Its conditions are offered from that dataset's
-model" offers none yet. There is no **Preview on the last 90 days**, no **Test on the last 30 days**, no
-**Make live**, no shown drawn pattern and no template. A draft saved here does not run until it is made
-live, and these pages cannot make it live.
+model" offers none yet. There is no template.
+
+**4. Preview, test and deploy.** A draft's page has **Preview on the last 90 days** ("Over the last 90 days,
+in ‹dataset›, this rule would have raised n alerts."), **Test over the last 30 days** ("Over the last 30 days
+it would have raised n alerts.") and **Deploy the rule**. A draft is deployed once it is tested, by another
+holder of Deploy alert rules at Editor level or above: its writer is told "You wrote this draft, so another
+holder of Deploy alert rules deploys it.", and the one who deploys it is the second person, so nothing
+waits ("“‹name›” is deployed. It now runs, and its alerts reach the case's queue."; R113). A draft does not
+run until it is deployed. A rule over several items, from a saved pattern, has **Test the pattern now**
+instead of a preview.
 
 ### 7.7 Held rows
 
@@ -1622,8 +1740,9 @@ tile on Home counts the rows held for review (section 6a.5).
 
 ### 7.8 Preview on the last 90 days
 
-*Not on these pages yet.* The rule editor (§7.6) has no preview: a draft cannot be counted against the
-case's data before it is made live.
+A draft's **Preview on the last 90 days** (§7.6) counts the alerts it would have raised in the rule's
+dataset; it changes nothing. "The preview found more than can be counted at once, so no number is given.
+Narrow the rule with a condition and preview again." when it finds too many to count.
 
 ### 7.9 Alerts from the typologies
 
@@ -1674,8 +1793,7 @@ it, and raises an alert for each new finding, once.
   used the service within the last 24 hours. Otherwise it is recorded as not run, and runs at its next slot
   after they sign in (the administration guide, §6a.7).
 
-A rule saved as a draft on these pages does not run, on a schedule or otherwise, until it is made live,
-which these pages do not offer yet (§7.6).
+A rule saved as a draft does not run, on a schedule or otherwise, until it is deployed (§7.6).
 
 ### 7.12 A second person's approval
 
@@ -1690,9 +1808,10 @@ back**. You see "You proposed this close; another member with the right approves
 with **Withdraw the close**. An alert only you can see has no second reader, and you close it alone.
 
 **A rule waiting for a second person.** A rule's page says when a version of it is waiting for a second
-person's approval, and lists who approved or rejected each version under **Versions**. Approving or
-rejecting a rule is not on these pages yet. The editor's dataset choice says when making a rule live on a
-dataset waits for a second person's approval.
+person's approval, and lists who approved or rejected each version under **Versions**. A tested draft never
+waits: the one who deploys it, never its writer, is the second person (§7.6). Only a change to a rule for
+the whole deployment, made before these pages, waits for an administrator's approval, which these pages do
+not offer.
 
 ## 8. Ownership and due diligence
 

@@ -5,6 +5,9 @@
  * screens (its Home card, the administrator's Welcome step) are not added: R93 moved them to 0.7.6. The page is words alone: it reads nothing from the Conduit, so it says the same to every signed-in
  * person, and a request without a session goes to sign-in as every page's does (rule 4: its one access check).
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
@@ -71,11 +74,17 @@ describe("How this works (FE7, R91)", () => {
     for (const gone of ["Saved view", "saved view", "Additions", "Send to the dataset"]) expect(text, gone).not.toContain(gone);
   });
 
-  it("EX1c: the explainers promise nothing this release does not serve (the review): no verify step, no Submitted data page, no analysis finding sent to it, no reason shown in the case, no in-app revert", () => {
+  it("EX1c: the explainers promise nothing this release does not serve (the review): no analysis finding sent to it, no in-app revert", () => {
     const text = JSON.stringify(EXPLAINER_WORDS);
-    for (const unserved of ["verif", "Submitted data", "submitted data", "analysis as its source", "can be reverted", "sees the reason in the case", "reason you will see", "history together", "Stop them signing in"]) {
+    for (const unserved of ["analysis as its source", "can be reverted", "sees the reason in the case", "reason you will see", "history together", "Stop them signing in"]) {
       expect(text, unserved).not.toContain(unserved);
     }
+  });
+
+  it("EX1d: what an analyst adds is said as this release serves it since C3 (FE13): submitted data, verified by another analyst and merged by a data engineer, never promoted from a board", () => {
+    const text = JSON.stringify(EXPLAINER_WORDS);
+    for (const served of ["Submitted data", "Verify submitted data", "Merge submitted data", "Review submitted data"]) expect(text, served).toContain(served);
+    for (const gone of ["promoted to the dataset", "promote them to the dataset", "Review promotions", "what analysts promote"]) expect(text, gone).not.toContain(gone);
   });
 
   it("EX2: access: without a session the page is not drawn, and the request goes to sign-in", async () => {
@@ -86,11 +95,31 @@ describe("How this works (FE7, R91)", () => {
   });
 });
 
+/** Each explainer's guide, under `docs/`, by the explainer's id (FE13: each is mirrored into the guide its chapter line names). */
+const GUIDE_OF: Record<"access" | "data" | "analyst", string> = { access: "administration-guide.md", data: "developer-guide.md", analyst: "user-guide.md" };
+const flat = (text: string): string => text.replace(/\s+/g, " ");
+const guideText = (file: string): string => flat(readFileSync(fileURLToPath(new URL(`../../../../docs/${file}`, import.meta.url)), "utf8"));
+
+describe("the guides mirror the explainers (FE13)", () => {
+  it("EX3: each guide carries its explainer: its heading, lead, every block's heading and every sentence, row and question of it", () => {
+    for (const explainer of EXPLAINER_WORDS.explainers) {
+      const guide = guideText(GUIDE_OF[explainer.id]);
+      const said: string[] = [explainer.heading, explainer.lead];
+      for (const block of explainer.blocks) {
+        said.push(block.heading, ...(block.paragraphs ?? []), ...(block.list ?? []));
+        for (const row of block.table?.rows ?? []) said.push(...row);
+      }
+      for (const words of said) expect(guide, `${GUIDE_OF[explainer.id]}: ${words}`).toContain(flat(words));
+    }
+  });
+});
+
 describe("the Welcome's data engineer step (the review's S4)", () => {
-  it("WS1: it says what Analyst promotions does, and promises no verify step and no dry run before a merge", () => {
-    const step = (WELCOME_ROLES["data_engineer"]?.steps ?? []).find((s) => s.href.startsWith("/studio/runs/promotions"));
-    expect(step?.says).toBe("Analysts promote what they draw on a case's board. Approve and commit each one, reject it with a reason, or keep it waiting.");
-    expect(JSON.stringify(WELCOME_ROLES)).not.toMatch(/verif|Dry run, then merge/);
+  it("WS1: it says what Review submitted data does since C3 (FE13): verified by another analyst, merged after a dry run or rejected with a reason, never promoted", () => {
+    const step = (WELCOME_ROLES["data_engineer"]?.steps ?? []).find((s) => s.title === "Review submitted data");
+    expect(step?.href).toBe("/studio/review-submitted");
+    expect(step?.says).toBe("What analysts draw on a case's board is submitted data, verified by another analyst. Merge it into the dataset after a dry run, or reject it with a reason.");
+    expect(JSON.stringify(WELCOME_ROLES)).not.toMatch(/promote|Approve and commit|Keep it waiting|runs\/promotions/);
   });
 });
 
