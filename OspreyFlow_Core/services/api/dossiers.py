@@ -827,7 +827,7 @@ class DossierStore:
 
     @classmethod
     async def connect(cls, dsn: str) -> DossierStore:
-        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5)
+        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=4)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(96096)")
             await conn.execute(_BOOTSTRAP_SQL)

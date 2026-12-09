@@ -211,6 +211,10 @@ def store_memory(resources: ResourcesConfig) -> StoreMemory:
 #: FS1's submission store (4) and FS5's case purpose store (5); raised to 240, the same room
 #: (15) over the measured 225 as 220 had over 205. The pools are left as they are (Amendment 43
 #: decision 3).
+#: **9 December 2026 (land-f2c4-c3 round 2):** 240 and 4 once F2/C4 and C3 added three stores at 5
+#: (dossiers, saved results, report canvas); not raised, since the cloud platform's 1000 holds a
+#: ceiling of at most 247 (Amendment 46): the three new stores were given 4, 3 and 4, so 236 and 4,
+#: exactly this ceiling, with no room (Amendment 43's note of that day).
 CONDUIT_POOL_CEILING = 240
 #: Conduits allowed at their ceiling at once: the one a deployment runs, and a second (a replica,
 #: or a worker opening the same stores; a restart's old and new processes overlapping).

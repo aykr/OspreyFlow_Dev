@@ -495,7 +495,7 @@ class ReportStore:
 
     @classmethod
     async def connect(cls, dsn: str) -> ReportStore:
-        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5)
+        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=4)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(99099)")
             await conn.execute(_BOOTSTRAP_SQL)

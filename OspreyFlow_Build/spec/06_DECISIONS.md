@@ -37810,6 +37810,21 @@ raised to **240**, the same room (15) over the measured 225 as 220 had over 205,
 (2 × (240 + 20) + 100 + 10 + 50 + 20) and Amendment 49's floor **440** (1 × (240 + 20) + 180). The
 cloud platform's own copy (`harness/cloud_platform/connections.py`) follows, and its managed database's
 parameter group (1000) still covers the least it must allow (978 for production).
+
+**Note of 9 December 2026 (land-f2c4-c3 round 2's `postgres-connections-test`).** F2/C4 and C3 added three
+Conduit stores, each with a pool of 5: the dossiers (`services/api/dossiers.py`, cc095b136), the saved results
+(`saved_results.py`, 3b0344849) and the report canvas (`report_canvas.py`, b467ef13b). The measuring test found one
+Conduit's pools at **240, with Entra ID's 4 more**, past the ceiling of 240. **This time the ceiling is not raised,
+because it cannot be raised by the usual room:** the cloud platform's least is 3 × (ceiling + 20) + 198 in
+production, so the owner's 1000 (Amendment 46) holds a ceiling of at most 247; the 6 December rule (the measured 244
+and 15) would need 259, a least of 1035. Instead the three new stores, not yet released, are given the pools their
+peers have (28 of the Conduit's stores open 4): the dossiers' and the report canvas's 4, the saved results' 3 (one
+statement per acquire, never a transaction, nothing done while it is held). Each holds a connection for one statement
+or one short transaction under the case's advisory lock, so a case's writes queue on the lock before the pool; how
+often a pool reaches its maximum is still not measured (decision 3), and the pools of released stores are left as
+they are. One Conduit's pools are now 236 and 4, **exactly the ceiling of 240, with no room**: the next store that
+opens a pool turns the test red, and then either a pool is given up or the owner raises Amendment 46's 1000 with the
+ceiling.
 ### ADR-114, Amendment 46 (13 November 2026) — The cloud-platform profile's RDS: `db.t4g.large` in every shape, `max_connections` 1000 in its parameter group
 
 **The finding** (R1 on kind, finding 15; the orchestrator's review of 4b, 13 November 2026): the install runbook asked
