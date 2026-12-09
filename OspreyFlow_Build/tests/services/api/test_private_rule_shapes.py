@@ -14,14 +14,18 @@ shape a store can hold and every draft shape a route saves, this table holds:
 
 The readers' own SQL (`private_rule_sql`, `owner_clause`) and the other copies (`sentence_rules.is_just_me`,
 `rule_schedule._just_me`) are tied to the same word on a live Postgres row for every shape in
-`test_rule_audit_owners_alone_store.py` (a store test, wired as one).
+`test_rule_audit_owners_alone_store.py` (a store test, wired as one). The draft page's copy (`ownerAlone`, FE13) is tied to the
+store's by one checked-in table of these shapes, `OspreyFlow_Core/apps/pages/test/fixtures/private-rule-shapes.json`, which both
+sides read (`test_the_page_and_the_store_read_one_table_of_private_rules`, and the page's RE14).
 
-THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none (it reads the one table file named above).
 """
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -87,6 +91,32 @@ def test_would_widen_and_the_alert_path_agree(rule_shape: str, draft_shape: str)
     # B: refused exactly where a private rule's draft declares a wider audience than its owner.
     declared = _rule(just_me and not isinstance(draft, SentenceRuleParams), draft)
     assert would_widen(rule, _scope_of(draft)) == (kept_just_for_its_owner(rule) and not _owners_alone(declared))
+
+
+#: FE13's tie (rule 12): the draft page's copy of "private" (`apps/pages/server/views/ruleEditorWords.ts`, `ownerAlone`) is held to this
+#: same checked-in table by `apps/pages/test/govuk/rule-editor.test.ts` (RE14); here, the table is these shapes, and the store agrees.
+TABLE_PATH = (Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "apps" / "pages" / "test" / "fixtures" / "private-rule-shapes.json")  # fmt: skip
+
+
+def test_the_page_and_the_store_read_one_table_of_private_rules() -> None:
+    table = json.loads(TABLE_PATH.read_text(encoding="utf-8"))
+    # The table's shapes are this file's, as the store holds them (a shape added here and not there fails).
+    assert table["rules"].keys() == RULES.keys() and table["drafts"].keys() == DRAFTS.keys()
+    for name, (just_me, params) in RULES.items():
+        assert (table["rules"][name]["just_me"], table["rules"][name]["params"]) == (just_me, params.model_dump(mode="json")), name
+    for name, params in DRAFTS.items():
+        assert table["drafts"][name]["params"] == params.model_dump(mode="json"), name
+    # The store's word agrees with every row: the rule now, and the rule after each draft (the column kept).
+    differ = []
+    for name, (just_me, params) in RULES.items():
+        if kept_just_for_its_owner(_rule(just_me, params)) != table["rules"][name]["private"]:
+            differ.append((name, "now"))
+        for draft_name, draft in DRAFTS.items():
+            if kept_just_for_its_owner(_rule(just_me, draft)) != table["private_after"][name][draft_name]:
+                differ.append((name, draft_name))
+    assert differ == []
+    # Of something: both answers, now and after.
+    assert {r["private"] for r in table["rules"].values()} == {v for d in table["private_after"].values() for v in d.values()} == {True, False}
 
 
 def test_the_table_holds_both_answers() -> None:

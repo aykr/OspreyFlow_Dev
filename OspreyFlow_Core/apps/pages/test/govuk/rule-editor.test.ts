@@ -17,6 +17,7 @@
  *  - a draft no one else can reach from the rule's own page, so no one can deploy it                              -> RE9
  *  - a private rule's owner sent to another holder (no one else can read it), or offered Deploy for a draft that
  *    would share it (FE13 (a))                                                                                      -> RE11
+ *  - the page's word for a private rule drifting from the store's (`test/fixtures/private-rule-shapes.json`)     -> RE14
  *  - a refusal to share a private rule, at Deploy or at a save, drawn as anything but the route's words, or a save's
  *    typed frame lost (FE13 (b))                                                                                     -> RE12, RE13
  *  - a link not chosen from the subject's own link types, or sent with its blanks missing                         -> RL1, RL2
@@ -35,8 +36,14 @@
  *  - the drawn pattern not shown on a pattern rule's new page or its draft (S3)                                -> RP10
  *  - Write a new rule saying no sentence before a save, or asking one of anything but the form's choices (S3)  -> RS5
  */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { ownerAlone, readDraftVersion, readHeldRule } from "../../server/views/ruleEditorWords.js";
 
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { OpenedPage, Recording } from "../kit/page.js";
@@ -238,6 +245,34 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
     const shared = await openPage(DRAFT, { recording: with_(TESTED) });
     expect(buttonsOf(shared.html)).not.toContain("Deploy the rule");
     expect(shared.text).toContain(ANOTHER_DEPLOYS);
+  });
+
+  it("RE14 (FE13, rule 12): the page's owner-alone word agrees with the store's table of private rules, row for row", () => {
+    // One checked-in table both sides read: the store's kept_just_for_its_owner is held to it by
+    // `OspreyFlow_Build/tests/services/api/test_private_rule_shapes.py`; here the page's, through its own readers of the rules list and draft.
+    const table = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "private-rule-shapes.json"), "utf8")) as {
+      rules: Record<string, { just_me: boolean; params: unknown; private: boolean }>;
+      drafts: Record<string, { params: Record<string, unknown> }>;
+      private_after: Record<string, Record<string, boolean>>;
+    };
+    const differ: string[] = [];
+    let alone = 0;
+    for (const [ruleName, rule] of Object.entries(table.rules)) {
+      const held = readHeldRule({ id: "r-t", owner_id: "owner-t", just_me: rule.just_me, params: rule.params });
+      for (const [draftName, draft] of Object.entries(table.drafts)) {
+        const version = readDraftVersion({ name: "t", proposed_by: "owner-t", params: draft.params });
+        if (version === undefined) throw new Error(`the draft "${draftName}" is not read as a draft`);
+        const expected = rule.private && table.private_after[ruleName]?.[draftName] === true;
+        if (ownerAlone(held, version, "owner-t") !== expected) differ.push(`${ruleName} / ${draftName}: expected ${expected}`);
+        // Never for anyone but its owner, nor for a reader the page could not name.
+        if (ownerAlone(held, version, "someone-else") || ownerAlone(held, version, undefined)) differ.push(`${ruleName} / ${draftName}: not the owner`);
+        if (expected) alone += 1;
+      }
+    }
+    expect(differ).toEqual([]);
+    // Of something: some pairs are the owner's alone, some are not.
+    expect(alone).toBeGreaterThan(0);
+    expect(alone).toBeLessThan(Object.keys(table.rules).length * Object.keys(table.drafts).length);
   });
 
   it("RE12 (FE13 (b)): Deploy refused as sharing a private rule says the route's words, never that the rule changed", async () => {
