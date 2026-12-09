@@ -270,7 +270,8 @@ RULE_ROUTES = {
     ("GET", "/rules/{rule_id}/draft"): "a rule's draft: its sentence or pattern, never a match",
     ("GET", "/rules/{rule_id}/versions"): "a rule's versions: who changed it, when, its sentence or pattern",
     ("GET", "/rules/{rule_id}/export.{kind}"): "a rule as a standard file: the rule alone",
-    ("GET", "/rules/{rule_id}/runs"): "its schedule and runs, each with how many alerts it raised (counted as the rule's run, 0.7.6)",
+    ("GET", "/rules/{rule_id}/runs"): "its schedule and runs; how many alerts a run raised only to whom those alerts go (a routed rule's "
+    "team, a just-me rule's author: R185); anyone else reads that it ran",
     ("POST", "/rules/drafts"): "a new draft, saved",
     ("POST", "/rules/drafts/pattern"): "a new draft from the writer's own saved pattern",
     ("POST", "/rules/sentence/compile"): "a sentence checked against the ontology; reads no store",
@@ -349,6 +350,18 @@ def test_each_route_said_to_carry_no_alert_carries_none(monkeypatch: pytest.Monk
         with triage_routes(monkeypatch) as (client, who):
             status, body = answer(client, who, reader, by_key[(method, path)])
         assert status == 200 and graph_words_in(body) == [] and reason_words_in(body) == [], (path, status, body)
+
+
+def test_each_rule_route_gives_a_reader_without_investigate_nothing_they_may_not_see() -> None:
+    """R185 (rule 15): RULE_ROUTES is run, each entry as a reader of exactly its rights and the place's without investigate, over a
+    just-me rule of another person's with a run and a version its author tested, a rule routed to a team the reader is not in, and
+    alerts carrying reasons: no graph, no reason's words, no count they may not see, and no answer of 500. Red with `/runs` telling
+    them the just-me rule's count."""
+    from tests.services.api.test_rule_routes_without_investigate import run_each
+
+    routes = {(m, p): r for m, p, r in case_routes()}
+    assert all("investigate" not in routes[key] for key in RULE_ROUTES)
+    assert run_each({key: routes[key] for key in RULE_ROUTES}, PLACE) == []
 
 def test_a_known_left_route_reads_as_exactly_its_own_right() -> None:
     """The N-fixes review's S2: `_rights_of` itself, on a real route: PUT …/datasets asks `work_cases` and nothing else."""

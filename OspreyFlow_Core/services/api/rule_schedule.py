@@ -152,21 +152,23 @@ def runs_for_reader(
     rule: TypologyRule, runs: Sequence[RuleRun], reader: Principal
 ) -> list[RuleRun]:
     """ADR-146 decision 8 (rule 7): a rule routed to a team says how many alerts each run raised to
-    the team's members alone; anyone else reads that it ran, or failed, and not how many."""
+    the team's members alone; R185 (rule 3): a "just me" rule's alerts are its author's alone
+    (monitor-only), so how many is said to its author alone. Anyone else reads that it ran, or
+    failed, and not how many."""
     from .alerts import reader_teams
     from .sentence_rules import routed_team_of
 
     team = routed_team_of(rule)
-    if team is None or team in reader_teams(reader):
+    if _just_me(rule):
+        if reader.id == rule.owner_id:
+            return list(runs)
+        words = "its alerts are its author's alone, who alone sees how many it raised."
+    elif team is None or team in reader_teams(reader):
         return list(runs)
+    else:
+        words = "its alerts go to its team, who alone see how many it raised."
     return [
-        r.model_copy(
-            update={
-                "alerts": 0,
-                "words": f"{r.outcome.capitalize()}: its alerts go to its team, who alone see how "
-                "many it raised.",
-            }
-        )
+        r.model_copy(update={"alerts": 0, "words": f"{r.outcome.capitalize()}: {words}"})
         if r.outcome in ("ran", "failed")
         else r
         for r in runs

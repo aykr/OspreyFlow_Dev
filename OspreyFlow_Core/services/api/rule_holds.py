@@ -73,6 +73,16 @@ _COUNTS_A_RULES_FINDINGS = ("rule_evaluated", "rule_evaluation_failed")
 _UNJUDGED = ("documents_not_judged", "words_without_counts")
 
 
+def _owners_alone(alert: Alert) -> bool:
+    """A watch alert its owner alone reads: a just-me rule's (`monitor:sentence:<rule>`) or any
+    other of no typology and no team, as the queue's own query reads it (`alerts.py`)."""
+    return (
+        alert.typology is None
+        and alert.team is None
+        and not alert.rule_id.startswith(("analyst:", "drawn_watch:"))
+    )
+
+
 async def readable_rule_audit(
     audit: AuditWriter,
     graph: GraphPort,
@@ -112,6 +122,12 @@ async def readable_rule_audit(
         if entry.action in _ABOUT_AN_ALERT and "alert_id" in entry.detail:
             alert = current.get(str(entry.detail["alert_id"]))
             if alert is None or alert.id not in admitted or alert.id not in routed:
+                return None
+            # The owner's ruling (landing R, 9 December 2026): a "just me" rule's firing is read by
+            # its rule's owner alone, as the queue gives its owner alone the watch alert it raised
+            # (no typology, no team); withheld here, before paging, so no total or count tells
+            # another reader it exists.
+            if _owners_alone(alert) and alert.owner_id != reader.id:
                 return None
             return evidence_node_ids(alert), list(alert.edge_ids), list(alert.event_ids)
         return _ids(entry, "node_ids"), _ids(entry, "edge_ids"), _ids(entry, "event_ids")

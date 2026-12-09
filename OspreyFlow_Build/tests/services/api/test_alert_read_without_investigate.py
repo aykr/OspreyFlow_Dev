@@ -97,6 +97,17 @@ class KindedStore(TriageStore):
         kind = "hotlist" if row.alert.rule_id.startswith("hotlist:") else row.kind
         return QueueRow(row.alert, kind, row.severity, row.audience)  # type: ignore[arg-type]
 
+    async def cited_by_ids(self, alert_ids: Any) -> dict[str, Alert]:
+        """`AlertStore.cited_by_ids`: each alert asked, unscoped (the rule audit's check)."""
+        return {a.id: a for a in self.alerts if a.id in set(alert_ids)}
+
+    async def routed_readable(self, alert_ids: Any, principal: Principal) -> set[str]:
+        """`AlertStore.routed_readable`: those routed to no team or to one of the reader's (the store's query)."""
+        from services.api.alerts import reader_teams
+
+        teams = set(reader_teams(principal))
+        return {a.id for a in self.alerts if a.id in set(alert_ids) and (a.routed_team is None or a.routed_team in teams)}
+
     async def set_suppression(self, alert_id: str, *_: Any, **__: Any) -> Alert:
         """`AlertStore.set_suppression`, recorded as a write, answering the alert as stored (the triage paths' tests)."""
         self.writes.append(f"suppress {alert_id}")
