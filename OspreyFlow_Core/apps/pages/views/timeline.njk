@@ -13,6 +13,9 @@
     The error summary is wrapped in a block that takes the focus as the page arrives: the pack's error summary moves the focus only with
     its script, which these pages do not load. -#}
 {% extends "layout.njk" %}
+{#- The visual sweep's F06 (9 December 2026; an owner-approved exception to the layout freeze): a working page, the window's width with
+    its gutters (the theme frame's rule), as the 5 December prototype draws its working pages; its views a row of tabs. -#}
+{% set frameWidth = "full" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}
 {% from "ui/emptyState.njk" import emptyState %}
@@ -23,6 +26,7 @@
 {% from "ui/textField.njk" import textField %}
 {% block content %}
 {% if view.kind == "timeline" %}
+<div class="app-timeline">
 {% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>
 {% elif view.kinds and view.kinds.refused %}<div tabindex="-1" autofocus data-part="kinds-problem">{{ errorSummary({ title: words.kindsProblem, errors: [{ text: view.kinds.refused, href: "#timeline-kind" }] }) }}</div>{% endif %}
 <{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
@@ -39,9 +43,9 @@
 </section>{% endif %}
 {#- The part a step swaps: everything from the views to the body, the same on every page of the timeline. -#}
 <div data-part="stepped">
-<nav aria-label="{{ words.views }}">
-<ul>
-{% for choice in view.views %}<li>{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
+<nav aria-label="{{ words.views }}" class="app-timeline__views">
+<ul class="app-sub-tabs__list">
+{% for choice in view.views %}<li class="app-sub-tabs__item{% if not choice.href %} app-sub-tabs__item--current{% endif %}">{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
 {% endfor %}</ul>
 </nav>
 <form method="get" action="/cases/timeline" aria-labelledby="timeline-window-heading" novalidate>
@@ -159,6 +163,7 @@
 </div>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+</div>
 {% elif view.kind == "right" %}
 <h1>{{ title }}</h1>
 {{ problem(needed) }}
