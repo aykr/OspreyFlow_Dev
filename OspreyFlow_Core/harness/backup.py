@@ -773,7 +773,14 @@ def backup_configuration(compose_file: Path, target: Path) -> list[tuple[str, Pa
     root key no backup carries (R13, the owner's ruling of 2 December 2026): a restored deployment
     answers with its own install's authority."""
     written: list[tuple[str, Path]] = []
+    own_settings = compose_file.parent / "osprey.yaml"
     for relative, source in CONFIGURATION_SOURCES:
+        if relative == "config/osprey.yaml" and own_settings.is_file():
+            # The deployment's own settings, the copy its render keeps beside its compose file: for
+            # one kept by name (ADR-138) the checkout's `osprey.yaml` is another deployment's
+            # (the review of the "sweep" fix, 9 December 2026). Rendered before the copy: the
+            # checkout's, as before.
+            source = own_settings
         if not source.exists():
             raise BackupFailed("configuration", f"{source} does not exist")
         destination = target / relative
