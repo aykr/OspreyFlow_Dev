@@ -343,3 +343,26 @@ async def test_the_answer_just_asked_names_its_author_as_the_conversation_does()
         search_working_set=None,
     )
     assert got.author_name == "Demo Analyst"
+
+
+async def test_a_placed_proposals_board_and_its_placer_are_told_to_the_placer_alone() -> None:
+    """Landing C3's re-check (rules 3, 7): a question's proposal is a finding of its real Document, so it can be
+    placed from the findings page (FC10). A board is its maker's own, so the conversation sends the board and
+    the item it became to the person who placed it, and to no other reader; and the account that placed it to
+    nobody but that person (the page says who by the directory's name, from the findings list)."""
+    service, _, candidates, _, _ = await _service()
+    answered = await service.ask("inv-1", "Who?", ANALYST)
+    proposal = answered.candidates[0].id
+    await candidates.claim_placement(proposal, ANALYST, board_id="b-analysts-own")
+    await candidates.set_placed_item(proposal, "i-placed")
+    colleague = Principal(id="analyst-2", clearance="OFFICIAL", org_unit="unit-1")
+
+    (theirs,) = await service.history("inv-1", colleague)
+    (mine,) = await service.history("inv-1", ANALYST)
+
+    seen = next(c for c in theirs.candidates if c.id == proposal)
+    assert seen.status is CandidateStatus.PLACED
+    assert (seen.placed_board_id, seen.placed_item_id, seen.reviewed_by) == (None, None, None)
+    assert "b-analysts-own" not in theirs.model_dump_json()
+    own = next(c for c in mine.candidates if c.id == proposal)
+    assert (own.placed_board_id, own.placed_item_id, own.reviewed_by) == ("b-analysts-own", "i-placed", ANALYST.id)

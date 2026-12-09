@@ -406,6 +406,9 @@ def test_a_placed_findings_board_is_told_to_its_placer_alone_and_no_account_is_n
         board, placed.candidates.records[to_place].placed_item_id,
     )  # fmt: skip
     assert (bob[to_place]["placed_board_id"], bob[to_place]["placed_item_id"]) == (None, None)
+    # Rule 7 (the re-check): the account that placed it goes to that person alone; others read the name.
+    assert bob[to_place]["reviewed_by"] is None and alice[to_place]["reviewed_by"] == "alice"
+    assert alice[to_dismiss]["reviewed_by"] is None and bob[to_dismiss]["reviewed_by"] == "bob"
     assert board not in str(bob)
     assert alice[to_place]["reviewed_by_name"] == bob[to_place]["reviewed_by_name"] == "Alice Ash"
     assert alice[to_dismiss]["reviewed_by_name"] is None
