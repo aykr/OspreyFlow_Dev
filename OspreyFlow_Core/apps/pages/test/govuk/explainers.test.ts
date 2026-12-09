@@ -70,6 +70,13 @@ describe("How this works (FE7, R91)", () => {
     for (const gone of ["Saved view", "saved view", "Additions", "Send to the dataset"]) expect(text, gone).not.toContain(gone);
   });
 
+  it("EX1c: the explainers promise nothing this release does not serve (the review): no verify step, no Submitted data page, no analysis finding sent to it, no reason shown in the case, no in-app revert", () => {
+    const text = JSON.stringify(EXPLAINER_WORDS);
+    for (const unserved of ["verif", "Submitted data", "submitted data", "analysis as its source", "can be reverted", "sees the reason in the case", "reason you will see", "history together", "Stop them signing in"]) {
+      expect(text, unserved).not.toContain(unserved);
+    }
+  });
+
   it("EX2: access: without a session the page is not drawn, and the request goes to sign-in", async () => {
     const res = await request(appFor()).get(PATH);
     expect(res.status).toBe(302);
