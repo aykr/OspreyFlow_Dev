@@ -41,7 +41,7 @@ describe("the case's own navigation (FE2)", () => {
       ["Map", "/cases/map?case=c-quay&graph=now", false],
       ["Timeline", null, true],
       ["Board", "/cases/boards?case=c-quay", false],
-      // C3 (FC11; R94; scenario SD): the fifth tab, last, with no right of its own to be drawn (the page's own read decides).
+      // C3 (FC11; R94; scenario SD): the fifth tab, last, offered with the right to investigate, which its list route asks (R54).
       ["Submitted data", "/cases/submitted?case=c-quay", false],
     ]);
   });
@@ -80,6 +80,11 @@ describe("the case's own navigation (FE2)", () => {
     expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);
     const bareMore = Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
     for (const text of ["Query builder", "Find connections", "Find paths", "Add items from a list"]) expect(bareMore).not.toContain(text);
+    // C3's Submitted data tab asks investigate, as its list route does: hidden from this reader, with every other view (rule 12;
+    // the second review's S2). Planted: drawn for everyone, as it was at the merge, the sweep found seven pages leading to Page not found.
+    const bareTabs = tabs(bare).map(([text]) => text);
+    expect(bareTabs).not.toContain("Submitted data");
+    expect(tabs(d).map(([text]) => text)).toContain("Submitted data");
     const more = Array.from(d.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
     expect(more).toEqual(expect.arrayContaining(["Explore the case's data", "Query builder", "Find connections", "Find paths", "Site plans", "The case's history"]));
   });

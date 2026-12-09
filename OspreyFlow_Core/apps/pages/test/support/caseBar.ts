@@ -84,7 +84,8 @@ export function caseNavStops(current: "Graph" | "Map" | "Timeline" | "Board" | n
   const analyse = rights.analyse ?? investigate;
   return [
     ...["Graph", "Map", "Timeline", "Board"].filter((v) => v !== current).map((v) => `a: ${v}`),
-    // FC10: a reader who holds `submit_data` (the place form's right) is offered the case's Submitted data too, after the views.
+    // C3: the case's Submitted data tab, after the views, offered with `investigate` as its list route asks; a fixture whose reader
+    // holds it and whose tree serves the page passes `submitted: true`.
     ...(rights.submitted === true ? ["a: Submitted data"] : []),
     ...(investigate ? ["a: Where to start"] : []),
     ...(analyse ? ["a: Analyse"] : []),
