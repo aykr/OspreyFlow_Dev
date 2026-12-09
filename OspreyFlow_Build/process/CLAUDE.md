@@ -34,7 +34,7 @@ outside the stated scope of the change — a correction to one section must not 
 
 1. **Conformance suites are written before adapters.** The suite defines the contract.
 2. **Never truncate a result silently.** The working set cap returns a typed `limit_exceeded`
-   error with three options. A bare slice near the working set is a defect.
+   error with two options (R146: no saved views). A bare slice near the working set is a defect.
 3. **Access control lives in the adapter**, injected into the traversal or the `WHERE` clause —
    never applied in the Conduit after retrieval. An unauthorised principal must not be able to
    detect a filtered node's existence via path length, degree count or histogram bucket.

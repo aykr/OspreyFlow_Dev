@@ -64,60 +64,13 @@ definitions:
 
 rows:
   # ---- model weights ------------------------------------------------------------------------------
-  - id: W1
-    kind: weight
-    name: "qwen2.5:7b-instruct"
-    pin: "845dbda0ea48"
-    ships: >-
-      Default extraction model: pulled at first start by the `ollama-models` job when it is absent
-      from the volume, and checked against this manifest id after the pull.
-    named_in: [packages/schemas/deployment.py, harness/render.py]
-    licence: Apache-2.0
-    where_read: >-
-      registry.ollama.ai manifest library/qwen2.5:7b-instruct, whose bytes hash to 845dbda0ea48 (the
-      pin). Its licence layer sha256:832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e
-      (11343 bytes, hash checked) is the Apache License, Version 2.0. Read 21 November 2026.
-    test: osi-weights
-    status: confirmed
-
-  - id: W2
-    kind: weight
-    name: "qwen2.5:14b-instruct"
-    pin: "7cdf5a0187d5"
-    ships: >-
-      Not default: only with `resources.gpu: nvidia`, or when `models.extraction` names it.
-    named_in: [packages/schemas/deployment.py]
-    licence: Apache-2.0
-    where_read: >-
-      registry.ollama.ai manifest library/qwen2.5:14b-instruct, whose bytes hash to 7cdf5a0187d5 (the
-      pin). Its licence layer is the same blob as W1's, sha256:832dd9e00a68…, the Apache License,
-      Version 2.0. Read 21 November 2026.
-    test: osi-weights
-    status: confirmed
-
-  - id: W3
-    kind: weight
-    name: "qwen2.5:0.5b-instruct"
-    pin: "a8b0c5157701"
-    ships: >-
-      Default: always in the pull script (the conformance and chat route); pulled at first start
-      when absent.
-    named_in: [harness/render.py]
-    licence: Apache-2.0
-    where_read: >-
-      registry.ollama.ai manifest library/qwen2.5:0.5b-instruct, whose bytes hash to a8b0c5157701 (the
-      pin). Its licence layer is the same blob as W1's, sha256:832dd9e00a68…, the Apache License,
-      Version 2.0. Read 21 November 2026.
-    test: osi-weights
-    status: confirmed
-
   - id: W4
     kind: weight
     name: "all-minilm:22m-l6-v2-fp16"
     pin: "1b226e2802db"
     ships: >-
       Default: the embeddings model, in the pull script; pulled at first start when absent.
-    named_in: [harness/render.py, packages/schemas/deployment.py]
+    named_in: [packages/schemas/model_catalogue.yaml]
     licence: Apache-2.0
     where_read: >-
       registry.ollama.ai manifest library/all-minilm:22m-l6-v2-fp16, whose bytes hash to 1b226e2802db
@@ -125,6 +78,19 @@ rows:
       (11357 bytes, hash checked) is the Apache License, Version 2.0. Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "sentence-transformers (Hugging Face)"
+      country: US
+      read: >-
+        https://raw.githubusercontent.com/UKPLab/sentence-transformers/master/README.md ("Maintainer: Tom
+        Aarsen, Hugging Face"), and Hugging Face's terms (a Delaware corporation, New York). Read 7 December
+        2026.
+    origin:
+      name: "Microsoft"
+      country: null
+      must_read: >-
+        Microsoft's seat, on a page of its own that states it: the card's base model
+        nreimers/MiniLM-L6-H384-uncased is cut from microsoft/MiniLM, whose card names no place.
 
   - id: W5
     kind: weight
@@ -132,7 +98,7 @@ rows:
     pin: "c865c80afc38"
     ships: >-
       Default: the vision model, in the pull script (not waited on at start); pulled when absent.
-    named_in: [harness/render.py, packages/schemas/deployment.py]
+    named_in: [packages/schemas/model_catalogue.yaml]
     licence: Apache-2.0
     where_read: >-
       registry.ollama.ai manifest library/moondream:1.8b-v2-q4_K_M, whose bytes hash to c865c80afc38
@@ -140,6 +106,16 @@ rows:
       Version 2.0. Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "M87 Labs"
+      country: US
+      read: >-
+        https://moondream.ai/terms (M87 Labs, Inc., Seattle, WA 98107). Read 7 December 2026.
+    origin:
+      name: "M87 Labs"
+      country: US
+      read: >-
+        The card (vikhyatk/moondream2) names no base model: M87 Labs' own. Read 7 December 2026.
 
   - id: W6
     kind: weight
@@ -148,7 +124,7 @@ rows:
     ships: >-
       Default: the `whisper-models` job fetches it from the Hugging Face Hub at first start, into the
       speech server's cache; the job now refuses any other commit (PL11).
-    named_in: [packages/schemas/deployment.py, harness/render.py]
+    named_in: [packages/schemas/model_catalogue.yaml]
     licence: MIT
     where_read: >-
       https://huggingface.co/Systran/faster-whisper-tiny.en/raw/0d3d19a32d3338f10357c0889762bd8d64bbdeba/README.md,
@@ -157,6 +133,18 @@ rows:
       is a CTranslate2 conversion of openai/whisper-tiny.en. Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "SYSTRAN"
+      country: FR
+      read: >-
+        https://www.systran.net/en/privacy-policy/ (registered office 4 rue du Port aux Vins, Suresnes,
+        France). Read 7 December 2026.
+    origin:
+      name: "OpenAI"
+      country: US
+      read: >-
+        The card: "the conversion of openai/whisper-tiny.en"; https://openai.com/policies/row-terms-of-use/
+        (San Francisco, CA 94158). Read 7 December 2026.
     note: >-
       The speaches server image (B9) is a separate row; its MIT licence is the software's, not the
       weights'.
@@ -182,6 +170,18 @@ rows:
       pretrain/conll17.pt edde4c19…). Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "Stanford NLP Group"
+      country: null
+      must_read: >-
+        The Stanford NLP Group's seat, on a page of Stanford University's own that states it
+        (https://stanfordnlp.github.io/stanza/ names the group but no place).
+    origin:
+      name: "Stanford NLP Group"
+      country: null
+      must_read: >-
+        The Stanford NLP Group's seat, on a page of Stanford University's own that states it
+        (https://stanfordnlp.github.io/stanza/ names the group but no place).
     note: >-
       The card licenses the repository's models; the corpora they were trained on (the NER model's
       is OntoNotes 5) carry their own terms, which the owner's definition does not test and this
@@ -206,6 +206,16 @@ rows:
       MIT` and its METADATA `License: MIT`. Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "Explosion"
+      country: DE
+      read: >-
+        https://explosion.ai/legal (Berlin, Germany); the card's author is Explosion. Read 7 December 2026.
+    origin:
+      name: "Explosion"
+      country: DE
+      read: >-
+        Explosion trained it (the card names no base model). Read 7 December 2026.
     note: >-
       meta.json lists OntoNotes 5 as a training source "commercial (licensed by Explosion)": a
       training-data term, outside the definition, and not read further.
@@ -225,6 +235,18 @@ rows:
       2024-10-08). Read 21 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "dslim"
+      country: null
+      must_read: >-
+        Who dslim is and where: an individual's Hugging Face account, whose profile states neither. The
+        owner may rule on this model instead (ADR-154).
+    origin:
+      name: "Google"
+      country: null
+      must_read: >-
+        Google's seat, on a page of its own that states it: the card says "a bert-base-cased model that was
+        fine-tuned", Google's BERT.
 
   - id: W9
     kind: weight
@@ -235,7 +257,7 @@ rows:
       check the extraction pipeline (slice CO3g; the owner, 27 November 2026, option (a)), and checks
       the pulled tag against this manifest id. Its weights are 725,553,792 bytes (F16, 362M
       parameters). It says nothing of how well anything is extracted.
-    named_in: [packages/adapters/model_litellm/__init__.py, deploy/compose/litellm_config.yaml]
+    named_in: [packages/adapters/model_litellm/__init__.py, packages/schemas/model_catalogue.yaml, deploy/compose/litellm_config.yaml]
     licence: Apache-2.0
     where_read: >-
       The model's own card, https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/raw/main/README.md,
@@ -246,6 +268,138 @@ rows:
       checked): the Apache License, Version 2.0. Read 28 November 2026.
     test: osi-weights
     status: confirmed
+    publisher:
+      name: "Hugging Face"
+      country: US
+      read: >-
+        https://huggingface.co/terms-of-service ("Hugging Face, Inc., a Delaware corporation"; its terms
+        governed by the law of New York); the card's base model is HuggingFaceTB/SmolLM2-360M. Read 7
+        December 2026.
+    origin:
+      name: "Hugging Face"
+      country: US
+      read: >-
+        https://huggingface.co/terms-of-service ("Hugging Face, Inc., a Delaware corporation"; its terms
+        governed by the law of New York); the card's base model is HuggingFaceTB/SmolLM2-360M. Read 7
+        December 2026.
+
+  - id: W10
+    kind: weight
+    name: "granite4:micro"
+    pin: "89962fcc7523"
+    ships: >-
+      R129's default for Ask and Ask to search (landing M), on the CPU and the GPU alike: pulled by
+      the `ollama-models` job at first start when absent, and checked against this manifest id after
+      the pull.
+    named_in: [packages/schemas/model_catalogue.yaml]
+    licence: Apache-2.0
+    where_read: >-
+      registry.ollama.ai manifest library/granite4:micro, whose bytes hash to 89962fcc7523 (the pin). Its licence
+      layer sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+      (11358 bytes, hash checked) is the Apache License, Version 2.0, the same blob for all four
+      Granite 4 rows. Read 6 December 2026.
+    test: osi-weights
+    status: confirmed
+    publisher:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+    origin:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+
+  - id: W11
+    kind: weight
+    name: "granite4:tiny-h"
+    pin: "566b725534ea"
+    ships: >-
+      R129's default for extraction, on the CPU and on an NVIDIA GPU (landing M): pulled by the
+      `ollama-models` job at first start when absent, and checked against this manifest id after the
+      pull.
+    named_in: [packages/schemas/model_catalogue.yaml]
+    licence: Apache-2.0
+    where_read: >-
+      registry.ollama.ai manifest library/granite4:tiny-h, whose bytes hash to 566b725534ea (the pin). Its licence
+      layer sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+      (11358 bytes, hash checked) is the Apache License, Version 2.0, the same blob for all four
+      Granite 4 rows. Read 6 December 2026.
+    test: osi-weights
+    status: confirmed
+    publisher:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+    origin:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+
+  - id: W12
+    kind: weight
+    name: "granite4:1b"
+    pin: "26e4cb132798"
+    ships: >-
+      R129's small slot (landing M): the model port's proof and the conformance route, always in the
+      pull script; pulled at first start when absent.
+    named_in: [packages/schemas/model_catalogue.yaml]
+    licence: Apache-2.0
+    where_read: >-
+      registry.ollama.ai manifest library/granite4:1b, whose bytes hash to 26e4cb132798 (the pin). Its licence
+      layer sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+      (11358 bytes, hash checked) is the Apache License, Version 2.0, the same blob for all four
+      Granite 4 rows. Read 6 December 2026.
+    test: osi-weights
+    status: confirmed
+    publisher:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+    origin:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+
+  - id: W13
+    kind: weight
+    name: "granite4:small-h"
+    pin: "2f8a7367d441"
+    ships: >-
+      Not default (R129): catalogued as needing a GPU of 24 GB or more, pulled only when
+      `osprey.yaml` names it.
+    named_in: [packages/schemas/model_catalogue.yaml]
+    licence: Apache-2.0
+    where_read: >-
+      registry.ollama.ai manifest library/granite4:small-h, whose bytes hash to 2f8a7367d441 (the pin). Its licence
+      layer sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+      (11358 bytes, hash checked) is the Apache License, Version 2.0, the same blob for all four
+      Granite 4 rows. Read 6 December 2026.
+    test: osi-weights
+    status: confirmed
+    publisher:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
+    origin:
+      name: "IBM"
+      country: US
+      read: >-
+        https://www.ibm.com/contact/us/en/ (IBM's seat: Armonk, New York 10504); the model card names its
+        developers "Granite Team, IBM" and its base model IBM's own. Read 7 December 2026.
 
   # ---- map data -----------------------------------------------------------------------------------
   - id: M1

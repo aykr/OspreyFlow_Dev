@@ -138,6 +138,33 @@ jobs:
       # Its proof that it can fail: plants at the real shapes of the Glass's strings.
       - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_ui_words_check.py
 
+  # ADR-095 Amendment 3 (landing M): no model named in the product's code outside the model catalogue. See
+  # OspreyFlow_Build/tools/model_names_check.py's own docstring.
+  model-names-check:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, gcp, light]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync
+      - run: PYTHONPATH=../OspreyFlow_Build uv run python -m tools.model_names_check
+      # Its proof that it can fail: plants at the code's old shapes.
+      - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_model_names_check.py
+
+  # ADR-154 (landing M step 3): the model allow list. See OspreyFlow_Build/tools/model_allow_check.py's own docstring.
+  model-allow-check:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, gcp, light]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync
+      - run: PYTHONPATH=../OspreyFlow_Build uv run python -m tools.model_allow_check
+      # Its proof that it can fail: each refusal planted in the catalogue's and the register's own shapes.
+      - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_model_allow_check.py
+
   # `07_BUILD_PLAN.md`'s Phase 8 documentation-refresh entry, same shape as demo-guide-check
   # above: an allowlist of current debt (OspreyFlow_Build/tests/fixtures/domain_model_coverage_allowlist.txt) so
   # new drift fails immediately while existing debt stays enumerated and countable. See
@@ -695,6 +722,18 @@ jobs:
           docker restart "$pg"
           for i in $(seq 60); do docker exec "$pg" pg_isready -U osprey -d ospreyflow && break; sleep 1; done
           test "$(docker exec "$pg" psql -U osprey -d postgres -tAc 'SHOW max_connections')" = 400
+      # Q4's restore round trip (ADR-007 Amendment 1; the conductor's R152): `test_working_set_restore.py` dumps and
+      # restores the working sets' record with pg_dump and pg_restore, and fails in CI when they are not on the path.
+      # The runner has no PostgreSQL client, so each runs in this job's own Postgres service, whose version it matches.
+      - name: pg_dump and pg_restore on the path, the Postgres service's own
+        working-directory: .
+        run: |
+          dir="$RUNNER_TEMP/pg-client" && mkdir -p "$dir"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker exec -i %s %s "$@"\n' "${{ job.services.postgres.id }}" "$tool" > "$dir/$tool"
+            chmod +x "$dir/$tool"
+          done
+          echo "$dir" >> "$GITHUB_PATH"
       - uses: astral-sh/setup-uv@v3
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
@@ -867,6 +906,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_admin_converted_views.py
           ../OspreyFlow_Build/tests/services/api/test_audit_section_store.py
           ../OspreyFlow_Build/tests/services/api/test_promotion_sweep_live.py
+          ../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           ../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_type_store.py
@@ -925,6 +965,9 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_rule_maker_checker_routes.py
           ../OspreyFlow_Build/tests/services/api/test_rule_drafts_store.py
           ../OspreyFlow_Build/tests/services/api/test_rule_editor_routes.py
+          ../OspreyFlow_Build/tests/services/api/test_rule_editor_pattern_routes.py
+          ../OspreyFlow_Build/tests/services/api/test_rule_editor_review.py
+          ../OspreyFlow_Build/tests/test_seed_demo_rules.py
           ../OspreyFlow_Build/tests/test_migrate_rules_to_datasets_store.py
           ../OspreyFlow_Build/tests/services/api/test_strength_influencer_routes.py
           ../OspreyFlow_Build/tests/services/api/test_strength_sentence_rules.py
@@ -968,8 +1011,11 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_submission_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           ../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
+          ../OspreyFlow_Build/tests/services/api/working_set/test_working_set_record.py
+          ../OspreyFlow_Build/tests/services/api/working_set/test_working_set_restore.py
           ../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_item_provenance_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_places_shown_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_sites_list_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_admin_datasets_unit_route_store.py
@@ -1085,11 +1131,17 @@ jobs:
       ARCADEDB_HTTP_PORT: "2480"
       ARCADEDB_ROOT_PASSWORD: playwithdata123
       VALKEY_HOST: localhost
+      # CO3g (the owner, 27 November 2026): this job checks the pipeline with a small model of its
+      # own. Under this setting the extraction tests call smollm2:360m and the golden set's recall
+      # test is skipped, saying why: the deployment model's recall is release evidence
+      # (OspreyFlow_Build/tests/golden/release_evidence.py). This job alone sets it
+      # (OspreyFlow_Build/tests/conformance/model_port/model_setting.py).
+      OSPREY_CONFORMANCE_SETTING: ci
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync
-      - name: Start Ollama and pull the ADR-020-pinned models
+      - name: Start Ollama and pull this job's pinned models
         run: |
           # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
           docker rm -f ollama speaches litellm 2>/dev/null || true
@@ -1107,9 +1159,19 @@ jobs:
           # enforced by checking each pulled tag's own resulting manifest
           # digest instead, failing the job if a tag has moved upstream
           # rather than silently running a different model. Two models:
-          # `qwen2.5:0.5b-instruct` for extract(), `all-minilm:22m-l6-v2-fp16`
-          # for embed() — the same pair `deploy/compose/dev.yaml` pulls. The
-          # vision model (`moondream`) is deliberately not pulled here — see
+          # `smollm2:360m` for extract() (CO3g: this job's own, Apache-2.0,
+          # 726 MB: `adapters.model_litellm.CI_PIPELINE_MODEL`, whose route in
+          # `litellm_config.yaml` bounds its answer's length, so an answer that
+          # does not end is cut and cannot run into the deadline. The gateway
+          # release this job runs, LiteLLM 1.101.0, sends that bound to Ollama as
+          # `num_predict`: captured from that release against a stand-in engine
+          # (tests/conformance/model_port/gateway_cap_capture.json). This job's
+          # first run is the first with the bound and its own Ollama behind it),
+          # and `all-minilm:22m-l6-v2-fp16` for embed(), which
+          # `deploy/compose/dev.yaml` pulls too. The catalogue's conformance
+          # model, `granite4:1b`, is proven before each release instead, never
+          # here (R172: tests/conformance/model_port/port_release_evidence.py).
+          # The vision model (`moondream`) is deliberately not pulled here — see
           # `conformance-model-vision` below.
           pull_and_verify() {
             model="$1"; expected="$2"
@@ -1121,7 +1183,7 @@ jobs:
               exit 1
             fi
           }
-          pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701
+          pull_and_verify smollm2:360m 297281b699fc
           pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db
       - name: Start speaches and pull the ADR-020-pinned Whisper model
         run: |
@@ -1349,6 +1411,7 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_admin_converted_views.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_audit_section_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_promotion_sweep_live.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_lifespan_leaves_no_closed_dataset_types.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_notes_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_brief_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_type_store.py
@@ -1413,6 +1476,9 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_rule_maker_checker_routes.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_rule_drafts_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_rule_editor_routes.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_rule_editor_pattern_routes.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_rule_editor_review.py
+          --ignore=../OspreyFlow_Build/tests/test_seed_demo_rules.py
           --ignore=../OspreyFlow_Build/tests/test_migrate_rules_to_datasets_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_strength_influencer_routes.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_strength_sentence_rules.py
@@ -1459,8 +1525,11 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_submission_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_purpose_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/working_set/test_working_set_record.py
+          --ignore=../OspreyFlow_Build/tests/services/api/working_set/test_working_set_restore.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_item_provenance_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_places_shown_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_sites_list_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_admin_datasets_unit_route_store.py
