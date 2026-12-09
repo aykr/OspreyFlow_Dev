@@ -368,8 +368,10 @@ _WING_HEIGHT_M = 11.0
 
 #: MAP-SEED (the owner, 9 December 2026): every place in the prison is positioned on its site, as
 #: the case map draws it. The prison itself is an `Establishment`, which the ontology gives no
-#: `geometry_ref` (`ontology/packs/niem.yaml`), so its own position waits for the owner's decision.
-#: The visits hall, in metres in the site plan's frame: inside the wall and clear of every wing.
+#: `geometry_ref` (`ontology/packs/niem.yaml`), so by the owner's ruling (b) a Location stands for
+#: its site. Metres in the site plan's frame, each inside the wall and clear of every wing: the
+#: site's point, and the visits hall's.
+_SITE_OFFSET = (0.0, -200.0)
 _VISITS_HALL_OFFSET = (-150.0, -150.0)
 #: Fenwick's landings a wing and cells a landing, as `_establishment` builds it (its defaults).
 _LANDINGS_A_WING = 2
@@ -404,6 +406,7 @@ def _wing_places() -> dict[str, tuple[float, float]]:
 #: hall, the zone, every yard and the arrest site; stage 5 writes the map geometries from it, and
 #: every throw-over sits within its jitter of its yard's.
 PLACE_POINTS: Mapping[str, tuple[float, float]] = {
+    "zone:fenwick-moor-site": _offset(*_SITE_OFFSET),
     "hall:visits": _offset(*_VISITS_HALL_OFFSET),
     **_wing_places(),
     "wing:F": _WING_F_POINT,
@@ -1012,6 +1015,14 @@ def _fenwick(b: _Build) -> _Estate:
     b.link("PART_OF", "wing:F", "zone:wing-f")
     for code in sorted(HOTSPOT_YARDS):
         b.link("PART_OF", f"yard:{code}", "zone:wing-f")
+    # MAP-SEED, the owner's ruling (b): the prison is shown on the map by a Location standing for its
+    # site, with its point inside the wall (an Establishment has no geometry_ref).
+    b.entity(
+        "zone:fenwick-moor-site",
+        "Location",
+        {"name": f"{ESTABLISHMENT_NAME} (site)", "site_ref": "pid:est1:zone:site"},
+        LOCAL,
+    )  # fmt: skip
     return est
 
 
