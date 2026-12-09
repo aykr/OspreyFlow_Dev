@@ -93,6 +93,8 @@ const HOLDER_ONLY: Readonly<Record<string, (query: Record<string, unknown>) => b
   "/cases/patterns": () => true,
   "/cases/assessment": () => true,
   "/cases/boards": () => true,
+  // Its one read, `GET …/submissions`, asks investigate (`_READS_BOARDS`), and its refusal is the 404 page (the land-r sweep's B8S1).
+  "/cases/submitted": () => true,
   "/cases/document": (query) => query["add"] === undefined,
   "/cases/sites": (query) => query["site"] !== undefined && query["add"] === undefined,
 };
