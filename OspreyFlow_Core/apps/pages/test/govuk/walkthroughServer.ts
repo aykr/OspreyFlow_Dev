@@ -112,5 +112,14 @@ export async function walkExplainers(page: Page, assets: Assets): Promise<void> 
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/how-this-works#data`);
     await expect(page.getByRole("heading", { level: 2, name: "How data reaches a dataset" })).toBeInViewport();
+    // The next Tab starts from the section: it reaches nothing before the section's heading (the review's S3).
+    await page.keyboard.press("Tab");
+    const after = await page.evaluate(() => {
+      const heading = document.getElementById("data-heading");
+      const active = document.activeElement;
+      if (!heading || !active || active === document.body) return false;
+      return Boolean(heading.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(after).toBe(true);
   });
 }

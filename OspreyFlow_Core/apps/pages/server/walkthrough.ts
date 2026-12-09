@@ -7,8 +7,10 @@
  *
  * Off unless the install is a demo (`OSPREY_PAGES_DEMO_WALKTHROUGH=1`, `FrameSettings.demoWalkthrough`), so never on a client install.
  * "Hide the walkthrough" holds for the person's session (`req.session.walkthroughHidden`) and is gone after a new sign-in: no store
- * keeps it (a table of its own is 0.7.6's), and the words promise no more than that. Words alone: the panel reads nothing from the
- * Conduit, so it says nothing a person's access does not already allow; each step's page decides for itself.
+ * keeps it (a table of its own is 0.7.6's), and the words promise no more than that. The panel reads one thing from the Conduit, the
+ * person's own rights (`GET /v1/me/rights`, as them), to offer only the steps and screens they may open, and draws nothing if that read
+ * fails; it reads nothing about a case, and each step's page decides for itself. A step that also needs the case's Editor or Author
+ * level (Start a dossier, Add a site) is still offered on rights alone: the level is the page's to judge (0.7.6).
  */
 import type { NextFunction, Request, Response } from "express";
 
@@ -73,7 +75,8 @@ export const WALKTHROUGH: readonly Screen[] = [
     path: "/cases/sites",
     name: "Maps and sites",
     ofTheCase: true,
-    href: "/cases/sites?case={case}",
+    // Choose a map: the case read at Viewer level alone (the review's M1); the sites list itself asks investigate (`GET …/sites`).
+    href: "/cases/sites?case={case}&tab=map",
     needs: [],
     steps: [
       { text: "Choose a map: the local basemap, drawn with no outside tile server.", href: "/cases/sites?case={case}&tab=map", needs: [] },

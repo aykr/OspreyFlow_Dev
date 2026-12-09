@@ -128,7 +128,8 @@ describe("the walkthrough offers only what the reader may open (the review; R54,
     const hrefs = Array.from(panel?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
     expect(hrefs.filter((h) => /^\/cases\/(graph|dossiers)\b/.test(h) || /^\/cases\?case=/.test(h))).toEqual([]);
     expect(Array.from(panel?.querySelectorAll("[data-part='walkthrough-nav'] a") ?? []).map((a) => [words(a), a.getAttribute("href")])).toEqual([
-      ["Previous: Maps and sites", "/cases/sites?case=case-estuary"],
+      // Choose a map, which reads the case at Viewer level alone (the review's M1): the sites list asks investigate.
+      ["Previous: Maps and sites", "/cases/sites?case=case-estuary&tab=map"],
     ]);
   });
 

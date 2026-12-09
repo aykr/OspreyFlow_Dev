@@ -13,6 +13,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { EXPLAINER_WORDS } from "../../server/views/explainerWords.js";
+import { WELCOME_ROLES } from "../../server/views/welcomeWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -82,6 +83,14 @@ describe("How this works (FE7, R91)", () => {
     expect(res.status).toBe(302);
     expect(res.headers["location"]).toBe("/session/sign-in");
     expect(res.text).not.toContain("How access works");
+  });
+});
+
+describe("the Welcome's data engineer step (the review's S4)", () => {
+  it("WS1: it says what Analyst promotions does, and promises no verify step and no dry run before a merge", () => {
+    const step = (WELCOME_ROLES["data_engineer"]?.steps ?? []).find((s) => s.href.startsWith("/studio/runs/promotions"));
+    expect(step?.says).toBe("Analysts promote what they draw on a case's board. Approve and commit each one, reject it with a reason, or keep it waiting.");
+    expect(JSON.stringify(WELCOME_ROLES)).not.toMatch(/verif|Dry run, then merge/);
   });
 });
 
