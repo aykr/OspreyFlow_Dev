@@ -2731,6 +2731,19 @@ class ExplainedTransaction(BaseModel):
 class AlertExplanation(BaseModel):      # what fired it, all visible to the reader or not shown
     alert: Alert; summary: str; nodes: list[Node]; edges: list[Edge]
     transactions: list[ExplainedTransaction]
+    graph_withheld: AlertGraphWithheld | None = None   # the owner's ruling of 9 December 2026: set for
+                                        # a reader without `investigate`, who is given the alert, its
+                                        # rule and these counts, with `nodes`, `edges` and
+                                        # `transactions` empty and the alert's own references, words,
+                                        # citations, window, `fired_on` and `hotlist` cleared
+                                        # (`alert_queue.without_its_graph`); None for a holder of
+                                        # `investigate`, who is given the lists
+class AlertGraphWithheld(BaseModel):    # what an alert rests on, as counts alone (explain_alert and
+    entities: int                       # GET /v1/alerts/{id}); each is the length of the list the
+    links: int                          # same explanation gives a holder of `investigate`, read as
+    transactions: int                   # this reader, so nothing hidden from them is counted
+                                        # (rule 3): entities without the alert's own node, links
+                                        # (its `edges`), transactions (its `transactions`)
 class AlertAtAddress(BaseModel):        # ADR-146 decision 6: GET /v1/alerts/{id}, an alert at its own address
     investigation_id: str               # the case it is worked in; the reader is scoped to it
     explanation: AlertExplanation       # as explain_alert gives it there; an alert the reader may
