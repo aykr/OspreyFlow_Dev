@@ -417,7 +417,8 @@ class DocumentContentService:
         await self._held_document(investigation_id, document_id, principal)
         record = await self._candidates.get_authorized(candidate_id, principal)
         if record.document_id != document_id:
-            raise DocumentNotFoundError(document_id)
+            # Answered as Place answers it (the clearance's S5): a finding that is not there.
+            raise ExtractionCandidateNotFoundError(candidate_id)
         await reject_candidate(self._candidates, candidate_id, principal, reason=reason)
 
     async def suggestion(

@@ -311,11 +311,12 @@ async def test_a_finding_can_be_rejected_and_nothing_is_written() -> None:
 
 
 async def test_a_finding_of_another_document_cannot_be_rejected_through_this_one() -> None:
-    from services.api.document_content import DocumentNotFoundError
+    # Answered as a finding that is not there, as Place answers it (landing C3's clearance, S5).
+    from services.api.review import ExtractionCandidateNotFoundError
 
     service, _, _, candidates, _, _ = await _service()
     result = await service.extract("inv-1", "image-1", ANALYST)
-    with pytest.raises(DocumentNotFoundError):
+    with pytest.raises(ExtractionCandidateNotFoundError):
         await service.reject("inv-1", "text-1", result.candidates[0].id, ANALYST)
     assert candidates.records[result.candidates[0].id].status.value == "pending"
 
