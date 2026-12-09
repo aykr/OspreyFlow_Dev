@@ -367,3 +367,37 @@ def test_a_drawing_that_fails_after_its_node_is_written_keeps_the_finding_placed
     again = _place(finding, board)
     assert (again.status_code, again.json()) == (409, {"error": "candidate_not_pending"})
     assert len(placed.world.graph.node_writes) == writes + 1
+
+
+class _Names:
+    """A name directory whose names are not account ids, as a deployment's is: Bob has no name in it."""
+
+    async def display_names(self, accounts: Any) -> dict[str, str]:
+        return {a: "Alice Ash" for a in accounts if a == "alice"}
+
+
+def test_a_placed_findings_board_is_told_to_its_placer_alone_and_no_account_is_named(
+    placed: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clearance's M2 (rules 3 and 4): a board is its maker's own, so the board and the item a finding
+    became are sent to the person who placed it, and to nobody else; and S2: who placed or dismissed it is
+    said by the directory's name, never by an account id, and not at all where the directory has none."""
+    monkeypatch.setattr(app.state, "principal_names", _Names(), raising=False)
+    board = _board("alice")
+    to_place, to_dismiss = _finding(placed), _finding(placed)
+    assert _place(to_place, board).status_code == 201
+    assert _as("bob").post(REJECT.format(c=to_dismiss), json={"reason": "Not him"}).status_code == 200
+
+    def listed(who: str) -> dict[str, dict[str, Any]]:
+        answer = _as(who).get(FINDINGS)
+        assert answer.status_code == 200, answer.text
+        return {r["id"]: r for r in answer.json()}
+
+    alice, bob = listed("alice"), listed("bob")
+    assert (alice[to_place]["placed_board_id"], alice[to_place]["placed_item_id"]) == (
+        board, placed.candidates.records[to_place].placed_item_id,
+    )  # fmt: skip
+    assert (bob[to_place]["placed_board_id"], bob[to_place]["placed_item_id"]) == (None, None)
+    assert board not in str(bob)
+    assert alice[to_place]["reviewed_by_name"] == bob[to_place]["reviewed_by_name"] == "Alice Ash"
+    assert alice[to_dismiss]["reviewed_by_name"] is None
