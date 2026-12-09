@@ -6,6 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
+import { expectGraphIsTheCasesNotFound } from "./graphNotFound.js";
 import { DEPOT, DEPOT_WORLD } from "./inspectorWorld.js";
 import { CASE, LIVE_PATH, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
 
@@ -140,18 +141,31 @@ test.describe("the inspector on the live graph", () => {
     );
   });
 
-  test("IN11 (module): with no INVESTIGATE every read could not be read, and nothing of the refusal is said", async ({ page }) => {
+  test("IN11: with no INVESTIGATE the graph is the case's 404 page (R151): no inspector is drawn and none of its reads is made", async ({ page }) => {
     await withLive(
       assets,
-      async ({ base }) => {
+      async (server) => {
+        await expectGraphIsTheCasesNotFound(page, server);
+      },
+      { snapshots: [DEPOT], inspector: DEPOT_WORLD, rights: [] },
+    );
+  });
+
+  test("IN11 (module): INVESTIGATE taken away after the page was read: every read could not be read, and nothing of the refusal is said", async ({ page }) => {
+    await withLive(
+      assets,
+      async ({ base, inspectorCalls }) => {
         await live(page, base);
         await page.keyboard.press("l");
         await expect(part(page, "history")).toContainText("History could not be read.");
         await expect(part(page, "events")).toContainText("Emails could not be read.");
         await expect(part(page, "notes")).toContainText("Notes could not be read.");
         await expect(box(page)).not.toContainText(/right|investigate/i);
+        // Each read was asked, as the person, and refused by the route (not withheld by the page).
+        expect(inspectorCalls.length).toBeGreaterThan(0);
       },
-      { snapshots: [DEPOT], inspector: DEPOT_WORLD, rights: [] },
+      // The pages' own read of the rights says investigate (read when the page was drawn); the inspector's routes no longer grant it.
+      { snapshots: [DEPOT], inspector: DEPOT_WORLD, rightsByReader: [["investigate"]], rights: [] },
     );
   });
 

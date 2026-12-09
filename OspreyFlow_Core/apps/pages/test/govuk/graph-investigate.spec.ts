@@ -7,17 +7,21 @@
  * Editor: the wrong reason (REQ-044). The graph page reads the rights already; the module is told, and names the right before it sends
  * anything. The routes' own refusal is unchanged and is checked here too.
  *
+ * R151's graph half (the owner, 7 December 2026, superseding R103 here) answers the reader whose rights are read without the right
+ * with the case's 404 page: the module's own naming of the right is no longer reached from the page for that reader.
+ *
  * Which test fails if it is broken (rule 12):
- *  - a reader the page knows lacks the right sent a preview, an expansion or the links among, or told anything but the right   -> B8E1
+ *  - a reader the page knows lacks the right is drawn anything of the graph, sends anything, or is told anything but the 404     -> B8E1
  *  - the route's refusal for want of the right no longer 403 right_required (the fake models the Conduit's refusal, rule 15)    -> B8E1
  *  - the routes' own 403 right_required (the right taken away after the page was read) said as a count that could not be
  *    counted, or as the Editor level, not as the right                                                                       -> B8E2
  * "Save a smaller view…" is drawn only in the cap's refusal, which only an answered preview, expansion or links among reaches: each
- * needs the right at the Conduit, and B8E1 shows a reader the page knows lacks it sends none of them.
+ * needs the right at the Conduit, and B8E1 shows a reader the page knows lacks it is given no graph to send them from.
  */
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { expectGraphIsTheCasesNotFound } from "./graphNotFound.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { CASE, READY, edgeOf, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
@@ -44,38 +48,12 @@ const canvasOf = (page: Page): Locator => page.getByRole("application", { name: 
 const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
 
 test.describe("the graph for a reader without the right to investigate (R54 fixes, N2)", () => {
-  test("B8E1: an Editor without the right is told which right expanding needs, and nothing is sent; the routes still refuse 403 right_required", async ({ page }) => {
+  test("B8E1: an Editor without the right gets the case's 404 page (R151), nothing of the graph drawn and nothing sent; the routes still refuse 403 right_required", async ({ page }) => {
     await withLive(
       assets,
       async (server) => {
-        await openLive(page, server.base);
-        await expect(page.locator(READY)).toHaveCount(1);
-        await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
-        await canvasOf(page).focus();
-        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
-        // Enter on an item: the right named, no count asked, nothing expanded.
-        await page.keyboard.press("Enter");
-        await expect(prompt(page)).toContainText(EXPAND_RIGHT);
-        await expect(prompt(page)).not.toContainText("Editor level");
-        await expect(prompt(page)).not.toContainText("could not be counted");
-        await prompt(page).getByRole("button", { name: "Close" }).focus();
-        await page.keyboard.press("Enter");
-        // The item's menu: no expansion offered, the right named in its place, and no preview sent (the N1 to N3 review's F3).
-        await canvasOf(page).focus();
-        await page.keyboard.press("\\");
-        const menu = page.locator("#live-graph-menu");
-        await expect(menu).toBeVisible();
-        await expect(menu.getByRole("menuitem", { name: EXPAND_RIGHT })).toHaveAttribute("aria-disabled", "true");
-        await expect(menu.getByRole("menuitem", { name: /^Expand by/ })).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        // Show links among the view: drawn, and the same (asserted, not branched on: the N1 to N3 review's F4).
-        const links = page.locator('button[data-action="links-among"]');
-        await openMore(page);
-        await expect(links).toBeVisible();
-        await links.focus();
-        await page.keyboard.press("Enter");
-        await expect(prompt(page)).toContainText(EXPAND_RIGHT);
-        await page.waitForTimeout(300);
+        // R151 (superseding R103 and the module's own naming of the right, for this reader): the case's 404, as for a case they cannot see.
+        await expectGraphIsTheCasesNotFound(page, server);
         expect(server.writes.filter((w) => /\/(expand|expand\/preview|links-among)$/.test(w.path))).toEqual([]);
         // The routes' own gate is unchanged: a hand-made preview is refused for want of the right (the access-control half of GW41).
         const status = await page.evaluate(async (path) => {
