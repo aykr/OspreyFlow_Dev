@@ -52,10 +52,14 @@ for (const width of [1440, 390]) {
       await openCases(page, base, "/cases?case=k-harbour");
       const own = await page.evaluate(() => {
         const name = document.querySelector("main .app-case-header__name");
-        return name === null ? null : { tag: name.tagName.toLowerCase(), size: Number.parseFloat(getComputedStyle(name).fontSize) };
+        if (name === null) return null;
+        const style = getComputedStyle(name);
+        return { tag: name.tagName.toLowerCase(), size: Number.parseFloat(style.fontSize), weight: style.fontWeight, below: style.marginBottom };
       });
       expect(own, "the case's name is drawn in the case bar").not.toBeNull();
       expect(own?.tag, "drawn as a div here").toBe("div");
+      // The coordinator's review of the scoping: the div keeps the look it had before F05 (24px, bold, 8px below), not the page's text.
+      expect({ size: own?.size, weight: own?.weight, below: own?.below }).toEqual({ size: 24, weight: "700", below: "8px" });
       await openCases(page, base, "/cases/graph?case=k-harbour");
       const heading = (await sizes(page)).h1[0] as number;
       expect(own?.size, "the div's size against the h1's on the graph").toBeLessThan(heading);
