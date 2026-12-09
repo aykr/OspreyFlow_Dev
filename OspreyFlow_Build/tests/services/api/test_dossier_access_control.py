@@ -706,3 +706,52 @@ async def test_pipeline_a_raising_override_still_writes_to_the_graph(
         report, _document_id = await _pipeline_extract(graph, candidates, "inferred_graph")
         assert report.refusals == [], report.refusals
         assert report.handling_overridden == report.nodes_written_inferred == 2
+
+
+async def test_a_placed_finding_is_spanned_only_for_a_reader_who_may_read_its_node(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """The review of land-f2c4-c3 r2, item 4 (a regression from FC10, which left no finding accepted): a document's findings placed on
+    a board are spanned in its view, at the node each became, found through the board's own item registry (`placed_node`), read as the
+    reader (rule 3). A reader who may not read a placed node is given exactly the view they had before it was placed: no span, no
+    count, no gap. No view names the board, the board's item, or who placed it. A placement whose board item is gone, or whose node
+    is, gives no span and no error. Each span carries its node's provenance state as stored: nothing promotes it (rule 5)."""
+    async with factory.context() as graph:
+        visible_write = _node_write("OFFICIAL", "Dana")
+        hidden_write = _node_write("SECRET", "Owen")
+        tx = await graph.begin_transaction()
+        (visible_id, hidden_id) = await graph.upsert_nodes([visible_write, hidden_write], tx)
+        await graph.commit_transaction(tx)
+
+        document_id = new_id()
+        await candidates.store_document_text(document_id, MESSAGE_TEXT, OFFICIAL)
+        dana, owen, gone_item, gone_node = await candidates.store(
+            [_candidate(document_id, loc) for loc in (DANA_LOCATOR, OWEN_LOCATOR, DANA_LOCATOR, OWEN_LOCATOR)], OFFICIAL
+        )
+        registry = {"item-dana": visible_id, "item-owen": hidden_id, "item-gone-node": new_node_id()}  # the board's items
+
+        async def placed_node(item_id: str) -> str | None:
+            return registry.get(item_id)  # "item-gone" is no longer on its board
+
+        async def place(record: Any, item: str) -> None:
+            await candidates.claim_placement(record.id, SECRET, board_id="board-of-the-placer")
+            await candidates.set_placed_item(record.id, item)
+
+        await place(dana, "item-dana")
+        before = await get_document_view(candidates, graph, document_id, OFFICIAL, placed_node=placed_node)
+        await place(owen, "item-owen")
+        await place(gone_item, "item-gone")
+        await place(gone_node, "item-gone-node")
+
+        official = await get_document_view(candidates, graph, document_id, OFFICIAL, placed_node=placed_node)
+        secret = await get_document_view(candidates, graph, document_id, SECRET, placed_node=placed_node)
+
+        assert [span.node_id for span in official.spans] == [visible_id]
+        # The hidden placement, the gone item and the gone node change nothing the official reader is given.
+        assert official.model_dump() == before.model_dump()
+        assert {span.node_id for span in secret.spans} == {visible_id, hidden_id}
+        for view in (official, secret):
+            sent = view.model_dump_json()
+            assert not any(word in sent for word in ("item-", "board-of-the-placer", SECRET.id)), sent
+        state = {span.node_id: span.provenance_state for span in secret.spans}
+        assert state[visible_id] == visible_write.provenance.state and state[hidden_id] == hidden_write.provenance.state
