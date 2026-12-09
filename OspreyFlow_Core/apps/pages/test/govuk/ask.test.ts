@@ -265,7 +265,7 @@ function inOrderProblems(text: string, words: string[]): string[] {
 
 const ASKED = (when: string): string => `Asked on ${utcStampOf(when)}`;
 // An accepted proposal is inferred, never confirmed (rule 5): slice GA1c says so in its state.
-const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" };
+const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected", placed: "placed on a board" };
 const PROPOSED = "Proposed by the model";
 const PROPOSAL_NOTE = "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.";
 
@@ -586,6 +586,17 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(hiddenProblems(res.text)).toEqual([]);
     const one = askWorld().sent.senior.map((a) => ({ ...a, unplaced: 1 }));
     expect(mainText((await pageAs("senior", one)).text)).toContain("1 of the model's claims could not be matched to what it read");
+  });
+
+  it("AC4b: a proposal placed on a board from the document's findings (FC10) is said so, by its state, with no board of anyone's (landing C3's re-check)", async () => {
+    const sent = askWorld().sent.senior;
+    const first = (sent.flatMap((a) => a.candidates) as unknown as Record<string, unknown>[])[0] as Record<string, unknown>;
+    first["status"] = "placed";
+    const res = await pageAs("senior", sent);
+    expect(res.status).toBe(200);
+    expect(mainText(res.text)).toContain("placed on a board");
+    expect(mainText(res.text)).not.toContain("undefined");
+    expect(proposalProblems(res.text, sent)).toEqual([]);
   });
 
   it("AC5: a citation sent without a title, or with a blank one, is 'a document with no title', never its id", async () => {
