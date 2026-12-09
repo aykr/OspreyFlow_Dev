@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.72** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
+**Version 2.73** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.73 | 2026-12-09 | §14's Lite row: `start --build` registers the sign-in from the deployment's own settings, so one installed by name keeps its own address and service name (the owner's "sweep", locked out after an upgrade, 9 December 2026), and the search index rebuild waits up to five minutes for the graph store to answer after the restart. Numbered at the merge of landing R. |
 | 2.72 | 2026-12-09 | §4 and the 2.70 row: `--quiet` keeps the deployment's own steps' output as it was, and the map downloads' lines (refused, skipped, broken off) are still said under it (the final review of landing R, S6). Version set at merge. |
 | 2.71 | 2026-12-09 | §10a: the install's two downloads give up alike: one that gets no answer within 60 seconds, or is still downloading after 30 minutes, is skipped and said, as an unreachable one is; one that breaks off before it is whole is said as that, never as a refusal of a release that is not the pinned one, and nothing is written; a copy that fails after the checksum leaves nothing behind (the review of landing R, S2 and S7). Version set at merge. |
 | 2.70 | 2026-12-09 | §4 and §5.2: the install shows its progress (R191): Docker's build and start output as it is made, and one line as each stage starts and one as it ends with the time it took; `--quiet` keeps the deployment's own steps' output as it was (each kept and shown only if it fails), for scripts and CI, and the server's first boot passes it; the map downloads' lines (refused, skipped, broken off) are still said under it. §8 and §10a: the install fetches the map fonts and planetiler (hash-checked, never in an image, skipped and said when offline), `map build`'s default unit is the one the install recorded in `osprey.yaml` (`deployment.map_unit`), a refused unit names the units that hold a case, and the install ends by naming the `map build` command (R207). §9.4: a rule that holds rows is shown as having fired to those who work in Load data, and in the audit (R192; the wider questions are 0.7.6's). Version set at merge. |
@@ -3430,7 +3431,7 @@ deployment moves to a later release.
 | Your install | How it is updated |
 | --- | --- |
 | Lite, installed from a release tag | `ospreyflow update` (below) |
-| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do. If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
+| Lite, built from the checkout (`--build`, or a checkout on no release tag) | `git pull`, then `ospreyflow start --build`. `update` refuses this install, saying so. It registers the sign-in again from the deployment's own settings: with `--name`, that deployment's address and service name, never the checkout's. Where the deployment searches with OpenSearch, `start --build` rebuilds the search index from the graph as its last step, as `install` and `update` do, waiting up to five minutes for the graph store (ArcadeDB) to answer after the restart. If the rebuild fails it says so: the stack is up, search is limited to exact identifiers, and running `start --build` again rebuilds it |
 | Small | **Not yet by `update`**: its first step, the backup, refuses a deployment on a managed database (section 13). The cloud's own backups protect the data |
 | Small on your own server, installed from a release tag | `ospreyflow update`, as Lite: its backup is written to `<server.backups>/<deployment>/` first |
 | Enterprise | Move the checkout to the release's tag and run the install again: the chart is upgraded in place, every password and account kept |

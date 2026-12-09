@@ -36,8 +36,14 @@ async def feed_resources(*, database: str = "ospreyflow") -> AsyncIterator[FeedR
     arcadedb = ArcadeDBClient(ArcadeDBConfig.from_env(database=database))
     schema = load_deployment_ontology()
     source = GraphArcadeDBAdapter(arcadedb, load_uk_le_scheme())
-    await source.apply_schema(schema)
-    texts = await ExtractionCandidateStore.connect(PostgresConfig.from_env().dsn)
+    try:
+        await source.apply_schema(schema)
+        texts = await ExtractionCandidateStore.connect(PostgresConfig.from_env().dsn)
+    except BaseException:
+        # The graph store's connection closed on a refusal here too: the rebuild tries again while
+        # ArcadeDB starts (`scripts/rebuild_search_index.py`), each try opening its own.
+        await source.aclose()
+        raise
     client = search_client(config)
     try:
         yield FeedResources(source, texts, client, config.alias, schema)

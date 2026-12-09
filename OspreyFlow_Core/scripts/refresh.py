@@ -1218,12 +1218,19 @@ def _refresh(
     # Every restart the files called for is done (ADR-114 Amendment 39's pending record).
     (directory / "state" / PENDING_RESTARTS).unlink(missing_ok=True)
     identity = _identity_origin(directory / "deployment.env")
+    # The deployment's own settings, the copy beside its compose file that every step above reads:
+    # without them the registration renders the clients' addresses and the realm's name from the
+    # checkout's `osprey.yaml`, the default deployment's, and writes them onto this one's Keycloak,
+    # which then refuses this deployment's own redirect address (the owner's "sweep", 9 December
+    # 2026). A deployment rendered before the copy was written has none, and keeps the checkout's.
+    settings = directory / "osprey.yaml"
     code = register(
         [
             "--out-root",
             str(directory.parent),
             "--profile",
             directory.name,
+            *(["--config", str(settings)] if settings.is_file() else []),
             "--keycloak-url",
             identity,
         ]
