@@ -127,6 +127,7 @@ from typing import Any
 import pytest
 import yaml
 from scripts import seed_pid
+from services.api import studio_profile
 from services.api.recipe_run import RecipeRunDeps
 from services.api.resolution_trigger import submit_post_ingest_resolution_jobs
 from services.api.studio_publish import build_recipe, pack_versions_for, serialise_recipe
@@ -2585,7 +2586,10 @@ class _Registry:
 
     async def enter_published_for_seed(self, recipe: Recipe, **kw: Any) -> Any:
         self.log.append(("enter", recipe.id))
-        return SimpleNamespace(recipe_id=recipe.id, version=recipe.version)
+        # The dataset the row is entered in, kept as the store keeps it: a run reads by it.
+        return SimpleNamespace(
+            recipe_id=recipe.id, version=recipe.version, dataset_id=kw["dataset_id"]
+        )
 
     async def enter_draft_for_seed(self, recipe: Recipe, **kw: Any) -> Any:
         self.log.append(("draft", recipe.id))
@@ -2650,6 +2654,9 @@ def _wire_the_seed(
     async def run_recipe_as(
         deps: Any, *, recipe: Any, source_location: str, **kw: Any
     ) -> LoadReport:
+        # As the real run refuses (rule 15; the Preview's install of 6 December 19:30): the file is
+        # read only if it lies directly in its dataset's folder of the ingest root (`_confined`).
+        studio_profile._confined(source_location, recipe.dataset_id)
         log.append(("run", Path(source_location).name))
         log.append(("run-scope", (kw["investigation_id"], tuple(kw["principal"].datasets or ()))))
         if kw.get("refresh") is not None:
@@ -2714,7 +2721,17 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope_to_case)
     monkeypatch.setattr(seed_pid, "scope_to_dataset", scope_to_dataset, raising=False)
-    monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
+    monkeypatch.setenv("OSPREY_INGEST_ROOT", str(_root(tmp_path)))
+
+    def write_listed_files(plan: Any, root: Path) -> dict[str, int]:
+        # The one file the seed's own steps move: the refresh, waiting under incoming/.
+        for refresh in pid_files.SEED_REFRESHES:
+            waiting = seed_pid.incoming_folder(root) / refresh.file
+            waiting.parent.mkdir(parents=True, exist_ok=True)
+            waiting.write_text("owner_ref,number\n", encoding="utf-8")
+        return files
+
+    monkeypatch.setattr(seed_pid, "write_listed_files", write_listed_files)
     monkeypatch.setattr(seed_pid, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(seed_pid, "commit_recipe_file", commit)
     class Working:

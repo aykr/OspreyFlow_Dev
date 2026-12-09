@@ -72,7 +72,7 @@ REGISTER_PATH = BUILD / "spec" / "LICENCE_REGISTER.yaml"
 #: The four tests a row can have passed (the owner's ruling 1, 21 November 2026).
 TESTS = ("osi-software", "osi-weights", "open-data", "restricted")
 STATUSES = ("confirmed", "unconfirmed", "conditional")
-KINDS = ("weight", "map-data", "font", "image", "package")
+KINDS = ("weight", "map-data", "font", "image", "package", "browser")
 #: Columns every row carries (an `unconfirmed` row carries `licence` and `where_read` as null).
 #: Optional: `note`, `owner_ruling`, `must_read`, `os_packages` (required of an image).
 COLUMNS = (
@@ -103,7 +103,21 @@ TESTS_BY_KIND = {
     # logotype and GDS Transport are used only under the identity switch on gov.uk addresses). `make licence-check`'s
     # package halves already read the licence it declares; the row records the condition and is held to the manifest.
     "package": ("osi-software", "restricted"),
+    # The owner's ruling R208 (b), 9 December 2026: what Playwright downloads for the pages' browser specs and the pack
+    # walkthroughs (`npx playwright install --only-shell chromium`: the headless shell and its ffmpeg), software, a row per
+    # platform CI runs on. Fetched in CI, never shipped.
+    "browser": ("osi-software", "restricted"),
 }
+
+#: R208 (b): what `npx playwright install --only-shell chromium` fetches (its own dry run at playwright-core 1.64.1 names these
+#: two), each held to the revision `browsers.json` gives at the installed playwright-core, on each platform CI runs on.
+PLAYWRIGHT_DOWNLOADS = ("chromium-headless-shell", "ffmpeg")
+BROWSER_PLATFORMS = ("linux/amd64", "linux/arm64")
+#: Where the installed playwright-core says what it downloads and which version it is (read after `npm ci`), and the manifest
+#: whose pin of `@playwright/test` (row P5) it must be.
+BROWSERS_JSON = "node_modules/playwright-core/browsers.json"
+PLAYWRIGHT_CORE_PACKAGE = "node_modules/playwright-core/package.json"
+PLAYWRIGHT_MANIFEST = "apps/pages/package.json"
 #: The one map-data row that is a tool, not data: the map build's own planetiler, which passes as
 #: software. By name, so no dataset borrows the exception.
 MAP_BUILD_TOOLS = frozenset({"planetiler"})
@@ -262,6 +276,10 @@ def read_sources(core: Path = CORE) -> dict[str, str]:
         if {"node_modules", ".venv"} & set(path.parts):
             continue
         found[path.relative_to(core).as_posix()] = path.read_text(encoding="utf-8")
+    # R208 (b): what the installed Playwright downloads. Absent before `npm ci`, which `_browsers` says.
+    for name in (BROWSERS_JSON, PLAYWRIGHT_CORE_PACKAGE, PLAYWRIGHT_MANIFEST):
+        if (core / name).is_file():
+            found[name] = (core / name).read_text(encoding="utf-8")
     return found
 
 
@@ -526,6 +544,33 @@ def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     return found
 
 
+def _browsers(sources: dict[str, str]) -> list[tuple[str, str, str]]:
+    """R208 (b): each of `PLAYWRIGHT_DOWNLOADS` on each of `BROWSER_PLATFORMS`, pinned `<revision> <platform>` as the installed
+    playwright-core's `browsers.json` gives it, named by the manifest that pins Playwright. Fails closed: with `node_modules`
+    unread, or the installed playwright-core not the version the manifest pins, the pin says so, and no row matches it."""
+    listing, package = sources.get(BROWSERS_JSON), sources.get(PLAYWRIGHT_CORE_PACKAGE)
+    pinned = re.search(r'"@playwright/test"\s*:\s*"([^"]+)"', sources.get(PLAYWRIGHT_MANIFEST, ""))
+    revisions: dict[str, str] = {}
+    problem = ""
+    if listing is None or package is None:
+        problem = f"unread: {BROWSERS_JSON} (run npm ci)"
+    else:
+        installed = str(json.loads(package).get("version"))
+        wanted = pinned.group(1) if pinned else None
+        if installed != wanted:
+            problem = f"playwright-core {installed} is installed; {PLAYWRIGHT_MANIFEST} pins {wanted}"
+        revisions = {
+            str(b.get("name")): str(b.get("revision")) for b in json.loads(listing).get("browsers", [])
+        }
+    found = []
+    for name in PLAYWRIGHT_DOWNLOADS:
+        for platform in BROWSER_PLATFORMS:
+            revision = revisions.get(name)
+            pin = problem or (f"{revision} {platform}" if revision else f"no {name} in {BROWSERS_JSON}")
+            found.append((name, pin, PLAYWRIGHT_MANIFEST))
+    return found
+
+
 def named_by_code(sources: dict[str, str]) -> list[Named]:
     """Everything the code names: one entry per `(kind, name, pin)`, with the files naming it."""
     seen: dict[tuple[str, str, str], list[str]] = {}
@@ -549,6 +594,8 @@ def named_by_code(sources: dict[str, str]) -> list[Named]:
         add("font", name, pin, path)
     for name, pin, path in _maps(sources):
         add("map-data", name, pin, path)
+    for name, pin, path in _browsers(sources):
+        add("browser", name, pin, path)
     return [Named(k, n, p, tuple(f)) for (k, n, p), f in sorted(seen.items())]
 
 

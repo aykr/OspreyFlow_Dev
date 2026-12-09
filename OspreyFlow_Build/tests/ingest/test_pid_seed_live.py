@@ -253,7 +253,10 @@ async def test_a_second_seed_adds_nothing(seeded: str) -> None:
     async with opened() as live:
         after = await snapshot(live)
     assert after == before, "a second seed changed a node, a link, a run, a load, a row or a commit"
-    assert second.stdout.count("already loaded, not read again") == 15, _said(second)
+    # Every stage the seed runs says so, its withdrawal refresh too (14910908a added that sixteenth stage and left this at 15; R198
+    # condition 5's first live run found it): counted from the seed's own list, so a stage that reads its file again lowers it.
+    stages = len(seed_pid.stages_to_run())
+    assert second.stdout.count("already loaded, not read again") == stages, _said(second)
     assert re.search(r"\b0 attached\b", second.stdout), "no picture is attached twice"
     assert "check FAILED" not in second.stdout, _said(second)
     assert "check ok: J1" in second.stdout, "the demo numbers are checked on a reseed too"

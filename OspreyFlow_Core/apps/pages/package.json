@@ -11,11 +11,13 @@
     "test:keyboard:govuk": "playwright test --config test/govuk/playwright.config.ts keyboard/ scripts-off/",
     "test:govuk": "playwright test --config test/govuk/playwright.config.ts",
     "test:csp": "playwright test --config test/csp/playwright.config.ts",
-    "test:perf": "playwright test --config test/perf/playwright.config.ts"
+    "test:perf": "playwright test --config test/perf/playwright.config.ts",
+    "test:walkthroughs": "playwright test --config test/walkthroughs/playwright.config.ts --project walkthroughs",
+    "test:walkthroughs:selftest": "playwright test --config test/walkthroughs/playwright.config.ts --project selftest"
   },
   "devDependencies": {
     "@sigma/layer-maplibre": "4.0.1",
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "1.64.1",
     "@fontsource/atkinson-hyperlegible-next": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@sigma/export-image": "4.0.0",
