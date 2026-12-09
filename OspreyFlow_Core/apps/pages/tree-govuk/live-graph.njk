@@ -74,6 +74,19 @@
 <ul class="live-graph__jumps" id="live-graph-jumps" hidden><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
 <p id="live-graph-help" class="govuk-hint live-graph__help" hidden>{{ words.canvasHelp }}</p>
 </details>
+{#- R201: the empty state, drawn by the server when the graph holds nothing (no script needed): the sentence linking to Where to start,
+    then the reader's own top five from its route, each with Put on graph for an Editor or Author (a plain post through the search
+    page's add), and the way to the whole list. Outside the canvas region, which needs a script, so it is there with scripts off; the module still shows and hides it as the
+    graph changes. -#}
+<div class="live-graph__empty" id="live-graph-empty"{% if not startHere %} hidden{% endif %}>
+{#- The link only beside the five, read as the reader from Where to start's own route (they may open it); else its name alone (R54). -#}
+<p role="status">{{ words.emptyBefore }}{% if startHere %}<a href="{{ whereToStart }}">{{ words.emptyLink }}</a>{% else %}{{ words.emptyLink }}{% endif %}{{ words.emptyAfter }}</p>
+{% if startHere %}<h2 id="live-graph-start-heading">{{ exploreWords.top }}</h2>
+<ol aria-labelledby="live-graph-start-heading">
+{% for row in startHere.rows %}<li><span data-part="item">{{ row.text }}</span>{% if startHere.mayPut %} <form method="post" action="{{ startHere.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="node" value="{{ row.node }}"><button type="submit" class="govuk-button govuk-button--secondary">{{ exploreWords.putItemOnGraph }}<span class="govuk-visually-hidden">: {{ row.name }}</span></button></form>{% endif %}</li>
+{% endfor %}</ol>
+<p><a href="{{ startHere.full }}">{{ exploreWords.fullList }}</a></p>
+{% endif %}</div>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 {#- GG2f3, as R146 left it: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page
@@ -140,7 +153,6 @@
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
 {#- The review's S5: an empty graph says on the canvas how to start; the module shows it while the graph holds nothing. -#}
-<p class="live-graph__empty" id="live-graph-empty" role="status" hidden>{{ words.emptyGraph }}</p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
 <p id="live-graph-selection-count" role="status" aria-live="polite"></p>

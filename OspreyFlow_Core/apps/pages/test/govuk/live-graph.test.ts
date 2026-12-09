@@ -178,7 +178,8 @@ describe("the live graph page (scenario GW)", () => {
     // FC2: the fixture answers the working set's members as the Conduit does (an empty case's `Subgraph`), so what the graph draws is
     // read and the strip asks no `GET /v1/me` (it did only while the fixture answered no members, which the real route never does).
     // FC1 (R96, C-0154 Q1): the case's saved views are not read; R103's gate is the rights read, made once, straight after the case.
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS]);
+    // R201: an empty case's members, so the page asks the reader's own top five once, from Where to start's route.
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights", `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", `GET /v1/investigations/${CASE}/working-set/members`, `GET /v1/investigations/${CASE}/explore/most-connected?limit=5&offset=0`, ...FRAME_READS]);
     // Batch 8 (R50 D): the timeline under the canvas reads the case's histogram; this fixture answers none, so nothing more is read.
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     // The R54 fixes' review (N2): and whether the reader holds the right to investigate, which the expansion's routes need.

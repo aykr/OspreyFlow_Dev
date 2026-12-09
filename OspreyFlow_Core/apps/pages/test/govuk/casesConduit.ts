@@ -233,6 +233,13 @@ export interface CasesConduitOptions {
   cases: Case[];
   /** FC2: each case's working set as `GET …/working-set/members` answers it (`Subgraph`: nodes and edges). None: empty. */
   members?: Record<string, { nodes: unknown[]; edges: unknown[] }>;
+  /** R201: each case's most connected items as the reader's own `GET …/explore/most-connected` ranks them, in order: each a
+   * `RankedNode` (`node`, `degree`). An item the reader may not read is left out by the test, as the real adapter leaves it out. */
+  most_connected?: Record<string, { node: unknown; degree: number }[]>;
+  /** R201: the items the reader may not read, left out of their ranking (and its total) as the real adapter leaves them out. */
+  most_connected_hidden?: string[];
+  /** R201: each `GET …/explore/most-connected` asked, as its path and query. */
+  most_connected_calls?: string[];
   /** FC2: the routes `POST …/paths` finds, by `source>target`, each a `Path` (`nodes`, `edges`, `length`), shortest first. */
   paths?: Record<string, unknown[]>;
   /** FC3 (the review's S2): each case's conversation as `GET …/questions` answers it (a list of `QuestionAnswer`). None: empty. */
@@ -699,6 +706,12 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const unreadable = new Set(options.add_unreadable ?? []);
       const world = new Map<string, unknown>();
       const links = new Map<string, { source: string; target: string }>();
+      // R201: the items the case's ranking holds are the case's too; one hidden from the reader is not added (as the adapter reads it).
+      const rankHidden = new Set(options.most_connected_hidden ?? []);
+      for (const ranked of options.most_connected?.[caseId] ?? []) {
+        const n = ranked.node as { id: string };
+        if (!unreadable.has(n.id) && !rankHidden.has(n.id)) world.set(n.id, n);
+      }
       for (const route of Object.values(options.paths ?? {})) {
         for (const p of route as { nodes: { id: string }[]; edges: { id: string; source: string; target: string }[] }[]) {
           for (const n of p.nodes) if (!unreadable.has(n.id)) world.set(n.id, n);
@@ -717,13 +730,14 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const notShown = nodeIds.length + linkIds.length - seeded.length - kept.length;
       return send(200, { outcome: { delta: { seq: 2, op: "add", nodes: added.map((id) => world.get(id)), edges: [] }, links_among: "not_asked" }, not_shown: notShown });
     }
-    const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);
+    const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions|explore\/most-connected)$/.exec(path);
     if (analyseRoute) {
       const caseId = analyseRoute[1] as string;
       const route = analyseRoute[2] as string;
       if (route === "working-set/members" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
       if (route === "paths" && method !== "POST") return send(405, { detail: "Method Not Allowed" });
       if (route === "questions" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      if (route === "explore/most-connected" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
       const reader = bearerOf();
       if (reader === undefined) return;
       if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
@@ -731,6 +745,15 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
       if (route === "working-set/members") return canned(options.members_answer, false, () => send(200, options.members?.[caseId] ?? { nodes: [], edges: [] }));
       if (route === "questions") return canned(options.questions_answer, false, () => send(200, options.questions?.[caseId] ?? []));
+      if (route === "explore/most-connected") {
+        const query = new URL(url, "http://fake").searchParams;
+        options.most_connected_calls?.push(`${path}?${query.toString()}`);
+        const limit = Number(query.get("limit") ?? "10");
+        const offset = Number(query.get("offset") ?? "0");
+        const unreadable = new Set(options.most_connected_hidden ?? []);
+        const ranked = (options.most_connected?.[caseId] ?? []).filter((r) => !unreadable.has((r.node as { id: string }).id));
+        return send(200, { nodes: ranked.slice(offset, offset + limit), total: ranked.length, offset, computed_at: null });
+      }
       if (options.paths_answer) return send(options.paths_answer.status, options.paths_answer.body);
       let given: unknown;
       try {

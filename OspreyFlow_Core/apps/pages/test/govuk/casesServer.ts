@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
 import { byRole, casesConduit } from "./casesConduit.js";
-import type { Case, UnitDataset, View } from "./casesConduit.js";
+import type { Case, CasesConduitOptions, UnitDataset, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
@@ -156,7 +156,12 @@ const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "inv
  * (a radio group is one stop), its button, and the ways back. */
 export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "a: Change name", "a: Hand over the case", "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
-export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
+export async function withCases(
+  assets: Assets,
+  run: (base: string) => Promise<void>,
+  who: "reader" | "creator" | "sharer" = "reader",
+  more: Partial<CasesConduitOptions> = {},
+): Promise<void> {
   const token = bearer();
   const conduit = await casesConduit(byRole({
     // R90: the sharer holds work_cases, so is an Editor of the unit's other case; the others hold no role but investigate, so are given
@@ -167,6 +172,8 @@ export async function withCases(assets: Assets, run: (base: string) => Promise<v
     views: KEYBOARD_VIEWS,
     // Who may be the Author (R90's Hand over): one Analyst of the unit, an account id apart from the name.
     people: [{ id: "acct-alex", name: "Alex Analyst", unit: UNIT, works_cases: true, enabled: true }],
+    // R201's walk alone gives the case a ranking (`most_connected`): every other walk's graph is drawn as before.
+    ...more,
   }));
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
