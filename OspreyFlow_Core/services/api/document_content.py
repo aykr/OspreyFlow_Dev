@@ -429,7 +429,7 @@ class DocumentContentService:
         *,
         marking: str,
         grading: Grading,
-    ) -> tuple[ExtractionCandidateRecord, DrawnItemInput]:
+    ) -> tuple[ExtractionCandidateRecord, DrawnItemInput, Handling]:
         """FC10 (R94; C-0529): a pending finding of a Document the reader may see, and the drawn
         item it would be (`marking` and `grading` the caller's to set). A Document they may not see,
         a finding not theirs to read or of another Document is the missing thing's answer (rules 3
@@ -441,7 +441,8 @@ class DocumentContentService:
         if record.status is not CandidateStatus.PENDING:
             raise CandidateNotPendingError(candidate_id)
         quote = await self._quote(record, principal)
-        return record, _drawn_from(record, node, quote, marking, grading)
+        # The Document's own handling: the drawn item's floor (the clearance's M1; rule 3).
+        return record, _drawn_from(record, node, quote, marking, grading), node.handling
 
     async def _quote(self, record: ExtractionCandidateRecord, principal: Principal) -> str | None:
         """The finding's own words in the Document's kept text, by its locator; else `None`."""
@@ -463,16 +464,21 @@ class DocumentContentService:
         principal: Principal,
         *,
         board_id: str,
-        draw: Callable[[], Awaitable[DrawnItemMade]],
+        draw: Callable[[list[str]], Awaitable[DrawnItemMade]],
     ) -> DrawnItemMade:
         """FC10: the finding claimed for `board_id` (only from pending: of two places at once one
         claims, the other is `CandidateNotPendingError`), drawn by `draw` (the board's own
-        `declare`, as the placer), then marked with the item it became. A drawing refused or
-        failed gives the claim back, so the finding is a suggestion again (rule 2: never *placed*
-        with nothing on the board)."""
+        `declare`, as the placer, given a list it appends the item's id to once its node is
+        written), then marked with the item it became.
+
+        A drawing refused or failed before anything was written gives the claim back, so the
+        finding is a suggestion again (rule 2: never *placed* with nothing on the board). One that
+        fails after its node was written keeps the claim and records the item, so the finding is
+        never placed a second time beside an item already on the board (the clearance's S1)."""
         await self._candidates.claim_placement(record.id, principal, board_id=board_id)
+        drawn: list[str] = []
         try:
-            made = await draw()
+            made = await draw(drawn)
         except BaseException:
             await self._candidates.give_back_placement(record.id)
             raise

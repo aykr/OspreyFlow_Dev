@@ -9730,15 +9730,17 @@ async def place_document_finding_route(
     not theirs or of another Document), its state (409 once placed or dismissed), the board as the
     items route asks it (`own_board`), the grade, then the claim and the drawing; a drawing refused
     gives the claim back."""
-    record, given = await document_content.suggestion(
+    record, given, floor = await document_content.suggestion(
         investigation.id, document_id, candidate_id, principal,
         marking=body.marking, grading=body.grading,
     )  # fmt: skip
     board = await boards.own_board(investigation.id, body.board_id, principal.id)
     _graded_in_the_deployments_scheme(body.grading, grading)
+    # The clearance's M1 (rule 3): the item holds the Document's words, so the Document's handling
+    # is its floor: never marked below it, and its codes carried.
     made = await document_content.place(
         record, principal, board_id=body.board_id,
-        draw=lambda: boards.declare(board, given, principal),
+        draw=lambda drawn: boards.declare(board, given, principal, floor=floor, drawn=drawn),
     )  # fmt: skip
     await audit.record(
         principal=principal,

@@ -655,10 +655,23 @@ class Boards:
             )
 
     async def declare(
-        self, board: StoredCaseView, given: DrawnItemInput, principal: Principal
+        self,
+        board: StoredCaseView,
+        given: DrawnItemInput,
+        principal: Principal,
+        *,
+        floor: Handling | None = None,
+        drawn: list[str] | None = None,
     ) -> DrawnItemMade:
         """*Add to board*: a node, marked, graded and sourced, into the case's layer (or drawn
-        dataset), with its watch set (Amendment 2 decision 8)."""
+        dataset), with its watch set (Amendment 2 decision 8).
+
+        FC10 (the clearance's M1; rule 3): `floor`, a Document's handling, for an item placed from
+        its finding, which holds the Document's words: a marking below the Document's is refused
+        before anything is written, and the item carries the Document's handling, action and
+        sanitisation codes (never its legal basis, ADR-094 Amendment 2). `drawn`, if given, has
+        the item's id appended once its node is written, so a caller knows whether anything was
+        (S1)."""
         if given.type not in await self.node_types(board.case_id):
             raise DrawingRefused(
                 "not_in_the_model",
@@ -673,21 +686,39 @@ class Boards:
             raise DrawingRefused("not_a_property", str(invalid), status=422) from invalid
         # The ceiling first: a refused drawing makes nothing, not even the case's layer.
         self.check_marking(given.marking, await self.ceiling(board.case_id), principal)
+        if floor is not None and not self.scheme.clears(given.marking, floor.classification):
+            raise DrawingRefused(
+                "below_the_document",
+                f"{given.marking} is below the document's own marking: an item placed from it is "
+                f"marked {floor.classification} or above",
+                status=422,
+            )
         await self._source_document_check(given.source_document, principal)
         into = await self.into(board.case_id)
         item_id = new_id()
         now = datetime.now(UTC)
+        handling = self._handling(given.marking, principal)
+        if floor is not None:
+            handling = handling.model_copy(
+                update={
+                    "handling_code": floor.handling_code,
+                    "action_code": floor.action_code,
+                    "sanitisation_code": floor.sanitisation_code,
+                }
+            )
         write = NodeWrite(
             id=new_id(),
             type=given.type,
             properties=dict(given.properties),
             provenance=self._provenance(item_id, board, principal, given, icon=given.icon),
-            handling=self._handling(given.marking, principal),
+            handling=handling,
             created_by=principal.id,
             created_at=now,
             datasets=[into.dataset_id],
         )
         (node_id,), _ = await self._write([write], [])
+        if drawn is not None:
+            drawn.append(item_id)
         item = new_item(
             board_id=board.id, case_id=board.case_id, kind="node", element_id=node_id,
             author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
