@@ -192,9 +192,7 @@
    "rights": [
     "ask_model"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:author_rules": {
@@ -208,9 +206,7 @@
    "rights": [
     "confirm_inferred"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:create_case": {
@@ -249,9 +245,7 @@
    "rights": [
     "edit_graph"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:edit_pipelines": {
@@ -285,9 +279,7 @@
    "rights": [
     "export"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:export_override": {
@@ -301,9 +293,7 @@
    "rights": [
     "extract_files"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:investigate": {
@@ -474,9 +464,7 @@
    "rights": [
     "propose_types"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:publish_pipelines": {
@@ -574,9 +562,7 @@
    "rights": [
     "record_assessment"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:remove_case": {
@@ -658,9 +644,7 @@
    "rights": [
     "trace_ownership"
    ],
-   "places": [
-    "glass"
-   ],
+   "places": [],
    "answered_hidden": []
   },
   "right:triage_alerts": {

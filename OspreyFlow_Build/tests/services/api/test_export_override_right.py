@@ -70,9 +70,10 @@ NOW = datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
 #: in the route's code, so they are planted where the real call is).
 CHECK = "refuse_override_without_the_right"
 
-#: Holds `export` and nothing else: the person the finding is about.
+#: Holds `export` and not `export_override`: the person the finding is about. And `investigate`, which
+#: every export asks since the F2/C4 sweep (an export reads the case), so the override is what is tested.
 EXPORT_ONLY = Principal(id="exporter-1", clearance="OFFICIAL", org_unit="unit-1",
-                        roles=["right:export"])  # fmt: skip
+                        roles=["right:export", "right:investigate"])  # fmt: skip
 #: The Analyst role holds both rights, as the role catalogue says.
 BOTH = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 
@@ -223,8 +224,9 @@ def _assert_refused_in_words_and_nothing_exported(run: Run) -> None:
 
 
 def test_the_two_principals_hold_what_the_cases_say() -> None:
-    """The cases mean what they say: one holds `export` alone, the other both."""
-    assert rights_for(EXPORT_ONLY.roles) == {Right.EXPORT}
+    """The cases mean what they say: one holds `export` without `export_override` (and `investigate`, which an export asks), the
+    other both."""
+    assert rights_for(EXPORT_ONLY.roles) == {Right.EXPORT, Right.INVESTIGATE}
     assert {Right.EXPORT, Right.EXPORT_OVERRIDE} <= rights_for(BOTH.roles)
 
 

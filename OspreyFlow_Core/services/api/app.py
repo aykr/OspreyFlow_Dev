@@ -3145,6 +3145,13 @@ def require_right(right: Right) -> Any:
 #: looked for; held by `test_case_route_rights_sweep.CLOSED_BY_R103`.
 CASE_GRAPH_READS: list[Any] = [Depends(require_right(Right.INVESTIGATE))]
 
+#: The F2/C4 sweep of 8 December 2026 (R162(3); rules 3 and 4): a case route whose answer, refusals
+#: or computation rest on what `investigate` guards (the graph, its documents and e-mails, its
+#: assessments, its analytics events, its link-type proposals and notes, its site plans) asks
+#: `investigate` after its own right, so a custom role holding the action without it reads nothing
+#: through the action. Each such route, and each case route left without it with its reason, is
+#: listed in `tests/services/api/test_case_writes_ask_investigate.py`.
+
 
 def refuse_override_without_the_right(principal: Principal, body: ExportRequest) -> None:
     """SE4b (the owner's ruling of 28 November 2026, R-O4 (a)): every export route that takes an
@@ -6866,7 +6873,10 @@ def _clean_reason(reason: str | None) -> str | None:
 
 @app.post(
     "/v1/investigations/{investigation_id}/resolution/link",
-    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
+    dependencies=[
+        Depends(require_right(Right.RESOLVE_ENTITIES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def link_resolution_route(
     investigation: InvestigationEditorDep,
@@ -6926,7 +6936,10 @@ async def link_resolution_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/resolution/split",
-    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
+    dependencies=[
+        Depends(require_right(Right.RESOLVE_ENTITIES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def split_resolution_route(
     investigation: InvestigationEditorDep,
@@ -6976,7 +6989,10 @@ async def explain_resolution_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/compute/{metric}",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def compute_metric_route(
     investigation: InvestigationViewerDep,
@@ -7023,7 +7039,11 @@ async def compute_metric_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES)), NoLoadingInACompositeCase],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+        NoLoadingInACompositeCase,
+    ],
 )
 async def run_extraction_route(
     investigation: InvestigationEditorDep,
@@ -7088,7 +7108,10 @@ async def run_extraction_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/ingest/candidates",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def list_extraction_candidates_route(
     investigation: InvestigationViewerDep,
@@ -7115,7 +7138,10 @@ async def list_extraction_candidates_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_extraction_candidate_route(
     investigation: InvestigationEditorDep,
@@ -7158,7 +7184,10 @@ async def accept_extraction_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_extraction_candidate_route(
     investigation: InvestigationEditorDep,
@@ -7255,7 +7284,10 @@ async def item_documents_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/confirm",
-    dependencies=[Depends(require_right(Right.CONFIRM_INFERRED))],
+    dependencies=[
+        Depends(require_right(Right.CONFIRM_INFERRED)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def confirm_node_route(
     investigation: InvestigationEditorDep,
@@ -7344,7 +7376,10 @@ async def list_suppression_marks(
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/suppression-mark",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def mark_node_for_suppression(
     investigation: InvestigationEditorDep,
@@ -7382,7 +7417,10 @@ async def mark_node_for_suppression(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/suppression-mark",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def unmark_node_for_suppression(
     investigation: InvestigationEditorDep,
@@ -7412,7 +7450,10 @@ async def _node_not_visible_handler(request: Request, exc: NodeNotVisibleError) 
 
 @app.post(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/retract",
-    dependencies=[Depends(require_right(Right.CONFIRM_INFERRED))],
+    dependencies=[
+        Depends(require_right(Right.CONFIRM_INFERRED)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def retract_node_route(
     investigation: InvestigationEditorDep,
@@ -8173,7 +8214,10 @@ async def patterns_run_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/ask",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ask_to_search_route(
     investigation: InvestigationViewerDep,
@@ -8368,6 +8412,7 @@ async def _hotlist_value_refused_handler(request: Request, exc: ValueRefused) ->
     "/v1/investigations/{investigation_id}/hotlists/check",
     dependencies=[
         Depends(require_right(Right.KEEP_WATCHES)),
+        Depends(require_right(Right.INVESTIGATE)),
         Depends(require_rules_place),
     ],
 )
@@ -8461,7 +8506,10 @@ async def set_hotlist_audience_route(
 @app.post(
     "/v1/investigations/{investigation_id}/judgements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_judgement_route(
     investigation: InvestigationEditorDep,
@@ -8523,7 +8571,10 @@ async def list_judgements_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/change",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def change_link_route(
     investigation: InvestigationEditorDep,
@@ -8590,7 +8641,10 @@ async def case_link_types_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
+    dependencies=[
+        Depends(require_right(Right.PROPOSE_TYPES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def propose_link_type_route(
     investigation: InvestigationEditorDep,
@@ -8627,7 +8681,10 @@ async def propose_link_type_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/link-types/{proposal_id}/withdraw",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
+    dependencies=[
+        Depends(require_right(Right.PROPOSE_TYPES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def withdraw_link_type_route(
     investigation: InvestigationEditorDep,
@@ -8819,7 +8876,10 @@ async def list_link_events_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def extract_email_route(
     investigation: InvestigationEditorDep,
@@ -8884,7 +8944,10 @@ async def read_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/designations",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def designate_in_document_route(
     investigation: InvestigationEditorDep,
@@ -8912,7 +8975,11 @@ async def designate_in_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES)), NoLoadingInACompositeCase],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+        NoLoadingInACompositeCase,
+    ],
 )
 async def upload_document_route(
     investigation: InvestigationEditorDep,
@@ -9024,7 +9091,10 @@ class PicturesRequest(BaseModel):
 
 @app.put(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_entity_picture_route(
     investigation: InvestigationEditorDep,
@@ -9085,7 +9155,10 @@ async def set_entity_picture_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def remove_entity_picture_route(
     investigation: InvestigationEditorDep,
@@ -9162,7 +9235,10 @@ class ExtractDocumentRequest(BaseModel):
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/extract",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def extract_document_route(
     investigation: InvestigationEditorDep,
@@ -9193,7 +9269,10 @@ async def extract_document_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_document_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9219,7 +9298,10 @@ async def accept_document_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_document_candidates_route(
     investigation: InvestigationEditorDep,
@@ -9254,7 +9336,10 @@ async def accept_document_candidates_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_document_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9278,7 +9363,10 @@ async def reject_document_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ask_question_route(
     investigation: InvestigationEditorDep,
@@ -9339,7 +9427,10 @@ async def ask_question_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/will-read",
-    dependencies=[Depends(require_right(Right.ASK_MODEL))],
+    dependencies=[
+        Depends(require_right(Right.ASK_MODEL)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def will_read_route(
     investigation: InvestigationEditorDep,
@@ -9430,7 +9521,10 @@ async def list_questions_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_question_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9461,7 +9555,10 @@ async def accept_question_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/questions/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_question_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9496,7 +9593,10 @@ class EmailDocumentsRequest(BaseModel):
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/documents",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def show_emails_as_documents_route(
     investigation: InvestigationEditorDep,
@@ -9526,7 +9626,10 @@ async def show_emails_as_documents_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def accept_email_candidate_route(
     investigation: InvestigationEditorDep,
@@ -9557,7 +9660,10 @@ async def accept_email_candidate_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events/{event_id}/candidates/{candidate_id}/reject",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
+    dependencies=[
+        Depends(require_right(Right.EXTRACT_FILES)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def reject_email_candidate_route(
     investigation: InvestigationEditorDep,
@@ -10896,7 +11002,10 @@ async def list_link_notes_route(
 @app.post(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def add_link_note_route(
     investigation: InvestigationEditorDep,
@@ -10919,7 +11028,10 @@ async def add_link_note_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes/{note_id}",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def edit_link_note_route(
     investigation: InvestigationEditorDep,
@@ -10944,7 +11056,10 @@ async def edit_link_note_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes/{note_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def remove_link_note_route(
     investigation: InvestigationEditorDep,
@@ -10968,7 +11083,10 @@ async def remove_link_note_route(
 @app.post(
     "/v1/investigations/{investigation_id}/gaps",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_gap_route(
     investigation: InvestigationEditorDep,
@@ -11020,7 +11138,10 @@ async def list_gaps_route(
 @app.post(
     "/v1/investigations/{investigation_id}/assumptions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+    dependencies=[
+        Depends(require_right(Right.RECORD_ASSESSMENT)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def save_assumption_route(
     investigation: InvestigationEditorDep,
@@ -11075,7 +11196,7 @@ async def list_assumptions_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/export",
-    dependencies=[Depends(require_right(Right.EXPORT))],
+    dependencies=[Depends(require_right(Right.EXPORT)), Depends(require_right(Right.INVESTIGATE))],
 )
 async def submit_export_route(
     investigation: InvestigationEditorDep,
@@ -12909,7 +13030,10 @@ def _refuse_a_plan_still_to_choose(site: Site) -> None:
 
 @app.patch(
     "/v1/investigations/{investigation_id}/sites/{site_id}/page",
-    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+    dependencies=[
+        Depends(require_right(Right.ADD_SITE_PLANS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def choose_site_plan_page(
     site: SiteEditorDep,
@@ -13019,7 +13143,10 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
 
 @app.patch(
     "/v1/investigations/{investigation_id}/sites/{site_id}/control-points",
-    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
+    dependencies=[
+        Depends(require_right(Right.ADD_SITE_PLANS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_site_control_points(
     site: SiteEditorDep,
@@ -13042,7 +13169,10 @@ async def set_site_control_points(
 
 @app.post(
     "/v1/investigations/{investigation_id}/sites/{site_id}/grid",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[
+        Depends(require_right(Right.EDIT_GRAPH)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def set_site_grid(
     site: SiteEditorDep,
@@ -18391,7 +18521,10 @@ def _deployment_list_scheduler(application: FastAPI) -> DeploymentListScheduler:
 
 @app.get(
     "/v1/investigations/{investigation_id}/ownership/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def trace_ownership_route(
     node_id: str,
@@ -18418,7 +18551,10 @@ async def trace_ownership_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/ownership/{node_id}/canvas",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def ownership_canvas(
     node_id: str,
@@ -18460,7 +18596,10 @@ async def ownership_canvas(
 
 @app.get(
     "/v1/investigations/{investigation_id}/kyc/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def kyc_status_route(
     node_id: str,
@@ -18487,7 +18626,10 @@ async def kyc_status_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/risk/{node_id}",
-    dependencies=[Depends(require_right(Right.TRACE_OWNERSHIP))],
+    dependencies=[
+        Depends(require_right(Right.TRACE_OWNERSHIP)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def neighbourhood_risk_route(
     node_id: str,
@@ -23880,7 +24022,10 @@ async def _trend_figures(
 
 @app.post(
     "/v1/investigations/{investigation_id}/trends/preview",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def preview_trend(
     body: TrendDefinitionInput,
@@ -23945,7 +24090,10 @@ async def list_trends(
 
 @app.get(
     "/v1/investigations/{investigation_id}/trends/{trend_id}/figures",
-    dependencies=[Depends(require_right(Right.RUN_ANALYSIS))],
+    dependencies=[
+        Depends(require_right(Right.RUN_ANALYSIS)),
+        Depends(require_right(Right.INVESTIGATE)),
+    ],
 )
 async def trend_figures(
     trend_id: str,
