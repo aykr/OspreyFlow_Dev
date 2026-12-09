@@ -93,6 +93,8 @@ export const DRAFT_WORDS = {
     datasetFixed: "A rule's dataset is chosen first and never changed.",
     changeRefused: "This rule cannot be changed now: it is retired, or waiting for a second person's approval.",
     invalid: "The rule could not be saved as written. Check each blank and save again.",
+    // FE13 (b): S1's refusal, the route's own words (`services/api/app.py`'s `_private_rule_not_shared_handler`).
+    privateShared: "A private rule can't be shared. Make a new rule for the case.",
   } as Record<string, string>,
   level: "Only an Author of this case who may write rules can save a rule.",
   unreadable: "The rule's form could not be read just now. Nothing has changed. Try again in a few minutes.",
@@ -254,6 +256,7 @@ export function problemOf(status: number, body: unknown): string | undefined {
   if (status === 409 && code === "unknown_team") return "unknownTeam";
   if (status === 409 && code === "rule_dataset_fixed") return "datasetFixed";
   if (status === 409 && code === "rule_change_refused") return "changeRefused";
+  if (status === 409 && code === "private_rule_cannot_be_shared") return "privateShared";
   if (status === 422 && inner === "sentence_refused") return "deployment";
   if (status === 422 && optional(isObject(body) ? body : {}, "detail", isList)) return "invalid";
   return undefined;

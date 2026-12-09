@@ -1,0 +1,264 @@
+{
+  "about": "Which rule is private, before and after each draft (FE13; CLAUDE.md rule 12): the rule shapes and draft shapes of OspreyFlow_Build/tests/services/api/test_private_rule_shapes.py, as stored. A rule is private when its just_me column is set or its sentence is scoped just_me; a draft never clears the column. Held to by the store's kept_just_for_its_owner (that file) and the draft page's ownerAlone (apps/pages/test/govuk/rule-editor.test.ts). Written by hand rule, never by a test.",
+  "rules": {
+    "shared template": {
+      "just_me": false,
+      "params": {
+        "typology": "structuring",
+        "threshold": 10000.0,
+        "window_days": 7,
+        "minimum_count": 3
+      },
+      "private": false
+    },
+    "shared case sentence": {
+      "just_me": false,
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "this_case",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      },
+      "private": false
+    },
+    "column-private template": {
+      "just_me": true,
+      "params": {
+        "typology": "structuring",
+        "threshold": 10000.0,
+        "window_days": 7,
+        "minimum_count": 3
+      },
+      "private": true
+    },
+    "column-private, a case sentence": {
+      "just_me": true,
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "this_case",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      },
+      "private": true
+    },
+    "sentence-private": {
+      "just_me": false,
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "just_me",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      },
+      "private": true
+    },
+    "column and sentence private": {
+      "just_me": true,
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "just_me",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      },
+      "private": true
+    }
+  },
+  "drafts": {
+    "sentence just for its owner": {
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "just_me",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      }
+    },
+    "sentence for the case": {
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "case",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "this_case",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      }
+    },
+    "sentence for the owner's team": {
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "my_team",
+          "team_id": null,
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "this_case",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      }
+    },
+    "sentence routed to a team": {
+      "params": {
+        "typology": "sentence",
+        "pattern_id": "p-t",
+        "sentence": {
+          "subject": "Person",
+          "conditions": [],
+          "relationship": null,
+          "frequency": null,
+          "strength": null,
+          "severity": "medium",
+          "team": "team",
+          "team_id": "t-1",
+          "runs": "post_commit",
+          "on_hit": "load",
+          "scope": "this_case",
+          "schedule": null
+        },
+        "max_matches": 200,
+        "pattern_version": null
+      }
+    },
+    "a drawn pattern": {
+      "params": {
+        "typology": "pattern",
+        "pattern_id": "p-t",
+        "max_matches": 200,
+        "severity": "medium",
+        "pattern_version": 1
+      }
+    }
+  },
+  "private_after": {
+    "shared template": {
+      "sentence just for its owner": true,
+      "sentence for the case": false,
+      "sentence for the owner's team": false,
+      "sentence routed to a team": false,
+      "a drawn pattern": false
+    },
+    "shared case sentence": {
+      "sentence just for its owner": true,
+      "sentence for the case": false,
+      "sentence for the owner's team": false,
+      "sentence routed to a team": false,
+      "a drawn pattern": false
+    },
+    "column-private template": {
+      "sentence just for its owner": true,
+      "sentence for the case": true,
+      "sentence for the owner's team": true,
+      "sentence routed to a team": true,
+      "a drawn pattern": true
+    },
+    "column-private, a case sentence": {
+      "sentence just for its owner": true,
+      "sentence for the case": true,
+      "sentence for the owner's team": true,
+      "sentence routed to a team": true,
+      "a drawn pattern": true
+    },
+    "sentence-private": {
+      "sentence just for its owner": true,
+      "sentence for the case": false,
+      "sentence for the owner's team": false,
+      "sentence routed to a team": false,
+      "a drawn pattern": false
+    },
+    "column and sentence private": {
+      "sentence just for its owner": true,
+      "sentence for the case": true,
+      "sentence for the owner's team": true,
+      "sentence routed to a team": true,
+      "a drawn pattern": true
+    }
+  }
+}

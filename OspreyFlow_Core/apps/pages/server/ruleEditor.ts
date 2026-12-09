@@ -24,7 +24,7 @@ import type { Conduit } from "./conduit.js";
 import { identifier } from "./plainName.js";
 import { ask, draftHref, draw, drawDraft, notFound, open, readDraft, readForm, unreadable } from "./ruleDraft.js";
 import type { Settings } from "./ruleDraft.js";
-import { DRAFT_WORDS, SEVERITIES, bodyOf, keptOf } from "./views/ruleDraftWords.js";
+import { DRAFT_WORDS, SEVERITIES, bodyOf, keptOf, problemOf } from "./views/ruleDraftWords.js";
 import { RIGHT_NEEDED_WORDS, rightRequired } from "./views/rightNeededWords.js";
 import type { Offer } from "./views/ruleDraftWords.js";
 import {
@@ -43,9 +43,10 @@ import {
   linkWords,
   placeLinksOf,
   propertiesOf,
+  ownerAlone,
   refusedAt,
 } from "./views/ruleEditorWords.js";
-import type { DraftVersion } from "./views/ruleEditorWords.js";
+import type { DraftVersion, HeldRule } from "./views/ruleEditorWords.js";
 import { RULES_PATH as RULES_BASE, rulesHref } from "./views/rulesWords.js";
 import { basemapOf } from "./views/caseMapWords.js";
 
@@ -71,6 +72,9 @@ const countOfSentence = (sentence: Fields): Fields | undefined => {
   return typeof f === "object" && f !== null && (f as Fields)["kind"] === "count" ? (f as Fields) : undefined;
 };
 
+/** The person's id alone (`GET /v1/me`), as `whoIs` reads it. */
+const whoIsId = async (conduit: Conduit): Promise<string | undefined> => (await whoIs(conduit)).id;
+
 /** The person's id and rights, as the editor uses them to say what is offered (never a gate). */
 async function whoIs(conduit: Conduit): Promise<{ id: string | undefined; rights: ReadonlySet<string> }> {
   const [me, rights] = await Promise.all([ask(conduit, { path: v1("me") }), ask(conduit, { path: v1("me", "rights") })]);
@@ -93,7 +97,7 @@ export async function sentenceSaid(conduit: Conduit, caseId: string, sentence: F
 }
 
 /** What the draft's page draws of the editor: its conditions and count in words, and which of Preview, Test and Deploy it offers. */
-export async function editorParts(conduit: Conduit, caseId: string, ruleId: string, offer: Offer, version: DraftVersion): Promise<Fields> {
+export async function editorParts(conduit: Conduit, caseId: string, ruleId: string, offer: Offer, version: DraftVersion, held: HeldRule): Promise<Fields> {
   const sentence = version.sentence;
   const subject = typeof sentence["subject"] === "string" ? sentence["subject"] : "";
   const conditions = conditionsOf(sentence).map((c, at) => ({ key: W.conditionKey(at + 1), words: conditionWords(c), at }));
@@ -102,7 +106,12 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
   const who = await whoIs(conduit);
   const writer = who.id !== undefined && who.id === version.proposedBy;
   const mayDeploy = who.rights.has("deploy_rules");
-  const deploy = writer ? { said: W.writer } : !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.untested } : { offered: true };
+  // FE13 (a), R208 (2): a private rule's owner makes it live alone while the draft keeps it private (no one else can read it); the
+  // route still asks them Deploy alert rules and a tested draft.
+  const alone = ownerAlone(held, version, who.id);
+  const deploy = alone
+    ? !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.ownerUntested } : { offered: true, said: W.ownerDeploys }
+    : writer ? { said: W.writer } : !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.untested } : { offered: true };
   // The rule as one sentence: the compile route's own words (it reads no store); a sentence it cannot say is said so.
   const sentenceWords = version.patternId === undefined ? await sentenceSaid(conduit, caseId, sentence) : undefined;
   return {
@@ -168,7 +177,7 @@ async function afterSave(res: Response, o: Opened, caseId: string, sent: Awaited
   if (sent.status === 403) return draw(res, 403, { kind: "refused", message: DRAFT_WORDS.level, back: rulesHref(caseId) });
   const refused = sent.status === 422 ? refusedAt(sent.json) : undefined;
   if (refused !== undefined && refused.field !== "") return redraw({ [refused.field]: refused.words });
-  if (sent.status === 409) return void res.redirect(303, `${draftHref(caseId, o.ruleId)}&problem=changeRefused`);
+  if (sent.status === 409) return void res.redirect(303, `${draftHref(caseId, o.ruleId)}&problem=${problemOf(409, sent.json) === "privateShared" ? "privateShared" : "changeRefused"}`);
   if (sent.status >= 400 && sent.status < 500) return notFound(res);
   return unreadable(res, o.settings, DRAFT_WORDS.notSaved);
 }
@@ -470,8 +479,16 @@ export async function editorAct(req: Request, res: Response, caseId: string): Pr
   if (act === "deploy") {
     const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", o.ruleId, "make-live") });
     if (sent?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-    if (sent?.status === 200) return draw(res, 200, { kind: "deployed", title: W.deployedTitle, said: W.deployed(o.draft.frame.name), href: rulesHref(caseId) });
-    if (sent !== undefined && (sent.status === 409 || sent.status === 403)) return drawDraft(req, res, caseId, o.ruleId, sent.status, { result: sent.status === 409 && (sent.json as Fields | null)?.["error"] === "rule_writer_cannot_deploy" ? W.writer : W.deployRefused });
+    if (sent?.status === 200) {
+      // The live rule as the route answers it: private, its alerts are its owner's alone (FE13 (a)), never the case's queue.
+      const alone = ownerAlone(o.draft.held, o.draft.version, await whoIsId(o.conduit));
+      return draw(res, 200, { kind: "deployed", title: W.deployedTitle, said: alone ? W.deployedPrivate(o.draft.frame.name) : W.deployed(o.draft.frame.name), href: rulesHref(caseId) });
+    }
+    if (sent !== undefined && (sent.status === 409 || sent.status === 403)) {
+      const error = (sent.json as Fields | null)?.["error"];
+      const said = sent.status !== 409 ? W.deployRefused : error === "rule_writer_cannot_deploy" ? W.writer : error === "private_rule_cannot_be_shared" ? DRAFT_WORDS.problems["privateShared"] : W.deployRefused;
+      return drawDraft(req, res, caseId, o.ruleId, sent.status, { result: said });
+    }
     if (sent !== undefined && sent.status >= 400 && sent.status < 500) return notFound(res);
     return unreadable(res, o.settings, W.deployFailed);
   }
