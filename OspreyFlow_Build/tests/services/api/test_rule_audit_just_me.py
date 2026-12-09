@@ -202,3 +202,27 @@ async def test_an_outsider_reads_a_fired_and_a_never_fired_rule_alike_just_me_an
     # The member is outside the just-me pair, and the owner outside the team pair: each reads that pair alike, withheld.
     assert _evaluation(member, "r-mine") == _evaluation(member, "r-quiet") == ({"findings_withheld": True}, 0)
     assert _evaluation(owner, "r-team") == _evaluation(owner, "r-team-quiet") == ({"findings_withheld": True}, 0)
+
+
+async def test_a_team_rules_owner_outside_the_team_reads_its_counts() -> None:
+    """The owner's ruling (landing R, M1, after the review of 968e8552f): a rule's owner always reads its counts, in its team or
+    not. Red at 968e8552f, which gave a team rule's counts to the team's members alone."""
+    author = Principal(id="team-author", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+    authored = [r.model_copy(update={"owner_id": author.id}) if r.id.startswith("r-team") else r for r in TEAM_RULES]
+    recorder = Recorder()
+    page = await readable_rule_audit(_TeamAudit(), Graph(recorder), CASE, author, analytics=Analytics(recorder),  # type: ignore[arg-type]
+                                     alerts=_Alerts([JUST_ME, CASE_ALERT, TEAM_ALERT]), rules=authored)  # type: ignore[arg-type]  # fmt: skip
+    assert (_evaluation(page, "r-team"), _evaluation(page, "r-team-quiet")) == (({"findings": 1}, 1), ({"findings": 0}, 0))
+
+
+async def test_a_team_rules_owner_outside_the_team_reads_no_count_over_what_they_may_not_read() -> None:
+    """Rule 3, the same ruling's other half: the owner's count stands only on firings all of whose citations they may read, read as
+    them like any other entry; the firing's node hidden from them, the count is withheld, and the entry stays withheld either way."""
+    author = Principal(id="team-author", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+    authored = [r.model_copy(update={"owner_id": author.id}) if r.id.startswith("r-team") else r for r in TEAM_RULES]
+    recorder = Recorder()
+    page = await readable_rule_audit(_TeamAudit(), Graph(recorder, hidden={"n-b"}), CASE, author,  # type: ignore[arg-type]
+                                     analytics=Analytics(recorder), alerts=_Alerts([JUST_ME, CASE_ALERT, TEAM_ALERT]),  # type: ignore[arg-type]
+                                     rules=authored)  # fmt: skip
+    assert _evaluation(page, "r-team") == ({"findings_withheld": True}, 0)
+    assert all(e.detail.get("alert_id") != "tm-1" for e in page.entries)
