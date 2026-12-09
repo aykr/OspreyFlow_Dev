@@ -153,8 +153,11 @@ async function worlds(options: { readers?: (Omit<Partial<InspectorReader>, "leve
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-/** The inspector's box, as the server drew it. */
-const boxOf = (html: string): string => /<div class="inspector" id="inspector" data-inspector(?: data-inspector-empty)?>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+/** The inspector's box, as the server drew it. F07's empty mark (`data-inspector-empty`) is part of the opening tag asked for: with
+ * something selected the box has none (`empty` false), with no ask it has it (`empty` true); a box with the other is not found. */
+const MARKED = /<div class="inspector" id="inspector" data-inspector data-inspector-empty>([\s\S]*?)<\/section>/;
+const UNMARKED = /<div class="inspector" id="inspector" data-inspector>([\s\S]*?)<\/section>/;
+const boxOf = (html: string, empty = false): string => (empty ? MARKED : UNMARKED).exec(html)?.[1] ?? "";
 const partOf = (html: string, id: string): string => new RegExp(`<details class="govuk-details inspector__part" data-part="${id}" open>([\\s\\S]*?)</details>`).exec(boxOf(html))?.[1] ?? "";
 const text = (html: string): string => unescape(textOf(html)).replace(/\s+/g, " ").trim();
 const hrefsOf = (html: string): string[] => [...html.matchAll(/href="([^"]*)"/g)].map((m) => unescape(m[1] as string));
@@ -425,7 +428,7 @@ describe("the server draws the inspector for an address with &link= or &node=", 
     const [alex] = await worlds();
     const res = await getAs(alex as World, PATH);
     expect(res.status).toBe(200);
-    expect(text(boxOf(res.text))).toBe(INSPECTOR_WORDS.nothing);
+    expect(text(boxOf(res.text, true))).toBe(INSPECTOR_WORDS.nothing);
     expect(res.text).toContain('data-panel-slot="inspector"');
     expect((alex as World).calls).toEqual([]);
   });
