@@ -65,11 +65,18 @@ def _own_site(ref: str) -> str:
     return ESTABLISHMENT
 
 
+#: The owner's ruling (b), 9 December 2026: the prison is shown on the map by a Location standing for
+#: its site, seeded as the other places are, with no change to the data model (an Establishment has
+#: no `geometry_ref`).
+SITE = f"{PREFIX}zone:site"
+
+
 def test_the_prison_has_a_position_within_its_wall(
     positions: dict[str, tuple[float, float] | None],
 ) -> None:
-    point = positions.get(ESTABLISHMENT)
-    assert point is not None, f"{ESTABLISHMENT} is seeded with no position"
+    assert SITE in positions, f"no Location stands for the prison's site ({SITE})"
+    point = positions[SITE]
+    assert point is not None, f"{SITE} is seeded with no position"
     assert _inside(point, _ring(ESTABLISHMENT)), point
 
 
