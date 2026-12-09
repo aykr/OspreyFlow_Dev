@@ -213,6 +213,30 @@ def test_start_build_on_a_named_deployment_keeps_its_own_sign_in_addresses_and_l
         assert f"Sign in to {SWEEP_NAME}" in page
 
 
+def test_a_restore_into_a_named_deployment_registers_its_own_sign_in_too(
+    machine: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same call, the same omission, in `ospreyflow restore --name sweep`: after the people are
+    restored, `restore_identity` registers the sign-in again (`restore._register_sign_in`) with
+    `--out-root`, `--profile` and `--keycloak-url` and no `--config`."""
+    from harness import restore
+
+    _checkout, sweep = machine
+    config = OspreyConfig.model_validate(SWEEP)
+    keycloak = SignInKeycloak(refresh._identity_origin(sweep / "deployment.env"))
+    monkeypatch.setattr(keycloak_admin, "_call", keycloak.call)
+    _signed_in_before_the_upgrade(keycloak, config)
+    glass_redirect = glass_client(config)["redirectUris"][0]
+
+    restore._register_sign_in(sweep / "deployment.env")
+
+    assert keycloak.client(GLASS_CLIENT_ID)["redirectUris"] == [glass_redirect]
+    assert keycloak.client(PAGES_CLIENT_ID)["redirectUris"] == pages_client(config)["redirectUris"]
+    assert keycloak.realm["displayName"] == SWEEP_NAME
+    status, page = keycloak.authorise(GLASS_CLIENT_ID, glass_redirect)
+    assert status == 200, page
+
+
 def test_start_build_on_the_default_deployment_still_reads_the_checkouts_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
