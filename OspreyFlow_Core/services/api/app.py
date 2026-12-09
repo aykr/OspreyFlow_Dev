@@ -19598,15 +19598,19 @@ async def read_alert_queue(
     # ADR-106 Amendment 1: each claimed row's assignee by name, asked for only the assignees of
     # the rows served (step 9e: "Claimed by" named an identity-provider id).
     assignees = sorted({r.alert.assignee for r in rows if r.alert.assignee})
-    if not assignees:
-        return rows
-    names = await principal_names.display_names(assignees)
-    return [
-        r.model_copy(update={"assignee_name": names.get(r.alert.assignee)})
-        if r.alert.assignee
-        else r
-        for r in rows
-    ]
+    if assignees:
+        names = await principal_names.display_names(assignees)
+        rows = [
+            r.model_copy(update={"assignee_name": names.get(r.alert.assignee)})
+            if r.alert.assignee
+            else r
+            for r in rows
+        ]
+    # R183 item 5: a reader without `investigate` (a Reports Viewer, a Rule author) is given each
+    # row with no graph and no reason's words, its summary from its rule alone.
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        rows = [alert_queue.queued_without_graph(r) for r in rows]
+    return rows
 
 
 @app.get(
@@ -19840,6 +19844,15 @@ async def _triage_audit(
     )
 
 
+
+def _alert_for(principal: Principal, alert: Alert) -> Alert:
+    """R183 items 5 and 6: what a triage route answers. A reader without `investigate` (a Rule
+    author, a custom role with the queue's rights) is given the alert with no graph and no reason's
+    words (`alert_queue.alert_without_graph`); a holder of it, the alert as before."""
+    if Right.INVESTIGATE in rights_for(principal.roles):
+        return alert
+    return alert_queue.alert_without_graph(alert)
+
 @app.post(
     "/v1/investigations/{investigation_id}/alert-queue/{alert_id}/claim",
     dependencies=[
@@ -19860,7 +19873,7 @@ async def claim_alert(
         alerts_store, graph, analytics, investigation.id, alert_id, principal
     )
     await _triage_audit(audit, principal, investigation.id, "alert_claimed", alert)
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.post(
@@ -19883,7 +19896,7 @@ async def release_alert(
         alerts_store, graph, analytics, investigation.id, alert_id, principal
     )
     await _triage_audit(audit, principal, investigation.id, "alert_released", alert)
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.post(
@@ -19925,7 +19938,7 @@ async def dispose_alert(
         raise close_refusal(refused) from refused
     action = "alert_close_proposed" if alert.status == "closing" else "alert_disposed"
     await _triage_audit(audit, principal, investigation.id, action, alert)
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.post(
@@ -19962,7 +19975,7 @@ async def approve_alert_close(
     except alert_queue.CloseRefused as refused:
         raise close_refusal(refused) from refused
     await _triage_audit(audit, principal, investigation.id, "alert_close_approved", alert)
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.post(
@@ -19997,7 +20010,7 @@ async def send_back_alert_close(
         },  # fmt: skip
         result_cardinality=1,
     )
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.post(
@@ -20041,7 +20054,7 @@ async def assign_alert(
         audit, principal, investigation.id,
         "alert_handed_off" if handed_off else "alert_assigned", alert,
     )  # fmt: skip
-    return alert
+    return _alert_for(principal, alert)
 
 
 async def _team_members_in_case(
@@ -20098,7 +20111,7 @@ async def suppress_alert(
         },  # fmt: skip
         result_cardinality=1,
     )
-    return alert
+    return _alert_for(principal, alert)
 
 
 @app.exception_handler(alert_queue.SuppressRefused)
@@ -20194,6 +20207,10 @@ async def read_alert_sources(
     queue = await alert_queue.monitoring_queue(
         alerts_store, graph, analytics, investigation.id, principal
     )
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        # R183 item 6 (the review's M1): a suppression's reason is said to exist, never its words.
+        # The counts read each alert's rule, state, disposition and dates, which this leaves as is.
+        queue = [alert_queue.queued_without_graph(row) for row in queue]
     teams = await _team_names(
         request, [t for r in rules if (t := sentence_rules.routed_team_of(r)) is not None]
     )

@@ -118,6 +118,9 @@ export interface FrameSettings {
    * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
    */
   govukIdentity?: { publicHost: string };
+  /** WP-DEMO item 4 (R183 item 3): the demo walkthrough's panel, on a demo install only (`OSPREY_PAGES_DEMO_WALKTHROUGH=1`); never on a
+   * client install, where it is left out (off). */
+  demoWalkthrough?: boolean;
   /** `welcome.about` (0.7.5, slice H4): the Welcome's About section; on unless `OSPREY_PAGES_WELCOME_ABOUT` is 0. */
   welcomeAbout?: boolean;
   /** `welcome.account_help`: an http(s) address where people get help with their account (`OSPREY_PAGES_ACCOUNT_HELP`). */
@@ -392,6 +395,10 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
   // The Welcome's settings (0.7.5, slice H4): the About section's switch, and two http(s) addresses of the organisation's own.
   const about = env["OSPREY_PAGES_WELCOME_ABOUT"];
   if (about !== undefined && !["0", "1"].includes(about)) throw new Error("OSPREY_PAGES_WELCOME_ABOUT must be 1 or 0 (or left out, which means 1)");
+  const walkthrough = env["OSPREY_PAGES_DEMO_WALKTHROUGH"];
+  if (walkthrough !== undefined && !["0", "1"].includes(walkthrough)) {
+    throw new Error("OSPREY_PAGES_DEMO_WALKTHROUGH must be 1 (a demo install) or 0 (or left out, which means off)");
+  }
   const address = (setting: string): string | undefined => {
     const raw = env[setting];
     if (raw === undefined) return undefined;
@@ -408,6 +415,7 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
   const serviceStatus = address("OSPREY_PAGES_SERVICE_STATUS");
   return {
     ...(about === "0" ? { welcomeAbout: false } : {}),
+    ...(walkthrough === "1" ? { demoWalkthrough: true } : {}),
     ...(accountHelp === undefined ? {} : { accountHelp }),
     ...(serviceStatus === undefined ? {} : { serviceStatus }),
     ...(organisation === undefined ? {} : { organisation }),

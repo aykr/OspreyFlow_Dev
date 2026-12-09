@@ -152,6 +152,22 @@ function cardsOf(doc: Document): Card[] {
 
 const ALL = ["investigate", "edit_pipelines", "read_held_rows", "read_alert_queue", "triage_alerts", "administer_system"];
 
+describe("Home's purpose (FE6, R99)", () => {
+  it("HC0: under the heading, before who is signed in, one paragraph says what the service is for, its aim in bold, for every reader", async () => {
+    for (const rights of [ALL, ["read_alert_queue", "author_rules"], []]) {
+      const doc = await homeFor(rights);
+      const paragraphs = Array.from(doc.querySelectorAll("main p"));
+      const purpose = paragraphs[0];
+      expect(words(purpose), rights.join()).toBe(
+        "OspreyFlow helps analysts stitch intelligence together to support an investigation: records from many sources in one place, how people, places, phones, vehicles and events connect, and hypotheses tested in dossiers, with where every fact came from.",
+      );
+      expect(words(purpose?.querySelector("b, strong"))).toBe("stitch intelligence together to support an investigation");
+      expect(words(paragraphs[1])).toMatch(/^Signed in as /);
+      expect(doc.querySelector("main h1 + p")).toBe(purpose);
+    }
+  });
+});
+
 describe("Home's cards (ruling R18)", () => {
   it("HC1: the four cards in the sketch's order, each with who it is for, its sentence and its guide", async () => {
     const cards = cardsOf(await homeFor(ALL));

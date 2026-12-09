@@ -3,6 +3,8 @@
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ words.heading }}</h1>
+<p>{{ words.purpose }} <b>{{ words.purposeBold }}</b>{{ words.purposeRest }}</p>
+<p>{{ words.explainersIntro }} <a href="{{ words.explainersHref }}">{{ words.explainers }}</a>.</p>
 {% if serviceName %}<p>{{ words.service(serviceName) }}</p>{% endif %}
 <p>{{ words.builtWith }}</p>
 <p>{{ words.licence }} <a href="{{ words.licenceHref }}">{{ words.licenceText }}</a></p>

@@ -29,6 +29,7 @@ import pytest
 from fastapi.testclient import TestClient
 from schemas.domain import Alert, AlertCitation, AlertMode, Hotlist, Interval, Principal
 from schemas.rights import Right, rights_for
+from services.api.alerts import SCREENING_MATCH_WORDS, QueueRow
 from services.api.app import (
     app,
     get_alerts_store,
@@ -45,7 +46,6 @@ from services.api.app import (
     get_working_set,
 )
 from services.api.custom_roles import expand
-from services.api.alerts import SCREENING_MATCH_WORDS, QueueRow
 from services.api.datasets import InMemoryDatasetStore
 from services.api.investigations import AccessLevel
 from services.api.working_set.models import DeltaAdd, ExpansionOutcome
@@ -64,7 +64,7 @@ from tests.services.api.test_monitoring_routes import _Case, _Names, _no_lifespa
 #: An alert citing two entities, a link between them and one transaction, its words naming an entity by its id.
 ALERT = _alert("a-1", nodes=["n-a", "n-b"], edges=["e-1"], events=["t-1"], words="Finding a-1 over n-a")
 #: Every id, label and property value of the graph the alert rests on: none may appear in an answer without `investigate`.
-GRAPH_WORDS = ("n-a", "n-b", "e-1", "t-1", "e-x", "Name of", "PAID", "Person", "doc-1", "row 1")
+GRAPH_WORDS = ("n-a", "n-b", "e-1", "t-1", "e-x", "Name of n-a", "Name of n-b", "PAID", "Person", "doc-1", "row 1")
 
 EXPLAIN = f"/v1/investigations/{CASE}/alert-queue/{ALERT.id}"
 ADDRESS = f"/v1/alerts/{ALERT.id}"
@@ -96,6 +96,22 @@ class KindedStore(TriageStore):
         row = await super().get_queue_alert(alert_id, investigation_id, reader)
         kind = "hotlist" if row.alert.rule_id.startswith("hotlist:") else row.kind
         return QueueRow(row.alert, kind, row.severity, row.audience)  # type: ignore[arg-type]
+
+    async def cited_by_ids(self, alert_ids: Any) -> dict[str, Alert]:
+        """`AlertStore.cited_by_ids`: each alert asked, unscoped (the rule audit's check)."""
+        return {a.id: a for a in self.alerts if a.id in set(alert_ids)}
+
+    async def routed_readable(self, alert_ids: Any, principal: Principal) -> set[str]:
+        """`AlertStore.routed_readable`: those routed to no team or to one of the reader's (the store's query)."""
+        from services.api.alerts import reader_teams
+
+        teams = set(reader_teams(principal))
+        return {a.id for a in self.alerts if a.id in set(alert_ids) and (a.routed_team is None or a.routed_team in teams)}
+
+    async def set_suppression(self, alert_id: str, *_: Any, **__: Any) -> Alert:
+        """`AlertStore.set_suppression`, recorded as a write, answering the alert as stored (the triage paths' tests)."""
+        self.writes.append(f"suppress {alert_id}")
+        return next(a for a in self.alerts if a.id == alert_id)
 
 
 class _Seen:
@@ -165,9 +181,9 @@ def routes_over(
         get_analytics: lambda: Analytics(recorder, hidden),
         get_alerts_store: lambda: store,
         get_audit: _Audit,
-        get_principal_names: _Names,
+        get_principal_names: lambda: _Names(),
         get_hotlists_store: lambda: hotlists,
-        get_datasets: InMemoryDatasetStore,
+        get_datasets: lambda: InMemoryDatasetStore(),
         get_working_set: WorkingSet,
         get_history: History,
         get_valkey: Valkey,

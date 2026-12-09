@@ -28,6 +28,19 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
+from principal_auth import PrincipalExchangeUnavailable, PrincipalRevoked
+from schemas.admin import Team
+from schemas.dataset_model import HomeCase
+from schemas.domain import (
+    Alert,
+    AlertMode,
+    Monitor,
+    Node,
+    PatternQuery,
+    Principal,
+    SavedPattern,
+    Subgraph,
+)
 from services.api import alert_queue
 from services.api.alert_routing import answers_for_datasets, leads_today
 from services.api.alerts import AlertTriageConflict, QueueRow
@@ -35,11 +48,12 @@ from services.api.evaluation import match_monitor
 from services.api.investigations import AccessLevel
 from services.api.monitor_schedule import MonitorScheduleExecutor
 
-from principal_auth import PrincipalExchangeUnavailable, PrincipalRevoked
-from schemas.admin import Team
-from schemas.dataset_model import HomeCase
-from schemas.domain import Alert, AlertMode, Monitor, Node, PatternQuery, Principal, SavedPattern, Subgraph
-from tests.services.api.test_alert_evidence_withheld import CASE, TriageStore, _node, _world
+from tests.services.api.test_alert_evidence_withheld import (
+    CASE,
+    TriageStore,
+    _node,
+    _world,
+)
 from tests.services.api.watch_status_fake import UnreachableCount, kept
 
 NOW = datetime(2026, 11, 9, 9, tzinfo=UTC)
@@ -512,11 +526,10 @@ def test_a_routed_rules_run_counts_are_its_teams_alone() -> None:
     """Rule 7: a scheduled run of a rule routed to a team says how many alerts it raised to the
     team's members, and to anyone else only that it ran. Red with `runs_for_reader` returning the
     runs as stored."""
-    from services.api.rule_schedule import runs_for_reader
-
+    from schemas.domain import TypologyRule
     from schemas.monitoring import RuleRun
     from schemas.sentences import RuleSentence, SentenceRuleParams
-    from schemas.domain import TypologyRule
+    from services.api.rule_schedule import runs_for_reader
 
     sentence = RuleSentence.model_validate({"subject": "Person", "team": "team", "team_id": "team-7"})
     rule = TypologyRule(id="r", investigation_id=CASE, owner_id="author", name="Listed", created_at=NOW,
@@ -528,6 +541,32 @@ def test_a_routed_rules_run_counts_are_its_teams_alone() -> None:
     assert inside.alerts == 3
     assert outside.alerts == 0 and "3" not in outside.words
 
+
+
+def test_a_just_me_rules_run_counts_are_its_owners_alone() -> None:
+    """R185 (rule 3): a scheduled run of a "just me" rule raises alerts its author alone may read (monitor-only, `alerts.py`), so how
+    many is said to its author alone; any other reader (a Reports viewer reading the case's rules) reads that it ran, and not how many.
+    Red with `runs_for_reader` blanking the count for team-routed rules only."""
+    from schemas.domain import TypologyRule
+    from schemas.monitoring import RuleRun
+    from schemas.sentences import RuleSentence, SentenceRuleParams
+    from services.api.rule_schedule import runs_for_reader
+
+    sentence = RuleSentence.model_validate({"subject": "Person", "scope": "just_me"})
+    rule = TypologyRule(id="r", investigation_id=CASE, owner_id="author", name="Mine", created_at=NOW,
+                        trigger="post_commit", params=SentenceRuleParams(pattern_id="p", sentence=sentence))  # fmt: skip
+    run = RuleRun(id="run", rule_id="r", rule_version=1, slot=NOW, ran_at=NOW, run_as="author", outcome="ran",
+                  alerts=3, words="Ran as author over the last day: 3 alert(s) raised.")  # fmt: skip
+    owner = LEAD.model_copy(update={"id": "author"})
+    other = LEAD.model_copy(update={"id": "viewer-2", "roles": ["reports_viewer"]})
+    (mine,) = runs_for_reader(rule, [run], owner)
+    (theirs,) = runs_for_reader(rule, [run], other)
+    assert mine.alerts == 3 and "3 alert(s)" in mine.words
+    assert theirs.alerts == 0 and not any(ch.isdigit() for ch in theirs.words), theirs.words
+    # A rule marked just me by its own flag (a pattern or template rule, ADR-146 Amendment 6 decision 12) alike.
+    flagged = rule.model_copy(update={"just_me": True, "params": SentenceRuleParams(pattern_id="p", sentence=RuleSentence.model_validate({"subject": "Person"}))})
+    (flagged_theirs,) = runs_for_reader(flagged, [run], other)
+    assert flagged_theirs.alerts == 0 and not any(ch.isdigit() for ch in flagged_theirs.words)
 
 # --- the teams a rule may go to (`GET …/alert-teams`) --------------------------------------------
 
@@ -648,9 +687,8 @@ def test_what_raises_alerts_names_its_people_and_asks_for_no_one_else() -> None:
     """Item 3 (ADR-106, rule 7): the rows' maker, owner and suppressor are asked for by id, the
     team a routed rule goes to is never asked for (it is named already), and each is served by
     name. Red with `people_named` leaving the suppressors out: the lead was served unnamed."""
-    from services.api.alert_sources import named, people_named
-
     from schemas.domain import AlertSource, SuppressedAlert
+    from services.api.alert_sources import named, people_named
 
     rows = [
         AlertSource(id="h", rule_id="hotlist:h", name="Hotlist", source="watch", kind="hotlist",

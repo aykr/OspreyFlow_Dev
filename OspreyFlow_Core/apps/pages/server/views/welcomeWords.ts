@@ -37,7 +37,7 @@ export const WELCOME_ROLES: Readonly<Record<string, WelcomeRole>> = {
     name: "Data engineer",
     steps: [
       step("Load data into a dataset", "Connect a source, map it to the domain model, and test the pipeline before it loads.", "Sources and pipelines", "/studio"),
-      step("Review submitted data", "Analysts' additions reach you after a second analyst verifies them. Dry run, then merge or reject.", "Review submitted data", "/studio/runs/promotions"),
+      step("Review submitted data", "Analysts promote what they draw on a case's board. Approve and commit each one, reject it with a reason, or keep it waiting.", "Review submitted data", "/studio/runs/promotions"),
       step("See where the data came from", "The provenance report shows each dataset's sources, changes and runs.", "Provenance report", "/studio"),
     ],
   },

@@ -5,6 +5,8 @@
  */
 import { createHmac } from "node:crypto";
 import { aboutHandler } from "./about.js";
+import { EXPLAINERS_PATH, explainersHandler } from "./explainers.js";
+import { WALKTHROUGH_HIDE_PATH, walkthroughHide, walkthroughLocals } from "./walkthrough.js";
 import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
@@ -558,6 +560,10 @@ export function createApp(deps: AppDeps): Express {
     res.locals["csrfToken"] = req.session?.auth?.csrfToken;
     next();
   });
+  // WP-DEMO item 4 (R183 item 3): the demo walkthrough's panel on its screens, on a demo install only; hidden for a session by its form.
+  if (tree === "govuk") {
+    app.use(walkthroughLocals(deps.frame?.demoWalkthrough === true, deps.forward));
+  }
   // The places in the GOV.UK header and the context banner (slice HM2): read inside a page's own render, after it has decided, and
   // never for the 404 page or any refusal.
   if (tree === "govuk") {
@@ -610,6 +616,10 @@ export function createApp(deps: AppDeps): Express {
 
   // About this service (0.7.5, REQ-062): the one page that names the product.
   if (tree === "govuk") app.get(ABOUT_PATH, aboutHandler);
+  // FE7 (R91): the three explainers, one page, a core route as About is.
+  if (tree === "govuk") app.get(EXPLAINERS_PATH, explainersHandler);
+  // WP-DEMO item 4: the walkthrough's hide, after the anti-forgery check (`csrfProtection`, above), on a demo install only.
+  if (tree === "govuk" && deps.frame?.demoWalkthrough === true) app.post(WALKTHROUGH_HIDE_PATH, walkthroughHide);
   // The front door's pages (0.7.5, slices H3 to H5): Needs you, the launcher, and the Welcome before sign-in, which reads nothing
   // and shows nothing of anyone's (whether it becomes the landing page for a person with no session waits on the owner, with B8).
   if (tree === "govuk") {

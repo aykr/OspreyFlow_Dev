@@ -82,6 +82,8 @@
 {% if caseBar and caseBar.caseId and not caseBar.askPanelOpen %}<p class="app-ask-said govuk-visually-hidden" id="ask-ai-said">{{ caseBar.words.suggested }}</p>
 {% endif %}{#- FE2: the case's own navigation, at the top of every case page's own render. -#}
 {% if caseBar and caseBar.caseId and caseBar.tabs %}{% include "case-tabs.njk" %}
+{% endif %}{#- WP-DEMO item 4: the demo walkthrough's panel, on its screens of a demo install alone (`walkthrough.njk`). -#}
+{% if walkthrough %}{% include "walkthrough.njk" %}
 {% endif %}{% block content %}{% endblock %}
 </main>
 </div>

@@ -28,6 +28,7 @@ import type { ForwardSettings } from "./config.js";
 import { PLACE_PAGES } from "./places.js";
 import { caseOpenHref } from "./views/casesWords.js";
 import { WELCOME_PATH, firstTimeOf } from "./welcomeFlag.js";
+import { WELCOME_WORDS } from "./views/welcomeWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -36,6 +37,11 @@ interface Settings {
 
 export const HOME_WORDS = {
   title: "Home",
+  /** FE6 (R99): what the service is for, under the heading and before who is signed in; its aim in bold, the words Welcome uses. */
+  purpose: WELCOME_WORDS.purpose,
+  purposeBold: WELCOME_WORDS.purposeBold,
+  purposeRest:
+    ": records from many sources in one place, how people, places, phones, vehicles and events connect, and hypotheses tested in dossiers, with where every fact came from.",
   signedIn: (name: string, clearance: string | null): string => `Signed in as ${name}, with clearance ${clearance ?? "that could not be read"}.`,
   noPlace: "Your account opens no place yet. Ask an administrator to give you a role.",
   rightsUnread: "What your account may open could not be read just now, so no place is offered. Sign in again, or try again shortly.",
