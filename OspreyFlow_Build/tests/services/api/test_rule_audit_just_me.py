@@ -24,6 +24,7 @@ from typing import Any
 
 from datetime import UTC, datetime
 
+from schemas.rights import teams_of
 from schemas.domain import (
     Alert,
     AlertMode,
@@ -93,7 +94,9 @@ class _Alerts(Store):
         return {a.id: a for a in self.alerts if a.id in set(alert_ids)}
 
     async def routed_readable(self, alert_ids: Sequence[str], principal: Principal) -> set[str]:
-        return {a.id for a in self.alerts if a.id in set(alert_ids) and a.routed_team is None}
+        # `_routed_sql`'s first two branches: routed to no team, or to one of the reader's (`reader_teams`).
+        return {a.id for a in self.alerts if a.id in set(alert_ids)
+                and (a.routed_team is None or a.routed_team in teams_of(principal.roles))}  # fmt: skip
 
 
 async def _read(reader: Principal, rules: list[TypologyRule] = RULES, **paging: int) -> Any:
@@ -149,3 +152,53 @@ async def test_the_paging_is_taken_after_the_firing_is_withheld() -> None:
     """A page of one, from the first entry: OTHER's first entry is the rule's evaluation, never the withheld firing."""
     page = await _read(OTHER, offset=0, limit=1)
     assert [e.action for e in page.entries] == ["rule_evaluated"] and page.total == 4
+
+
+# ------------------------------------------------------------------------------------------- the owner's team ruling (landing R, M1)
+
+MEMBER = Principal(id="member-t", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst", "role:t1"])
+_TO_TEAM = SentenceRuleParams(pattern_id="p-2", sentence=RuleSentence.model_validate({"subject": "Person", "team": "team",
+                                                                                      "team_id": "t1"}))  # fmt: skip
+TEAM_ALERT = Alert(id="tm-1", rule_id="typology:r-team", owner_id="deployer", mode=AlertMode.FULL, referent_node_ids=["n-b"],
+                   investigation_id=CASE, created_at=NOW, typology="sentence", routed_team="t1", words="Routed finding over n-b")  # fmt: skip
+TEAM_ENTRIES = [
+    *ENTRIES,
+    _entry("rule_fired", 6, alert_id="tm-1", rule_id="r-team", words="Routed finding over n-b", node_ids=["n-b"], edge_ids=[],
+           event_ids=[]),
+    _entry("rule_evaluated", 7, rule_id="r-team", findings=1),
+    # A second rule routed to the same team, which has never fired.
+    _entry("rule_evaluated", 8, rule_id="r-team-quiet", findings=0),
+]  # fmt: skip
+TEAM_RULES = [
+    *RULES,
+    TypologyRule(id="r-team", name="Team", investigation_id=CASE, owner_id="deployer", created_at=_MADE, params=_TO_TEAM),
+    TypologyRule(id="r-team-quiet", name="Team, quiet", investigation_id=CASE, owner_id="deployer", created_at=_MADE, params=_TO_TEAM),
+]  # fmt: skip
+
+
+class _TeamAudit:
+    async def list_for_case(self, investigation_id: str, actions: Any) -> list[RuleAuditEntry]:
+        return list(TEAM_ENTRIES)
+
+
+async def _read_with_team(reader: Principal) -> Any:
+    recorder = Recorder()
+    return await readable_rule_audit(_TeamAudit(), Graph(recorder), CASE, reader, analytics=Analytics(recorder),  # type: ignore[arg-type]
+                                     alerts=_Alerts([JUST_ME, CASE_ALERT, TEAM_ALERT]), rules=TEAM_RULES)  # type: ignore[arg-type]  # fmt: skip
+
+
+async def test_an_outsider_reads_a_fired_and_a_never_fired_rule_alike_just_me_and_team() -> None:
+    """The owner's ruling (landing R, M1): anyone a rule is not shared with (anyone but a just-me rule's owner; anyone outside a
+    team rule's team) is given an identical withheld entry on every evaluation, fired or not. Red before for the team pair, when
+    r-team-quiet, never fired, said `"findings": 0` to an outsider and r-team `findings_withheld`."""
+    outsider = await _read_with_team(OTHER)
+    for fired, quiet in (("r-mine", "r-quiet"), ("r-team", "r-team-quiet")):
+        assert _evaluation(outsider, fired) == _evaluation(outsider, quiet) == ({"findings_withheld": True}, 0), (fired, quiet)
+    # Rule 4's other half: the team's member keeps the team rules' counts, and the owner the just-me rules'.
+    member = await _read_with_team(MEMBER)
+    assert (_evaluation(member, "r-team"), _evaluation(member, "r-team-quiet")) == (({"findings": 1}, 1), ({"findings": 0}, 0))
+    owner = await _read_with_team(OWNER)
+    assert (_evaluation(owner, "r-mine"), _evaluation(owner, "r-quiet")) == (({"findings": 1}, 1), ({"findings": 0}, 0))
+    # The member is outside the just-me pair, and the owner outside the team pair: each reads that pair alike, withheld.
+    assert _evaluation(member, "r-mine") == _evaluation(member, "r-quiet") == ({"findings_withheld": True}, 0)
+    assert _evaluation(owner, "r-team") == _evaluation(owner, "r-team-quiet") == ({"findings_withheld": True}, 0)
