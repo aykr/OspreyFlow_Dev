@@ -186,6 +186,8 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-steps__step--current { background: #ffffff; border-bottom-color: #1d70b8; }
 .app-steps__step--current a { font-weight: 700; color: #0b0c0c; text-decoration: none; }
 .app-steps__caption { font-size: 14px; color: #505a5f; }
+/* R208 item 4 (SF6): a step's status in words, under its name, as the prototype's strip draws it ("Not started"). */
+.app-steps__status { font-size: 1rem; line-height: 1.25; color: #505a5f; }
 
 /* C-2314: Load data's Dataset bar (the prototype's loaddata): one compact grey band above the side navigation and the content, its
    switch on one line: "Dataset", the radios (fewer than seven: R9, REQ-006) or the select, and the grey button, the hint under them. */

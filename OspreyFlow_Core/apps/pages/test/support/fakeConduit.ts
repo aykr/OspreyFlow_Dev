@@ -1234,6 +1234,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
           ran: r["ran"],
           failed: r["failed"],
           not_run: r["not_run"],
+          // R208 (B5 (a)): a demo seed's load carries its seed; a person's carries null, as the real route sends it.
+          seed: r["seed"] ?? null,
         };
       };
       return json(res, 200, { loads: page.map(line), next_before: newest.length > from + limit ? `c${from + limit}` : null });

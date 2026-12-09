@@ -89,6 +89,58 @@ export interface DrawnStep {
   label: string;
   href: string | null;
   current: boolean;
+  /** R208 item 4 (SF6): where the step stands, in words, from what the page read; absent for steps 4 and 5, which carry none. */
+  status?: StepStatus;
+}
+
+/** R208 item 4 (the visual sweep's F09; SF6): a step's status, in words. */
+export const STEP_STATUS = {
+  done: "Done",
+  notStarted: "Not started",
+  notKnown: "Not known",
+  seeded: "Loaded by the demo seed",
+} as const;
+export type StepStatus = (typeof STEP_STATUS)[keyof typeof STEP_STATUS];
+
+/** What the frame read that says where steps 1 to 3 stand; `null` for a read refused, failed or not made (said as Not known). */
+export interface StepFacts {
+  /** A live domain model: whether the dataset has one. */
+  modelLive: boolean | null;
+  /** How many of the dataset's pipelines are deployed. */
+  deployed: number | null;
+  /** How many runs the deployed pipelines have between them. */
+  runs: number | null;
+  /** Whether the demo seed's load is on record (R208 B5 (a)); `null` when the loads were not read. */
+  seeded: boolean | null;
+}
+
+/**
+ * Each step's status (R208 item 4; SF6): step 1 Done for a live model; step 2 Done for a deployed pipeline; step 3 Done for a run.
+ * What was read and found none is Not started, or, for steps 2 and 3 with the demo seed's load on record, "Loaded by the demo seed";
+ * what was not read is Not known, never Not started (rule 2). Steps 4 and 5 are a queue and a report, with nothing to be done: none.
+ */
+export function stepStatuses(facts: StepFacts): (StepStatus | undefined)[] {
+  // Steps 2 and 3 with nothing of their own are Not started only when the loads were read and hold no seed's: a loads read that
+  // failed leaves it unknown whether the seed loaded the dataset.
+  const of = (held: boolean | null, seedable: boolean): StepStatus =>
+    held === null
+      ? STEP_STATUS.notKnown
+      : held
+        ? STEP_STATUS.done
+        : !seedable
+          ? STEP_STATUS.notStarted
+          : facts.seeded === null
+            ? STEP_STATUS.notKnown
+            : facts.seeded
+              ? STEP_STATUS.seeded
+              : STEP_STATUS.notStarted;
+  return [
+    of(facts.modelLive, false),
+    of(facts.deployed === null ? null : facts.deployed > 0, true),
+    of(facts.runs === null ? null : facts.runs > 0, true),
+    undefined,
+    undefined,
+  ];
 }
 
 export interface DrawnNav {

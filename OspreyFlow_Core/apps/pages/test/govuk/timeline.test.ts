@@ -45,7 +45,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { caseView } from "../../server/views/casesWords.js";
-import { BAR_BASE, CENSUS, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WORDS } from "../../server/views/timelineWords.js";
+import { BAR_BASE, CENSUS, PERIODS_A_PAGE, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WORDS, pageOfPeriods } from "../../server/views/timelineWords.js";
 import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -368,15 +368,26 @@ const bucketsOf = (events: TimelineCase["events"], interval: number): Bucket[] =
   (histogramOf(events.filter((e) => (e.marking ?? 0) <= CLEARANCE), { bucketing: "fixed_interval", interval_seconds: interval })["buckets"] as Bucket[]);
 const countOf = (events: TimelineCase["events"]): number => events.filter((e) => (e.marking ?? 0) <= CLEARANCE).length;
 
-/** Every fault in the count over time as drawn against what the route sent (TL1 to TL4): the rows, the bars and their geometry. */
-function densityProblems(html: string, buckets: readonly Bucket[]): string[] {
+/**
+ * Every fault in the count over time as drawn against what the route sent (TL1 to TL4): the rows, the bars and their geometry. R208
+ * (TL40): the table pages at 26 rows, so `pages` is each page of it in order (one page, or the html of one); its rows are read across
+ * them all, and every page must draw every bar, the same bars.
+ */
+function densityProblems(pages: string | readonly string[], buckets: readonly Bucket[]): string[] {
   const found: string[] = [];
-  const table = tablesOf(html)[0];
-  if (!table) return ["the page has no table of the periods"];
+  const all = typeof pages === "string" ? [pages] : pages;
+  const html = all[0] ?? "";
+  const tables = all.map((one) => tablesOf(one)[0]);
+  const first = tables[0];
+  if (!first || tables.some((t) => t === undefined)) return ["a page has no table of the periods"];
+  const table = { columns: first.columns, rows: tables.flatMap((t) => t?.rows ?? []) };
   if (JSON.stringify(table.columns) !== JSON.stringify(TIMELINE_WORDS.periodColumns)) found.push(`the columns are ${JSON.stringify(table.columns)}`);
   if (table.rows.length !== buckets.length) found.push(`the table has ${table.rows.length} rows, the route sent ${buckets.length}`);
   const bars = rectsOf(html, "timeline-chart__bar");
   if (bars.length !== buckets.length) found.push(`the chart has ${bars.length} bars, the route sent ${buckets.length}`);
+  all.forEach((one, p) => {
+    if (JSON.stringify(rectsOf(one, "timeline-chart__bar")) !== JSON.stringify(bars)) found.push(`page ${p + 1} does not draw every bar`);
+  });
   const most = Math.max(...buckets.map((b) => b.count));
   const t0 = Date.parse(buckets[0]?.start ?? "");
   const span = Date.parse(buckets[buckets.length - 1]?.end ?? "") - t0;
@@ -393,6 +404,20 @@ function densityProblems(html: string, buckets: readonly Bucket[]): string[] {
     if (row && bar.title !== `${row.head}: ${row.cells[0] as string} ${b.count === 1 ? "event" : "events"}`) found.push(`bar ${i}'s title ${JSON.stringify(bar.title)} is not its row's`);
   });
   return found;
+}
+
+/** Each page of the count over time's table, from `path`, following its Next page link (R208: TL40) until there is none. */
+async function pagesOf(w: World, path: string): Promise<string[]> {
+  const pages: string[] = [];
+  let next: string | undefined = path;
+  while (next !== undefined && pages.length < 100) {
+    const html: string = (await getAs(w, next)).text;
+    pages.push(html);
+    const nav: string = new RegExp(`<nav aria-label="${TIMELINE_WORDS.periodPages}">([\\s\\S]*?)</nav>`).exec(html)?.[1] ?? "";
+    const link: string | undefined = /<a href="([^"]*)">Next page<\/a>/.exec(nav)?.[1];
+    next = link === undefined ? undefined : unescape(link);
+  }
+  return pages;
 }
 
 /** The weekday and hour grid, counted here again from the events: `grid[weekday][hour]`, Monday first. */
@@ -535,11 +560,16 @@ const AMERICAN = /\b(color|center|organization|behavior|analyze|favorite|gray|ca
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1").replace(/\{#[\s\S]*?#\}/g, "");
 const sourcesOfThePage = (): { name: string; text: string }[] =>
   ["server/timeline.ts", "server/views/timelineWords.ts", "views/timeline.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
-/** The page's code chooses nothing of what is drawn: no filter, sort, slice or cut, in the module, its words or its template. */
+/**
+ * The page's code chooses nothing of what is drawn: no filter, sort, slice or cut, in the module, its words or its template. The one
+ * cut the specification allows (R208: TL40) is the table's page of the periods, `pageOfPeriods` in the words, whose pages together are
+ * every row (TL40 proves it); its body alone is passed over, and a cut anywhere else is still found (TL16's plants).
+ */
+const PAGE_OF_PERIODS = /export function pageOfPeriods\b[\s\S]*?\n\}\n/;
 function choosingProblems(sources: readonly { name: string; text: string }[]): string[] {
   const found: string[] = [];
   for (const s of sources) {
-    const code = withoutComments(s.text);
+    const code = withoutComments(s.name === "server/views/timelineWords.ts" ? s.text.replace(PAGE_OF_PERIODS, "") : s.text);
     for (const m of code.matchAll(/\.(filter|sort|slice|splice|toSorted)\(|\|\s*(sort|truncate|first|last|batch|slice)\b/g)) found.push(`${s.name} chooses what is drawn: ${m[0]}`);
   }
   return found;
@@ -560,8 +590,11 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect([Object.keys(counts.filter), counts.bucketing, counts.field]).toEqual([["investigation_scope"], "categorical", "edge_type"]);
     const buckets = bucketsOf(FORTY, DAY);
     expect(buckets).toHaveLength(40);
-    expect(densityProblems(res.text, buckets)).toEqual([]);
-    expect(tablesOf(res.text)[0]?.rows.map((r) => r.head)).toEqual(buckets.map((b) => dayWords(b.start)));
+    // R208 (TL40): 40 rows, across the table's two pages.
+    const pages = await pagesOf(w, pageOf(CASE));
+    expect(pages).toHaveLength(2);
+    expect(densityProblems(pages, buckets)).toEqual([]);
+    expect(pages.flatMap((one) => tablesOf(one)[0]?.rows ?? []).map((r) => r.head)).toEqual(buckets.map((b) => dayWords(b.start)));
     expect(mainText(res.text)).toContain("Counted by the day.");
     expect(mainText(res.text)).toContain(`${countOf(FORTY)} events in all.`);
     expect(mainText(res.text)).toContain("Periods with no events are not listed.");
@@ -593,7 +626,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const weeks = bucketsOf(SIX_YEARS, 7 * DAY);
     expect(bucketsOf(SIX_YEARS, DAY).length).toBeGreaterThan(400);
     expect(weeks.length).toBeLessThanOrEqual(400);
-    expect(densityProblems(res.text, weeks)).toEqual([]);
+    expect(densityProblems(await pagesOf(six, pageOf(CASE)), weeks)).toEqual([]);
     // Epoch-aligned weeks start on a Thursday: the first period's start is said, and each row its own start and end.
     expect(mainText(res.text)).toContain("Counted in 7-day periods, from Thursday 26 December 2019.");
     expect(tablesOf(res.text)[0]?.rows[0]?.head).toBe("Thursday 26 December 2019 to Wednesday 1 January 2020");
@@ -603,16 +636,17 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const long = await getAs(decades, pageOf(CASE));
     expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
     expect(bucketsOf(DECADES, 30 * DAY).length).toBeGreaterThan(400);
-    expect(densityProblems(long.text, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
+    const longPages = await pagesOf(decades, pageOf(CASE));
+    expect(densityProblems(longPages, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
     expect(mainText(long.text)).toMatch(/Counted in 365-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ \d{4}\./);
     expect(mainText(long.text)).toContain(`${DECADES.length.toLocaleString("en-GB")} events in all.`);
-    const sum = tablesOf(long.text)[0]?.rows.reduce((n, r) => n + Number((r.cells[0] ?? "").replace(/,/g, "")), 0);
+    const sum = longPages.flatMap((one) => tablesOf(one)[0]?.rows ?? []).reduce((n, r) => n + Number((r.cells[0] ?? "").replace(/,/g, "")), 0);
     expect(sum).toBe(DECADES.length);
   });
 
   it("TL4: each bar is its row's count in its period's place, and each grid cell's class its count's step", async () => {
     const w = await world();
-    expect(densityProblems((await getAs(w, pageOf(CASE))).text, bucketsOf(FORTY, DAY))).toEqual([]);
+    expect(densityProblems(await pagesOf(w, pageOf(CASE)), bucketsOf(FORTY, DAY))).toEqual([]);
     expect(gridProblems((await getAs(w, pageOf(CASE, "week"))).text, FORTY)).toEqual([]);
   });
 
@@ -644,7 +678,9 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       // FC6 part 5 and S1: Save as a trend's form is drawn only for a holder of run_analysis, and this file's reader's rights are not
       // read here (the fixture serves them only where a test asks: TL36 to TL38), so no form and no stop; the walks hold the right.
       const trend: string[] = [];
-      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, ...trend, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      // R208 (TL40): FORTY's 40 periods page at 26, so the count over time's table is followed by its Next page.
+      const periodPages = view === "week" ? [] : [`${pageOf(CASE, "time")}&page=2`];
+      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, ...periodPages, ...trend, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
@@ -873,7 +909,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(densityProblems(oneBar, bucketsOf(ONE_DAY, 3600))).not.toEqual([]);
       // The first 400 days drawn: a page-side cut of the daily answer.
       const six = await world({ events: SIX_YEARS });
-      const weeks = (await getAs(six, pageOf(CASE))).text;
+      const weeks = await pagesOf(six, pageOf(CASE));
       expect(densityProblems(weeks, bucketsOf(SIX_YEARS, 7 * DAY))).toEqual([]);
       const firstDays = bucketsOf(SIX_YEARS, DAY).slice(0, 400);
       expect(densityProblems(weeks, firstDays)).not.toEqual([]);
@@ -881,16 +917,21 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
 
     it("TL16: the bars' check fails for a bar from another row's count, a bar out of place; the grid's for Sunday first and a cell's step", async () => {
       const w = await world();
-      const real = (await getAs(w, pageOf(CASE))).text;
+      const pages = await pagesOf(w, pageOf(CASE));
+      const real = pages[0] as string;
+      const rest = pages.slice(1);
       const buckets = bucketsOf(FORTY, DAY);
-      expect(densityProblems(real, buckets)).toEqual([]);
+      expect(densityProblems(pages, buckets)).toEqual([]);
       const bars = [...real.matchAll(/<rect class="timeline-chart__bar"[^>]*>/g)].map((m) => m[0]);
       const h = (tag: string): string => /height="[^"]*"/.exec(tag)?.[0] ?? "";
       const tallest = bars.find((b) => h(b) === `height="${TALLEST}"`) as string;
       const shorter = bars.find((b) => h(b) !== h(tallest)) as string;
-      expect(densityProblems(real.replace(shorter, shorter.replace(h(shorter), h(tallest))), buckets)).not.toEqual([]);
+      // The same bar changed on every page, so it is the geometry's check that fails, not every page's sameness (R208).
+      expect(densityProblems(pages.map((one) => one.replace(shorter, shorter.replace(h(shorter), h(tallest)))), buckets)).not.toEqual([]);
       const x = (tag: string): string => /\sx="[^"]*"/.exec(tag)?.[0] ?? "";
-      expect(densityProblems(real.replace(bars[1] as string, (bars[1] as string).replace(x(bars[1] as string), x(bars[2] as string))), buckets)).not.toEqual([]);
+      expect(densityProblems(pages.map((one) => one.replace(bars[1] as string, (bars[1] as string).replace(x(bars[1] as string), x(bars[2] as string)))), buckets)).not.toEqual([]);
+      // R208 (TL40): a page that leaves a bar out, the others whole, is found too.
+      expect(densityProblems([real, ...rest.map((one) => one.replace(bars[0] as string, ""))], buckets)).not.toEqual([]);
       const week = (await getAs(w, pageOf(CASE, "week"))).text;
       expect(gridProblems(week, FORTY)).toEqual([]);
       // The table component's own markup (0.7.5 batch 3, slice T1): a row's classes and its first cell's.
@@ -987,6 +1028,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(choosingProblems(planted("server/views/timelineWords.ts", (t) => `${t}\nconst x = [].slice(0, 400);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/timeline.ts", (t) => `${t}\nconst y = [].filter(Boolean);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("views/timeline.njk", (t) => t.replace("in body.rows %}", "in body.rows | first %}")))).not.toEqual([]);
+      // R208: the pass over `pageOfPeriods` covers its body alone; a cut in another function of the words is still found.
+      expect(choosingProblems(planted("server/views/timelineWords.ts", (t) => t.replace("export function densityBody(", "const cut = [].slice(0, 26);\nexport function densityBody(")))).not.toEqual([]);
     });
 
     it("TL16: the fixture Conduit refuses what the real routes refuse, in their order, and sends only the periods that hold events", async () => {
@@ -1769,5 +1812,62 @@ describe("save as a trend (FC6 part 5; R135 (a); the final prototype's timeline 
     // A body that is not the route's is not read as rights either.
     const odd = await world({ rights_answer: { status: 200, body: { rights: "run_analysis" } } });
     expect(trendSection((await getAs(odd, pageOf(CASE))).text)).toBe("");
+  });
+
+  // R208 (the visual sweep's F06b: HMP's table listed every day with events, 17,333px tall): past 60 periods with events by the day,
+  // read again by 7 days, the route's own coarser step; the table pages at 26 rows; every bar on every page.
+  it("TL39: more than 60 days with events is asked again by 7 days and said so; 60 stays by the day; nothing cut, the total the same", async () => {
+    const seventy: TimelineCase["events"] = Array.from({ length: 70 }, (_, i) => ({ at: plusDays("2026-01-05T00:00:00Z", i, 9) }));
+    const w = await world({ events: seventy });
+    const res = await getAs(w, pageOf(CASE));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    expect(mainText(res.text)).toMatch(/Counted in 7-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ 2026\./);
+    expect(mainText(res.text)).toContain("70 events in all.");
+    expect(densityProblems(await pagesOf(w, pageOf(CASE)), bucketsOf(seventy, 7 * DAY))).toEqual([]);
+    const sixty: TimelineCase["events"] = Array.from({ length: 60 }, (_, i) => ({ at: plusDays("2026-01-05T00:00:00Z", i, 9) }));
+    const by = await world({ events: sixty });
+    const day = await getAs(by, pageOf(CASE));
+    expect(calls(by.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), kindsAsk(CASE), RIGHTS_READ, ...FRAME_READS]);
+    expect(mainText(day.text)).toContain("Counted by the day.");
+    expect(densityProblems(await pagesOf(by, pageOf(CASE)), bucketsOf(sixty, DAY))).toEqual([]);
+  });
+
+  it("TL40: the table pages at 26 rows, each page said, every bar drawn on each; a page past the last or not a whole number is nowhere", async () => {
+    const w = await world();
+    const unknown = await getAs(w, NOWHERE);
+    const first = await getAs(w, pageOf(CASE));
+    const second = await getAs(w, `${pageOf(CASE)}&page=2`);
+    expect(tablesOf(first.text)[0]?.rows).toHaveLength(26);
+    expect(tablesOf(second.text)[0]?.rows).toHaveLength(14);
+    expect(mainText(first.text)).toContain("Showing periods 1 to 26 of 40.");
+    expect(mainText(second.text)).toContain("Showing periods 27 to 40 of 40.");
+    // The total of events is said on every page (rule 2), and every bar is drawn on each.
+    expect(mainText(second.text)).toContain(`${countOf(FORTY)} events in all.`);
+    expect(rectsOf(second.text, "timeline-chart__bar")).toEqual(rectsOf(first.text, "timeline-chart__bar"));
+    const nav = (html: string): string => new RegExp(`<nav aria-label="${TIMELINE_WORDS.periodPages}">([\\s\\S]*?)</nav>`).exec(html)?.[1] ?? "";
+    expect(textOf(nav(first.text))).toBe("Next page");
+    expect(textOf(nav(second.text))).toBe("Previous page");
+    expect(unescape(/href="([^"]*)"/.exec(nav(second.text))?.[1] ?? "")).toBe(`${pageOf(CASE, "time")}&page=1`);
+    for (const page of ["3", "0", "1.5", "two"]) expect(refusalProblems(await getAs(w, `${pageOf(CASE)}&page=${page}`), unknown), page).toEqual([]);
+    // The grid has no pages.
+    expect(refusalProblems(await getAs(w, `${pageOf(CASE, "week")}&page=2`), unknown)).toEqual([]);
+    // A chosen kind is kept in the page's links (every fixture event is CALLED, so the 40 days stay).
+    const kinded = await getAs(w, `${pageOf(CASE)}&kind=CALLED`);
+    expect(unescape(/href="([^"]*)"/.exec(nav(kinded.text))?.[1] ?? "")).toContain("&kind=CALLED&page=2");
+    // With 26 or fewer periods there are no pages.
+    const one = await world({ events: ONE_DAY });
+    const few = (await getAs(one, pageOf(CASE))).text;
+    expect(nav(few)).toBe("");
+    expect(mainText(few)).not.toContain("Showing periods");
+  });
+
+  it("TL40: the one cut, the table's page of the periods, has pages that together are every row, in order, and no page more", () => {
+    const rows = Array.from({ length: 53 }, (_, i) => i);
+    const pages = Array.from({ length: 3 }, (_, i) => pageOfPeriods(rows, i + 1));
+    expect(pages.map((p) => p?.rows.length)).toEqual([PERIODS_A_PAGE, PERIODS_A_PAGE, 1]);
+    expect(pages.flatMap((p) => p?.rows ?? [])).toEqual(rows);
+    expect(pages.map((p) => [p?.first, p?.last])).toEqual([[1, 26], [27, 52], [53, 53]]);
+    expect(pageOfPeriods(rows, 4)).toBeUndefined();
+    expect(pageOfPeriods([], 1)).toEqual({ rows: [], first: 0, last: 0, of: 0, pages: 1 });
   });
 });

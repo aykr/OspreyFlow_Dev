@@ -36,7 +36,14 @@ from typing import cast
 
 import duckdb
 import yaml
-from scripts.case_seed import add_case_arguments, check_case_arguments, parse_grant, scope_for
+from scripts.case_seed import (
+    add_case_arguments,
+    check_case_arguments,
+    counting,
+    parse_grant,
+    record_seed_load,
+    scope_for,
+)
 from scripts.load_screening_list import parse_list
 from scripts.seed_support import KNOWN_STRAY_ADVICE, report_ids_stored_twice
 from services.api.config import PostgresConfig
@@ -320,7 +327,9 @@ async def _run(args: argparse.Namespace) -> int:
     database = os.environ.get("ARCADEDB_DATABASE", "ospreyflow")
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database))
     await client.create_database_if_absent()
-    graph = cast(GraphPort, stamping(GraphArcadeDBAdapter(client, scheme), dataset=LEDGER.id))
+    # R208 (B5 (a)): what this run writes, counted for its load record in Load data.
+    counted = counting(GraphArcadeDBAdapter(client, scheme))
+    graph = cast(GraphPort, stamping(counted, dataset=LEDGER.id))
     await graph.apply_schema(ontology)
 
     principal = Principal(id=args.principal_id, clearance=args.clearance, org_unit=args.org_unit)
@@ -356,7 +365,8 @@ async def _run(args: argparse.Namespace) -> int:
         # analytics store inserts; ADR-109 Amendment 1): only events not already there load,
         # judged by the one definition of "the same transaction" the typology rules use.
         already = await _event_keys(analytics, principal, scope)
-        await analytics.load_events([e for e in result.events if transaction_key(e) not in already])
+        new_events = [e for e in result.events if transaction_key(e) not in already]
+        await analytics.load_events(new_events)
         # Insert-only, keyed by ref: a re-seeded point already in the partition is not loaded twice.
         wanted = geometry_records()
         held = {
@@ -399,6 +409,9 @@ async def _run(args: argparse.Namespace) -> int:
         f"the screening list {list_name!r} ({len(entries)} synthetic entries)."
     )
     print("The monitoring week (ADR-108 Amendment 5): " + "; ".join(monitoring) + ".")
+    # R208 (B5 (a)): the load, recorded where Load data reads it. The graph merges on every run, so
+    # a run added something only when a transaction was not already loaded (its own test, above).
+    await record_seed_load(scope, LEDGER, seeder=principal, graph=counted, added=bool(new_events))
     return 0
 
 

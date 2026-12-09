@@ -9,6 +9,7 @@
 //   time, or its earliest link's); an item the answer names that the store does not hold is never drawn.
 // - **Reduced motion**: nothing runs on its own; each press of Play steps a day.
 // - The clock's day is said at most once a second (`saidEvery`). Back to the start puts the clock at the range's first day.
+// - **Nothing to play** is said of what is known (`nothingToPlay`): the case only by the count its timeline's summary reads.
 import { PLAYBACK_SPEEDS, instantAtFraction, playbackFraction } from "@ospreyflow/glass-shared";
 import type { ClockWindow } from "@ospreyflow/glass-shared";
 
@@ -19,9 +20,24 @@ export const PLAY_WORDS = {
   speedOf: (speed: number): string => `${speed} times`,
   start: "Back to the start",
   noDated: "This case has no dated events, so there is nothing to play.",
+  emptyGraph: "Nothing is on the graph yet, so there is nothing to play.",
+  noDatedOnGraph: "Nothing on the graph has a dated event, so there is nothing to play.",
+  noDatedOnGraphInWindow: "Nothing on the graph has a dated event in these dates, so there is nothing to play.",
   at: (day: string): string => `The clock is at ${day}.`,
   failed: "When this case's items were first seen could not be read just now, so there is nothing to play.",
 } as const;
+
+/**
+ * Why there is nothing to play, said of what is known (the visual sweep's F02, 9 December 2026). "This case has no dated events" only
+ * when the case's own count, the one the timeline's summary says, is none (`caseDated`, from the histogram the server read); otherwise
+ * it is the graph's items that are undated, or there are none drawn. `caseDated` is `undefined` when that count was not read (a right
+ * not held, a failed read), and the case is then not spoken of.
+ */
+export function nothingToPlay(caseDated: number | undefined, drawn: number, inWindow: boolean): string {
+  if (caseDated === 0) return PLAY_WORDS.noDated;
+  if (drawn === 0) return PLAY_WORDS.emptyGraph;
+  return inWindow ? PLAY_WORDS.noDatedOnGraphInWindow : PLAY_WORDS.noDatedOnGraph;
+}
 
 export { PLAYBACK_SPEEDS };
 

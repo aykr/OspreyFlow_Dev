@@ -991,7 +991,12 @@ test("LP2: a case with no dated events says so, and Tab reaches no playback cont
       }
       registerCovered("TIMELINE_PLAYBACK_ACTIONS", "no-dated-events-says-so-and-offers-no-brush-or-playback");
     },
-    { snapshots: [PLAY_WORLD], world: { around: {}, firstSeen: [{}] } as ExpandWorld },
+    // F02 (the visual sweep): the case's own count says none, which is what lets playback say so of the case.
+    {
+      snapshots: [PLAY_WORLD],
+      world: { around: {}, firstSeen: [{}] } as ExpandWorld,
+      histogram: { day: { bucketing: "fixed_interval", buckets: [], total: 0 }, week: { bucketing: "weekday_hour", buckets: [], total: 0 } },
+    },
   );
 });
 

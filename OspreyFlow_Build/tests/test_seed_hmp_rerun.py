@@ -98,7 +98,11 @@ async def test_a_rerun_over_a_graph_with_its_events_says_so_and_succeeds(
     ) as store:
         world.store = store
         assert await _run() == 0
-    assert "already here" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "already here" in said
+    # R208 (B5 (a)): a rerun that added nothing records no second load, and reaches no store to say so (none stands in here: a
+    # connection would fail the run).
+    assert "Nothing was added, so no load is recorded for Load data." in said
 
 
 async def test_a_failure_between_the_graph_and_the_events_fails_the_run(world) -> None:  # type: ignore[no-untyped-def]

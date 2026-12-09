@@ -29,8 +29,8 @@ import type { PageModule, Places } from "./pages.js";
 import type { SessionStore } from "./sessionStore.js";
 import { MAX_FOLDER_BYTES, MAX_FOLDER_FILES, StagedTooLarge, heldBy } from "./staging.js";
 import type { Held, Staged } from "./staging.js";
-import { LOAD_DATA_NAV_WORDS, loadDataNav } from "./views/loadDataNav.js";
-import type { DrawnNav } from "./views/loadDataNav.js";
+import { LOAD_DATA_NAV_WORDS, loadDataNav, stepStatuses } from "./views/loadDataNav.js";
+import type { DrawnNav, StepFacts } from "./views/loadDataNav.js";
 import { UploadRefusal, drainBody, readUploadForm } from "./upload.js";
 import type { UploadedForm } from "./upload.js";
 import {
@@ -46,6 +46,7 @@ import {
   refusalWords,
   releaseName,
   rightName,
+  seededInWords,
   stripItems,
   stripRows,
   stateLine,
@@ -143,6 +144,15 @@ export interface Frame {
    * take rather than read it twice (R102: the strip reads it for the live model's packs); absent when not read, or on a POST.
    */
   modelRead?: { status: number; json: unknown };
+  /**
+   * R208 (B5 (a)): the demo seed's loads on record (`GET /v1/datasets/{id}/loads`, every page), for a holder of Edit pipelines: how
+   * many, the last one's time, and the last one's own counts (never summed: a seed run into a second case writes the same items
+   * again, the review's S5), `null` where the Conduit withheld them (the review's S1); `null` when none is on record, absent when not
+   * read (no right, or a read that failed: never said as none).
+   */
+  seeded?: { times: number; lastAt: string; last: { items: number; links: number } | null } | null;
+  /** R208 item 4 (SF6): what the frame read that says where steps 1 to 3 stand. */
+  stepFacts?: StepFacts;
 }
 
 /** A read the page makes, or `undefined` when it did not work: a failed read is never an empty answer (rule 2), the caller says so. */
@@ -302,6 +312,11 @@ export async function loadFrame(
     // The open view of the page, where a leaf names one (the Model page's reference lists).
     one(req.query["view"]),
   );
+  // R208 item 4 (SF6): each step's status, in words, from what the strip read.
+  if (frame.stepFacts) {
+    const statuses = stepStatuses(frame.stepFacts);
+    frame.nav.steps = frame.nav.steps.map((step, i) => ({ ...step, ...(statuses[i] ? { status: statuses[i] } : {}) }));
+  }
   // Each tab's path is the page that is the place in this tree (slice F1: said on the page's module, read once by `createApp`),
   // from the page list alone: it asks the Conduit nothing, and is the same for everyone.
   const placePaths = placesOfApp(req);
@@ -385,9 +400,51 @@ async function readStrip(frame: Frame, conduit: Conduit, datasetId: string, keep
         : { words: STUDIO_WORDS.pipelinesUnreadable, refused: false };
   frame.runsByPipeline = runsByPipeline;
   frame.strip = stripItems({ packs: livePacks(packsReply), pipelines, sources, runs, runsUnread });
+  // R208 (B5 (a)): the demo seed's loads, read where the loads' own right is held (`edit_pipelines`), every page of them.
+  if (may("edit_pipelines")) {
+    const seeds = await readSeedLoads(conduit, datasetId);
+    if (seeds !== undefined) frame.seeded = seeds;
+  }
+  const packs = livePacks(packsReply);
+  frame.stepFacts = {
+    modelLive: packs === undefined ? null : packs.length > 0,
+    deployed: pipelines === "unreadable" ? null : pipelines.filter(isDeployed).length,
+    runs: pipelines === "unreadable" || runsUnread ? null : Object.values(runs).reduce((n, list) => n + list.length, 0),
+    seeded: frame.seeded === undefined ? null : frame.seeded !== null,
+  };
   if (frame.domainModel && pipelines !== "unreadable") {
     frame.typesMapped = typesMapped(pipelines.filter((p) => p.dataset_id === datasetId) as DrawnPipeline[], frame.domainModel);
   }
+}
+
+/**
+ * R208 (B5 (a)): the dataset's loads the demo seed wrote, every page of `GET /v1/datasets/{id}/loads` (rule 2: a seed load past the
+ * first page is not dropped): how many, and the last one's time and own counts, never summed (the review's S5: a seed run into a second
+ * case writes the same items again); its counts `null` where the Conduit withheld them for this reader (the review's S1: a marking the
+ * seed wrote at that the reader may not view). `null` when none is on record, `undefined` when any page could not be read (said as
+ * nothing).
+ */
+async function readSeedLoads(conduit: Conduit, datasetId: string): Promise<Frame["seeded"]> {
+  let before: string | null = null;
+  const seeds: { started_at: string; counts: { items: number; links: number } | null }[] = [];
+  for (;;) {
+    const page = (await read(conduit, v1("datasets", datasetId, "loads"), before === null ? undefined : { before })) as
+      | { loads?: unknown; next_before?: unknown }
+      | undefined;
+    if (page === undefined || !Array.isArray(page.loads)) return undefined;
+    for (const line of page.loads as { started_at?: unknown; seed?: { items?: unknown; links?: unknown; withheld?: unknown } | null }[]) {
+      const seed = line.seed;
+      if (!seed || typeof line.started_at !== "string") continue;
+      // Counts only as the Conduit gave them: withheld, or not two numbers, is no count (never 0).
+      const shown = seed.withheld !== true && typeof seed.items === "number" && typeof seed.links === "number";
+      seeds.push({ started_at: line.started_at, counts: shown ? { items: seed.items as number, links: seed.links as number } : null });
+    }
+    if (typeof page.next_before !== "string") break;
+    before = page.next_before;
+  }
+  if (seeds.length === 0) return null;
+  const last = seeds.reduce((a, b) => (b.started_at > a.started_at ? b : a));
+  return { times: seeds.length, lastAt: last.started_at, last: last.counts };
 }
 
 /** The live model's packs as `GET /v1/datasets/{id}/model` answered them: none when no model is live yet (the POLE core alone). */
@@ -414,6 +471,8 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     // The bar's second crumb (FE9): "Load data › {dataset}", the dataset open (`places.ts`, `whereFor`).
     datasetName: frame.datasetId !== null && frame.datasetsProblem === null ? frame.datasetName : undefined,
     stateLine: frame.strip === null ? null : stateLine(frame.strip, frame.typesMapped),
+    // R208 (B5 (a)): the demo seed's load in words, beside the state line; nothing when it was not read.
+    seededLine: frame.seeded ? seededInWords(frame.seeded) : null,
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
     // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.

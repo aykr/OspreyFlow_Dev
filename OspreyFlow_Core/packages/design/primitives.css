@@ -245,7 +245,14 @@
 /* A case's timeline on the GOV.UK tree (spec/02 section 2.0f, slice GG3c), under the same rule. Over time, upright bars on a time axis:
    each `rect`'s place, width and height are its attributes. By weekday and hour, a grid of cells, each on a fixed five-step scale of
    the data ramp by its share of the largest cell (`--0`: no event). Each is followed in the page by a table of the same figures. */
-.timeline-chart { display: block; width: 100%; max-width: 48rem; height: auto; margin: var(--sp-8) 0; }
+/* The visual sweep's F06 (9 December 2026): the page is the window's width (`timeline.njk`) and its table with it; the chart, whose
+   words grow with it, stops at 60rem, where its axis reads at about 15px; each heading and the table have room above them, so none
+   butts the text before it. Spacing only: the headings' sizes are the pack's (F05, B6's). */
+.timeline-chart { display: block; width: 100%; max-width: 60rem; height: auto; margin: var(--sp-8) 0; }
+.app-timeline :where(h2) { margin-top: var(--sp-32); }
+.app-timeline > :where(h1, h2):first-child { margin-top: 0; }
+.app-timeline :where(table) { margin-top: var(--sp-32); }
+.app-timeline__views { margin-top: var(--sp-24); }
 .timeline-chart__bar { fill: var(--seq-4); }
 .timeline-chart__axis { fill: var(--text-secondary); font-size: var(--fs-11); }
 .timeline-chart__axis--end { text-anchor: end; }

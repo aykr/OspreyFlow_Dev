@@ -70,6 +70,8 @@ import {
   MOST_PERIODS,
   PAGE_SIZE,
   TIMELINE_WORDS,
+  WEEKLY_PAST,
+  pageOfPeriods,
   eventPanel,
   eventsOf,
   isNarrowed,
@@ -163,7 +165,8 @@ async function overTime(conduit: Conduit, caseId: string, window: DateWindow | n
   let read = periodsOf(outcome.body);
   if (read === undefined) return "unreadable";
   if (read.total === 0) return "empty";
-  const coarser = read.periods.length === 1 ? [HOUR_SECONDS] : read.periods.length > MOST_PERIODS ? [...COARSER] : [];
+  // R208 (TL39): past 60 periods with events by the day, by 7 days, the route's own coarser step; on by 30 and 365 past 400, as before.
+  const coarser = read.periods.length === 1 ? [HOUR_SECONDS] : read.periods.length > WEEKLY_PAST ? [...COARSER] : [];
   for (const next of coarser) {
     interval = next;
     outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval, window, narrow));
@@ -248,7 +251,8 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   const eventId = req.query["event"];
   if (eventId !== undefined && !plain(eventId)) return notFound(res);
   const pageAsked = req.query["page"];
-  if (pageAsked !== undefined && (choice !== "list" || typeof pageAsked !== "string" || !/^[1-9]\d{0,5}$/.test(pageAsked))) return notFound(res);
+  // R208 (TL40): the count over time's table pages too; the grid has none.
+  if (pageAsked !== undefined && (choice === "week" || typeof pageAsked !== "string" || !/^[1-9]\d{0,5}$/.test(pageAsked))) return notFound(res);
   const page = pageAsked === undefined ? 1 : Number(pageAsked);
   // FC6 part 4: the kinds and the item, as asked; a bad one is the page of a path nothing serves, and nothing is asked.
   const chooseAsked = req.query["choose"];
@@ -358,6 +362,24 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     if (body === "empty") body = window === null && !isNarrowed(narrow) ? await elsewhere(conduit, caseId) : { kind: "none", sentence: emptySentence(window, narrow) };
   }
   if (typeof body === "string" || "right" in body) return answered(body);
+  // R208 (TL40): the count over time's table, 26 periods a page, which of how many said; every bar stays. A page past the last, or a
+  // page of a view with no table of periods, is the page of a path nothing serves.
+  if (choice === "time") {
+    if (body.kind !== "density") {
+      if (page > 1) return notFound(res);
+    } else {
+      const paged = pageOfPeriods(body.rows, page);
+      if (paged === undefined) return notFound(res);
+      const at = (n: number): string => timelineHref(caseId, "time", window, { narrow, page: n });
+      body = {
+        ...body,
+        rows: paged.rows,
+        ...(paged.pages > 1 ? { showing: TIMELINE_WORDS.periodsShowing(paged.first, paged.last, paged.of) } : {}),
+        ...(page > 1 ? { previous: at(page - 1) } : {}),
+        ...(page < paged.pages ? { next: at(page + 1) } : {}),
+      };
+    }
+  }
 
   // FC6: this week. A window of seven days is said as a week, its events listed (on the List view, its own table holds them), with the
   // weeks either side; any other window, or the count over time with none, offers to start week by week from its first day.

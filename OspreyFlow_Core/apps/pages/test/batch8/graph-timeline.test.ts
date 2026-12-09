@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { nothingToPlay } from "../../modules/graph/livePlayback.js";
 import { rightName } from "../../server/views/helpWords.js";
 import { closeAll } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
@@ -209,6 +210,31 @@ describe("the timeline on the graph page (R50 D)", () => {
     expect(section(doc)?.querySelector("svg")).toBeNull();
     expect(section(doc)?.querySelector("form")).toBeNull();
     await checkPage(page);
+  });
+
+  // The visual sweep's F02 (9 December 2026): playback said "This case has no dated events" beside a summary that counted them. Both now
+  // read the one histogram answer: its total goes to the module, and only that count speaks of the case.
+  it("B8D12: the module is given the case's count of dated events the summary says: 256 here, 0 for none, nothing when not read", async () => {
+    const read = docOf((await openMatched(GRAPH, REC)).html);
+    expect(words(read.querySelector("#graph-timeline summary"))).toBe("Timeline: 256 dated events, 1 March to 30 April 2026");
+    expect(pageDataOf(read)["datedEvents"]).toBe(256);
+    await closeMatched();
+    const none = replacing(REC, (a) => (harbourHistograms(a) ? { ...a, body: a.when?.["bucketing"] === "weekday_hour" ? { bucketing: "weekday_hour", buckets: [], total: 0 } : { bucketing: "fixed_interval", buckets: [], total: 0 } } : a));
+    none.answers.push({ request: "GET /v1/investigations/c-harbour/events/holders", status: 200, body: { has_events: false, held_by: [] } });
+    expect(pageDataOf(docOf((await openMatched(GRAPH, none)).html))["datedEvents"]).toBe(0);
+    await closeMatched();
+    const refused = replacing(REC, (a) => (harbourHistograms(a) ? { ...a, status: 403, body: { detail: { error: "right_required", right: "investigate" } } } : a));
+    expect(pageDataOf(docOf((await openMatched(GRAPH, refused)).html))).not.toHaveProperty("datedEvents");
+  });
+
+  it("B8D13: nothing to play is said of the case only when its own count is none; else of the graph, empty or undated", () => {
+    expect(nothingToPlay(0, 4, false)).toBe("This case has no dated events, so there is nothing to play.");
+    expect(nothingToPlay(0, 0, false)).toBe("This case has no dated events, so there is nothing to play.");
+    expect(nothingToPlay(1074, 0, false)).toBe("Nothing is on the graph yet, so there is nothing to play.");
+    expect(nothingToPlay(1074, 4, false)).toBe("Nothing on the graph has a dated event, so there is nothing to play.");
+    expect(nothingToPlay(1074, 4, true)).toBe("Nothing on the graph has a dated event in these dates, so there is nothing to play.");
+    // Not read (a right not held, a failed read): the case is not spoken of.
+    expect(nothingToPlay(undefined, 4, false)).toBe("Nothing on the graph has a dated event, so there is nothing to play.");
   });
 
   it("B8D9: play, with its speed, is in the Over time view beside the strip, shown by the module only", async () => {

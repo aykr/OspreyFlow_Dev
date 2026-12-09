@@ -64,6 +64,21 @@ class DatasetLoadStepView(BaseModel):
     counts_words: str | None = None
 
 
+class DatasetLoadSeed(BaseModel):
+    """A load a demo seed wrote, not a person's pipelines (the owner's R208, B5 (a);
+    `spec/09_INGEST_STUDIO.md` section 1.2, "A demo seed's load"): the seed by its dataset's name,
+    and the distinct items and links it wrote in that run. **Withheld** (the review of 21e545aea,
+    S1; rules 3 and 7) for a reader who may not view every marking the seed wrote at, as a person's
+    load's counts are: `items` and `links` are then `None`, never 0."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    items: int | None = Field(default=None, ge=0)
+    links: int | None = Field(default=None, ge=0)
+    withheld: bool = False
+
+
 class DatasetLoadReport(BaseModel):
     """One load's report (IS6b2; ADR-141 Amendment 4 item 8): what ran, what failed and where it
     stopped, all of it pipelines the reader can see."""
@@ -86,6 +101,8 @@ class DatasetLoadReport(BaseModel):
     summary_words: str
     where_it_stopped: list[str]
     steps: list[DatasetLoadStepView]
+    #: Set for a demo seed's load, which has no steps; `None` for a person's.
+    seed: DatasetLoadSeed | None = None
 
 
 class DatasetLoadSummary(BaseModel):
@@ -102,6 +119,8 @@ class DatasetLoadSummary(BaseModel):
     ran: int
     failed: int
     not_run: int
+    #: Set for a demo seed's load, which has no steps; `None` for a person's.
+    seed: DatasetLoadSeed | None = None
 
 
 class DatasetLoadList(BaseModel):
@@ -118,6 +137,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     DatasetLoadStart,
     DatasetLoadStarted,
     DatasetLoadStepView,
+    DatasetLoadSeed,
     DatasetLoadReport,
     DatasetLoadSummary,
     DatasetLoadList,

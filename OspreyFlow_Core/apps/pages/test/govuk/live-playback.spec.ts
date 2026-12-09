@@ -41,7 +41,22 @@ const canvasOf = (page: Page): Locator => page.getByRole("application", { name: 
 const at = async (page: Page): Promise<number> => Date.parse((await canvasOf(page).getAttribute("data-playback-at")) ?? "");
 const shown = (page: Page): Promise<string | null> => canvasOf(page).getAttribute("data-playback-shown");
 
-function run(body: (page: Page, server: LiveServer) => Promise<void>, options: { path?: string; seen?: Record<string, string>[]; reduced?: boolean } = {}) {
+// The case's own count over time, as the histogram route answers it: three dated events in March (the timeline's summary reads it), or
+// none. The sweep's F02 (9 December 2026): the summary said "Timeline: 1,074 dated events" while playback said the case had none.
+const DAY_MS = 86_400_000;
+const dayBucket = (day: number, count: number) => ({ start: new Date(Date.UTC(2026, 2, day)).toISOString(), end: new Date(Date.UTC(2026, 2, day) + DAY_MS).toISOString(), weekday: null, hour: null, label: null, count });
+const weekBuckets = (count: number) => Array.from({ length: 168 }, (_, i) => ({ start: null, end: null, weekday: Math.floor(i / 24), hour: i % 24, label: null, count: i === 32 ? count : 0 }));
+const DATED = {
+  day: { bucketing: "fixed_interval", buckets: [dayBucket(2, 2), dayBucket(3, 0), dayBucket(10, 1)], total: 3 },
+  week: { bucketing: "weekday_hour", buckets: weekBuckets(3), total: 3 },
+};
+const UNDATED = { day: { bucketing: "fixed_interval", buckets: [], total: 0 }, week: { bucketing: "weekday_hour", buckets: weekBuckets(0), total: 0 } };
+const EMPTY = { seq: 1, op: "snapshot", withheld: false, nodes: [], edges: [] };
+
+function run(
+  body: (page: Page, server: LiveServer) => Promise<void>,
+  options: { path?: string; seen?: Record<string, string>[]; reduced?: boolean; histogram?: typeof DATED; snapshot?: unknown } = {},
+) {
   return async ({ page }: { page: Page }) => {
     if (options.reduced) await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.install({ time: new Date("2026-11-29T10:00:00Z") });
@@ -52,7 +67,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, options: {
         await expect(page.locator(READY)).toHaveCount(1);
         await body(page, server);
       },
-      { snapshots: [SNAPSHOT], world: { around: {}, firstSeen: options.seen ?? SEEN } },
+      { snapshots: [options.snapshot ?? SNAPSHOT], world: { around: {}, firstSeen: options.seen ?? SEEN }, ...(options.histogram ? { histogram: options.histogram } : {}) },
     );
   };
 }
@@ -147,11 +162,47 @@ test.describe("playback on the live graph", () => {
 
   test("GW124: a case with no dated events says so and offers no playback", run(
     async (page) => {
+      // The case's own count says none, so the summary and playback say the same.
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: no dated events");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
       await expect(page.locator("#live-graph-playback-none")).toHaveText("This case has no dated events, so there is nothing to play.");
       await expect(page.locator("#live-graph-playback")).toBeHidden();
     },
-    { path: `/cases/graph?case=${CASE}`, seen: [{}] },
+    { path: `/cases/graph?case=${CASE}`, seen: [{}], histogram: UNDATED },
+  ));
+
+  // F02: the sentence beside the strip reads the case's own count, as its summary does: a case with dated events never says it has none.
+  test("GW126: a case with dated events and nothing on its graph says the graph is empty, not that the case has no dated events", run(
+    async (page, server) => {
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
+      await expect.poll(() => server.writes.filter((w) => w.path === "/v1/analytics/first-seen").length).toBe(1);
+      await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing is on the graph yet, so there is nothing to play.");
+      await expect(page.locator("#live-graph-playback")).toBeHidden();
+    },
+    // The first-seen answer names the case's items, none of them drawn: what the route answers for a case whose graph opens empty.
+    { path: `/cases/graph?case=${CASE}`, snapshot: EMPTY, seen: SEEN, histogram: DATED },
+  ));
+
+  test("GW127: a case with dated events whose drawn items are all undated says so of the graph, not of the case", run(
+    async (page) => {
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
+      await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing on the graph has a dated event, so there is nothing to play.");
+    },
+    { path: `/cases/graph?case=${CASE}`, seen: [{}], histogram: DATED },
+  ));
+
+  test("GW128: items with dated events drawn after the graph opened empty bring Play, from the same one first-seen read", run(
+    async (page, server) => {
+      await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing is on the graph yet, so there is nothing to play.");
+      server.push({ op: "add", nodes: SNAPSHOT.nodes, edges: SNAPSHOT.edges });
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "ready");
+      await expect(page.locator("#live-graph-playback")).toBeVisible();
+      await expect(page.locator("#live-graph-playback-none")).toBeHidden();
+      expect(server.writes.filter((w) => w.path === "/v1/analytics/first-seen")).toHaveLength(1);
+    },
+    { path: `/cases/graph?case=${CASE}`, snapshot: EMPTY, seen: SEEN, histogram: DATED },
   ));
 
   test("GW125: the playback ids offered are the registry's, and every other id of it is listed as not yet offered", () => {
