@@ -339,3 +339,31 @@ def test_a_placed_finding_is_marked_as_its_document_at_least_and_carries_its_cod
     bob = PEOPLE["bob"]
     assert asyncio.run(placed.world.graph.get_nodes([SENSITIVE], bob)) == []
     assert asyncio.run(placed.world.graph.get_nodes([element], bob)) == []
+
+
+def test_a_drawing_that_fails_after_its_node_is_written_keeps_the_finding_placed(
+    placed: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clearance's S1: `declare` writes the node, then registers it. A failure after the write leaves the
+    item on the board, so the finding must not go back to a suggestion and be placed a second time: it keeps
+    the claim, with the item it became. A failure before any write gives the claim back (the refused case
+    above)."""
+    from services.api import boards as boards_module
+
+    async def fails(*_: Any, **__: Any) -> None:
+        raise RuntimeError("the submission store did not answer")
+
+    board = _board("alice")
+    finding = _finding(placed)
+    registers = boards_module.Boards._register
+    monkeypatch.setattr(boards_module.Boards, "_register", fails)
+    writes = len(placed.world.graph.node_writes)
+    with pytest.raises(RuntimeError):
+        _place(finding, board)
+    assert len(placed.world.graph.node_writes) == writes + 1
+    record = placed.candidates.records[finding]
+    assert record.status is CandidateStatus.PLACED and record.placed_item_id is not None
+    monkeypatch.setattr(boards_module.Boards, "_register", registers)
+    again = _place(finding, board)
+    assert (again.status_code, again.json()) == (409, {"error": "candidate_not_pending"})
+    assert len(placed.world.graph.node_writes) == writes + 1
