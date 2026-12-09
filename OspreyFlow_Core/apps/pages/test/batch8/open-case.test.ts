@@ -265,6 +265,9 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/history", { case: "c" }],
       ["/cases/explore", { case: "c" }],
       ["/cases/boards", { case: "c" }],
+      // Its one read, `GET …/submissions`, asks investigate (`_READS_BOARDS`); a refusal is the 404 page (the land-r sweep's B8S1).
+      ["/cases/submitted", { case: "c" }],
+      ["/cases/submitted", { case: "c", verify: "i" }],
       ["/cases/document", { case: "c", document: "d" }],
     ];
     const levelAlone: [string, Record<string, string>][] = [
