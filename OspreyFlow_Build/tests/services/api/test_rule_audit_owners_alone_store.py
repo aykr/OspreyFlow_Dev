@@ -89,6 +89,51 @@ async def test_owners_alone_says_what_the_queues_own_query_says_of_every_alert_a
     assert {rows[i].audience == "owner" for i in made} == {True, False}
 
 
+async def test_every_copy_of_a_private_rule_agrees_on_a_live_row_of_every_shape(store: AlertStore) -> None:
+    """The clearing of 87fa3b6d0 (rule 12): what readers depend on is SQL, `private_rule_sql` and `owner_clause` (another person's
+    private rule is not in their list, their audit or a held row's name), so it is tied on the real store to the store's own word
+    (`kept_just_for_its_owner`, which the alert path agrees with: `test_private_rule_shapes.py`) and to the other copies,
+    `sentence_rules.is_just_me` and `rule_schedule._just_me`. Every rule shape and every shape a draft leaves (the column kept) is
+    saved as a row; the five answers must be one for each."""
+    from services.api.rule_schedule import _just_me
+    from services.api.sentence_rules import is_just_me
+    from services.api.typology_rules import kept_just_for_its_owner, owner_clause, private_rule_sql
+
+    from tests.services.api.test_private_rule_shapes import DRAFTS, RULES
+
+    shapes: dict[str, tuple[bool, Any]] = {**RULES, **{f"{r}, its draft {d}": (RULES[r][0], DRAFTS[d]) for r in RULES for d in DRAFTS}}
+    case = f"case-{new_id()}"
+    other = Principal(id="other-s1", clearance="SECRET", org_unit="unit-s1", roles=["analyst"])
+    ids = {name: f"r-{new_id()}" for name in shapes}
+    async with store._pool.acquire() as conn:  # noqa: SLF001 - the rows the readers' SQL reads, written as the store writes them
+        try:
+            for name, (just_me, params) in shapes.items():
+                await conn.execute(
+                    "INSERT INTO typology_rules (id, investigation_id, owner_id, name, params, trigger, budget_ms, status, created_at, "
+                    "just_me) VALUES ($1, $2, $3, $4, $5::jsonb, 'post_commit', 5000, 'active', now(), $6)",
+                    ids[name], case, OWNER.id, name, params.model_dump_json(), just_me,
+                )  # fmt: skip
+            private = {r["id"] for r in await conn.fetch(
+                f"SELECT id FROM typology_rules WHERE investigation_id = $1 AND {private_rule_sql()}", case)}  # fmt: skip
+            clause, mine = owner_clause(other, 2)
+            listed = {r["id"] for r in await conn.fetch(
+                f"SELECT id FROM typology_rules WHERE investigation_id = $1{clause}", case, *mine)}  # fmt: skip
+        finally:  # Prompt L: a live test removes what it writes to a shared stack
+            await conn.execute("DELETE FROM typology_rules WHERE investigation_id = $1", case)
+    differ = {}
+    for name, (just_me, params) in shapes.items():
+        rule = TypologyRule(id=ids[name], name=name, investigation_id=case, owner_id=OWNER.id, created_at=_MADE, dataset_id="ds-s1",
+                            just_me=just_me, params=params)  # fmt: skip
+        answers = {"private_rule_sql": ids[name] in private, "owner_clause hides it": ids[name] not in listed,
+                   "kept_just_for_its_owner": kept_just_for_its_owner(rule), "is_just_me": is_just_me(rule),
+                   "rule_schedule._just_me": _just_me(rule)}  # fmt: skip
+        if len(set(answers.values())) != 1:
+            differ[name] = answers
+    assert differ == {}, differ
+    # Of something: private shapes and shared ones, each read back.
+    assert {ids[n] in private for n in shapes} == {True, False} and len(listed) + len(private) == len(shapes)
+
+
 async def test_a_column_private_rule_holding_a_case_sentence_raises_an_owner_only_alert(store: AlertStore) -> None:
     """The last round on c55b2b053 (rule 3, existing data): a store from before S1 can hold a live rule private by its just_me column
     whose sentence says the case (S1 refuses that draft now, but one may already be live). Its alert is its owner's alone, as the

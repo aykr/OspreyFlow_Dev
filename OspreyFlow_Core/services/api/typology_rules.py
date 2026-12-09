@@ -455,9 +455,11 @@ class TypologyRuleStore:
         of 1474f2a0d, S1-2): a make-live of a just-me draft between the first read and the lock may
         have made it private since. Another person's private rule is then a rule that does not
         exist, as their every read of it answers (the last round on c55b2b053, rule 3: never a
-        refusal that says it is private). The rule's row is always locked before its draft's, by
-        every write that locks both (no deadlock). The caller checks its draft
-        (`_refuse_sharing`)."""
+        refusal that says it is private). Save, change and Make live lock the rule's row here
+        before its draft's (one order among them, so no deadlock between them). Approve and reject
+        lock their pending version's row first, then write the rule's row; none of save, change or
+        Make live waits on a pending version's row (save reads it unlocked), so no cycle. The
+        caller checks its draft (`_refuse_sharing`)."""
         row = await conn.fetchrow(
             f"SELECT {_READ} FROM typology_rules WHERE id = $1 FOR UPDATE", rule_id
         )

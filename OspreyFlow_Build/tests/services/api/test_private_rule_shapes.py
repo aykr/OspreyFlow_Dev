@@ -12,6 +12,10 @@ shape a store can hold and every draft shape a route saves, this table holds:
   a sentence's alerts as its scope says (the sentence read without the column, as the draft declares it), any other draft's as the
   column keeps them.
 
+The readers' own SQL (`private_rule_sql`, `owner_clause`) and the other copies (`sentence_rules.is_just_me`,
+`rule_schedule._just_me`) are tied to the same word on a live Postgres row for every shape in
+`test_rule_audit_owners_alone_store.py` (a store test, wired as one).
+
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
 
@@ -62,10 +66,12 @@ def _rule(just_me: bool, params: Any) -> TypologyRule:
 
 
 def _owners_alone(rule: TypologyRule) -> bool:
-    """Whether the alert the writer makes for this rule is its owner's alone: no typology, no team, a watch's id."""
+    """Whether the alert the writer makes for this rule is its owner's alone: no routed team (the queue's audience reads it first,
+    `alerts._AUDIENCE_SQL`), no typology, no team, a watch's id."""
     finding = SimpleNamespace(rule=rule, deployer=OWNER, typology="structuring")
     fields = sentence_alert_fields(finding)  # type: ignore[arg-type]  # the writer's own call, on the fields it reads
-    return fields["typology"] is None and fields.get("team") is None and str(fields["rule_id"]).startswith("monitor:")
+    return (fields.get("routed_team") is None and fields["typology"] is None and fields.get("team") is None
+            and str(fields["rule_id"]).startswith("monitor:"))  # fmt: skip
 
 
 @pytest.mark.parametrize("rule_shape", list(RULES))

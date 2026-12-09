@@ -448,10 +448,13 @@ def test_make_live_never_shares_a_private_rule(world: tuple[TestClient, rsa.RSAP
 def test_a_draft_saved_as_the_rule_turns_private_is_checked_under_its_lock(
     world: tuple[TestClient, rsa.RSAPrivateKey, dict[str, str]], who: str, write: str
 ) -> None:
-    """S1-2: the store's own read before its lock found the rule shared; under the lock it is private (a make-live of a just-me
-    draft between the two, here its just_me column set). A draft (or a change) scoped to the case is refused there: its owner's as
-    sharing it; another Author's as a rule that does not exist (the last round on c55b2b053, rule 3: the steady-state answer, never
-    a refusal that says the rule is private). The store is called as the route calls it, its first read the stale one."""
+    """S1-2, the store's backstop under its lock (not the routes' shape: each route refuses a widening before the store is
+    called, and `test_a_draft_widening_a_private_rule_is_refused_at_save` holds those). The store's own read before its lock found
+    the rule shared; under the lock it is private (a make-live of a just-me draft between the two, here its just_me column set).
+    A draft (`save_draft`) or a change (`propose_change`) scoped to the case is refused there: its owner's as sharing it; another
+    Author's as a rule that does not exist (the last round on c55b2b053, rule 3: the steady-state answer, never a refusal that
+    says the rule is private). Each store method is called directly, its first read made stale by replacing `get_to_write`; the
+    spec is the rule's own case sentence, as the change route would compile one."""
     import asyncpg
     from services.api.typology_rules import (
         NotTheRulesOwner,
