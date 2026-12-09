@@ -134,6 +134,29 @@ def test_the_refresh_is_read_from_the_datasets_folder_released_as_it_runs(
         seed_pid.ready_to_run(item, root)
 
 
+def test_the_seed_releases_its_refresh_through_the_users_own_chapter_9_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner's condition 2 (R198): the seed's withdrawal stage releases its file out of `incoming/` through the very function a
+    user's chapter 9 and chapter 12 releases go through (`release_files`: the same refusal before copying anything, the same copy),
+    never a seed-only move. The user's commands keep their resolution guard around it (Amendment 34), as a rehearsal's."""
+    root = _root(tmp_path)
+    monkeypatch.setenv("OSPREY_INGEST_ROOT", str(root))
+    seed_pid.write_listed_files(pid_plan.build_plan("demo"), root, write=_writer)
+    called: list[tuple[str, ...]] = []
+    real = seed_pid.release_files
+
+    def watched(at: Path, files: Any) -> str:
+        called.append(tuple(files))
+        return real(at, files)
+
+    monkeypatch.setattr(seed_pid, "release_files", watched)
+    seed_pid.ready_to_run(seed_pid.resolve(_refresh(), root), root)
+    seed_pid.release_batch_2(root)
+    seed_pid.release_chapter_12(root)
+    assert called == [(pid_files.OWNERS_REFRESH,), tuple(seed_pid.CHAPTER_9_FILES), tuple(seed_pid.CHAPTER_12_FILES)]
+
+
 def test_the_refresh_is_refused_by_name_when_its_file_is_not_waiting(tmp_path: Path) -> None:
     root = _root(tmp_path)
     with pytest.raises(seed_pid.SeedRefusal, match=pid_files.OWNERS_REFRESH):
