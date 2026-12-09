@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
 import { CASE_MAP_WORDS } from "../../server/views/caseMapWords.js";
 import { buildPackedAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { openMap, withCaseMap } from "./caseMapServer.js";
+import { TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -67,3 +67,45 @@ for (const width of [1440, 390]) {
     );
   });
 }
+
+// F04b (review): with scripts on the server draws `#case-map` with `hidden`; the module shows it at once and hides `#map` only after its
+// async preflight, so for that interval the layout was the full-width two-column one of a drawn map (left edge at the window's, the keys
+// shown), then jumped back into the page's column. Held here with the preflight's range request (rule 15: the shape the module sends,
+// `Range: bytes=0-126`), so the interval is the one measured: no broken intermediate layout, then the same layout once the answer is 404.
+test("MN2 (F04b review): while the basemap's preflight is still unanswered the layout is already the page's column, and stays so when it is answered not built", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await withCaseMap(
+    assets,
+    async ({ base }) => {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let held = 0;
+      await page.goto(`${base}/session/sign-in`);
+      await page.route((url) => url.pathname.startsWith("/v1/"), async (route) => {
+        if (route.request().headers()["range"] !== "bytes=0-126") return route.continue();
+        held += 1;
+        await gate;
+        return route.continue();
+      });
+      await page.goto(`${base}${TWELVE_PATH}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.getElementById("case-map")?.hidden === false);
+      expect(held, "the preflight is the held request").toBeGreaterThan(0);
+      const measure = (): Promise<{ left: number; titleLeft: number; keysShown: boolean }> =>
+        page.evaluate(() => {
+          const layout = document.getElementById("case-map-layout") as HTMLElement;
+          const title = (document.querySelector(".app-case-header__name") ?? document.querySelector("main h1")) as HTMLElement;
+          const keys = document.querySelector<HTMLElement>(".case-map__keys");
+          return { left: Math.round(layout.getBoundingClientRect().left), titleLeft: Math.round(title.getBoundingClientRect().left), keysShown: keys !== null && keys.getBoundingClientRect().height > 0 };
+        });
+      const during = await measure();
+      release();
+      await expect(page.locator("#case-map-status")).toHaveText(CASE_MAP_WORDS.basemapNotBuilt);
+      const after = await measure();
+      expect(during, "before the answer").toEqual({ left: after.titleLeft, titleLeft: after.titleLeft, keysShown: false });
+      expect(after).toEqual({ left: after.titleLeft, titleLeft: after.titleLeft, keysShown: false });
+    },
+    { providers: [{ id: "synthetic-local", archive: undefined }] },
+  );
+});

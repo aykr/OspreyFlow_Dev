@@ -366,12 +366,17 @@ async function start(): Promise<void> {
   const container = document.getElementById("map");
   const status = document.getElementById("case-map-status");
   if (!data || !region || !container || !status) return;
+  // F04b (review): the map is shown, and the layout leaves the page's column for the two-column one, only once it is known drawable. Until
+  // the preflight has answered, the map and its buttons stay hidden (the server draws them shown), so a basemap not built never shows a
+  // full-width layout for a moment and then jumps back.
+  const controls = region.querySelector<HTMLElement>(".case-map__controls");
+  container.hidden = true;
+  if (controls) controls.hidden = true;
   region.hidden = false;
   // PV-MAP review S2: where no map is drawn (no WebGL 2, no basemap, a basemap that cannot be read, a failure), the camera's buttons act
   // on nothing, so they go with the map; the key and layers are shown only once the map has loaded (`draw`).
   const noMap = (): void => {
     container.hidden = true;
-    const controls = region.querySelector<HTMLElement>(".case-map__controls");
     if (controls) controls.hidden = true;
   };
   if (!webgl2Available()) {
@@ -391,6 +396,8 @@ async function start(): Promise<void> {
     say(status, checked.failed === "not-built" ? (data.words["basemapNotBuilt"] ?? "") : (data.words["mapFailed"] ?? ""), true);
     return;
   }
+  container.hidden = false;
+  if (controls) controls.hidden = false;
   try {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));
