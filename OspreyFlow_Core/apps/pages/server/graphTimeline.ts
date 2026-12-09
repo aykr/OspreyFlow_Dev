@@ -107,7 +107,8 @@ export async function readGraphTimeline(conduit: Conduit, caseId: string, ask: T
     if (holders === "ended") return "ended";
     const parts = failed(holders) ? null : eventsElsewhereParts(holdersOf(holders.body) ?? { has_events: false, held_by: [] });
     const elsewhere = parts === null ? undefined : { lead: parts.lead, cases: parts.cases.map((c) => ({ name: c.name, href: caseGraphHref(c.investigation_id), after: c.after })) };
-    return { ...base, state: "none", summary: W.summaryNone, elsewhere, loadHref: "/studio", pageData: {} };
+    // F02 (the visual sweep): the count the summary says goes to the module too, so what playback says of the case is this answer's.
+    return { ...base, state: "none", summary: W.summaryNone, elsewhere, loadHref: "/studio", pageData: { datedEvents: 0 } };
   }
   // The person's cases: what may be compared. A case not among them is refused before anything of it is read.
   const listed = await readOne(conduit, { path: v1("investigations") });
@@ -215,6 +216,8 @@ export async function readGraphTimeline(conduit: Conduit, caseId: string, ask: T
       : undefined,
     pageData: {
       ...(ask.cells ? { cells: cellList(ask.cells) } : {}),
+      // F02: the summary's own count (the case's, by the day, before any coarser period: the total is the same).
+      datedEvents: ownRead.total,
       // The strip's axis, for the module's drag: a position along it is a moment between these two.
       timeline: {
         t0: new Date(strip.t0).toISOString(),

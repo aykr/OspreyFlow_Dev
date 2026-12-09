@@ -57,7 +57,7 @@ import { attachExplain } from "./liveExplainUi.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
 import { LIT_WORDS, litSelection, litWindowOf, readLitLive } from "./liveLit.js";
-import { PLAY_WORDS, clockOver, dayOf, itemTimes, rangeOf, readFirstSeen, saidEvery } from "./livePlayback.js";
+import { PLAY_WORDS, clockOver, dayOf, itemTimes, nothingToPlay, rangeOf, readFirstSeen, saidEvery } from "./livePlayback.js";
 import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
@@ -78,6 +78,8 @@ interface PageData {
   cells?: { weekday: number; hour: number }[];
   /** Batch 8 (R50 D): the timeline's strip axis, and what is lit said in words when cells are chosen. */
   timeline?: { t0: string; t1: string; litSays?: string };
+  /** F02 (the visual sweep): the case's own count of dated events, the one the timeline's summary says; absent when it was not read. */
+  datedEvents?: number;
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
   /** The R54 fixes' review (N2): whether the reader holds the right to investigate, as the page read it; absent when it could not. */
   investigates?: boolean;
@@ -1646,31 +1648,45 @@ function start(): void {
     };
     frame = requestAnimationFrame(step);
   };
+  // The one first-seen answer, once it is in (`null` until then); every change to the store reads it again for the items drawn now, so
+  // items drawn after an empty start bring Play with no second read (F02's review: what is said follows what is on the graph).
+  let firstSeen: FirstSeenAnswer | undefined | null = null;
+  const decidePlayback = (): void => {
+    const g = graph();
+    if (firstSeen === null || !g) return;
+    if (!firstSeen) {
+      if (playNone) {
+        playNone.hidden = false;
+        playNone.textContent = PLAY_WORDS.failed;
+      }
+      return;
+    }
+    times = itemTimes(firstSeen, g.nodes(), g.mapEdges((id, _a, source, target) => ({ id, source, target })));
+    if (clock) return;
+    const range = rangeOf(times, litWindow);
+    if (range === null || times.size === 0) {
+      if (playNone) {
+        playNone.hidden = false;
+        playNone.textContent = nothingToPlay(data.datedEvents, g.order, litWindow !== null);
+      }
+      canvas.setAttribute("data-playback", "none");
+      return;
+    }
+    clock = clockOver(range, reducedMotion);
+    if (playNone) playNone.hidden = true;
+    if (playBox) playBox.hidden = false;
+    canvas.setAttribute("data-playback", "ready");
+  };
   const askPlayback = (): void => {
-    if (playAsked || !graph()) return;
+    if (!graph()) return;
+    if (playAsked) {
+      decidePlayback();
+      return;
+    }
     playAsked = true;
     void firstSeenOnce().then((answer) => {
-      const g = graph();
-      if (!answer || !g) {
-        if (playNone) {
-          playNone.hidden = false;
-          playNone.textContent = PLAY_WORDS.failed;
-        }
-        return;
-      }
-      times = itemTimes(answer, g.nodes(), g.mapEdges((id, _a, source, target) => ({ id, source, target })));
-      const range = rangeOf(times, litWindow);
-      if (range === null || times.size === 0) {
-        if (playNone) {
-          playNone.hidden = false;
-          playNone.textContent = PLAY_WORDS.noDated;
-        }
-        canvas.setAttribute("data-playback", "none");
-        return;
-      }
-      clock = clockOver(range, reducedMotion);
-      if (playBox) playBox.hidden = false;
-      canvas.setAttribute("data-playback", "ready");
+      firstSeen = answer;
+      decidePlayback();
     });
   };
   playButton?.addEventListener("click", () => {
