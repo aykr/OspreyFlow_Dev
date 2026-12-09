@@ -76,7 +76,7 @@ test.describe("the cases page with scripts switched off", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      // The contents' History, by its target: the case's parts also link "History", the whole case's History page (FS7).
+      // The contents' History, by its target: the case's part link to the whole case's History page is "Case history" (FS7), so the two names differ (WCAG 2.4.4).
       await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));

@@ -74,7 +74,7 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/cases/dossiers", text: "Dossiers", hint: "Hypotheses tested against the evidence for and against, with every version kept." },
       { path: "/cases/assessment", text: "The case's assessment", hint: "Write the case's assessment, and export it with its graph." },
       { path: "/cases/history", text: "The case's history", hint: "Each change to the case, and going back to an earlier step." },
-      { path: "/cases/case-history", text: "History", hint: "Everything that happened in the case: its steps, dossiers, data and the case itself." },
+      { path: "/cases/case-history", text: "Case history", hint: "Everything that happened in the case: its steps, dossiers, data and the case itself." },
       { path: "/cases/ownership", text: "Ownership and due diligence in this case", hint: "Who owns and controls the companies in the case.", right: "trace_ownership" },
     ],
   },

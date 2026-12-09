@@ -143,7 +143,7 @@ test.describe("the cases page with scripts", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      // The contents' History, by its target: the case's parts also link "History", the whole case's History page (FS7).
+      // The contents' History, by its target: the case's part link to the whole case's History page is "Case history" (FS7), so the two names differ (WCAG 2.4.4).
       await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
@@ -275,7 +275,7 @@ test.describe("a case's page saves no view, with scripts (R146)", () => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The settings' link comes after the contents (slice C1), and before every page the case has.
-      await page.getByRole("link", { name: "History", exact: true }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus(); // the contents' History, the link just before Settings and access (the part link is "Case history")
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Tab");
