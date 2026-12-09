@@ -1,6 +1,6 @@
-"""MAP-SEED (the owner's task, 9 December 2026; the dashboard's row, from B9's handover): on the demo
-map, Fenwick Moor Prison had no position, and its places sat apart from it. The seed places the
-prison and every one of its places together on its site.
+"""MAP-SEED (the owner's task, 9 December 2026; the dashboard's row, from B9's handover): on the
+demo map, Fenwick Moor Prison had no position, and its places sat apart from it. The seed places
+the prison and every one of its places together on its site.
 
 **Read where the seed writes it**: the establishment plan's rows (`pid_plan.rows_for`, the file the
 seed loads, `pid_establishment_plan.csv`), each place's `lat` and `lon`. **Its site** is the shape
@@ -69,9 +69,9 @@ def _own_site(ref: str) -> str:
     return ESTABLISHMENT
 
 
-#: The owner's ruling (b), 9 December 2026: the prison is shown on the map by a Location standing for
-#: its site, seeded as the other places are, with no change to the data model (an Establishment has
-#: no `geometry_ref`).
+#: The owner's ruling (b), 9 December 2026: the prison is shown on the map by a Location standing
+#: for its site, seeded as the other places are, with no change to the data model (an Establishment
+#: has no `geometry_ref`).
 SITE = f"{PREFIX}zone:site"
 
 
@@ -96,7 +96,8 @@ def test_every_place_of_fenwick_moor_lies_within_its_site(
     astray = sorted(
         ref
         for ref, point in positions.items()
-        if point is not None and not (_inside(point, wall) and _inside(point, _ring(_own_site(ref))))
+        if point is not None
+        and not (_inside(point, wall) and _inside(point, _ring(_own_site(ref))))
     )
     assert astray == [], f"{len(astray)} places outside their site, among them {astray[:5]}"
 

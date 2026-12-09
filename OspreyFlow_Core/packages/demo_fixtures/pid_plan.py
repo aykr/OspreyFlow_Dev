@@ -1016,8 +1016,8 @@ def _fenwick(b: _Build) -> _Estate:
     b.link("PART_OF", "wing:F", "zone:wing-f")
     for code in sorted(HOTSPOT_YARDS):
         b.link("PART_OF", f"yard:{code}", "zone:wing-f")
-    # MAP-SEED, the owner's ruling (b): the prison is shown on the map by a Location standing for its
-    # site, with its point inside the wall (an Establishment has no geometry_ref).
+    # MAP-SEED, the owner's ruling (b): the prison is shown on the map by a Location standing for
+    # its site, with its point inside the wall (an Establishment has no geometry_ref).
     b.entity(
         "zone:fenwick-moor-site",
         "Location",
