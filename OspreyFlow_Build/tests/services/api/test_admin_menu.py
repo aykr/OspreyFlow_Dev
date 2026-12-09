@@ -58,14 +58,30 @@ def test_held_rows_sit_in_the_load_data_row() -> None:
     assert not held & (by_name["Rules and alerts"].read | by_name["Rules and alerts"].work)
 
 
-def test_the_board_row_is_submit_data_and_submitted_data_is_verify() -> None:
+def test_the_board_row_is_submit_data() -> None:
     """FC8 (R94, R127 Q3) met FC13 at landing C3: draw_on_boards and promote_to_dataset are retired
-    for submit_data, so the Board row is the prototype's Board (`work: [submit]`), and Submitted
-    data's Work is Verify, what that page does (FC11), no longer kept to the roles page."""
+    for submit_data, so the Board row is the prototype's Board (`work: [submit]`) (the conductor's
+    C-2205)."""
     assert _row("board").work == {Right.SUBMIT_DATA} and not _row("board").read
-    assert _row("submitted").work == {Right.VERIFY_SUBMITTED} and not _row("submitted").read
-    assert Right.VERIFY_SUBMITTED not in ON_THE_ROLES_PAGE
-    assert Right.MERGE_SUBMITTED in ON_THE_ROLES_PAGE
+
+
+def test_a_row_with_no_right_of_its_own_offers_hidden_alone() -> None:
+    """A row left with no right (Submitted data, while the owner rules on C-2205) offers Hidden
+    alone: Work there would write no right, so it is refused, and every role reads Hidden."""
+    from services.api.admin_menu import MenuRow
+
+    empty = MenuRow("none", "Nothing", frozenset(), frozenset())
+    assert empty.levels == ("hidden",)
+    with pytest.raises(MenuRefused):
+        rights_with(frozenset(), empty, "work")
+    assert level_of(ROLE_RIGHTS["analyst"], empty) == "hidden"
+
+
+def test_submitted_data_has_no_right_and_verify_stays_on_the_roles_page() -> None:
+    """Without C-2205 (b): FC8 left Submitted data's row no right of its own, and FS1's Verify stays
+    one of the roles page's finer rights. This case is replaced by (b)'s pin while (b) stands."""
+    assert not _row("submitted").read and not _row("submitted").work
+    assert {Right.VERIFY_SUBMITTED, Right.MERGE_SUBMITTED} <= ON_THE_ROLES_PAGE
 
 
 def test_a_roles_level_is_read_from_its_rights() -> None:
