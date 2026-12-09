@@ -468,7 +468,7 @@ const OTHER: Record<Model, Record<string, unknown>> = {
 /** The fields each model lets be null, which the route then sends as null (`test_govuk_ask_scenario.py` holds this to the
  * models' own annotations): drawn from when null, and no other field is (AC10). */
 const NULLABLE: Record<Model, string[]> = {
-  QuestionAnswer: ["author_name", "engine", "model", "read"],
+  QuestionAnswer: ["author", "author_name", "engine", "model", "read"],
   Citation: ["title"],
   ExtractionCandidateRecord: ["created_by", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id", "placed_board_id", "placed_item_id", "review_reason"],
   GraphCitation: [],

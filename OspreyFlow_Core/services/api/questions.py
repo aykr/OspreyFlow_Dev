@@ -286,7 +286,9 @@ class QuestionAnswer(BaseModel):
     its proposals with their present state (those of the reader's unit)."""
 
     id: str
-    author: str
+    #: The asker's account: sent to the asker alone (`answer_as_read_by`; rule 7); others read
+    #: `author_name`.
+    author: str | None
     #: Resolved at read time, never stored (`06_DECISIONS.md` ADR-106).
     author_name: str | None = None
     question: str
@@ -1323,7 +1325,8 @@ class QuestionsService:
             question=question,
             answer=answer,
             citations=[Citation(document_id=d, title=titles.get(d)) for d in entry.document_ids],
-            candidates=records,
+            # The rule in one place (the conductor's addition): as the conversation sends them.
+            candidates=[as_read_by(r, principal) for r in records],
             unplaced=unplaced,
             created_at=entry.created_at,
             graph_citations=graph_citations,
@@ -1508,6 +1511,12 @@ class QuestionsService:
     async def reject(self, investigation_id: str, candidate_id: str, principal: Principal) -> None:
         await self._proposal(investigation_id, candidate_id, principal)
         await reject_candidate(self._candidates, candidate_id, principal)
+
+
+def answer_as_read_by(answer: QuestionAnswer, reader_id: str) -> QuestionAnswer:
+    """An answer as it leaves the Conduit (the conductor's ruling on accounts; rule 7): the asker's
+    account to the asker alone. The routes resolve `author_name` from it first."""
+    return answer if answer.author == reader_id else answer.model_copy(update={"author": None})
 
 
 __all__: Sequence[str] = (

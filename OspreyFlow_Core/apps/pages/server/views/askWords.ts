@@ -147,7 +147,7 @@ const isRead = shaped<"ReadSummary">({
   counts_exact: isFlag, more: isFlag,
 });
 const isAnswer = shaped<"QuestionAnswer">({
-  id: isText, author: isText, author_name: orNull(isText), question: isText, answer: isText, citations: listOf(isCitation),
+  id: isText, author: orNull(isText), author_name: orNull(isText), question: isText, answer: isText, citations: listOf(isCitation),
   candidates: listOf(isCandidate), unplaced: isCount, created_at: isTime, graph_citations: listOf(isGraphCitation), engine: orNull(isText),
   model: orNull(isText), read: orNull(isRead), search_citations: listOf(isSearchCitation),
 });

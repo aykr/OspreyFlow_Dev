@@ -2222,7 +2222,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     )
     yield (
         "the asker's name no longer held as nullable",
-        _replace("page_test", '["author_name", "engine",', '["engine",'),
+        _replace("page_test", '["author", "author_name", "engine",', '["author", "engine",'),
         nullable_problems,
         "of QuestionAnswer be null",
     )

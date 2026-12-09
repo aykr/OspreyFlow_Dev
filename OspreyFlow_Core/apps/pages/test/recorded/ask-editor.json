@@ -7,7 +7,7 @@
       "body": [
         {
           "id": "q-old",
-          "author": "acct-senior",
+          "author": null,
           "author_name": "Sam Seniorname",
           "question": "What did we hold before the summer?",
           "answer": "Only the ledger [1].",
@@ -28,7 +28,7 @@
         },
         {
           "id": "q-documents",
-          "author": "acct-junior",
+          "author": null,
           "author_name": null,
           "question": "Which berths does the ledger name?",
           "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
@@ -171,7 +171,7 @@
         },
         {
           "id": "q-graph-in",
-          "author": "acct-senior",
+          "author": null,
           "author_name": "Sam Seniorname",
           "question": "Who is Vance linked to?",
           "answer": "Vance is an associate of Marchbank [G-1].",
@@ -214,7 +214,7 @@
         },
         {
           "id": "q-secret",
-          "author": "acct-senior",
+          "author": null,
           "author_name": "Sam Seniorname",
           "question": "What did the debrief say?",
           "answer": "The debrief names the night shift [1].",
@@ -249,7 +249,7 @@
         },
         {
           "id": "q-case",
-          "author": "acct-junior",
+          "author": null,
           "author_name": null,
           "question": "Where is the Kestrel mentioned?",
           "answer": "The Kestrel is in the ledger [S-1].",
@@ -355,7 +355,7 @@
       "status": 200,
       "body": {
         "id": "q-asked",
-        "author": "acct-senior",
+        "author": null,
         "author_name": "Sam Seniorname",
         "question": "Who rented the unit in March?",
         "answer": "The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].",

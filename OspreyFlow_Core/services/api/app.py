@@ -1064,6 +1064,7 @@ from .questions import (
     ReadFromUnavailableError,
     WillRead,
     WillReadRequest,
+    answer_as_read_by,
 )
 from .recipe_run import (
     RecipeRunDeps,
@@ -9816,8 +9817,9 @@ async def ask_question_route(
         },
         result_cardinality=len(answer.candidates),
     )
-    names = await principal_names.display_names([answer.author])
-    return answer.model_copy(update={"author_name": names.get(answer.author)})
+    names = await principal_names.display_names([answer.author or ""])
+    named = answer.model_copy(update={"author_name": names.get(answer.author or "")})
+    return answer_as_read_by(named, principal.id)
 
 
 @app.post(
@@ -9907,8 +9909,14 @@ async def list_questions_route(
         await views.get(investigation.id, view_id, principal.id)
         read_in_view(view_id)  # its proposals are read only through it
     history = await questions.history(investigation.id, principal, view_id=view_id)
-    names = await principal_names.display_names(q.author for q in history)
-    return [q.model_copy(update={"author_name": names.get(q.author)}) for q in history]
+    names = await principal_names.display_names(q.author or "" for q in history)
+    # The asker's account to the asker alone; every reader gets the name (rule 7).
+    return [
+        answer_as_read_by(
+            q.model_copy(update={"author_name": names.get(q.author or "")}), principal.id
+        )
+        for q in history
+    ]
 
 
 @app.post(

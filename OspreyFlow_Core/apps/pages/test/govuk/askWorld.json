@@ -731,7 +731,7 @@
    },
    {
     "id": "q-documents",
-    "author": "acct-junior",
+    "author": null,
     "author_name": null,
     "question": "Which berths does the ledger name?",
     "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
@@ -952,7 +952,7 @@
    },
    {
     "id": "q-case",
-    "author": "acct-junior",
+    "author": null,
     "author_name": null,
     "question": "Where is the Kestrel mentioned?",
     "answer": "The Kestrel is in the ledger [S-1].",
@@ -995,7 +995,7 @@
   "junior": [
    {
     "id": "q-old",
-    "author": "acct-senior",
+    "author": null,
     "author_name": "Sam Seniorname",
     "question": "What did we hold before the summer?",
     "answer": "Only the ledger [1].",
@@ -1159,7 +1159,7 @@
    },
    {
     "id": "q-graph-in",
-    "author": "acct-senior",
+    "author": null,
     "author_name": "Sam Seniorname",
     "question": "Who is Vance linked to?",
     "answer": "Vance is an associate of Marchbank [G-1].",
@@ -2335,7 +2335,7 @@
    "v-crossings": [
     {
      "id": "q-view-crossing",
-     "author": "acct-junior",
+     "author": null,
      "author_name": null,
      "question": "Which crossings were shared?",
      "answer": "Two crossings are in this view.",
