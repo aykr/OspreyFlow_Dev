@@ -11,6 +11,7 @@
  *  - two subjects with the same line pattern (colour the only signal)                                                    -> TM3
  *  - a data block that is not the trail's drawn anyway                                                                   -> TM3
  *  - a colour literal, `innerHTML` or markup as a string in the module                                                   -> TM4
+ *  - the player's ticks not one a sighting, not placed by time, or a subject told apart by colour alone (P8)              -> TM5
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +19,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { momentOf, trailDataOf, trailFrame } from "../../modules/map/caseMapTrail.js";
+import { momentOf, trailDataOf, trailFrame, trailTicks } from "../../modules/map/caseMapTrail.js";
 import type { TrailData } from "../../modules/map/caseMapTrail.js";
 import { PATTERNS, momentWords } from "../../server/views/batch7TrailWords.js";
 
@@ -87,6 +88,21 @@ describe("the trail's module (piece 5)", () => {
     expect(trailDataOf({ ...DATA, subjects: [{ ...DATA.subjects[0], colour: "#ff0000" }] })).toBeUndefined();
     // The module says a moment as the server does.
     expect(momentOf(T("07:44"))).toBe(momentWords(T("07:44")));
+  });
+
+  it("TM5: the player's track has one tick per sighting, placed by time across the slice, each its subject's, styled by tokens alone (P8)", () => {
+    expect(trailTicks(DATA)).toEqual([
+      { x: 258.3, s: 0 },
+      { x: 275, s: 1 },
+      { x: 341.7, s: 0 },
+    ]);
+    // The ends of the slice are the ends of the track.
+    const one = { t: 0, lat: 51.0, lng: -1.0, s: 0, at: "North Parade camera" };
+    expect(trailTicks({ ...DATA, sightings: [{ ...one, t: DATA.from }, { ...one, t: DATA.to }] }).map((k) => k.x)).toEqual([0, 1000]);
+    // Each subject's tick class is styled in the stylesheet by its own pattern's colour token, and by a dash for the second (never colour alone).
+    const css = readFileSync(join(PAGES, "..", "..", "packages", "design", "caseMap.css"), "utf8");
+    PATTERNS.forEach((p, k) => expect(css).toMatch(new RegExp(`\\.case-map__tick--${k}\\s*\\{[^}]*stroke:\\s*var\\(--${p.colour}\\)`)));
+    expect(css).toMatch(/\.case-map__tick--1\s*\{[^}]*stroke-dasharray/);
   });
 
   it("TM4: the module has no colour literal, no innerHTML and no markup as a string", () => {
