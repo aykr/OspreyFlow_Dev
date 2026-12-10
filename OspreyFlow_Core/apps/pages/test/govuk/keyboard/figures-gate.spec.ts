@@ -8,6 +8,7 @@
 import { expect, test } from "@playwright/test";
 
 import { generateSecret } from "../../support/secret.js";
+import { withHomeReads } from "../../support/homeReads.js";
 import { recordedConduit, recording } from "../../kit/page.js";
 import type { Recording } from "../../kit/page.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
@@ -32,7 +33,7 @@ function world(): Recording {
   // The alert page's reads, as b9-alert records them, readdressed to this case's newest alert.
   const readdressed = JSON.parse(JSON.stringify(recording("b9-alert").answers).split("alert-b9-s1").join(NEWEST).split("case-b9").join(CASE)) as Recording["answers"];
   for (const answer of [...readdressed, ...recording("home").answers]) if (!answers.some((a) => a.request === answer.request)) answers.push(answer);
-  return { about: "Figures for a gate holder, then the newest alert's page and the queue (the G4-RA review's M2).", answers };
+  return { about: "Figures for a gate holder, then the newest alert's page and the queue (the G4-RA review's M2).", answers: withHomeReads(answers, { queue: true }) };
 }
 
 async function withFigures(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {

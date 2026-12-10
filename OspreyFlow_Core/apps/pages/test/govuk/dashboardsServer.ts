@@ -2,6 +2,7 @@
 // over the kit's recorded Conduit (`../kit/page.ts`), answering from `test/recorded/reports-dashboards-two.json` and Home's recording
 // (the way back), and the tab orders the two specs walk. The dashboards' own address is never reached: each spec answers it in the
 // browser with a stand-in page (`STAND_IN`), so no request leaves the machine.
+import { withHomeReads } from "../support/homeReads.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { reportTabStops } from "../support/placeTree.js";
 import { generateSecret } from "../support/secret.js";
@@ -20,7 +21,7 @@ export const PASS = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0eXBlIjoiZ3Vlc3QiLCJ
 
 /** The frame's stops, before the page's own: the skip link, the reader's place (HM2), sign-out and the account link (SI1). */
 // The frame (FRAME_SKETCH_v3): the Generic header's home link, the place, the account, then the context bar's Search (no case page).
-const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "input: ", "button: Search", "a: Your account", "button: Sign out"];
+const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Analyse networks", "a: AI Ask AI about this case"];
 /** the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts'): Dashboards current, the tabs the reader holds the rights of (Reports, the canvas list, for investigate: FC12; Figures; Published). */
 const TREE_STOPS = reportTabStops(DASHBOARDS_CASE, "dashboards", ["canvas", "published"]);
 /** The list from a case: the tree, each dashboard, the way back. */
@@ -44,7 +45,7 @@ window.addEventListener("message", function (event) {
 function recordingForSpecs(): Recording {
   const answers = [...recording("reports-dashboards-two").answers];
   for (const answer of recording("home").answers) if (!answers.some((a) => a.request === answer.request)) answers.push(answer);
-  return { about: "The Dashboards page's specs: its own recording, then Home's for the way back.", answers };
+  return { about: "The Dashboards page's specs: its own recording, then Home's for the way back.", answers: withHomeReads(answers) };
 }
 
 export async function withDashboards(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {

@@ -3,7 +3,7 @@
 // No `page.mouse`, no `.click()`.
 import { expect, test } from "@playwright/test";
 
-import { goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
+import { caseListBeside, goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
 import { startQueueService } from "../alertQueueServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -64,7 +64,7 @@ test.describe("the installation set with scripts (RM4b1)", () => {
 test.describe("an influencer written by form with scripts (RM4b2)", () => {
   test("CNK3: each step by keyboard alone, and Enter on Add this influencer proposes it in a new version", async ({ page }) => {
     const routes = ["strength-routes"];
-    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-keyboard-${n}-${r}`])));
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-keyboard-${n}-${r}`])), { beside: caseListBeside("case-strength", "Strength review") });
     const service = await startQueueService(assets, conduit.url, conduit.tokens["set-proposer"] as string);
     const choose = async (label: string): Promise<void> => {
       await page.getByLabel(label, { exact: true }).focus();

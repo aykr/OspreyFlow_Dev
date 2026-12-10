@@ -66,7 +66,7 @@ test.describe("Admin › Demo packs with scripts on", () => {
         "a: Skip to main content",
         "a: Home",
         "a: Admin",
-        "input: ", "button: Search",
+        "a: Search", "input: ", "button: Search",
         "a: Your account",
         "button: Sign out", "a: Admin", "a: Admin",
         "a: Loaded, in “Supplier orders demo”.",

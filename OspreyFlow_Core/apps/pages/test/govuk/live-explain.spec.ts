@@ -197,6 +197,12 @@ test("RS5: two readers of different clearance: the second reader's page is sent 
   );
 });
 
+/** The one key the page may keep: the side panels' order (P5: where the reader put the Inspector and Analyse; a layout choice, never an explanation). */
+const SIDE_PANEL_ORDER_KEY = "ospreyflow.side-panel-order";
+/** Every key the browser holds besides that one, in each storage: an explanation (or anything else) kept there shows. */
+const kept = (page: Page): Promise<{ local: string[]; session: string[] }> =>
+  page.evaluate((own) => ({ local: Object.keys(localStorage).filter((k) => k !== own), session: Object.keys(sessionStorage) }), SIDE_PANEL_ORDER_KEY);
+
 test("RS14: two readers of different clearance on one browser: each explanation that reader's own, nothing kept in the browser's storage", async ({ page }) => {
   await withLive(
     assets,
@@ -206,14 +212,14 @@ test("RS14: two readers of different clearance on one browser: each explanation 
       await why(page).click();
       await expect(pairs(page)).toHaveCount(3);
       await expect(panel(page)).toContainText("Dana J. Whitlock");
-      expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+      expect(await kept(page)).toEqual({ local: [], session: [] });
       // The second reader signs in on the same browser: a new session, the same storage.
       await opened(page, server);
       await select(page, "Dana Whitlock");
       await why(page).click();
       await expect(pairs(page)).toHaveCount(2);
       await expect(page.locator("body")).not.toContainText("Dana J. Whitlock");
-      expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+      expect(await kept(page)).toEqual({ local: [], session: [] });
       expect(explainCalls(server).map((c) => c.reader)).toEqual(["cleared", "analyst"]);
     },
     { readers: 2, levelsByReader: ["editor", "editor"], rightsByReader: [RIGHTS("cleared"), RIGHTS("analyst")], resolution: { readers: ["cleared", "analyst"] } },

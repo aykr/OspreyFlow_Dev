@@ -52,7 +52,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
-  "input: Search your cases", "button: Search",
+  "a: Search", "input: Search your cases", "button: Search",
   "a: Your account",
   "button: Sign out", "a: Load data",
   // The strip (FE9), first in the main landmark.

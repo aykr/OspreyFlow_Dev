@@ -151,7 +151,9 @@ export async function focused(page: Page): Promise<string> {
 }
 
 /** The rights each keyboard reader holds: the creator may make a case (GR1b), the sharer may change what a case reads (GR1f3). */
-const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "work_cases"] } as const;
+const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "work_cases"],
+  // R223 P2: every place and Admin in the service row (Analyse networks, Load data, Rules and alerts, Admin): the fullest header.
+  everywhere: ["investigate", "edit_pipelines", "read_alert_queue", "triage_alerts", "administer_system"] } as const;
 /** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
  * (a radio group is one stop), its button, and the ways back. */
 export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS_BY_ID, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null, { submitted: true }), "a: Change name", "a: Hand over the case", "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
@@ -159,7 +161,7 @@ export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", 
 export async function withCases(
   assets: Assets,
   run: (base: string) => Promise<void>,
-  who: "reader" | "creator" | "sharer" = "reader",
+  who: "reader" | "creator" | "sharer" | "everywhere" = "reader",
   more: Partial<CasesConduitOptions> = {},
 ): Promise<void> {
   const token = bearer();
@@ -183,6 +185,8 @@ export async function withCases(
       OSPREY_PAGES_TREE: "govuk",
       OSPREY_PAGES_CONDUIT_URL: conduit.url,
       OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.test",
+      // R223 P2: the fullest header carries the longest service name a deployment uses (the capture's), which is what wrapped it at 1024.
+      ...(who === "everywhere" ? { OSPREY_PAGES_SERVICE_NAME: "Analyse crime intelligence" } : {}),
     },
     io,
     {

@@ -46,13 +46,15 @@ export const CRUMB_STOP = "a: Analyse networks";
  * words box, named by `aria-label` or its text, so empty, then Search); outside a case, the search of your cases. Each family's walk says
  * the box its own way. Proved by `keyboard/case-bar.spec.ts`.
  */
-export const NAV_SEARCH_STOPS = ["input: ", "button: Search"];
+// R223 (P2): a walk with no pack stylesheet (the scratch assets) draws both the Search link and the box, so the link is a stop before the box.
+export const NAV_SEARCH_STOPS = ["a: Search", "input: ", "button: Search"];
 /** The same, as the cases pages' walk says a field (its id, then its label). */
-export const NAV_SEARCH_STOPS_BY_ID = ["input#case-bar-q: Search this case", "button: Search"];
+// R223 (P2): a walk with no pack stylesheet (the scratch assets) draws both the Search link and the box, so the link is a stop before the box.
+export const NAV_SEARCH_STOPS_BY_ID = ["a: Search", "input#case-bar-q: Search this case", "button: Search"];
 /** The same, as the cases pages' step-by-step walk names a field (by its label). */
-export const NAV_SEARCH_STOPS_BY_LABEL = ["input: Search this case", "button: Search"];
+export const NAV_SEARCH_STOPS_BY_LABEL = ["a: Search", "input: Search this case", "button: Search"];
 /** The same, as the document pages' walk past their controls says a field (its id alone). */
-export const NAV_SEARCH_STOPS_BY_ID_ONLY = ["input#case-bar-q", "button: Search"];
+export const NAV_SEARCH_STOPS_BY_ID_ONLY = ["a: Search", "input#case-bar-q", "button: Search"];
 /**
  * The context bar's tab stops on a case's page, after the frame's "Sign out" and before the page's own: the crumb's place link first, then
  * Ask (its text: the AI mark, then its words) and About this case (R54). Its search is the service navigation's since FE1 (above).

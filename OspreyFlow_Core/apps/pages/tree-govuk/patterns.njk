@@ -21,7 +21,7 @@
 <h2>{{ askWords.heading }}</h2>
 <form method="post" action="{{ view.ask.action }}" novalidate>{{ carried(view, csrfToken, "ask") }}
 <div class="govuk-form-group"><label class="govuk-label" for="ask-question">{{ askWords.label }}</label><div class="govuk-hint" id="ask-question-hint">{{ askWords.hint }} {{ askWords.wait }}</div><input class="govuk-input" id="ask-question" name="question" type="text" aria-describedby="ask-question-hint" value="{{ view.typed.question }}"></div>
-<button type="submit" class="govuk-button">{{ askWords.propose }}</button></form>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ askWords.propose }}</button></form>
 {% endif %}
 <h2 id="pattern-heading">{{ words.patternHeading }}</h2>
 {% if view.proposed %}<div class="govuk-inset-text" id="pattern-proposed"><p>{{ view.proposed.by }}</p><p>{{ view.proposed.words }}</p><p>{{ view.proposed.count }}</p>{% if view.previous %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="step" value="restore"><input type="hidden" name="pattern" value="{{ view.previous.pattern }}">{% if view.previous.savedId %}<input type="hidden" name="saved" value="{{ view.previous.savedId }}">{% endif %}<button type="submit" class="govuk-button govuk-button--secondary">{{ askWords.restore }}</button></form>{% endif %}</div>{% endif %}
@@ -41,11 +41,11 @@
 <h2>{{ words.partHeading }}</h2>
 <form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "add-part") }}
 {% set items = [] %}{% for t in view.types %}{% set items = (items.push({ value: t, text: t }), items) %}{% endfor %}{{ choice("type", "part-type", words.typeLabel, items) }}
-<button type="submit" class="govuk-button">{{ words.addPart }}</button></form>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.addPart }}</button></form>
 <h2>{{ words.findHeading }}</h2>
 <form method="post" action="{{ view.action }}" novalidate>{{ carried(view, csrfToken, "find") }}
 <div class="govuk-form-group"><label class="govuk-label" for="find-words">{{ words.findLabel }}</label><input class="govuk-input" id="find-words" name="q" type="text" value="{{ view.typed.q }}"></div>
-<button type="submit" class="govuk-button">{{ words.find }}</button></form>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.find }}</button></form>
 {% if view.found %}
 {% if view.found.items.length %}
 <table class="govuk-table">
@@ -67,7 +67,7 @@
 {% for f in view.conditionForms %}<form method="post" action="{{ view.action }}" novalidate>{{ carried(view, csrfToken, "condition") }}<input type="hidden" name="part" value="{{ f.var }}">
 {% set items = [] %}{% for p in f.properties %}{% set items = (items.push({ value: p, text: p }), items) %}{% endfor %}{{ choice("property", "condition-property-" + f.var, words.propertyLabel(f.var), items) }}
 <div class="govuk-form-group"><label class="govuk-label" for="condition-value-{{ f.var }}">{{ words.valueLabel(f.var) }}</label><input class="govuk-input" id="condition-value-{{ f.var }}" name="value" type="text"></div>
-<button type="submit" class="govuk-button">{{ words.addCondition }}</button></form>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.addCondition }}</button></form>
 {% endfor %}
 {% endif %}
 {% if view.canLink %}
@@ -77,11 +77,11 @@
 {{ choice("from", "link-from", words.fromLabel, vars) }}
 {{ choice("edge", "link-edge", words.edgeLabel, edges) }}
 {{ choice("to", "link-to", words.toLabel, vars) }}
-<button type="submit" class="govuk-button">{{ words.link }}</button></form>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.link }}</button></form>
 {% endif %}
 {% if view.parts.length %}
 <h2>{{ words.countHeading }}</h2>
-<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "count") }}<button type="submit" class="govuk-button">{{ words.count }}</button></form>
+<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "count") }}<button type="submit" class="govuk-button govuk-button--secondary">{{ words.count }}</button></form>
 {% if view.count %}<p id="pattern-count" role="status">{{ view.count.said }}</p>
 {% if view.count.runnable %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "run") }}<button type="submit" class="govuk-button">{{ words.run }}</button></form>{% endif %}
 {% endif %}

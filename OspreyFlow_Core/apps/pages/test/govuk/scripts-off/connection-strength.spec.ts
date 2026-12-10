@@ -2,7 +2,7 @@
 // and the override changed as a plain POST form. `../keyboard/connection-strength.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
+import { caseListBeside, goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
 import { startQueueService } from "../alertQueueServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -56,7 +56,7 @@ test.describe("connection strength with scripts switched off", () => {
 
   test("CNO3: an influencer added to the case by forms alone (RM4b2)", async ({ page }) => {
     const routes = ["strength-routes"];
-    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-off-${n}-${r}`])));
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-off-${n}-${r}`])), { beside: caseListBeside("case-strength", "Strength review") });
     const service = await startQueueService(assets, conduit.url, conduit.tokens["strength-adder"] as string);
     const next = (name = "Next"): Promise<void> => page.getByRole("button", { name }).press("Enter");
     try {

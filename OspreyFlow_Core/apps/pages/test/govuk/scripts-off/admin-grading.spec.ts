@@ -65,7 +65,7 @@ test.describe("Admin › Grading scheme with scripts switched off", () => {
       await page.goto(`${base}/admin?section=grading-scheme`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Grading scheme");
       await expect(page.getByRole("table", { name: "The grades of 5x5x5", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Admin", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Admin", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
       await focusThenEnter(page, page.getByRole("link", { name: "Admin", exact: true }).last());
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));

@@ -64,25 +64,20 @@
 .app-nav-search__label { font-size: 1rem; line-height: 1.25; }
 .app-nav-search__input { width: 14rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
 .app-nav-search .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
-/* R223 (P2): the Search in the service row. A narrow window (under GOV.UK's desktop width, 48.0625em) has a plain Search link in the row's
-   place and no box, which is shown on the search page and the cases' list (`.app-nav-search--here`); from there up the box is in the row
-   and the link is gone. From 64em (1024px) the row does not wrap, so the header is the black band and one row, and the box is 11rem, its
-   label for a screen reader alone until 80em, where the room is. A hidden form or link is out of the keyboard's reach, so exactly one
-   of the two is a stop at a width. */
+/* R223 (P2): the Search in the service row. Under 80em (1280px) the row holds a plain Search link in the box's place, so the header is one
+   row for a reader with every place and Admin (at 1024 the service name, four places, Admin, Search, Your account and Sign out fill it;
+   the box and its button wrapped Your account and Sign out onto a second row, 140px); the box is drawn on the search page and the
+   cases' list (`.app-nav-search--here`) all the same. From 80em the box is in the row, its label shown (FX1's rule), and the link is gone. A hidden
+   form or link is out of the keyboard's reach, so exactly one of the two is a stop at a width. */
 .app-nav-search-link { display: inline-block; padding: 12px 0 8px; line-height: 24px; font-size: 1rem; }
-@media (max-width: 48.0525em) {
+@media (max-width: 79.9375em) {
   .app-nav-search:not(.app-nav-search--here) { display: none; }
 }
-@media (min-width: 48.0625em) {
+@media (min-width: 80em) {
   .app-nav-search-link { display: none; }
-}
-@media (min-width: 64em) {
   .app-nav-end { flex-wrap: nowrap; }
   .app-nav-search { flex-wrap: nowrap; }
   .app-nav-search__input { width: 11rem; }
-}
-@media (min-width: 64em) and (max-width: 79.9375em) {
-  .app-nav-search__label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* FE1 (R96): the marking strip and the service navigation pinned at the window's top. The strip (29px) sticks at 0; the banner (the
    black Generic header, 40px, then the navigation) sticks 11px above the top, so the black header goes under the strip and the
@@ -131,6 +126,26 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 @media (min-width: 40.0625em) {
   .app-frame-bar, .app-service-navigation > .govuk-width-container, .app-width-container--full { margin-left: 30px; margin-right: 30px; }
 }
+/* R223 (P2): at 1024 to 1439 the header is one row for a reader with every place and Admin and the longest service name a deployment
+   uses: the row's spaces are 20px (GOV.UK's 30px at these widths left the account links 70px short) and its margins 15px. */
+@media (min-width: 64em) and (max-width: 89.9375em) {
+  .app-service-navigation > .govuk-width-container { margin-left: 15px; margin-right: 15px; }
+  .app-service-navigation .govuk-service-navigation__service-name { margin-right: 20px; }
+  .app-service-navigation .govuk-service-navigation__item { margin-right: 20px; }
+  .app-nav-end, .app-account { column-gap: 16px; }
+}
+/* From 80em to 90em the box and its visible label share the row with a long service name and every place: an 8rem box and 14px between the
+   places make one row at 1280 (the 11rem box and 20px left it 40px short). */
+@media (min-width: 80em) and (max-width: 89.9375em) {
+  .app-nav-search__input { width: 8rem; }
+  .app-service-navigation .govuk-service-navigation__service-name { margin-right: 16px; }
+  .app-service-navigation .govuk-service-navigation__item { margin-right: 14px; }
+}
+/* R223 (P5): the Analyse panel's tabs (How are these connected?, Query, Metrics) as a row of tabs in the Reports pages' own tab look
+   (`.app-sub-tabs__*`: grey tabs on the rule, the current one white and bold). They stay links, the current one `aria-current`. */
+.govuk-template .analyse-panel__tabs { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 15px; padding: 0; border-bottom: 1px solid #b1b4b6; }
+.govuk-template .analyse-panel__tabs > li { margin: 0 4px 0 0; padding: 6px 12px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; line-height: 1.25; }
+.govuk-template .analyse-panel__tabs > li:has(> [aria-current]) { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
 /* P1 (the owner's R223): the heading scale is keyed on the kind of page. Ordinary pages: h1 36px, h2 24px, h3 19px (GOV.UK's heading-l, -m
    and -s), and at 390 GOV.UK's own smaller steps for them, 27, 18 and 16px. A case's five view pages (`main.app-main--view`, set by the
    frame) give the working area the room: h1 27px, h2 19px, and at 390 27 and 16px. */
@@ -318,7 +333,7 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
   padding: var(--sp-8) var(--sp-12); text-align: left; background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
 }
 .govuk-template .live-graph__stage > .live-graph__empty {
-  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(28rem, calc(100% - 2 * var(--sp-16))); margin: 0;
+  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0;
   max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); overflow-y: auto;
 }
 /* While the list is shown the canvas is tall enough to hold a few rows, whatever the window. */

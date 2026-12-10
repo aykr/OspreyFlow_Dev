@@ -65,7 +65,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
       await expect(page.getByRole("table", { name: "Subscriptions", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: local-extractor-synthetic", "a: local-asker-synthetic", "a: local-larger-synthetic", "a: local-transcriber-synthetic", "a: local-embedder-synthetic", "summary: How a model is installed or removed", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add a subscription", "a: Choose the default for Ask", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: local-extractor-synthetic", "a: local-asker-synthetic", "a: local-larger-synthetic", "a: local-transcriber-synthetic", "a: local-embedder-synthetic", "summary: How a model is installed or removed", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add a subscription", "a: Choose the default for Ask", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
       await focusThenEnter(page, page.getByRole("link", { name: "Admin", exact: true }).last());
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
@@ -80,7 +80,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.goto(`${base}/admin?section=models`);
       await focusThenEnter(page, page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await focusHeld(page, page.locator("#key"));
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.

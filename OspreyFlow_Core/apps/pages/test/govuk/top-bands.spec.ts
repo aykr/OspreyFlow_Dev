@@ -5,12 +5,12 @@
 //  - at 390, the frame's Search not a plain, visible "Search" link (the box hidden and out of the keyboard's reach), or the link not
 //    going to the case's search page when followed by Enter                                                     -> TBB1
 //  - at 390, the search page itself with no box shown (the link's destination must show it), or a link to itself  -> TBB2
-//  - at 1024, the service navigation row wrapping: the header more than one row                                    -> TBB3
+//  - at 1024 to 1279, for a reader with every place and Admin, the header more than one row, or the box in the row there   -> TBB3                                    -> TBB3
 //
 // Shown red (rule 15), each with the pack's stylesheet changed in place and put back: the narrow width's hiding of the box removed (TBB1:
 // the box visible at 390); the box hidden on every page (TBB2: no box on the search page); the row let wrap, its box 40rem (TBB3: the
-// tops 61, 109, 110). TBB1 is red at 0608a6b81 too (no link). This world's reader has one place, so its row does not wrap at 1024 even
-// without P2's rules: TBB3 measures the row, it does not prove a fuller header fits.
+// tops 61, 109, 110). TBB1 is red at 0608a6b81 too (no link). TBB3's reader holds every place and Admin (the first version's held one, so its row did not wrap
+// at 1024 even where the live header was 140px); it is red at 171f818fb's stylesheet at 1024.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -61,16 +61,29 @@ const rowTops = (page: Page): Promise<number[]> =>
       .map((el) => Math.round(el.getBoundingClientRect().top)),
   );
 
-test("TBB3: at 1024, the header's service navigation is one row: every part of it starts at the same height", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
+test("TBB3: at 1024 and up to 1279, for a reader with every place and Admin, the header's service navigation is one row, with a Search link in place of the box; from 1280 the box, still one row", async ({ page }) => {
   await withCases(assets, async (base) => {
-    for (const path of [CASE, "/"]) {
-      await openCases(page, base, path);
-      await expect(page.locator("a.app-nav-search-link")).toBeHidden();
-      await expect(page.locator("form.app-nav-search")).toBeVisible();
-      const tops = await rowTops(page);
-      expect(tops.length, path).toBeGreaterThan(2);
-      expect(Math.max(...tops) - Math.min(...tops), `${path}: the row's tops ${tops.join(", ")}`).toBeLessThanOrEqual(12);
+    for (const width of [1024, 1100, 1279, 1280, 1439, 1440, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of [CASE, "/"]) {
+        await openCases(page, base, path);
+        const names = await page.locator(".govuk-service-navigation__item").allInnerTexts();
+        expect(names.map((n) => n.trim()), `${width} ${path}: the places`).toEqual(["Analyse networks", "Load data", "Rules and alerts", "Admin"]);
+        await expect(page.getByRole("link", { name: "Your account" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+        const tops = await rowTops(page);
+        expect(tops.length, `${width} ${path}`).toBeGreaterThan(5);
+        expect(Math.max(...tops) - Math.min(...tops), `${width} ${path}: the row's tops ${tops.join(", ")}`).toBeLessThanOrEqual(12);
+        const header = await page.locator("header.app-frame-header").evaluate((el) => Math.round(el.getBoundingClientRect().height));
+        expect(header, `${width} ${path}: the header's height`).toBeLessThanOrEqual(100);
+        if (width < 1280) {
+          await expect(page.locator("a.app-nav-search-link"), `${width}`).toBeVisible();
+          await expect(page.locator("form.app-nav-search")).toBeHidden();
+        } else {
+          await expect(page.locator("a.app-nav-search-link"), `${width}`).toBeHidden();
+          await expect(page.locator("form.app-nav-search")).toBeVisible();
+        }
+      }
     }
-  });
+  }, "everywhere");
 });
