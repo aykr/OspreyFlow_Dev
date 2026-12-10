@@ -1149,6 +1149,32 @@ class PictureSummary:
         return not self.missing and not self.refused
 
 
+#: The owner's ruling R221 (item 1 of the 0.7.5 UX phase): each picture's write is tried up to
+#: three times in all, waiting these seconds between tries. It sits on top of the S3 client's own
+#: five tries (`conduit_common.s3.s3_timeouts`), so one picture makes at most 15 attempts at the
+#: store. It is safe because a picture is kept under the hash of its bytes, so a repeated write is
+#: the same object, and a subject that already has a picture history is left alone.
+PICTURE_BACKOFF_S: tuple[float, ...] = (0.5, 1.0)
+
+
+async def _attach_with_tries(
+    attach: Callable[..., Awaitable[bool]], node_id: str, **kwargs: Any
+) -> bool:
+    """`attach`, tried again only when the store fails as pyarrow's S3 layer raises it (`OSError`:
+    a connection dropped, a timeout, an S3 error answer). A refusal (`UploadRefusedError`,
+    `NodeNotFoundError`, `ValueError`) goes straight back to be counted and named."""
+    for wait in (*PICTURE_BACKOFF_S, None):
+        try:
+            return await attach(node_id, **kwargs)
+        except (UploadRefusedError, NodeNotFoundError, ValueError):
+            raise
+        except OSError:
+            if wait is None:
+                raise
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable: the last try returns or raises")
+
+
 async def seed_pictures(
     plan: pid_plan.Plan,
     *,
@@ -1170,7 +1196,9 @@ async def seed_pictures(
             continue
         started = time.monotonic()
         try:
-            attached = await attach(node.id, name=name, data=data, legal_basis=LEGAL_BASIS)
+            attached = await _attach_with_tries(
+                attach, node.id, name=name, data=data, legal_basis=LEGAL_BASIS
+            )
         except (UploadRefusedError, NodeNotFoundError, ValueError) as error:
             summary.refused.append((key, f"{type(error).__name__}: {error}"))
             continue
