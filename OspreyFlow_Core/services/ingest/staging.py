@@ -42,7 +42,7 @@ import pyarrow as pa
 import pyarrow.fs as pa_fs
 import pyarrow.parquet as pq
 
-from conduit_common.s3 import s3_bucket, s3_keys, s3_region
+from conduit_common.s3 import s3_bucket, s3_keys, s3_region, s3_timeouts
 
 
 @dataclass(frozen=True)
@@ -86,6 +86,7 @@ def filesystem(config: ObjectStorageConfig) -> pa_fs.S3FileSystem:
         # per test database, here) — allowed so a fresh MinIO/test run
         # doesn't need a separate provisioning step.
         allow_bucket_creation=True,
+        **s3_timeouts(),
     )
 
 

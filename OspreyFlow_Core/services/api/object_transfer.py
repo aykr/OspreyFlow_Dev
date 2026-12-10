@@ -26,7 +26,7 @@ from typing import Any
 
 from pyarrow import fs
 
-from conduit_common.s3 import s3_keys, s3_region
+from conduit_common.s3 import s3_keys, s3_region, s3_timeouts
 
 FORMAT = 1
 _CHUNK = 1 << 20
@@ -47,6 +47,7 @@ def store_from_env(*, allow_bucket_deletion: bool = False) -> fs.S3FileSystem:
         region=s3_region() or "us-east-1",
         allow_bucket_creation=True,
         allow_bucket_deletion=allow_bucket_deletion,
+        **s3_timeouts(),
     )
 
 

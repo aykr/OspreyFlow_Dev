@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import pyarrow.fs as pa_fs
 
-from conduit_common.s3 import s3_bucket, s3_keys, s3_region
+from conduit_common.s3 import s3_bucket, s3_keys, s3_region, s3_timeouts
 from ports.media import MediaNotFoundError
 
 #: The extension a reference carries for each content type the Studio and the reader handle.
@@ -91,6 +91,7 @@ class ObjectStoreMediaStore:
             # As ingest staging does: the media bucket is made on first use, so a fresh deployment
             # needs no separate provisioning step.
             allow_bucket_creation=True,
+            **s3_timeouts(),
         )
         self._bucket_ready = False
 

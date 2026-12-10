@@ -56,6 +56,7 @@ from services.ingest.connectors.sql_connector import (
     tcp_reaches,
 )
 
+from conduit_common.s3 import s3_timeouts
 from schemas.deployment import ConnectorSources, DeclaredAthenaSource
 from schemas.sources import (
     ApiConnectionSettings,
@@ -208,7 +209,7 @@ def cloud_s3_store(settings: S3ConnectionSettings) -> CloudS3Store:
         region=settings.region, scheme="https", access_key=None, secret_key=None,
         endpoint_override=endpoint, force_virtual_addressing=True,
         allow_bucket_creation=False, allow_bucket_deletion=False,
-        connect_timeout=10, request_timeout=30,
+        **s3_timeouts(),
     )  # fmt: skip
     client = botocore.session.get_session().create_client(
         "s3", region_name=settings.region, endpoint_url=f"https://{endpoint}",
