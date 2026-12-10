@@ -18,10 +18,41 @@
   margin-inline: calc(50% - 50vw + var(--sp-24));
 }
 .case-map:has(> .case-map__map[hidden]) > .case-map__keys { display: none; }
-.case-map { position: relative; min-width: 0; }
+/* The map's height, one value for the map and for the trail's player laid over its bottom (P8). */
+.case-map { position: relative; min-width: 0; --case-map-height: max(30rem, calc(100vh - 14rem)); }
 .case-map[hidden] { display: none; }
 /* The map's floor, 30rem (480px), the stylesheet's like its size: the module writes no style of its own (glass-shared's CSSOM rule). */
-.case-map > .case-map__map { height: max(30rem, calc(100vh - 14rem)); min-height: 30rem; }
+.case-map > .case-map__map { height: var(--case-map-height); min-height: 30rem; }
+
+/* P8 (the owner's ruling R231; the prototype's Trail tab): once the map is drawn, the trail module moves its player (Play, previous and
+   next, the time slider with a tick a sighting, the speed and how long the trail stays) from the side panel to just after the map. On a
+   window 40rem or wider it lies over the map's bottom, inside the map, below the camera buttons at the top right and never over them
+   (R225); narrower, it sits under the map. With no map drawn it stays in the panel, as before. */
+.case-map > .case-map__player {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16);
+  margin: var(--sp-8) 0 0; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-14);
+  background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--r-1);
+}
+.case-map > .case-map__player[hidden] { display: none; }
+@media (min-width: 40rem) {
+  .case-map > .case-map__player {
+    position: absolute; z-index: 3; left: var(--sp-8); right: var(--sp-8); margin: 0;
+    top: calc(var(--case-map-height) - var(--sp-8)); transform: translateY(-100%);
+  }
+}
+/* The group keeps its heading for the reader of the page, unseen over the map: the buttons say what they do. */
+.case-map__player > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.case-map__player .govuk-button { margin: 0; }
+.case-map__player .govuk-form-group, .case-map__player .govuk-fieldset__legend { margin: 0; }
+.case-map__player #case-map-trail-now { margin: 0; color: var(--text-secondary); }
+.case-map__player #case-map-trail-slider { flex-basis: 100%; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: var(--sp-8); }
+.case-map__player #case-map-trail-slider > svg, .case-map__player #case-map-trail-slider > input { grid-column: 2; width: 100%; margin: 0; }
+.case-map__player #case-map-trail-slider > label { grid-row: 1 / span 2; }
+/* A tick a sighting: its subject's colour and, for the second, a dash, as the map's lines (colour is never the only signal). */
+.case-map__ticks { display: block; height: var(--sp-12); }
+.case-map__tick { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.case-map__tick--0 { stroke: var(--ch-rose); }
+.case-map__tick--1 { stroke: var(--ch-azure); stroke-dasharray: 2 2; }
 .case-map__controls {
   position: absolute; top: var(--sp-8); right: var(--sp-8); z-index: 3;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-8);
