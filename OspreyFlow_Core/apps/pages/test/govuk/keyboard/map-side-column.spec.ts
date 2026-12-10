@@ -177,6 +177,7 @@ test("MS6: a value this browser holds that is not one of open, narrow and hidden
     await drawn(page, base);
     await expect(page.locator("#sidecol")).toBeVisible();
     await expect(page.locator("#sc-narrow")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#case-map-layout")).toHaveAttribute("data-side-column", "open");
   });
 });
 
