@@ -21,7 +21,7 @@ import { TRAIL_WORDS, playOnMapHref } from "../../server/views/batch7TrailWords.
 import { closeAll, openPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { switchReads } from "../support/analyticsSeam.js";
-import { CASE, HATCH, MAP, SIGHTINGS, VAN, closeTrail, openTrail, trailPath } from "./support/trailWorld.js";
+import { CASE, HATCH, MAP, SIGHTINGS, VAN, afterCounts, closeTrail, openTrail, trailPath } from "./support/trailWorld.js";
 
 afterEach(async () => {
   switchReads({});
@@ -48,10 +48,10 @@ describe("Play on the map (R32)", () => {
     // With the read off (as before A1): chosen, and not read.
     expect(mainText(page.html)).toContain(TRAIL_WORDS.notYet);
     expect(page.reads).toEqual([]);
-    // With the read on, the default since A1: read as if chosen in the form.
+    // With the read on, the default since A1: read as if chosen in the form, its first day found from the list's own count (R231).
     switchReads({});
     const read = await openTrail(`${MAP}&play=${VAN.id}`);
-    expect(read.reads.filter((r) => r.request === SIGHTINGS).map((r) => (r.body as { filter: { node_ids: string[] } }).filter.node_ids)).toEqual([[VAN.id], [VAN.id]]);
+    expect(afterCounts(read).filter((r) => r.request === SIGHTINGS).map((r) => (r.body as { filter: { node_ids: string[] } }).filter.node_ids)).toEqual([[VAN.id]]);
     expect(read.html).not.toContain(VAN.id as string);
   }, 30_000);
 
@@ -63,7 +63,7 @@ describe("Play on the map (R32)", () => {
       await checkPage(page);
       expect(checked(page.html)).toEqual([]);
       expect(mainText(page.html)).toContain(TRAIL_WORDS.playNotHere);
-      expect(page.reads).toEqual([]);
+      expect(afterCounts(page)).toEqual([]);
       expect(page.html).not.toContain(id);
     }
   }, 30_000);
