@@ -67,7 +67,8 @@ def _analyst(unit: str, **update: Any) -> Principal:
 
 
 # Its own stack-dump timeout, 600 s in place of pytest.ini's 300 s (0.7.5 UX item 3; C-0757, C-0808). Loading chapter 9's
-# files into a real ArcadeDB takes about 182 s at rest (181 s on landing R, 184 s on main), so a loaded runner passes 300 s:
+# files into a real ArcadeDB takes about 182 s at rest (181 s on landing R, 184 s on main: about 60% of the 300 s, C-0757 and
+# C-0808; 288 s on a busy Mac on 10 December 2026), so a loaded runner passes 300 s:
 # run 48489267558's conformance (stores) did, at 07:34 to 07:39 UTC on 10 December 2026, and the 300 s dump, taken while
 # the main thread was in native code, ended the run with exit 139. Slow, not stuck: its idle executor threads said so.
 # `tests/faulthandler_timeout.py` re-arms the dump for this test; a run truly stuck here is still named, at 600 s.

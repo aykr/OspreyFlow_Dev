@@ -2,6 +2,8 @@
 // load, made on purpose. The page an Enter opens has an address naming a fragment that can take focus (`#drawer`), and the browser's own
 // "scroll to the fragment" step, which focuses the drawer as loading ends, is made to come between the test's `focus()` and its Enter:
 // the order a loaded runner gave by chance.
+// The old `canvasWalk`'s own red is the CI run, not a local plant: PC12 and AO9 failed in run 3 r2 (48489267558) through the existing
+// code. It could not be planted here, because `canvasWalk` waits for `load` first, so the step would have to land after the load event.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
