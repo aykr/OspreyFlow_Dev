@@ -62,6 +62,11 @@
 </div>
 {#- The side panel (PV-MAP item 5): the layers and key (batch 7, piece 3; shown only with a script), the trail (piece 5), then drawing a
     boundary (batch 6, M4, and batch 7, piece 4), in R132's smaller side-column text (B1's `app-side-type`). -#}
+{% set sc = words.sideColumn %}
+{#- 0.7.5 N2 (R243, R244, R250; the binding prototype `…_mapsidecolumn.html`): the panel is the side column, `#sidecol`. Its one-row bar (Narrow, Hide) and
+    Show are made by `modules/map/map-side-column.ts` from these words, with the code the graph's column shares (`modules/side-column-bar.ts`): with
+    scripts off the column is open and has no control. -#}
+<div class="case-map-side" id="sidecol" data-side-column data-label-title="{{ sc.title }}" data-name-width="{{ sc.width }}" data-label-narrow="{{ sc.narrow }}" data-name-narrow="{{ sc.narrowName }}" data-label-hide="{{ sc.hide }}" data-name-hide="{{ sc.hideName }}" data-label-show="{{ sc.show }}" data-name-show="{{ sc.showName }}">
 <div class="case-map-panel app-side-type" id="case-map-panel">
 {#- B2 FE8: Maps and sites, where the map under the places is chosen and the case's sites are kept. -#}
 {% if view.maps %}<p class="case-map__maps"><a href="{{ view.maps.href }}" id="case-map-maps">{{ view.maps.text }}</a></p>{% endif %}
@@ -91,6 +96,7 @@
 </form>
 {% include "case-map-draw.njk" %}
 </section>
+</div>
 </div>
 </div>
 {#- PV-MAP item 5: every table below the map, each in the pack's fold, drawn folded and saying what it holds; drawn open over what the
