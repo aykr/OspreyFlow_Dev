@@ -249,7 +249,7 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
 
   it("RE14 (FE13, rule 12): the page's owner-alone word agrees with the store's table of private rules, row for row", () => {
     // One checked-in table both sides read: the store's kept_just_for_its_owner is held to it by
-    // `OspreyFlow_Build/tests/services/api/test_private_rule_shapes.py`; here the page's, through its own readers of the rules list and draft.
+    // `the build repository's tests/services/api/test_private_rule_shapes.py`; here the page's, through its own readers of the rules list and draft.
     const table = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "private-rule-shapes.json"), "utf8")) as {
       rules: Record<string, { just_me: boolean; params: unknown; private: boolean }>;
       drafts: Record<string, { params: Record<string, unknown> }>;

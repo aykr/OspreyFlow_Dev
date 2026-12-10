@@ -1,5 +1,5 @@
 {
-  "about": "Which rule is private, before and after each draft (FE13; CLAUDE.md rule 12): the rule shapes and draft shapes of OspreyFlow_Build/tests/services/api/test_private_rule_shapes.py, as stored. A rule is private when its just_me column is set or its sentence is scoped just_me; a draft never clears the column. Held to by the store's kept_just_for_its_owner (that file) and the draft page's ownerAlone (apps/pages/test/govuk/rule-editor.test.ts). Written by hand rule, never by a test.",
+  "about": "Which rule is private, before and after each draft (FE13; CLAUDE.md rule 12): the rule shapes and draft shapes of the build repository's tests/services/api/test_private_rule_shapes.py, as stored. A rule is private when its just_me column is set or its sentence is scoped just_me; a draft never clears the column. Held to by the store's kept_just_for_its_owner (that file) and the draft page's ownerAlone (apps/pages/test/govuk/rule-editor.test.ts). Written by hand rule, never by a test.",
   "rules": {
     "shared template": {
       "just_me": false,
