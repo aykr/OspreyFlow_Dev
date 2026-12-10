@@ -30,6 +30,7 @@ Re-screening a dataset's customers against the changed entries is the rules' (ru
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -858,11 +859,22 @@ async def import_list(
         )  # fmt: skip
     # A version file an import kept but never applied (the process stopped between the two) was
     # never live, so no element names it: it is stepped over, never replaced (review item 16).
-    kept = [r.version for r in rows_kept.kept(DEPLOYMENT_WIDE) if r.id == record.id]
+    # R226: the rows kept are read and written off the event loop (each a store call).
+    kept = [
+        r.version
+        for r in await asyncio.to_thread(rows_kept.kept, DEPLOYMENT_WIDE)
+        if r.id == record.id
+    ]
     version = max([record.version, *kept]) + 1
     try:
-        before = rows_kept.read(deployment_reference(record)) if record.version else []
-        rows_kept.write(deployment_reference(record, version), mapped.rows)
+        before = (
+            await asyncio.to_thread(rows_kept.read, deployment_reference(record))
+            if record.version
+            else []
+        )
+        await asyncio.to_thread(
+            rows_kept.write, deployment_reference(record, version), mapped.rows
+        )
     except StagingError as refused:
         return await done("failed", "; ".join(refused.problems), failure=True)
     if not await store.apply_version(

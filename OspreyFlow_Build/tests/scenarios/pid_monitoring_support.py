@@ -230,7 +230,7 @@ def local_staging() -> Iterator[None]:
     tests' `local_staging` fixture does (that one is per test; this one spans a module's world)."""
     before = staging.filesystem
     with tempfile.TemporaryDirectory(prefix="pid-monitoring-") as root:
-        staging.filesystem = lambda config: LocalStore(Path(root))  # type: ignore[assignment]
+        staging.filesystem = lambda config, **_: LocalStore(Path(root))  # type: ignore[assignment]
         try:
             yield
         finally:

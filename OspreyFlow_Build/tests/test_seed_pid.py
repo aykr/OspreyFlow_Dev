@@ -112,6 +112,7 @@ printed, what the exit is)
 from __future__ import annotations
 
 import ast
+import asyncio
 import dataclasses
 import re
 import sys
@@ -1209,6 +1210,90 @@ async def test_a_second_pass_over_subjects_that_all_have_a_picture_attaches_noth
     assert summary.ok and fake.attached == []
     said = "\n".join(seed_pid.picture_lines(summary, 60))
     assert re.search(r"\b0 attached\b", said), "the line the live test reads, exactly"
+
+
+async def test_the_pictures_line_says_how_long_they_took_and_the_slowest() -> None:
+    """Item 1 of the 0.7.5 UX phase (the owner's yes, counts and times only): an install stopped
+    when the object store went quiet partway through the pictures, and nothing said how long a
+    picture had taken. The line gives the step's time and the slowest picture's, never a name."""
+
+    class _Slow(_Pictures):
+        async def attach(self, node_id: str, **kwargs: Any) -> bool:
+            if len(self.attached) == 2:
+                await asyncio.sleep(0.3)
+            return await super().attach(node_id, **kwargs)
+
+    fake = _Slow()
+    summary = await seed_pid.seed_pictures(_plan_of(5), find=fake.find, attach=fake.attach)
+    assert summary.slowest >= 0.3 and summary.seconds >= summary.slowest
+    said = "\n".join(seed_pid.picture_lines(summary, 5))
+    assert re.search(r"the pictures took \d+\.\d s; the slowest \d+\.\d s", said), said
+
+
+#: The store's failure as pyarrow's S3 layer raises it (CI run 48489267558), the kind the seed tries
+#: again; the live shape, the real store refusing two whole writes, is `tests/ingest/
+#: test_seed_pictures_store_refuses_live.py`.
+STORE_FAILURE = (
+    "When initiating multiple part upload for key 'media/x.png' in bucket 'ospreyflow-media': AWS "
+    "Error NETWORK_CONNECTION during CreateMultipartUpload operation: curlCode: 28, Timeout was reached"
+)
+
+
+class _Failing(_Pictures):
+    """Attaches as `_Pictures` does, after raising `error` for the first `failures` calls."""
+
+    def __init__(self, failures: int, error: Exception) -> None:
+        super().__init__()
+        self.failures, self.error, self.calls = failures, error, 0
+
+    async def attach(self, node_id: str, **kwargs: Any) -> bool:
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise self.error
+        return await super().attach(node_id, **kwargs)
+
+
+async def test_a_picture_the_store_failed_twice_is_written_on_the_third_try(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R221: a bounded retry around each picture's write, on top of the client's own five tries."""
+    monkeypatch.setattr(seed_pid, "PICTURE_BACKOFF_S", (0.0, 0.0))
+    fake = _Failing(2, OSError(STORE_FAILURE))
+    summary = await seed_pid.seed_pictures(_plan_of(1), find=fake.find, attach=fake.attach)
+    assert fake.calls == 3 and summary.attached == 1 and summary.ok
+
+
+async def test_a_picture_the_store_fails_three_times_stops_the_seed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three tries in all, then the store's own error, as before: never counted as attached."""
+    monkeypatch.setattr(seed_pid, "PICTURE_BACKOFF_S", (0.0, 0.0))
+    fake = _Failing(3, OSError(STORE_FAILURE))
+    with pytest.raises(OSError, match="CreateMultipartUpload"):
+        await seed_pid.seed_pictures(_plan_of(1), find=fake.find, attach=fake.attach)
+    assert fake.calls == 3
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        seed_pid.UploadRefusedError("a picture needs a legal basis"),
+        seed_pid.NodeNotFoundError("stored-node"),
+        ValueError("a subject the seed cannot mark faithfully"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_a_refused_picture_is_not_tried_again_and_is_named(
+    monkeypatch: pytest.MonkeyPatch, refusal: Exception
+) -> None:
+    """R221: a refusal stays a refusal, counted and named, after one try."""
+    monkeypatch.setattr(seed_pid, "PICTURE_BACKOFF_S", (0.0, 0.0))
+    fake = _Failing(1, refusal)
+    plan = _plan_of(1)
+    summary = await seed_pid.seed_pictures(plan, find=fake.find, attach=fake.attach)
+    assert fake.calls == 1
+    assert [key for key, _ in summary.refused] == [plan.picture_subjects[0]]
+    assert type(refusal).__name__ in summary.refused[0][1] and not summary.ok
 
 
 def test_every_picture_subject_is_found_by_the_property_the_replay_names() -> None:

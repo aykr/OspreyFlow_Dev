@@ -931,7 +931,7 @@ def stage_table_counted(
     buffer = pa.BufferOutputStream()
     pq.write_table(_to_arrow(table), buffer)
     data = buffer.getvalue()
-    fs = _staging.filesystem(storage)
+    fs = _staging.filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     with fs.open_output_stream(path) as sink:
         sink.write(data)
@@ -1023,7 +1023,7 @@ def stage_sources_and_lists(
                 f"the list {name!r} at version {table.reference.version}",
             )
         )
-    fs = _staging.filesystem(storage)
+    fs = _staging.filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     to_write: list[tuple[str, pa.Table]] = []
     clashes: list[str] = []

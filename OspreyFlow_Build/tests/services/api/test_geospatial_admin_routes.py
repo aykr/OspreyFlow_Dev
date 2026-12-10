@@ -172,6 +172,18 @@ class _RecordingAudit:
         self.records.append(kwargs)
 
 
+def _fetched_on_the_host(tiles: Path, region: str = "rutland") -> None:
+    """What `ospreyflow map build` leaves in the tiles folder before the Conduit's build is asked
+    (item 1b): the region's extract and planetiler's sources; the Conduit downloads nothing."""
+    from scripts.build_local_basemap import PLANETILER_SOURCES, SOURCES_FOLDER, extract_in
+
+    extract = extract_in(tiles / SOURCES_FOLDER, region)
+    extract.parent.mkdir(parents=True, exist_ok=True)
+    extract.write_bytes(b"\x00\x00\x00\x0d\x0a\x09OSMHeader synthetic")
+    for spec in PLANETILER_SOURCES.values():
+        (tiles / SOURCES_FOLDER / spec["file"]).write_bytes(b"stand-in")
+
+
 def test_build_basemap_route_refuses_without_the_admin_role(graph: _FakeGraph) -> None:
     app.dependency_overrides[get_principal] = lambda: ANALYST
     app.dependency_overrides[get_graph] = lambda: graph
@@ -382,17 +394,12 @@ def test_the_real_build_on_a_small_synthetic_region_through_the_route(
     _fake_gazetteer(monkeypatch)
     jars: list[Path] = []
 
-    def downloader(region: str, dest: Path) -> Path:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(b"\x00\x00\x00\x0d\x0a\x09OSMHeader synthetic")
-        return dest
-
-    def planetiler(extract: Path, output: Path, *, jar_path: Path) -> Path:
+    def planetiler(extract: Path, output: Path, *, jar_path: Path, sources_dir: Path) -> Path:
         jars.append(jar_path)
         output.write_bytes(b"PMTiles\x03 synthetic")
         return output
 
-    monkeypatch.setattr(basemap_script, "download_extract", downloader)
+    _fetched_on_the_host(map_admin.tiles_root)
     monkeypatch.setattr(basemap_script, "run_planetiler", planetiler)
 
     response = client.post("/v1/admin/geospatial/build-basemap", json={"region": "rutland"})
@@ -483,14 +490,11 @@ def test_the_places_are_committed_before_the_provider_is_registered(
 
     monkeypatch.setattr(map_admin, "register_local", register)
 
-    def downloader(region: str, dest: Path) -> Path:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(b"\x00\x00\x00\x0d\x0a\x09OSMHeader synthetic")
-        return dest
-
-    monkeypatch.setattr(basemap_script, "download_extract", downloader)
-    monkeypatch.setattr(basemap_script, "run_planetiler",
-                        lambda e, o, *, jar_path: o.write_bytes(b"PMTiles") and o)  # fmt: skip
+    _fetched_on_the_host(map_admin.tiles_root)
+    monkeypatch.setattr(
+        basemap_script, "run_planetiler",
+        lambda e, o, *, jar_path, sources_dir: o.write_bytes(b"PMTiles") and o,
+    )  # fmt: skip
     response = client.post("/v1/admin/geospatial/build-basemap", json={"region": "rutland"})
     assert '"returncode": 0' in response.text, response.text
     assert order == ["commit", "register"]

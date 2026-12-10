@@ -157,7 +157,7 @@ from ports.analytics import (
 )
 from ports.compute import ComputePort
 from ports.graph import FindLimitExceeded, GraphPort
-from ports.media import MediaStore
+from ports.media import MediaStore, MediaUnavailableError
 from ports.model import ModelPort
 from ports.recognise import RecogniserRefusedError, RecogniserUnavailableError
 from principal_auth import (
@@ -1423,7 +1423,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # WP-DS item 4 (ADR-140 Amendment 25): every case's read of events counts the datasets it
     # reads, a load's events being its dataset's (`event_scope.CaseDatasetEvents`).
     analytics = with_case_datasets(resources.analytics, datasets_store)
-    media = resources.media
+    # `conduit_common.s3`: a person's request reads and writes files in the `interactive` profile; a
+    # run started by a request (ingest, held rows released) keeps the run's own, `background`.
+    media = resources.person_media
+    run_media = resources.media
     recogniser = resources.recogniser
     compute = resources.compute
     jobs = resources.jobs
@@ -1617,6 +1620,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     alerts_store.answers_for = answers_for_datasets(datasets_store, investigations)
     # L2.10's carry: a settle on a read path purges the working-set copies it re-marked at once.
     alerts_store.working_set = app.state.working_set
+    # Report 1843, option (a) (rule 3): a private rule's alerts raised as the case's before R's fix
+    # moved to its owner alone, audited by id; nothing on a second start. Before the facts below.
+    await alerts_store.move_private_rule_alerts_to_owner(audit)
     # ADR-134 decision 3: the analytics store's alert facts brought into line with the alert store
     # at every start, so alert trends recover from any write the analytics store missed.
     await alerts_store.publish_all_facts()
@@ -1710,6 +1716,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.pipeline_recogniser_for = resources.recogniser_for
     app.state.online_geocode = resources.online_geocode
     app.state.media = media
+    app.state.run_media = run_media
     app.state.document_reader = DocumentReaderService(
         app.state.working_set, analytics, graph, extraction_candidates, investigations, media
     )
@@ -1775,7 +1782,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.studio_recipes = studio_recipes
     app.state.sources = source_store
     app.state.list_store = list_store
-    app.state.list_rows = ParquetListRows(ObjectStorageConfig.from_env())
+    # A run's and a schedule's list rows, and a person's (`conduit_common.s3`).
+    app.state.list_rows = ParquetListRows(ObjectStorageConfig.from_env(profile="background"))
+    app.state.person_list_rows = ParquetListRows(
+        ObjectStorageConfig.from_env(profile="interactive")
+    )
     app.state.target_models = target_model_store
     app.state.case_views = case_view_store
     app.state.run_orders = run_order_store
@@ -1817,8 +1828,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.handling_scheme = handling_scheme
     app.state.deployment_ceiling = deployment_ceiling
     app.state.yardstick = yardstick
-    app.state.site_image_storage = site_image_storage_config()
-    app.state.tile_cache_storage = tile_cache_storage_config()
+    # A person's requests (`conduit_common.s3`); the daily purge below has its own.
+    app.state.site_image_storage = site_image_storage_config(profile="interactive")
+    app.state.tile_cache_storage = tile_cache_storage_config(profile="interactive")
     app.state.analytics = analytics
     # `06_DECISIONS.md` ADR-029/Phase 7 Stage 3: Tier 2 only (built in `build_run_resources`) —
     # Tier 1 (`graphology`, a Node harness, conformance-only) and Tier 3 (Phase 8a's `cluster`
@@ -1921,7 +1933,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # claim, as the sweep above).
     async def _purge_day(day: date) -> site_purge_module.PurgeSaid:
         return await site_purge_module.purge_site_plans(
-            sites, app.state.site_image_storage, now=datetime.now(UTC)
+            sites, site_image_storage_config(profile="background"), now=datetime.now(UTC)
         )
 
     purge_task = asyncio.create_task(site_purge_module.run_daily_purge(valkey, _purge_day))
@@ -2191,8 +2203,9 @@ def get_list_store(request: Request) -> ListStore:
 
 
 def get_list_rows(request: Request) -> ListRows:
-    """Where a list's versions are kept: the object store; a test app gets the twin."""
-    rows = getattr(request.app.state, "list_rows", None)
+    """Where a list's versions are kept: the object store, as a person's request reads it
+    (`conduit_common.s3`'s `interactive`); a test app gets the twin."""
+    rows = _person_list_rows(request.app.state)
     if rows is None:
         rows = InMemoryListRows()
         request.app.state.list_rows = rows
@@ -2267,6 +2280,12 @@ async def _rules_on_list_refresh(state: Any, done: ListImport, owner: str) -> No
         logger.exception("the rules naming list %s could not be started", done.list_id)
 
 
+def _person_list_rows(state: Any) -> ListRows | None:
+    """A list's rows as a person's request reads them (`interactive`); a test app's own `list_rows`
+    where it sets no other."""
+    return getattr(state, "person_list_rows", None) or getattr(state, "list_rows", None)
+
+
 def _rule_lists_of(state: Any) -> rule_editor.RuleListReader:
     """ADR-146 decision 3 (L2.11): how a run reads the Studio list a sentence names, within the
     rule's own dataset, over the running Conduit's stores (each `None` where it has none)."""
@@ -2292,10 +2311,26 @@ RuleReachDep = Annotated[rule_editor.RuleReach, Depends(get_rule_reach)]
 
 
 def get_rule_lists(request: Request) -> rule_editor.RuleListReader:
-    return _rule_lists_of(request.app.state)
+    """A rule's named list as a person's request reads it, a rule's test (`interactive`)."""
+    state = request.app.state
+    return rule_editor.rule_list_reader(
+        datasets=state.datasets if getattr(state, "datasets", None) is not None
+        else InMemoryDatasetStore(),
+        models=getattr(state, "target_models", None),
+        lists=getattr(state, "list_store", None),
+        rows_kept=_person_list_rows(state),
+    )  # fmt: skip
 
 
 RuleListsDep = Annotated[rule_editor.RuleListReader, Depends(get_rule_lists)]
+
+
+def get_run_rule_lists(request: Request) -> rule_editor.RuleListReader:
+    """The same as a run started by a request reads it: ingest (`background`)."""
+    return _rule_lists_of(request.app.state)
+
+
+RunRuleListsDep = Annotated[rule_editor.RuleListReader, Depends(get_run_rule_lists)]
 
 
 def get_case_views(request: Request) -> CaseViewStore:
@@ -3038,10 +3073,21 @@ EntityPicturesDep = Annotated[EntityPictureService, Depends(get_entity_pictures)
 
 
 def get_media(request: Request) -> MediaStore:
+    """The media store as a person's request uses it (`conduit_common.s3`'s `interactive`)."""
     return request.app.state.media  # type: ignore[no-any-return]
 
 
 MediaDep = Annotated[MediaStore, Depends(get_media)]
+
+
+def get_run_media(request: Request) -> MediaStore:
+    """The media store as a run uses it, ingest started by a request too (`background`); a test
+    app with only `media` set gets that."""
+    state = request.app.state
+    return getattr(state, "run_media", None) or state.media  # type: ignore[no-any-return]
+
+
+RunMediaDep = Annotated[MediaStore, Depends(get_run_media)]
 
 
 def get_document_reader(request: Request) -> DocumentReaderService:
@@ -3129,11 +3175,18 @@ AnalyticsDep = Annotated[AnalyticsPort, Depends(get_analytics)]
 
 def get_staging_storage(request: Request) -> ObjectStorageConfig:
     """ADR-140 Amendment 12: where a staged run's Parquet, its sources' raw rows and a reference
-    list's rows are kept, the bucket the engine's own staging names."""
-    return ObjectStorageConfig.from_env()
+    list's rows are kept, the bucket the engine's own staging names; as a person's request reads it
+    (`conduit_common.s3`'s `interactive`)."""
+    return ObjectStorageConfig.from_env(profile="interactive")
+
+
+def get_run_staging_storage(request: Request) -> ObjectStorageConfig:
+    """The same bucket as a run started by a request reads and writes it: ingest (`background`)."""
+    return ObjectStorageConfig.from_env(profile="background")
 
 
 StagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_staging_storage)]
+RunStagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_run_staging_storage)]
 
 
 def get_dataset_types(request: Request) -> DatasetTypesGraph | None:
@@ -3832,6 +3885,90 @@ async def _held_row_not_found_handler(request: Request, exc: HeldRowNotFoundErro
 @app.exception_handler(ReleaseRefused)
 async def _release_refused_handler(request: Request, exc: ReleaseRefused) -> JSONResponse:
     return JSONResponse(status_code=422, content={"error": "release_refused", "detail": str(exc)})
+
+
+#: R222 and R226 (item 1 of the 0.7.5 UX phase): what a person is told when the object store does
+#: not answer a request they are waiting on (`conduit_common.s3`'s `interactive` profile ends it in
+#: about 10 s). Never "missing", and never a bare 500: the file may well be there.
+STORE_WORDS = {
+    "picture": (
+        "The picture could not be fetched: the file store did not answer. Try again in a minute."
+    ),
+    "picture kept": (
+        "The picture was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "document": (
+        "The document's file could not be fetched: the file store did not answer. "
+        "Try again in a minute."
+    ),
+    "document kept": (
+        "The document was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "site image": (
+        "The site plan's image could not be fetched: the file store did not answer. "
+        "Try again in a minute."
+    ),
+    "site kept": (
+        "The site plan was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "site page": (
+        "The page was not drawn: the file store did not answer. Choose it again in a minute."
+    ),
+    "tile": "The map's tile store did not answer.",
+    "file": "The file store did not answer. Try again in a minute.",
+}
+
+
+class StoreDidNotAnswer(Exception):
+    """A request's own object-store call failed for want of an answer: said in `words`, 503."""
+
+    def __init__(self, words: str) -> None:
+        super().__init__(words)
+        self.words = words
+
+
+async def _from_the_store(words: str, call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """`call`, a synchronous object-store call, off the event loop (R222 (c)); its failure for want
+    of an answer said in `words` (`StoreDidNotAnswer`). A file the store does not hold is not that:
+    `FileNotFoundError` goes on as it is."""
+    try:
+        return await asyncio.to_thread(call, *args, **kwargs)
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise StoreDidNotAnswer(words) from error
+
+
+def _store_answer(words: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"error": "file_store_unavailable", "message": words},
+        headers={"Retry-After": "60"},
+    )
+
+
+@app.exception_handler(StoreDidNotAnswer)
+async def _store_did_not_answer_handler(request: Request, exc: StoreDidNotAnswer) -> JSONResponse:
+    return _store_answer(exc.words)
+
+
+@app.exception_handler(MediaUnavailableError)
+async def _media_unavailable_handler(request: Request, exc: MediaUnavailableError) -> JSONResponse:
+    """ADR-094 Amendment 4 (draft): the media store did not answer. Said by what the request was
+    doing, a picture or a document, fetched or kept; never as a missing file (the port keeps
+    `MediaNotFoundError` for that)."""
+    path, reading = request.url.path, request.method in ("GET", "HEAD")
+    if path.endswith("/picture"):
+        words = STORE_WORDS["picture" if reading else "picture kept"]
+    elif "/documents" in path:
+        words = STORE_WORDS["document" if reading or path.endswith("/extract") else "document kept"]
+    else:
+        words = STORE_WORDS["file"]
+    logger.warning("the media store did not answer: %s %s", request.method, path)
+    return _store_answer(words)
 
 
 @app.exception_handler(AuditWriteError)
@@ -12420,8 +12557,13 @@ async def get_map_tile_route(
 
     cache_key = cache_key_for(provider_id, z, x, y)
     if provider.cache is not None:
-        cached = read_cached_tile(
-            storage=tile_cache_storage, object_key=cache_key, ttl_days=provider.cache.ttl_days
+        # R222 (c): a synchronous store call, so off the event loop.
+        cached = await _from_the_store(
+            STORE_WORDS["tile"],
+            read_cached_tile,
+            storage=tile_cache_storage,
+            object_key=cache_key,
+            ttl_days=provider.cache.ttl_days,
         )
         if cached is not None:
             return Response(content=cached, media_type=image_content_type(cached))
@@ -12456,7 +12598,13 @@ async def get_map_tile_route(
             ),
         ) from None
     if provider.cache is not None:
-        write_cached_tile(tile_bytes, storage=tile_cache_storage, object_key=cache_key)
+        try:
+            await asyncio.to_thread(
+                write_cached_tile, tile_bytes, storage=tile_cache_storage, object_key=cache_key
+            )
+        except OSError:
+            # The tile was fetched: the person is given it, kept or not (R226).
+            logger.warning("a map tile could not be kept in the tile cache: %s", provider_id)
     return Response(content=tile_bytes, media_type=image_content_type(tile_bytes))
 
 
@@ -13589,7 +13737,11 @@ async def create_site(
     if page is None and len(data) <= MAX_PLAN_BYTES:
         pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
         if pages is not None and len(pages) > 1:
-            write_site_image(data, storage=storage, object_key=held_plan_key_for(site_id))
+            # R226: every store call here is synchronous, so off the event loop.
+            await _from_the_store(
+                STORE_WORDS["site kept"],
+                write_site_image, data, storage=storage, object_key=held_plan_key_for(site_id),
+            )  # fmt: skip
             try:
                 waiting = await sites.create(
                     principal,
@@ -13604,7 +13756,9 @@ async def create_site(
                 )
             except BaseException:
                 # The page list's review, S1: no site, so no held PDF left in the bucket.
-                delete_site_image(storage=storage, object_key=held_plan_key_for(site_id))
+                await asyncio.to_thread(
+                    delete_site_image, storage=storage, object_key=held_plan_key_for(site_id)
+                )
                 raise
             await audit.record(
                 principal=principal,
@@ -13615,7 +13769,10 @@ async def create_site(
             )
             return SiteCreated(**waiting.model_dump())
     plan = await asyncio.to_thread(read_plan, data, page=page or 1)  # PlanRefused: its handler
-    write_site_image(plan.image, storage=storage, object_key=object_key_for(site_id))
+    await _from_the_store(
+        STORE_WORDS["site kept"],
+        write_site_image, plan.image, storage=storage, object_key=object_key_for(site_id),
+    )  # fmt: skip
     site = await sites.create(
         principal,
         investigation_id=investigation.id,
@@ -13707,9 +13864,15 @@ async def choose_site_plan_page(
     image_key = f"{object_key_for(site.id)}-{claim.lower()}"
     written = False
     try:
-        data = read_site_image(storage=storage, object_key=held)
+        # R222 (c): every store call here is synchronous, so off the event loop.
+        data = await _from_the_store(
+            STORE_WORDS["site page"], read_site_image, storage=storage, object_key=held
+        )
         plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
-        write_site_image(plan.image, storage=storage, object_key=image_key)
+        await _from_the_store(
+            STORE_WORDS["site page"], write_site_image, plan.image, storage=storage,
+            object_key=image_key,
+        )  # fmt: skip
         written = True
         drawn = await sites.finish_plan(
             site.id, principal, claim, image_object_key=image_key, width=plan.width,
@@ -13717,11 +13880,11 @@ async def choose_site_plan_page(
         )  # fmt: skip
     except PlanPageChosenError:
         # Overtaken: a claim older than a minute was taken by another choice, which drew its page.
-        delete_site_image(storage=storage, object_key=image_key)
+        await asyncio.to_thread(delete_site_image, storage=storage, object_key=image_key)
         raise chosen_already from None
     except BaseException:
         if written:
-            delete_site_image(storage=storage, object_key=image_key)
+            await asyncio.to_thread(delete_site_image, storage=storage, object_key=image_key)
         await sites.release_claim(site.id, claim)
         raise
     placed = isinstance(plan.placement, PlacedFromFile)
@@ -13737,7 +13900,7 @@ async def choose_site_plan_page(
     # The page list's review, S1, and its re-check's S2: the held PDF goes once the page is drawn; a
     # delete that fails is logged, and the purge takes it (`site_purge`, the site's claim kept).
     try:
-        delete_site_image(storage=storage, object_key=held)
+        await asyncio.to_thread(delete_site_image, storage=storage, object_key=held)
         await sites.held_plan_deleted(site.id)
     except Exception:  # noqa: BLE001 - the plan is drawn; the copy left is said, not the choice
         logger.exception("a site plan's held PDF could not be deleted: %s", held)
@@ -13777,7 +13940,11 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
     proxy"): credentials stay server-side and every read is a request this
     process can see, not a signed URL handed out to whoever asks."""
     _refuse_a_plan_still_to_choose(site)
-    data = read_site_image(storage=storage, object_key=site.image_object_key)
+    # R222 (c): a synchronous store call, so off the event loop.
+    data = await _from_the_store(
+        STORE_WORDS["site image"], read_site_image, storage=storage,
+        object_key=site.image_object_key,
+    )  # fmt: skip
     return Response(content=data, media_type=image_content_type(data))
 
 
@@ -15029,7 +15196,7 @@ async def read_dataset_reference_lists(
     `edit_pipelines` reads no pipeline at all: Used by is withheld (`None`), never empty."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
-    kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
+    kept = {r.id: r for r in await asyncio.to_thread(rows_kept.kept, dataset_id) if r.id in named}
     created = {r.id: r for r in await created_lists(lists, dataset_id)}
     pipelines = (
         pipelines_of(await studio_recipes.list_all(principal), dataset_id)
@@ -15041,7 +15208,9 @@ async def read_dataset_reference_lists(
         if list_id not in kept and list_id not in created:
             continue
         name = kept[list_id].name if list_id in kept else created[list_id].name
-        summary = rows_kept.summary(kept[list_id]) if list_id in kept else None
+        summary = (
+            await asyncio.to_thread(rows_kept.summary, kept[list_id]) if list_id in kept else None
+        )
         found.append(
             DatasetOwnListView(
                 id=list_id,
@@ -15092,7 +15261,8 @@ async def create_dataset_reference_list(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"error": "list_refused", "detail": "a list needs a name and a key column"},
         )
-    if any(r.name.casefold() == name.casefold() for r in rows_kept.kept(dataset_id)):
+    kept = await asyncio.to_thread(rows_kept.kept, dataset_id)  # R226: off the event loop
+    if any(r.name.casefold() == name.casefold() for r in kept):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"error": "list_refused", "detail": already_named(name)},
@@ -18835,7 +19005,7 @@ async def run_studio_recipe(
     graph: GraphDep,
     ontology: OntologyDep,
     analytics: AnalyticsDep,
-    media: MediaDep,
+    media: RunMediaDep,
     repo_root: RecipesRepoRootDep,
     audit: AuditDep,
     jobs: JobsDep,
@@ -18864,10 +19034,10 @@ async def run_studio_recipe(
     investigations: InvestigationsDep,
     influencers: OptionalStrengthInfluencersDep = None,
     models: TargetModelsDep = None,  # type: ignore[assignment]
-    staging_storage: StagingStorageDep = None,  # type: ignore[assignment]
+    staging_storage: RunStagingStorageDep = None,  # type: ignore[assignment]
     list_store: ListStoreDep = None,  # type: ignore[assignment]
     sources: SourcesDep = None,  # type: ignore[assignment]
-    rule_lists: RuleListsDep = None,  # type: ignore[assignment]
+    rule_lists: RunRuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
     dataset_types: DatasetTypesDep = None,
     run_quotas: RunQuotasDep = None,
@@ -21117,7 +21287,7 @@ async def preview_rule_sentence(
             return await rule_editor.list_entries(
                 dataset, list_id, subject, datasets=datasets, models=models,
                 lists=getattr(state, "list_store", None),
-                rows_kept=getattr(state, "list_rows", None),
+                rows_kept=_person_list_rows(state),
             )  # fmt: skip
 
     check_sentence(sentence, model)
@@ -21355,7 +21525,7 @@ async def _save_rule_draft(
         offered = await rule_editor.lists_of(
             dataset, datasets=datasets, models=models,
             lists=getattr(request.app.state, "list_store", None),
-            rows_kept=getattr(request.app.state, "list_rows", None),
+            rows_kept=_person_list_rows(request.app.state),
         )  # fmt: skip
         if relationship.list_id not in {o.id for o in offered if o.kind == "screening"}:
             raise rule_editor.ListNotOffered(relationship.list_id)
@@ -21885,7 +22055,7 @@ async def release_held_rows_route(
     graph: GraphDep,
     ontology: OntologyDep,
     analytics: AnalyticsDep,
-    media: MediaDep,
+    media: RunMediaDep,
     repo_root: RecipesRepoRootDep,
     audit: AuditDep,
     valkey: ValkeyDep,
@@ -21903,7 +22073,7 @@ async def release_held_rows_route(
     datasets: DatasetsDep,
     investigations: InvestigationsDep,
     influencers_store: OptionalStrengthInfluencersDep = None,
-    rule_lists: RuleListsDep = None,  # type: ignore[assignment]
+    rule_lists: RunRuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
 ) -> LoadReportView:
     """A reviewer releases named held rows of one load: they are loaded now, under a new load

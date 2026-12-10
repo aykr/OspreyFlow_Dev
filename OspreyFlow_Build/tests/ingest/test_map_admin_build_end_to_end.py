@@ -47,10 +47,16 @@ def _admin(tmp_path: Path) -> MapAdmin:
     )  # fmt: skip
 
 
-def _downloader(region: str, dest: Path) -> Path:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    build_synthetic_osm_pbf(dest)
-    return dest
+def _fetched_on_the_host(tiles: Path, region: str = "rutland") -> None:
+    """What `ospreyflow map build` leaves in the tiles folder before the Conduit's build is asked
+    (item 1b): the extract and planetiler's sources. The Conduit downloads nothing."""
+    from scripts.build_local_basemap import PLANETILER_SOURCES, SOURCES_FOLDER, extract_in
+
+    extract = extract_in(tiles / SOURCES_FOLDER, region)
+    extract.parent.mkdir(parents=True, exist_ok=True)
+    build_synthetic_osm_pbf(extract)
+    for spec in PLANETILER_SOURCES.values():
+        (tiles / SOURCES_FOLDER / spec["file"]).write_bytes(b"stand-in")
 
 
 @pytest.mark.parametrize("planetiler_fails", [False, True], ids=["finished", "failed-after-load"])
@@ -71,15 +77,16 @@ async def test_the_build_loads_the_real_gazetteer_and_commits_only_a_finished_bu
             )  # fmt: skip
             return report.nodes_created, report.nodes_referenced, len(report.rejections)
 
-        def planetiler(extract: Path, output: Path, *, jar_path: Path) -> Path:
+        def planetiler(extract: Path, output: Path, *, jar_path: Path, sources_dir: Path) -> Path:
             output.write_bytes(b"PMTiles\x03 synthetic")
             return output
 
         async def build() -> tuple[str, int, int, int]:
             # As the route does: the places loaded in one transaction, committed after the build.
+            _fetched_on_the_host(admin.tiles_root)
             result = await build_basemap(
                 admin, by="admin-1", region="rutland", load_places=load_places,
-                downloader=_downloader, planetiler_runner=planetiler,
+                planetiler_runner=planetiler,
                 tiles_root=admin.tiles_root,
             )  # fmt: skip
             if planetiler_fails:

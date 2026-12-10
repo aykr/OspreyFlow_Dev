@@ -1094,7 +1094,9 @@ in the first place.
 ### 3.7 Geospatial admin actions
 
 ```
-POST   /v1/admin/geospatial/build-basemap   tier-1 pipeline: download, planetiler, gazetteer load — streamed
+POST   /v1/admin/geospatial/build-basemap   tier-1 pipeline from the files the host fetched: planetiler
+                                            (downloads off), gazetteer load — streamed; a missing
+                                            file is a 409 in words naming `ospreyflow map build`
 POST   /v1/admin/geospatial/verify          attribution and, for a tier-4 provider, a live CRS/zoom probe
 ```
 
@@ -1238,7 +1240,13 @@ PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks   choose the 
   their every read of it is. The alert writer fails safe: a rule private by its column raises its alerts
   for its owner alone whatever its sentence's scope (`sentence_alert_fields`; a rule live before S1 may
   hold a case sentence), so the store's word for a private rule and its alerts' audience agree for
-  every rule and draft shape (`test_private_rule_shapes.py`).
+  every rule and draft shape (`test_private_rule_shapes.py`). Alerts a private rule raised as the case's
+  before that (Report 1843) are moved to its owner at every start of the Conduit
+  (`AlertStore.move_private_rule_alerts_to_owner`), as the writer now writes them, so no other member's
+  queue or the alert's own address gives them (404 `alert_not_found`, as for one that does not exist);
+  each rule's move is audited once, by the rule's id and the alerts' ids alone, by the platform and so
+  shown in no unit's audit, and a start that finds none writes nothing
+  (`test_private_rule_old_alerts.py`).
 
 **Screening lists as managed sources (ADR-133 stage (c)).** A list is subscribed through a connector,
 a Knowledge Adapter with golden files (`packages/knowledge_adapters/screening_lists.py`: OFAC SDN, OFSI
@@ -2095,3 +2103,31 @@ Stated explicitly because the default behaviours are all wrong for this domain.
   no data loss. This is the property the staging layer buys.
 - **The audit stream is unavailable.** Reject reads. This is the one case where the platform
   fails closed.
+- **The object store does not answer** (item 1 of the 0.7.5 UX phase; the owner's rulings R222,
+  R226 and R228). How long a call waits follows who waits for it, never the client's type
+  (`conduit_common.s3`): a person's read is `interactive`, 5 s with no byte back, 3 s to connect,
+  two tries, so a hung store ends it in about 10 s; a person's write (a picture, a document, a site
+  plan, a list's rows, a cached map tile) is `interactive_write`, 15 s, 3 s, two tries, about 30 s;
+  install, ingest (a Studio run started
+  by a request included), backup, seed, schedules and every other job are `background`, 30 s, 10 s,
+  five tries, a store quiet for about two and a half minutes. The limit is on silence as the client
+  sees it, not on the whole request: an upload that runs past it passes while bytes keep moving
+  from the client. But the client writes a part into the kernel's socket buffers well before the
+  store has read it, and the store's reading of those buffered bytes is silence to the client, so
+  the limit acts as a minimum speed for the store: about the bytes still in flight (1.5 to 2.7 MB a
+  part in Linux, about 0.5 MB on macOS) divided by the request limit. Measured in Linux with a
+  store reading at a steady rate (3 MB and 12 MB puts alike; B-izi's report
+  `2026-12-10_1516_B-izi-item1-drip-matrix-and-run4.md`, item 1 of the 0.7.5 UX phase):
+  `interactive` passes at 1 MB/s and fails at 200 KB/s and 50 KB/s; `background` passes at 1 MB/s
+  and 200 KB/s and fails at 50 KB/s. So a person's write takes 15 s, which passes a store at 200 KB/s:
+  a 3 MB write in 15.7 s, measured in Linux at 15 s (B-izi's report
+  `2026-12-10_1638_B-izi-live-fetch-and-drip-row-lease-back.md`). These are the store's speeds, not a person's
+  connection's: a person's upload reaches the Conduit whole before the store is asked. Who waits is
+  the caller's to say; whether a call reads or writes is the store's own, whose write path builds
+  its client with `for_writing` (`tests/conduit_common/test_s3_write_profile.py` holds each). Where
+  one client serves both, each use builds its own. A person is told in words, `503` with `file_store_unavailable` and a
+  message naming what was not fetched or kept, never a bare 500 and never that a file is missing:
+  the media port keeps `MediaNotFoundError` for a file the store does not hold and raises
+  `MediaUnavailableError` for a store that did not answer (ADR-094 Amendment 4, accepted in R228; §04's
+  MediaStore suite). Each such call is made off the event loop, so one person's wait never holds
+  the Conduit's other requests. A map tile fetched but not kept in the tile cache is still given.

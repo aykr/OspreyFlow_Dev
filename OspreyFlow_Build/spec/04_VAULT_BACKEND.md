@@ -372,7 +372,11 @@ types, and proposing nothing as accepted, is the Conduit's and is tested there.)
 **MediaStore suite** (ADR-094) — a file put comes back whole; the same bytes get the same reference
 and different bytes another; a reference says what kind of file it names; a reference never put, or
 one this store does not make, is not found; a file held under a name the store does not make is
-refused.
+refused. A store that cannot be reached, does not answer, or fails the call is unavailable
+(`MediaUnavailableError`, an `OSError`), on a read and on a write, never not found; a read in the
+`interactive` profile of a hung store ends in about 10 s; the real store's own refusal of a key it
+does not hold stays not found (ADR-094 Amendment 4, draft; `test_suite.py`'s live cases through the
+proxy, and `test_unavailable.py`'s with no store).
 
 **ComputePort suite** — identical metric values across all three tiers on the 5,000-node
 fixture, within tolerance. Communities found from a graph's structure alone are those of its whole records,

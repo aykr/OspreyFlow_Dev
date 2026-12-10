@@ -85,7 +85,7 @@ def studio(
     app.dependency_overrides[get_recipe_runs] = lambda: _Ledger()
     app.dependency_overrides[app_module.get_investigations] = AnyCase
     for getter in (
-        app_module.get_media, app_module.get_jobs, app_module.get_valkey,
+        app_module.get_media, app_module.get_run_media, app_module.get_jobs, app_module.get_valkey,
         app_module.get_monitors_store, app_module.get_alerts_store,
         app_module.get_extraction_candidates, app_module.get_held_rows, app_module.get_kyc_expiries,
     ):  # fmt: skip

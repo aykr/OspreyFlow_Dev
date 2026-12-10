@@ -42,7 +42,7 @@ import pyarrow as pa
 import pyarrow.fs as pa_fs
 import pyarrow.parquet as pq
 
-from conduit_common.s3 import s3_bucket, s3_keys, s3_region
+from conduit_common.s3 import S3Profile, for_writing, s3_bucket, s3_keys, s3_region, s3_timeouts
 
 
 @dataclass(frozen=True)
@@ -54,16 +54,21 @@ class ObjectStorageConfig:
     bucket: str = "ospreyflow-staging"
     use_ssl: bool = False
     region: str | None = None
+    #: Who waits for a call (`conduit_common.s3`): a person's request, or a job.
+    profile: S3Profile = "background"
 
     @classmethod
-    def from_env(cls) -> ObjectStorageConfig:
+    def from_env(cls, *, profile: S3Profile = "background") -> ObjectStorageConfig:
         """CI and local `docker run` both read connection info from the
         environment — the same pattern `ArcadeDBConfig.from_env` uses."""
-        return cls.named("MINIO_BUCKET", "staging")
+        return cls.named("MINIO_BUCKET", "staging", profile=profile)
 
     @classmethod
-    def named(cls, variable: str, name: str) -> ObjectStorageConfig:
-        """The deployment's connection (`conduit_common.s3`) and one of its buckets."""
+    def named(
+        cls, variable: str, name: str, *, profile: S3Profile = "background"
+    ) -> ObjectStorageConfig:
+        """The deployment's connection (`conduit_common.s3`) and one of its buckets, for the use
+        named: `interactive` where a person's request waits, `background` for a job."""
         access_key, secret_key = s3_keys()
         return cls(
             endpoint=os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
@@ -72,10 +77,15 @@ class ObjectStorageConfig:
             bucket=s3_bucket(variable, name),
             use_ssl=os.environ.get("MINIO_USE_SSL", "false").lower() == "true",
             region=s3_region(),
+            profile=profile,
         )
 
 
-def filesystem(config: ObjectStorageConfig) -> pa_fs.S3FileSystem:
+def filesystem(config: ObjectStorageConfig, *, writing: bool = False) -> pa_fs.S3FileSystem:
+    """The client for one use of `config`. `writing`: the use keeps something, so a person's
+    write waits the write limits (`conduit_common.s3.for_writing`, R228); a read keeps the
+    caller's own."""
+    profile = for_writing(config.profile) if writing else config.profile
     return pa_fs.S3FileSystem(
         endpoint_override=config.endpoint,
         access_key=config.access_key,
@@ -86,6 +96,7 @@ def filesystem(config: ObjectStorageConfig) -> pa_fs.S3FileSystem:
         # per test database, here) — allowed so a fresh MinIO/test run
         # doesn't need a separate provisioning step.
         allow_bucket_creation=True,
+        **s3_timeouts(profile),
     )
 
 
@@ -122,7 +133,7 @@ def stage_raw_rows(
     untransformed — to `<bucket>/loads/<load_id>/raw.parquet` and returns
     the path written."""
     path = f"{storage.bucket}/loads/{load_id}/raw.parquet"
-    fs = filesystem(storage)
+    fs = filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     table = _raw_rows_to_table(rows, load_id=load_id, source=source)
     with fs.open_output_stream(path) as sink:
@@ -241,7 +252,7 @@ def stage_rows(rows: Sequence[StagedRow], *, storage: ObjectStorageConfig, load_
     returns the path written (bucket-relative), for `read_staged_rows` or
     a later re-run to read back."""
     path = f"{storage.bucket}/loads/{load_id}/normalised.parquet"
-    fs = filesystem(storage)
+    fs = filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     table = _rows_to_table(rows)
     with fs.open_output_stream(path) as sink:

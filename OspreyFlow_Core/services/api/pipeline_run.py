@@ -785,7 +785,7 @@ async def run_published_pipeline(
                 withdraw_dropped=withdraw_dropped,
                 refresh=refresh,
                 models=target_models,
-                storage=staging_storage or ObjectStorageConfig.from_env(),
+                storage=staging_storage or ObjectStorageConfig.from_env(profile="background"),
                 meter=staging_meter,
                 list_store=list_store,
                 source_store=source_store,

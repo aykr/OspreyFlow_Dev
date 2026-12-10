@@ -218,7 +218,7 @@ class ObjectTileStore:
     def __init__(self) -> None:
         from .tile_cache import tile_cache_storage_config
 
-        self._storage = tile_cache_storage_config()
+        self._storage = tile_cache_storage_config(profile="background")  # the prefetch, a job
 
     def read(self, object_key: str, ttl_days: int) -> bytes | None:
         from .tile_cache import read_cached_tile
@@ -1269,7 +1269,6 @@ async def build_basemap(
     region: str,
     load_places: Callable[[Path], Awaitable[tuple[int, int, int]]],
     progress: Callable[[str], None] = print,
-    downloader: Callable[[str, Path], Path] | None = None,
     planetiler_runner: Callable[..., Path] | None = None,
     tiles_root: Path = Path(TILES_CONTAINER_PATH),
     settle: Callable[[], Awaitable[None]] | None = None,
@@ -1285,14 +1284,23 @@ async def build_basemap(
     runs planetiler and saves the extract's settlements beside it (`PLACES_FILE`), loading and
     registering nothing, so a running deployment's map is unchanged; `"places"` loads that file's
     settlements and registers the provider, downloading and running nothing, and is refused in words
-    when the tiles stage's files are not there. `None` is the whole build."""
+    when the tiles stage's files are not there. `None` is the whole build.
+
+    **The build never reaches the network** (item 1b of the 0.7.5 UX phase, the owner's ruling
+    R218): in lite the Conduit is on the internal network only, and stays so. The region's extract
+    and planetiler's three sources are fetched and checked on the host, by `ospreyflow map build`
+    (`scripts.fetch_map_sources`), into the tiles folder's `sources/`; one that is not there is
+    refused here in words naming that command, before anything runs, and never downloaded."""
     import json
 
     from scripts.build_local_basemap import (
+        FETCH_ON_THE_HOST,
         GEOFABRIK_REGIONS,
-        download_extract,
+        SOURCES_FOLDER,
+        MissingMapSourceError,
+        extract_in,
+        missing_sources,
         read_places,
-        resolve_extract,
         run_planetiler,
     )
 
@@ -1330,14 +1338,31 @@ async def build_basemap(
         progress(f"Loading the settlements saved by the tiles stage ({saved.name})...")
         source = saved
     else:
-        # The download and planetiler are blocking and long: each runs in a worker thread, so
-        # the Conduit goes on answering, and the progress lines reach the stream as they are said.
-        extract = await asyncio.to_thread(
-            resolve_extract, region, built / "extracts", existing=None,
-            downloader=downloader or download_extract, progress=progress,
-        )  # fmt: skip
+        sources = tiles_root / SOURCES_FOLDER
+        extract = extract_in(sources, region)
+        missing = ([f"the {region} extract ({extract.name})"] if not extract.is_file() else [])
+        missing += missing_sources(sources)
+        if missing:
+            raise MapAdminRefused(
+                f"The {region} map cannot be built yet: {', '.join(missing)} "
+                f"{'is' if len(missing) == 1 else 'are'} not in the tiles folder's "
+                f"{SOURCES_FOLDER} folder. " + FETCH_ON_THE_HOST.format(region=region),
+                status=409,
+            )
+        progress(f"Using the {region} extract and planetiler's sources the host fetched...")
+        # The settlements file goes beside the tiles. The download made this folder until item 1b;
+        # the build makes it now, inside `built/`, which is the Conduit's own to write.
+        saved.parent.mkdir(parents=True, exist_ok=True)
         progress("Running planetiler...")
-        await asyncio.to_thread(planetiler_runner or run_planetiler, extract, pmtiles, jar_path=jar)
+        # planetiler is blocking and long: it runs in a worker thread, so the Conduit goes on
+        # answering, and the progress lines reach the stream as they are said.
+        try:
+            await asyncio.to_thread(
+                planetiler_runner or run_planetiler, extract, pmtiles, jar_path=jar,
+                sources_dir=sources,
+            )  # fmt: skip
+        except MissingMapSourceError as gone:  # taken away between the check and the run
+            raise MapAdminRefused(str(gone), status=409) from gone
         if stage == "tiles":
             progress("Saving the extract's settlements for the places stage...")
             rows = await asyncio.to_thread(read_places, extract)

@@ -778,10 +778,11 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
     # ADR-114 Amendment 23: real data is never added by an install, only on its own, after asking.
     real = sorted(set(demo.REAL_DATA_PACKS) & {str(p) for p in raw.get("demo_packs") or ()})
     if real:
+        for_it = f" --name {ctx.target.name}" if ctx.target.named else ""
         raise CommandRefused(
             f"{', '.join(real)} is real people's data and is never added by an install. Install "
             "without it, then add it on its own with "
-            + " / ".join(f"ospreyflow demo add {pack}" for pack in real)
+            + " / ".join(f"ospreyflow demo add{for_it} {pack}" for pack in real)
             + ", which says what it is and asks first."
         )
     answers = load_answers(raw, packs=packs)
@@ -894,8 +895,10 @@ def _say_the_map_command(ctx: _Context, unit: str) -> None:
     under `--quiet`."""
     if ctx.quiet:
         return
+    # `--name` is the verb's, before `map`'s action: after it, argparse refuses it, and `map add`
+    # has a `--name` of its own (item 1b; `test_printed_commands_parse.py` parses this very line).
     name = f" --name {ctx.target.name}" if ctx.target.named else ""
-    print(f"To build the map, run: ospreyflow map build <region> --unit {unit}{name}")
+    print(f"To build the map, run: ospreyflow map{name} build <region> --unit {unit}")
     print("(ospreyflow map build --help lists the regions.)")
 
 
@@ -1553,9 +1556,30 @@ def _map(args: argparse.Namespace, ctx: _Context) -> int:
         if args.planetiler_jar is not None:
             placed = map_verbs.place_jar(args.planetiler_jar, tiles)
             print(f"The map builder is in the tiles folder: {placed}")
+        # Item 1b (R218): the Conduit stays off the internet. Everything the build reads is
+        # fetched here, on the deployment's machine, and checked as the licence register records
+        # it (`scripts.fetch_map_sources`); the Conduit builds from those files alone.
+        sources = tiles / "sources"
         print(
-            f"The {args.region} basemap is built by the Conduit, in its container: it downloads "
-            "the region's extract, runs planetiler and loads the place names."
+            f"The {args.region} map's sources are fetched on this machine into {sources}: the "
+            "region's extract and planetiler's three sources, each checked before it is kept."
+        )
+        fetch = [*ctx.python, "-m", "scripts.fetch_map_sources", "--tiles-root", str(tiles),
+                 "--region", args.region]  # fmt: skip
+        code = ctx.run(fetch, cwd=ctx.product)
+        if code != 0:
+            why = {
+                1: "a file was not the one the licence register records (said above)",
+                2: "a download could not be reached, did not answer, or was too slow",
+                3: "a download broke off before it was whole",
+            }.get(code, f"the fetch failed (exit {code})")
+            raise CommandRefused(
+                f"The {args.region} map's sources could not be fetched: {why}. Nothing was "
+                "written and nothing was built; run the command again when the network allows."
+            )
+        print(
+            f"The {args.region} basemap is built by the Conduit, in its container, from those "
+            "files: it runs planetiler, with its own downloads off, and loads the place names."
         )
         ctx.step(
             f"build the {args.region} basemap",

@@ -2774,7 +2774,7 @@ async def run_recipe(
         materialized_rows,
         ceiling if ceiling is not None else DeploymentCeiling.from_env(),
     )
-    storage = storage or ObjectStorageConfig.from_env()
+    storage = storage or ObjectStorageConfig.from_env(profile="background")
     # A staged run (`staged_run.run_staged_recipe`) passes its own raw staging (its sources' rows
     # and the lists it read), run here, after the refusals above, as a plain run's is; the rows
     # here are the table Map reads, never raw.

@@ -81,7 +81,7 @@ async def world(tmp_path_factory: pytest.TempPathFactory) -> Any:
     (25,000 reads), so it stages in a folder of its own, as `local_staging` does for each test."""
     root = tmp_path_factory.mktemp("staging")
     patch = pytest.MonkeyPatch()
-    patch.setattr(staging, "filesystem", lambda config: LocalStore(root))
+    patch.setattr(staging, "filesystem", lambda config, **_: LocalStore(root))
     try:
         return await _world()
     finally:

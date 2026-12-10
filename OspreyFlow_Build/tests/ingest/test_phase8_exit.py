@@ -69,7 +69,7 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     root = tmp_path / "store"
     root.mkdir()
-    monkeypatch.setattr(staging, "filesystem", lambda config: LocalStore(root))
+    monkeypatch.setattr(staging, "filesystem", lambda config, **_: LocalStore(root))
     # The same synthetic list as phase 7's, admitted by its SHA-256 (rule 9).
     import_list(ESTABLISHMENTS, PHASE7 / "establishments.csv", storage=STORAGE)
     return root

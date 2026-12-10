@@ -148,7 +148,9 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> _Graph:
         "PostgresDatasetStore": _Datasets,
         "CachedQuery": _Cache,
         "open_analytics": _open_analytics,
-        "open_media_store": lambda: "media",
+        "open_media_store": lambda *, profile: {"background": "media", "interactive": "person"}[
+            profile
+        ],
         "RecogniserConfig": SimpleNamespace(from_env=lambda: "recogniser-config"),
         "RecogniseStanzaAdapter": lambda config: "recogniser",
         "recogniser_for_deployment": lambda recogniser: ("recogniser_for", recogniser),
@@ -187,6 +189,7 @@ async def test_the_run_dependencies_are_the_stores_the_builder_opened(fakes: _Gr
     assert deps.ontology is ONTOLOGY and deps.handling_scheme is SCHEME
     assert deps.config is CONFIG
     assert deps.analytics is resources.analytics and deps.media == "media"
+    assert resources.person_media == "person"  # a person's pictures are not a run's store
     assert deps.recipe_repo_root == run_resources.RECIPES_REPO_ROOT
     assert deps.recogniser_for == ("recogniser_for", "recogniser")
     assert deps.online_geocode == "online-geocode"

@@ -56,6 +56,7 @@ from services.ingest.connectors.sql_connector import (
     tcp_reaches,
 )
 
+from conduit_common.s3 import S3Profile, s3_timeouts
 from schemas.deployment import ConnectorSources, DeclaredAthenaSource
 from schemas.sources import (
     ApiConnectionSettings,
@@ -190,7 +191,9 @@ def _cloud_config(**extra: Any) -> BotoConfig:
                       retries={"max_attempts": 3, "mode": "standard"}, **extra)  # fmt: skip
 
 
-def cloud_s3_store(settings: S3ConnectionSettings) -> CloudS3Store:
+def cloud_s3_store(
+    settings: S3ConnectionSettings, *, profile: S3Profile = "background"
+) -> CloudS3Store:
     """The bucket, signed in as the deployment's own cloud identity (L1.9; ADR-148): given no key,
     each SDK's own chain finds it (on the `cloud-platform` profile, the namespace's IAM role for
     service accounts). Never given one: no connection holds a key. Both the filesystem and the
@@ -202,13 +205,15 @@ def cloud_s3_store(settings: S3ConnectionSettings) -> CloudS3Store:
     (whether that SDK follows a region redirect is part 2's check, against S3 itself). Unlike
     SQL and API, the checked addresses are not pinned: the SDK resolves the name itself, and the
     name is AWS's own, made from a checked region and bucket, never typed, so no one but AWS answers
-    for it. `test_cloud_clients.py` proves each of these on the objects this builds."""
+    for it. `test_cloud_clients.py` proves each of these on the objects this builds. A source's
+    read is ingest, `background`; *Test connection* is a person's, `interactive`
+    (`conduit_common.s3`)."""
     endpoint = f"s3.{settings.region}.amazonaws.com"
     fs = pa_fs.S3FileSystem(
         region=settings.region, scheme="https", access_key=None, secret_key=None,
         endpoint_override=endpoint, force_virtual_addressing=True,
         allow_bucket_creation=False, allow_bucket_deletion=False,
-        connect_timeout=10, request_timeout=30,
+        **s3_timeouts(profile),
     )  # fmt: skip
     client = botocore.session.get_session().create_client(
         "s3", region_name=settings.region, endpoint_url=f"https://{endpoint}",
@@ -244,6 +249,10 @@ class Readers:
     #: A bucket and an Athena client for a cloud connection (L1.9). A test stands in SeaweedFS with
     #: its own test credentials, or the recorded Athena; a deployment's sign in as its own identity.
     s3_store: Callable[[S3ConnectionSettings], ObjectStore] = cloud_s3_store
+    #: The bucket for *Test connection*, a person's request (`conduit_common.s3`'s `interactive`).
+    #: Left `None`, it is the deployment's own client in that profile, or `s3_store` where a test
+    #: stands one in.
+    s3_test_store: Callable[[S3ConnectionSettings], ObjectStore] | None = None
     athena_client: Callable[[AthenaConnectionSettings], Any] = cloud_athena_client
 
     def hosts(self) -> Collection[str]:
@@ -781,15 +790,26 @@ async def check_connection(connection: Connection, readers: Readers) -> Connecti
     return ConnectionTest(ok=True, words="Files in the ingest folder: nothing to sign in to.")
 
 
-def _s3_store(readers: Readers, settings: S3ConnectionSettings) -> ObjectStore:
+def _s3_store(
+    readers: Readers, settings: S3ConnectionSettings, *, for_a_person: bool = False
+) -> ObjectStore:
     """The bucket's store, a failure to make it (pyarrow's own `OSError`) refused in words at a read
     and at *Test connection* alike, never a 500 (the lane's own reviewer, round 1)."""
+    make = readers.s3_store
+    if for_a_person:
+        make = readers.s3_test_store or (
+            _interactive_s3_store if readers.s3_store is cloud_s3_store else readers.s3_store
+        )
     try:
-        return readers.s3_store(settings)
+        return make(settings)
     except OSError as error:
         raise ConnectorRefused(
             f"the bucket's client could not be made ({type(error).__name__}); nothing was read"
         ) from error
+
+
+def _interactive_s3_store(settings: S3ConnectionSettings) -> ObjectStore:
+    return cloud_s3_store(settings, profile="interactive")
 
 
 def _check_cloud(
@@ -801,7 +821,10 @@ def _check_cloud(
         # The read's own listing, so a missing bucket is told here as at a read (the lane review:
         # the sibling path that did not have the read's fix).
         base = f"{settings.bucket}/{settings.prefix}".rstrip("/")
-        list_folder(_s3_store(readers, settings), settings.bucket, base, recursive=False, limit=1)
+        list_folder(
+            _s3_store(readers, settings, for_a_person=True), settings.bucket, base,
+            recursive=False, limit=1,
+        )  # fmt: skip
         return ConnectionTest(ok=True, words="The bucket answered, and its folder can be listed.")
     try:
         found = readers.athena_client(settings).get_work_group(WorkGroup=settings.workgroup)

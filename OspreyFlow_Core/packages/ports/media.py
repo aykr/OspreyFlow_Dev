@@ -18,11 +18,20 @@ class MediaNotFoundError(Exception):
     """No file is kept under this reference, or the reference is not one this store makes."""
 
 
+class MediaUnavailableError(OSError):
+    """The store could not be reached, did not answer in time, or failed the call: the file may
+    well be there (ADR-094 Amendment 4, R228). Never `MediaNotFoundError`, so a person is told the
+    store did not answer, not that a picture or a document is missing. An `OSError`, so a caller
+    that tries a store's failure again (the seed's pictures) still does."""
+
+
 class MediaStore(Protocol):
     async def put(self, data: bytes, content_type: str) -> str:
-        """Keeps `data`; returns its reference, the same for the same bytes."""
+        """Keeps `data`; returns its reference, the same for the same bytes.
+        `MediaUnavailableError` if the store did not keep it for want of an answer."""
         ...
 
     async def get(self, ref: str) -> bytes:
-        """The bytes kept under `ref`; `MediaNotFoundError` if there are none."""
+        """The bytes kept under `ref`; `MediaNotFoundError` if there are none;
+        `MediaUnavailableError` if the store could not say."""
         ...

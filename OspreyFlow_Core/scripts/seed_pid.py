@@ -1139,10 +1139,40 @@ class PictureSummary:
     missing: list[str] = field(default_factory=list)
     #: Subjects the picture service refused, with the reason.
     refused: list[tuple[str, str]] = field(default_factory=list)
+    #: Item 1 of the 0.7.5 UX phase: the step's seconds, and the slowest one picture's (its
+    #: attach, the object store's write within it).
+    seconds: float = 0.0
+    slowest: float = 0.0
 
     @property
     def ok(self) -> bool:
         return not self.missing and not self.refused
+
+
+#: The owner's ruling R221 (item 1 of the 0.7.5 UX phase): each picture's write is tried up to
+#: three times in all, waiting these seconds between tries. It sits on top of the S3 client's own
+#: five tries (`conduit_common.s3.s3_timeouts`), so one picture makes at most 15 attempts at the
+#: store. It is safe because a picture is kept under the hash of its bytes, so a repeated write is
+#: the same object, and a subject that already has a picture history is left alone.
+PICTURE_BACKOFF_S: tuple[float, ...] = (0.5, 1.0)
+
+
+async def _attach_with_tries(
+    attach: Callable[..., Awaitable[bool]], node_id: str, **kwargs: Any
+) -> bool:
+    """`attach`, tried again only when the store fails as pyarrow's S3 layer raises it (`OSError`:
+    a connection dropped, a timeout, an S3 error answer). A refusal (`UploadRefusedError`,
+    `NodeNotFoundError`, `ValueError`) goes straight back to be counted and named."""
+    for wait in (*PICTURE_BACKOFF_S, None):
+        try:
+            return await attach(node_id, **kwargs)
+        except (UploadRefusedError, NodeNotFoundError, ValueError):
+            raise
+        except OSError:
+            if wait is None:
+                raise
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable: the last try returns or raises")
 
 
 async def seed_pictures(
@@ -1155,6 +1185,7 @@ async def seed_pictures(
     history is left alone (`attach` answers False: Amendment 27), one no reference finds is counted
     and fails the seed, and one the service refuses is named with its reason and fails it."""
     summary = PictureSummary()
+    began = time.monotonic()
     for key, (_, name, data) in zip(
         plan.picture_subjects, pid_writes.picture_writes(plan), strict=True
     ):
@@ -1163,15 +1194,21 @@ async def seed_pictures(
         if node is None:
             summary.missing.append(key)
             continue
+        started = time.monotonic()
         try:
-            attached = await attach(node.id, name=name, data=data, legal_basis=LEGAL_BASIS)
+            attached = await _attach_with_tries(
+                attach, node.id, name=name, data=data, legal_basis=LEGAL_BASIS
+            )
         except (UploadRefusedError, NodeNotFoundError, ValueError) as error:
             summary.refused.append((key, f"{type(error).__name__}: {error}"))
             continue
+        finally:
+            summary.slowest = max(summary.slowest, time.monotonic() - started)
         if attached:
             summary.attached += 1
         else:
             summary.skipped += 1
+    summary.seconds = time.monotonic() - began
     return summary
 
 
@@ -1293,7 +1330,8 @@ def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[
 def picture_lines(summary: PictureSummary, subjects: int) -> list[str]:
     lines = [
         f"pictures: {subjects:,} subjects, {summary.attached:,} attached, {summary.skipped:,} "
-        "already had a picture history and were left alone"
+        "already had a picture history and were left alone",
+        f"the pictures took {summary.seconds:.1f} s; the slowest {summary.slowest:.1f} s",
     ]
     if summary.missing:
         lines.append(
@@ -2906,7 +2944,7 @@ async def _seed_sites_into(
     """The case's site plans, through the sites store and the site-image bucket the Conduit uses,
     each addition audited as the route audits an upload."""
     store = await SiteStore.connect(PostgresConfig.from_env().dsn, scheme)
-    storage = site_image_storage_config()
+    storage = site_image_storage_config(profile="background")
 
     def write_image(object_key: str, data: bytes) -> None:
         write_site_image(data, storage=storage, object_key=object_key)

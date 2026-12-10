@@ -116,9 +116,11 @@ service we already run behind the firewall," and one generic implementation answ
 every client at once. Build tier 4 properly and the long tail of named providers largely
 disappears.
 
-**Tier 1 is the shipped default and it is complete.** One button on the harness's Geospatial
-screen downloads a Geofabrik extract, runs planetiler to produce PMTiles, and loads the
-OSM-derived gazetteer, with progress shown as it goes. The
+**Tier 1 is the shipped default and it is complete.** One command, `ospreyflow map build`, fetches
+a Geofabrik extract and planetiler's three sources on the host, each checked as the licence register
+records it, then has the Conduit run planetiler, with its downloads off, to produce PMTiles, and
+load the OSM-derived gazetteer, with progress shown as it goes. The Conduit itself never reaches
+the internet for the map (item 1b of the 0.7.5 UX phase, R218). The
 result is a fully working map and geocoder with no account, no key, no network at runtime and no
 procurement conversation. That matters beyond convenience: the demo, the acceptance scenarios and
 CI all run on tier 1, so the platform's tests never depend on someone's entitlement.
@@ -516,9 +518,9 @@ Two design points that follow from this:
   Cranford" producing a `Location` edge is a resolution decision with a confidence, not a fact.
   It follows the same provenance rules as a model extraction and is confirmable by an analyst.
 
-Tile and gazetteer preparation is offline and one-off, and it is a button. **Build local basemap**
-on the harness's Geospatial screen does the whole tier 1 path — download the extract, run
-planetiler, load the gazetteer — with progress shown. Tiers 2 and 3 accept a prepared PMTiles file
+Tile and gazetteer preparation is offline and one-off, and it is one command. `ospreyflow map
+build` does the whole tier 1 path — fetch the extract and planetiler's sources on the host, run
+planetiler in the Conduit with its downloads off, load the gazetteer — with progress shown. Tiers 2 and 3 accept a prepared PMTiles file
 or a credential reference on the same screen. See `05_DEPLOYMENT.md` §2.2.
 
 ### 1.3 The request path and analyst sign-in

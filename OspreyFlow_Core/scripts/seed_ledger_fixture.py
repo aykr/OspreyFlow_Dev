@@ -335,7 +335,7 @@ async def _run(args: argparse.Namespace) -> int:
     principal = Principal(id=args.principal_id, clearance=args.clearance, org_unit=args.org_unit)
     scope = await scope_for(args, seeder=principal, dataset=LEDGER)
 
-    media = open_media_store()
+    media = open_media_store(profile="background")
     try:
         result = await build_ledger_graph(
             graph=graph,

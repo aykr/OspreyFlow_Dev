@@ -20,9 +20,11 @@ from datetime import UTC, datetime, timedelta
 import pyarrow.fs as pa_fs
 from services.ingest.staging import ObjectStorageConfig, filesystem
 
+from conduit_common.s3 import S3Profile
 
-def tile_cache_storage_config() -> ObjectStorageConfig:
-    return ObjectStorageConfig.named("MINIO_TILE_CACHE_BUCKET", "tile-cache")
+
+def tile_cache_storage_config(*, profile: S3Profile = "background") -> ObjectStorageConfig:
+    return ObjectStorageConfig.named("MINIO_TILE_CACHE_BUCKET", "tile-cache", profile=profile)
 
 
 def cache_key_for(provider_id: str, z: int, x: int, y: int) -> str:
@@ -48,7 +50,7 @@ def read_cached_tile(
 
 
 def write_cached_tile(data: bytes, *, storage: ObjectStorageConfig, object_key: str) -> None:
-    fs = filesystem(storage)
+    fs = filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     path = f"{storage.bucket}/{object_key}"
     with fs.open_output_stream(path) as sink:

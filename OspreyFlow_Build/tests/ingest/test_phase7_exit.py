@@ -56,7 +56,7 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     root = tmp_path / "store"
     root.mkdir()
-    monkeypatch.setattr(staging, "filesystem", lambda config: LocalStore(root))
+    monkeypatch.setattr(staging, "filesystem", lambda config, **_: LocalStore(root))
     import_list(ESTABLISHMENTS, FIXTURES / "establishments.csv", storage=STORAGE)
     return root
 

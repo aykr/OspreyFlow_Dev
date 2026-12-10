@@ -121,6 +121,9 @@ class RunResources:
     analytics: AnalyticsPort
     close_analytics: Close
     media: MediaStore
+    #: A person's own (`conduit_common.s3`, R222): pictures and documents a person waits on wait 5 s
+    #: and try twice, never a run's two and a half minutes. Built here, as every store is.
+    person_media: MediaStore
     recogniser: RecogniseStanzaAdapter
     recogniser_for: RecogniserFor
     online_geocode: OnlineGeocode | None
@@ -295,7 +298,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
     )
     for live in await target_models.all_live():
         await dataset_types.learn(live.dataset_id, live.extensions)
-    staging_storage = ObjectStorageConfig.from_env()
+    staging_storage = ObjectStorageConfig.from_env(profile="background")
     list_store = await PostgresListStore.connect(config.postgres.dsn)
     sources = await PostgresSourceStore.connect(config.postgres.dsn)
     # L3.6: a command-line load runs the drawn watches on its dataset, as the Conduit's do.
@@ -319,7 +322,9 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
     cast(DatasetStampingGraph, graph).after_write(explore_cache.invalidate_prefix)
 
     # ADR-094: where a content item's file is kept; never the graph.
-    media = open_media_store()
+    # A run's own (`conduit_common.s3`): ingest and jobs wait out a quiet store.
+    media = open_media_store(profile="background")
+    person_media = open_media_store(profile="interactive")
     # ADR-098 decision 2: the fast recogniser, the `ner` sidecar.
     recogniser = RecogniseStanzaAdapter(RecogniserConfig.from_env())
     # ADR-108 phase C: the pipeline runner's recogniser lookup and the online geocoding
@@ -375,6 +380,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         analytics=analytics,
         close_analytics=close_analytics,
         media=media,
+        person_media=person_media,
         recogniser=recogniser,
         recogniser_for=recogniser_for,
         online_geocode=online_geocode,

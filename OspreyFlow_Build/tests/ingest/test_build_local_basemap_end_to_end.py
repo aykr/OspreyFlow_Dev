@@ -31,7 +31,9 @@ async def test_build_local_basemap_loads_the_gazetteer_and_registers_the_provide
         build_synthetic_osm_pbf(dest)
         return dest
 
-    def fake_planetiler(osm_path: Path, output_path: Path, *, jar_path: Path) -> Path:
+    def fake_planetiler(
+        osm_path: Path, output_path: Path, *, jar_path: Path, sources_dir: Path
+    ) -> Path:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(b"fake-pmtiles")
         return output_path
@@ -54,6 +56,7 @@ async def test_build_local_basemap_loads_the_gazetteer_and_registers_the_provide
             principal=CLEARED,
             progress=lambda _msg: None,
             downloader=fake_downloader,
+            source_fetcher=lambda folder: folder,  # planetiler is faked: no sources needed
             planetiler_runner=fake_planetiler,
             gazetteer_dataset="gazetteer-osm-great-britain",
         )

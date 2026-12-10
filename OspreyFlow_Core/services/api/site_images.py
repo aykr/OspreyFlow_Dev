@@ -17,9 +17,11 @@ from __future__ import annotations
 import pyarrow.fs as pa_fs
 from services.ingest.staging import ObjectStorageConfig, filesystem
 
+from conduit_common.s3 import S3Profile
 
-def site_image_storage_config() -> ObjectStorageConfig:
-    return ObjectStorageConfig.named("MINIO_SITE_IMAGES_BUCKET", "site-images")
+
+def site_image_storage_config(*, profile: S3Profile = "background") -> ObjectStorageConfig:
+    return ObjectStorageConfig.named("MINIO_SITE_IMAGES_BUCKET", "site-images", profile=profile)
 
 
 def object_key_for(site_id: str) -> str:
@@ -42,7 +44,7 @@ def write_site_image(
     object_key: str,
     fs: pa_fs.FileSystem | None = None,
 ) -> None:
-    fs = fs or filesystem(storage)
+    fs = fs or filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     path = f"{storage.bucket}/{object_key}"
     with fs.open_output_stream(path) as sink:
@@ -65,7 +67,7 @@ def delete_site_image(
     """A removed plan's file deleted for good (`site_purge`): one object of the site's own,
     which nothing else holds. Idempotent: a file already gone is no error, answered `False`.
     `fs` is the tests' (the same `FileSystem` calls on another filesystem)."""
-    fs = fs or filesystem(storage)
+    fs = fs or filesystem(storage, writing=True)
     path = f"{storage.bucket}/{object_key}"
     if fs.get_file_info(path).type == pa_fs.FileType.NotFound:
         return False

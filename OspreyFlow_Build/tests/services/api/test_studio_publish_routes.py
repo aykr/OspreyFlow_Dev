@@ -645,6 +645,7 @@ def test_a_pipeline_recipe_runs_through_the_pipeline_runner(
     for getter in (
         app_module.get_analytics,
         app_module.get_media,
+        app_module.get_run_media,
         app_module.get_jobs,
         app_module.get_valkey,
         app_module.get_hotlists_store,
