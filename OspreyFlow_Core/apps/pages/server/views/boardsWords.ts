@@ -309,7 +309,8 @@ export const BOARDS_WORDS = {
   noPictureForType: (type: string): string => `A ${type} cannot have a picture of its own`,
   noStore: "Pictures cannot be stored here.",
   picturesTitle: "Pictures on this board",
-  pictureAlt: (label: string): string => `Picture of ${label}`,
+  /** A picture's alt names the item (the owner's condition for 0.7.5): with the file store hung it is all a person gets. */
+  pictureAlt: (label: string): string => (label.trim() === "" ? "Picture of an item with no name" : `Picture of ${label}`),
   picturesUnread: "The pictures could not be read just now.",
   uploadRefusedTitle: "The picture was not added",
   // Promotions from this board (slice GG4f3), those in flight still decided (R127 Q2); the Promote… sheet went with `promote_to_dataset`

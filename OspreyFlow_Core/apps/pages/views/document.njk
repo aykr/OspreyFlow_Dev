@@ -26,7 +26,7 @@
 {% if view.sent %}<p>{{ view.sent }}</p>{% endif %}
 {% if view.file %}
 <h2>{{ words.fileHeading }}</h2>
-{% if view.file.kind == "picture" %}<p><img src="{{ view.file.src }}" alt="{{ words.picture }}"></p>
+{% if view.file.kind == "picture" %}<p><img src="{{ view.file.src }}" alt="{{ view.file.alt }}"></p>
 {% elif view.file.kind == "film" %}<p><video src="{{ view.file.src }}" controls preload="none" aria-label="{{ words.film }}"></video></p>
 {% else %}<p><a href="{{ view.file.src }}">{{ words.openFile }}</a></p>
 {% endif %}

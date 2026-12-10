@@ -363,6 +363,18 @@ test.describe("the Icons menu, kept in this browser", () => {
     }
   }));
 
+  test("GW159: the Picture part's thumbnail is named for the item it shows, not for the fact that it has one (the owner's condition for 0.7.5)", run(async (page) => {
+    // With the file store hung the thumbnail is a broken image and its alt is all a person gets.
+    await walkTo(page, "Pier office");
+    await setPictureFromMenu(page);
+    const thumb = page.locator("#live-graph-picture-thumb img");
+    await expect(thumb).toHaveCount(1);
+    await expect(thumb).toHaveAttribute("alt", "Picture of Pier office");
+    const alt = (await thumb.getAttribute("alt")) ?? "";
+    expect(alt).not.toContain(ID);
+    expect(alt).not.toContain("content:");
+  }, { ...EDITOR, pictures: held(PIER, 0, CYAN_PNG, "content:pier") }));
+
   test("GW158: the three ids are offered on the page, and none is still listed as not offered", () => {
     // Named here, so an empty list cannot pass by having nothing to walk.
     expect([...PICTURE_LIVE_ACTIONS]).toEqual(["menu-item-set-picture", "icons-menu-by-keyboard", "icon-picture-from-file"]);

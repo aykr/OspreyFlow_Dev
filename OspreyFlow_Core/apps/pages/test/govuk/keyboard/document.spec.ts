@@ -44,7 +44,7 @@ test.describe("the reader page with scripts", () => {
     });
     await withDocuments(assets, async (base) => {
       await openDocument(page, base, "k-photo");
-      const picture = page.getByRole("img", { name: "A picture from the document" });
+      const picture = page.getByRole("img", { name: "A picture from the document “Gate photograph”", exact: true });
       await expect(picture).toHaveAttribute("src", `/v1/investigations/${CASE_ID}/documents/k-photo/file`);
       await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
       expect(await tabOrder(page)).toEqual(PHOTO_TAB_ORDER);
@@ -106,7 +106,7 @@ test.describe("the reader page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/document\\?case=${CASE_ID}&document=content`));
       await expect(page.getByRole("status")).toHaveText("The file was added to the case.");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("gate-photo.png");
-      await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+      await expect.poll(() => page.getByRole("img", { name: "A picture from the document “gate-photo.png”", exact: true }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
     });
   });
   test("DK9 (DR48, DR62): words marked as a suggestion, and a document's findings scanned, placed on the board, shown on it and dismissed, by keyboard alone with scripts on", async ({ page }) => {

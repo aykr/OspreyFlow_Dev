@@ -35,7 +35,9 @@ export const DOCUMENT_WORDS = {
   untitled: "A document with no title",
   sentOn: (iso: string): string => `Sent on ${moment(iso)}`,
   fileHeading: "The document's file",
-  picture: "A picture from the document",
+  /** A picture's alt: the owner's condition for 0.7.5 (10 December 2026). With the file store hung the picture is a broken image and its alt
+   * is all a person gets, so it names the document it belongs to (its title, as the heading says it), never a file name, a reference or an id. */
+  picture: (title: string | undefined): string => (title === undefined ? "A picture from a document with no title" : `A picture from the document “${title}”`),
   film: "A film from the document",
   openFile: "Open the document's file",
   textHeading: "The document's text",
@@ -107,7 +109,7 @@ export interface MarkRow {
   how: string;
 }
 
-export type FileView = { kind: "picture" | "film" | "link"; src: string } | undefined;
+export type FileView = { kind: "picture" | "film" | "link"; src: string; alt?: string } | undefined;
 
 export interface DocumentView {
   kind: "document";
@@ -211,7 +213,8 @@ export function documentView(caseId: string, documentId: string, body: unknown):
   if (cursor < chars.length) pieces.push({ marked: false, lines: linesOf(chars, cursor, chars.length) });
 
   const src = fileHref(caseId, documentId);
-  const file: FileView = !has_file ? undefined : media_kind === "image" ? { kind: "picture", src } : media_kind === "video" ? { kind: "film", src } : { kind: "link", src };
+  const named = title === null || title.trim() === "" ? undefined : title;
+  const file: FileView = !has_file ? undefined : media_kind === "image" ? { kind: "picture", src, alt: DOCUMENT_WORDS.picture(named) } :media_kind === "video" ? { kind: "film", src } : { kind: "link", src };
   return {
     kind: "document",
     // An empty title is no title: a heading with no words is no heading.

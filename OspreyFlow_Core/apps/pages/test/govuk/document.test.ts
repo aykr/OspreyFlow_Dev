@@ -466,7 +466,10 @@ function fileProblems(html: string, d: Doc): string[] {
   const src = fileOf(d.case_id, d.id);
   if (!d.has_file) return drawn.kinds.length === 0 ? [] : [`a document with no file draws ${drawn.kinds.join(", ")}`];
   const want = d.media_kind === "image" ? "picture" : d.media_kind === "video" ? "film" : "link";
-  const name = want === "picture" ? DOCUMENT_WORDS.picture : want === "film" ? DOCUMENT_WORDS.film : DOCUMENT_WORDS.openFile;
+  // The owner's condition for 0.7.5: with the file store hung a picture is a broken image, so its alt is all a person gets, and it names
+  // the document it belongs to, never a file name, a reference or an id.
+  const titled = d.title === null || d.title.trim() === "" ? undefined : d.title;
+  const name = want === "picture" ? DOCUMENT_WORDS.picture(titled) : want === "film" ? DOCUMENT_WORDS.film : DOCUMENT_WORDS.openFile;
   const found: string[] = [];
   if (JSON.stringify(drawn.kinds) !== JSON.stringify([want])) found.push(`the file is drawn as ${JSON.stringify(drawn.kinds)}, not as a ${want}`);
   if (drawn.file?.src !== src) found.push(`the file's address is ${JSON.stringify(drawn.file?.src)}, not ${src}`);
@@ -646,7 +649,9 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     const w = await world();
     const res = await getAs(w, pageOf(CASE, PHOTO.id));
     expect(fileProblems(res.text, PHOTO)).toEqual([]);
-    expect(DOCUMENT_WORDS.picture).toBe("A picture from the document");
+    expect(DOCUMENT_WORDS.picture("Gate photograph")).toBe("A picture from the document “Gate photograph”");
+    expect(DOCUMENT_WORDS.picture(undefined)).toBe("A picture from a document with no title");
+    expect(fileOn(res.text).name).toBe("A picture from the document “Gate photograph”");
     expect(markProblems(res.text, PHOTO)).toEqual([]);
     const src = fileOn(res.text).file?.src as string;
     const file = await getAs(w, src).buffer(true).parse((r, done) => {
@@ -1002,9 +1007,11 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
         ["a film drawn as a picture", film.replace(/<video\b[^>]*>[\s\S]*?<\/video>/, `<img src="${fileOf(CASE, FILM.id)}" alt="${DOCUMENT_WORDS.film}">`), FILM],
         ["a film without its controls", film.replace(" controls", ""), FILM],
         ["a kept text embedded", kept.replace(/<p><a href="\/v1\/[^"]*">[^<]*<\/a><\/p>/, `<object data="${fileOf(CASE, KEPT.id)}"></object>`), KEPT],
-        ["a picture for a document with no file", gone.replace("</h1>", `</h1><img src="${fileOf(CASE, NO_FILE.id)}" alt="${DOCUMENT_WORDS.picture}">`), NO_FILE],
+        ["a picture for a document with no file", gone.replace("</h1>", `</h1><img src="${fileOf(CASE, NO_FILE.id)}" alt="${DOCUMENT_WORDS.picture("A document with no file")}">`), NO_FILE],
         ["the picture from the Conduit's own address", photo.replace(`src="${src}"`, `src="http://conduit.invalid${src}"`), PHOTO],
-        ["the picture named by its title", photo.replace(`alt="${DOCUMENT_WORDS.picture}"`, 'alt="Gate photograph"'), PHOTO],
+        ["the picture named by words that do not say which document (today's alt, before the owner's condition)", photo.replace(`alt="${DOCUMENT_WORDS.picture("Gate photograph")}"`, 'alt="A picture from the document"'), PHOTO],
+        ["the picture named by an empty alt", photo.replace(`alt="${DOCUMENT_WORDS.picture("Gate photograph")}"`, 'alt=""'), PHOTO],
+        ["the picture named by its file name", photo.replace(`alt="${DOCUMENT_WORDS.picture("Gate photograph")}"`, 'alt="d-photo.png"'), PHOTO],
       ];
       for (const [label, html, d] of plants) {
         expect(fileProblems(html, d), label).not.toEqual([]);

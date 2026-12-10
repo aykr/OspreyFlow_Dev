@@ -1841,7 +1841,9 @@ function start(): void {
       else {
         const img = el("img");
         img.src = own;
-        img.alt = PICTURE_WORDS.has;
+        // The owner's condition for 0.7.5: with the file store hung this is a broken image and its alt is all a person gets, so it names the
+        // item it belongs to, never a file name, a reference or an id. An item with no name on the graph is said as one with no name.
+        img.alt = PICTURE_WORDS.alt(labelOfId(id) ?? "");
         img.width = 64;
         img.height = 64;
         partThumb.replaceChildren(img);

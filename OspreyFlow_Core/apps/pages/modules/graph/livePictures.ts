@@ -17,6 +17,8 @@ export const PICTURE_WORDS = {
   menu: "Set picture…",
   has: "This item has a picture of its own.",
   none: "No picture of its own: it is drawn as its type.",
+  /** The thumbnail's alt (the owner's condition for 0.7.5, 10 December 2026): it names the item, as the board's pictures do. */
+  alt: (name: string): string => (name.trim() === "" ? "Picture of an item with no name" : `Picture of ${name}`),
   needFile: "Choose a picture file. Nothing was sent.",
   needBasis: "Give the legal basis for adding this picture. Nothing was sent.",
   sending: "Sending the picture…",

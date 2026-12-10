@@ -70,7 +70,8 @@ export const SITE_WORDS = {
   notEditor: "You may not change this case's site plans: it needs the case's Editor level.",
   uploadFailed: "The site plan could not be uploaded just now. Nothing was saved. Try again in a few minutes.",
   title: (label: string): string => `Site plan: ${label}`,
-  pictureAlt: (label: string): string => `The site plan ${label}, as uploaded`,
+  /** A plan's alt names the site (the owner's condition for 0.7.5): with the file store hung it is all a person gets. */
+  pictureAlt: (label: string): string => (label.trim() === "" ? "The plan of a site with no name, as uploaded" : `The site plan ${label}, as uploaded`),
   mapLabel: "The site plan over the map",
   gridLabel: "The site plan with its grid drawn over it",
   drawing: "Drawing the map…",
