@@ -40,7 +40,7 @@ from functools import partial
 from pathlib import Path
 
 from scripts import pinned_download
-from scripts.build_local_basemap import (
+from scripts.map_sources import (
     GEOFABRIK_REGIONS,
     PLANETILER_SOURCES,
     SOURCES_FOLDER,
