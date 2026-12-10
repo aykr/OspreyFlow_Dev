@@ -778,10 +778,11 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
     # ADR-114 Amendment 23: real data is never added by an install, only on its own, after asking.
     real = sorted(set(demo.REAL_DATA_PACKS) & {str(p) for p in raw.get("demo_packs") or ()})
     if real:
+        for_it = f" --name {ctx.target.name}" if ctx.target.named else ""
         raise CommandRefused(
             f"{', '.join(real)} is real people's data and is never added by an install. Install "
             "without it, then add it on its own with "
-            + " / ".join(f"ospreyflow demo add {pack}" for pack in real)
+            + " / ".join(f"ospreyflow demo add{for_it} {pack}" for pack in real)
             + ", which says what it is and asks first."
         )
     answers = load_answers(raw, packs=packs)
@@ -894,8 +895,10 @@ def _say_the_map_command(ctx: _Context, unit: str) -> None:
     under `--quiet`."""
     if ctx.quiet:
         return
+    # `--name` is the verb's, before `map`'s action: after it, argparse refuses it, and `map add`
+    # has a `--name` of its own (item 1b; `test_printed_commands_parse.py` parses this very line).
     name = f" --name {ctx.target.name}" if ctx.target.named else ""
-    print(f"To build the map, run: ospreyflow map build <region> --unit {unit}{name}")
+    print(f"To build the map, run: ospreyflow map{name} build <region> --unit {unit}")
     print("(ospreyflow map build --help lists the regions.)")
 
 
