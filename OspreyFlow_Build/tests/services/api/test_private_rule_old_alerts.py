@@ -289,7 +289,12 @@ def test_after_a_start_another_member_s_reads_answer_as_for_an_alert_that_does_n
 ) -> None:
     from services.api.app import app
 
+    from tests.services.api.case_dataset import declare_test_units
+
     key, _ = keypair
+    # A fresh store, as CI's, has no units declared, and a start declares only those already in use
+    # (`OrgUnitStore._declare_units_in_use`): without this, the member opens no case at all.
+    declare_test_units()
     with TestClient(app, raise_server_exceptions=False) as client:  # a start with nothing to move
         made = asyncio.run(_routes_world())
         listed, explained, _addressed = _reads(client, key, MEMBERS[0].id, made, made["alert"])
