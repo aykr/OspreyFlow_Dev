@@ -2350,7 +2350,27 @@ are densest, the places, the graph's items, the links, Find a place, the gazette
 chosen in it (a place, a hotspot cell, a place searched, a gazetteer changed). A fold opens by Enter on its summary, and what it holds
 is then reached by Tab (`open-a-fold-under-the-map-by-keyboard`, `CASE_MAP_LAYOUT_ACTIONS`). Proved by
 `apps/pages/test/govuk/case-map-layout.test.ts` (PL1 to PL4), `keyboard/case-map-layout.spec.ts` (PB1 at 1280 and 1440 px, PB2, PB9)
-and `scripts-off/case-map-layout.spec.ts` (PO1).
+and `scripts-off/case-map-layout.spec.ts` (PO1). The trail's player (Play, the previous and next sighting, the time slider, the speed
+and how long the trail stays) is over the map, along its bottom, once a map is drawn (P8, the owner's ruling R231): on a window 40rem
+or wider it lies inside the map, under the camera buttons and never over them or any other control of the map (R225), and narrower it
+sits under the map. Where no map is drawn (no basemap, no WebGL 2) it stays in the side panel, in the trail, as before; with scripts
+off there is no player, and the previous and next links and the sightings table do it all.
+
+**The trail's subjects and its player (P8; the owner's ruling R231, option 1; the prototype's Trail tab).** Whom to play lists only the
+vehicles and people on the case's graph that have sightings the reader may see, each followed by how many over all time ("ZZ26 VXA:
+5 sightings in all"; "at least 5,000" where the read reached the adapters' cap, rule 2), and still at most two are played. Each is
+counted by one read with no window (`POST /v1/analytics/sightings`, the trail's own read), at most six at once, each with its own
+deadline of 5 s, a person's read's limit (R222); the first sighting's day, when no slice is typed, comes from the same reads, never
+read twice. The counts are what the route answers this reader: a sighting they may not see is left out in the adapter's own `WHERE`,
+so a subject whose every sighting is withheld answers as one with none, and is not listed, the page identical either way (rules 3 and
+4). Past 50 vehicles and people nothing is read for the list: every one is listed, without counts, and the page says why (rule 2).
+With none having a sighting, the page says so and offers no form. A read that fails or is not answered in time hides nobody: every
+subject is listed, without counts, and the page says the sightings could not be read. "Play on the map" from the graph for a subject
+with no sightings says so in words and chooses nobody. A subject is still sent by its index among all the case's vehicles and people,
+never an item id. Above the player's slider, a track carries one tick a sighting, placed by its time across the slice, in its
+subject's colour token and, for the second, a dash, as the map's lines (decorative: the slider's words and the table carry the same).
+Proved by `apps/pages/test/batch7/trail-subjects.test.ts` (TL1 to TL9), `trail-module.test.ts` (TM5) and
+`test/govuk/keyboard/case-map-trail.spec.ts` (MT9, and MT10 at 1440, 1280 by 600, 1024, 768 and 390 px).
 
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,
