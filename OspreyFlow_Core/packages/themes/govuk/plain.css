@@ -141,6 +141,11 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
   .app-service-navigation .govuk-service-navigation__service-name { margin-right: 16px; }
   .app-service-navigation .govuk-service-navigation__item { margin-right: 14px; }
 }
+/* R223 (P5): the Analyse panel's tabs (How are these connected?, Query, Metrics) as a row of tabs in the Reports pages' own tab look
+   (`.app-sub-tabs__*`: grey tabs on the rule, the current one white and bold). They stay links, the current one `aria-current`. */
+.govuk-template .analyse-panel__tabs { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 15px; padding: 0; border-bottom: 1px solid #b1b4b6; }
+.govuk-template .analyse-panel__tabs > li { margin: 0 4px 0 0; padding: 6px 12px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; line-height: 1.25; }
+.govuk-template .analyse-panel__tabs > li:has(> [aria-current]) { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
 /* P1 (the owner's R223): the heading scale is keyed on the kind of page. Ordinary pages: h1 36px, h2 24px, h3 19px (GOV.UK's heading-l, -m
    and -s), and at 390 GOV.UK's own smaller steps for them, 27, 18 and 16px. A case's five view pages (`main.app-main--view`, set by the
    frame) give the working area the room: h1 27px, h2 19px, and at 390 27 and 16px. */
@@ -328,7 +333,7 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
   padding: var(--sp-8) var(--sp-12); text-align: left; background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
 }
 .govuk-template .live-graph__stage > .live-graph__empty {
-  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(28rem, calc(100% - 2 * var(--sp-16))); margin: 0;
+  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0;
   max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); overflow-y: auto;
 }
 /* While the list is shown the canvas is tall enough to hold a few rows, whatever the window. */
