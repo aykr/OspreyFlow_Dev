@@ -12,8 +12,10 @@ import type { Locator, Page } from "@playwright/test";
 // How long a focus must hold before Enter: a backstop for a fragment target that cannot take focus, whose step clears the focus instead
 // and so leaves nothing to wait for. (`requestAnimationFrame` cannot be the wait: with scripts off its callbacks never run.)
 const HOLD_MS = 100;
-// How long the browser has to run its own focus step for a fragment that can take focus, and a focus has to come to hold.
+// How long a focus has to come to hold (`focusHeld`), and, for `settledForKeys`, how long the browser is given to run its own focus step
+// for a fragment that can take focus before the page is taken as settled without it.
 const SETTLE_MS = 10_000;
+const STEP_MS = 3_000;
 
 /** What holds the focus now, in words: "the drawer (#drawer)", "the page itself (body)", "no element". */
 async function holder(page: Page): Promise<string> {
@@ -33,8 +35,10 @@ async function holder(page: Page): Promise<string> {
  * The page has settled for keyboard input: loaded, and, when its address names a fragment whose target can take focus, the browser has
  * run its own step for it. That step is taken as done once the target has the focus, or something other than the page itself has it.
  * An address with no fragment, or one naming nothing that can take focus, is not waited on: no focus will come to wait for.
+ * Nor is a step that does not come waited on for long: a history restore (`page.goBack()` to `…#main`) does not run it again (AK2, the
+ * fifth narrowed run at `3b3eb6fc7`), so after `STEP_MS` the page is taken as settled and `focusHeld` proves the focus holds.
  */
-export async function settledForKeys(page: Page, within = SETTLE_MS): Promise<void> {
+export async function settledForKeys(page: Page, within = STEP_MS): Promise<void> {
   const deadline = Date.now() + within;
   let id = "";
   for (;;) {
@@ -55,16 +59,14 @@ export async function settledForKeys(page: Page, within = SETTLE_MS): Promise<vo
     } catch (error) {
       if (!/Execution context was destroyed|because of a navigation/i.test(String(error))) throw error;
     }
-    if (Date.now() > deadline) {
-      throw new Error(`The browser never gave #${id} the focus its address names, in ${String(within / 1000)} s; ${await holder(page)} has it.`);
-    }
+    if (Date.now() > deadline) return;
     await page.waitForTimeout(25);
   }
 }
 
 /** Give `target` the focus and hold it: focused, and still focused `HOLD_MS` later, else focused again. Fails naming what took it. */
 export async function focusHeld(page: Page, target: Locator, within = SETTLE_MS): Promise<void> {
-  await settledForKeys(page, within);
+  await settledForKeys(page);
   const deadline = Date.now() + within;
   let tries = 0;
   for (;;) {

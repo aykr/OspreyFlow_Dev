@@ -193,6 +193,31 @@ function navigatesDuringFirstLook(page: Page, to: string): Page {
   });
 }
 
+// A fragment whose focus step does not come (AK2 in the fifth narrowed run at `3b3eb6fc7`: the address was `…#main` after `page.goBack()`, and
+// a history restore does not run the browser's focus step again, so `#main` never had the focus and the helper waited its whole 10 s and threw).
+// The plant is that state: the address names a focusable target and the focus is on the page itself.
+test.describe("focus then Enter, with scripts switched off, when the browser's focus step for the fragment does not come", () => {
+  test("it waits only a little, then goes on, and Enter opens the step's drawer", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}${PIPELINE}&item=1#drawer`);
+      await page.waitForLoadState("load");
+      await expect(page.locator("#drawer")).toBeFocused();
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
+      await expect(page.locator("#drawer")).not.toBeFocused();
+      const started = Date.now();
+      await focusThenEnter(page, stepLink(page));
+      expect(Date.now() - started).toBeLessThan(8_000);
+      await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
 test.describe("focus then Enter, with scripts switched off, when a navigation lands in the middle of its look", () => {
   test("it looks again at the page now showing, and Enter opens the step's drawer", async ({ page }) => {
     const s = await startEditorService(assets);
