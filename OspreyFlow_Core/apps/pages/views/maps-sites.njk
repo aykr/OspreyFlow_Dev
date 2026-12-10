@@ -26,7 +26,7 @@
 {% if view.kind == "choose" %}
 <h2 id="maps-choose-heading">{{ mw.chooseHeading }}</h2>
 <p>{{ mw.chooseLede }}</p>
-<form method="post" action="/cases/sites" novalidate>
+<form data-working-area method="post" action="/cases/sites" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="action" value="map">

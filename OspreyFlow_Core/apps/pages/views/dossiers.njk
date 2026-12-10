@@ -66,7 +66,7 @@
 {% set statusHtml %}{% if q.answered %}{{ tag({ text: words.answered, kind: "good" }) }}{% else %}{{ tag({ text: words.open, kind: "info" }) }}{% endif %}{% endset %}
 {% set addressHtml %}{% if q.dossiers.length %}{% for d in q.dossiers %}<a href="{{ d.href }}">{{ d.title }}</a> {{ tag({ text: d.statusWords, kind: d.tag }) }}{% if not loop.last %}<br>
 {% endif %}{% endfor %}{% else %}{{ words.noneYet }}{% endif %}{% endset %}
-{% set actionHtml %}{% if q.answered %}<form method="post" action="/cases/dossiers" novalidate>
+{% set actionHtml %}{% if q.answered %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "question-open", caseId) }}<input type="hidden" name="question" value="{{ q.id }}">
 {{ button({ text: words.markOpen, kind: "secondary", attributes: { "aria-label": words.markOpen + ": " + q.text } }) }}
 </form>{% else %}<a href="{{ q.answerHref }}" aria-label="{{ words.markAnswered }}: {{ q.text }}">{{ words.markAnswered }}</a>{% endif %}{% endset %}
@@ -116,7 +116,7 @@
 <h1>{{ words.startTitle }}</h1>
 {% if view.mayChange %}
 <p>{{ words.startLede }}</p>
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-start", caseId) }}
 {{ textField({ name: "hypothesis", id: "hypothesis", label: words.hypothesisLabel, value: view.typed, error: (problem.text if (problem and problem.field == "hypothesis") else none) }) }}
 {{ button({ text: words.startButton }) }} <a href="{{ listHref }}">{{ words.cancel }}</a>
@@ -134,7 +134,7 @@
 <p>{{ words.answerNone }}</p>
 {% else %}
 <p>{{ words.rule5 }}</p>
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "question-answer", caseId) }}<input type="hidden" name="question" value="{{ view.question.id }}">
 {{ checkboxes({ name: "dossiers", id: "dossiers", legend: words.answerLegend, hint: words.answerHint, items: view.choices, error: (problem.text if (problem and problem.field == "dossiers") else none) }) }}
 {{ button({ text: words.answerButton }) }} <a href="{{ listHref }}">{{ words.cancel }}</a>
@@ -154,10 +154,10 @@
 <span>{{ e.detailLine }}</span>{% endset %}
 {% set commentHtml %}{{ e.comment }}{% if e.newer %}<br>
 {{ words.newer(e.newer) }}{% endif %}{% endset %}
-{% set actionHtml %}<form method="post" action="/cases/dossiers" novalidate>
+{% set actionHtml %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-take-out", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}">
 {{ button({ text: words.takeOut, kind: "secondary", attributes: { "aria-label": words.takeOut + ": " + e.title } }) }}
-</form>{% if e.newer %}<form method="post" action="/cases/dossiers" novalidate>
+</form>{% if e.newer %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-pin", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}"><input type="hidden" name="version" value="{{ e.newer }}">
 {{ button({ text: words.useVersion(e.newer), kind: "secondary" }) }}
 </form>{% endif %}{% endset %}
@@ -180,7 +180,7 @@
 {% for e in view.analysis %}
 {% set resultHtml %}<strong>{{ e.title }}</strong><br>
 {{ e.detail }}{% endset %}
-{% set actionHtml %}<form method="post" action="/cases/dossiers" novalidate>
+{% set actionHtml %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-take-out", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}">
 {{ button({ text: words.takeOut, kind: "secondary", attributes: { "aria-label": words.takeOut + ": " + e.title } }) }}
 </form>{% endset %}
@@ -198,7 +198,7 @@
 {% endif %}
 <h2 id="gap">{{ words.gapsHeading }}</h2>
 {% if view.gaps.length %}<ul>
-{% for g in view.gaps %}<li>{{ g.text }}{% if view.mayChange %} <form method="post" action="/cases/dossiers" novalidate>
+{% for g in view.gaps %}<li>{{ g.text }}{% if view.mayChange %} <form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-gap-remove", caseId, view.dossier.id) }}<input type="hidden" name="gap" value="{{ g.id }}">
 {{ button({ text: words.removeGap, kind: "secondary", attributes: { "aria-label": words.removeGap + ": " + g.text } }) }}
 </form>{% endif %}</li>
@@ -206,7 +206,7 @@
 {% else %}<p>{{ words.noGaps }}</p>
 {% endif %}
 {% if view.mayChange %}
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-gap", caseId, view.dossier.id) }}
 {{ textField({ name: "text", id: "gap-text", label: words.addGap, value: view.typedGap, error: (problem.text if (problem and problem.field == "gap") else none) }) }}
 {{ button({ text: words.addGapButton, kind: "secondary" }) }}
@@ -214,7 +214,7 @@
 {% endif %}
 <h2 id="conclusion">{{ words.conclusionHeading }}</h2>
 {% if view.mayChange %}
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-conclusion", caseId, view.dossier.id) }}
 {{ textarea({ name: "text", id: "conclusion-judgement", label: words.judgement, value: view.typedJudgement, rows: 5, error: (problem.text if (problem and problem.field == "conclusion-judgement") else none) }) }}
 {{ select({ name: "confidence", id: "conclusion-confidence", label: words.confidence, hint: words.yardstickHint, items: view.bands }) }}
@@ -222,7 +222,7 @@
 </form>
 <h3>{{ words.closeHeading }}</h3>
 <p>{{ words.closeHint }}</p>
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-close", caseId, view.dossier.id) }}
 {{ button({ text: words.supported, name: "status", value: "supported" }) }}
 {{ button({ text: words.notSupported, name: "status", value: "not_supported", kind: "secondary" }) }}
@@ -234,11 +234,11 @@
 {% endif %}
 {% if view.closed %}<p>{{ words.closedShort }}</p>
 {% if view.publishedNow %}<p>{{ tag({ text: words.publishedTag, kind: "good" }) }} {{ words.publishedWhere(view.dossier.version) }}</p>
-{% endif %}{% if view.mayPublish and not view.publishedNow %}<form method="post" action="/cases/dossiers" novalidate>
+{% endif %}{% if view.mayPublish and not view.publishedNow %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-publish", caseId, view.dossier.id) }}
 {{ button({ text: words.publish }) }}
 </form>
-{% endif %}{% if view.mayReopen %}<form method="post" action="/cases/dossiers" novalidate>
+{% endif %}{% if view.mayReopen %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-reopen", caseId, view.dossier.id) }}
 {{ button({ text: words.reopen, kind: "secondary" }) }}
 </form>
@@ -252,7 +252,7 @@
 {% set rows = [] %}
 {% for v in view.versions %}
 {% set versionHtml %}{{ v.version }}{% if v.current %} {{ tag({ text: words.current, kind: "neutral" }) }}{% endif %}{% endset %}
-{% set actionHtml %}{% if not v.current %}<a href="{{ v.compareHref }}">{{ words.compare(v.version) }}</a>{% if view.mayRestore %}<form method="post" action="/cases/dossiers" novalidate>
+{% set actionHtml %}{% if not v.current %}<a href="{{ v.compareHref }}">{{ words.compare(v.version) }}</a>{% if view.mayRestore %}<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-restore", caseId, view.dossier.id) }}<input type="hidden" name="version" value="{{ v.version }}">
 {{ button({ text: words.restore(v.version), kind: "secondary" }) }}
 </form>{% endif %}{% endif %}{% endset %}
@@ -284,7 +284,7 @@
 <p>{{ words.noResultsToCite }}</p>
 {% else %}
 <p>{{ words.citeResultLede }}</p>
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-cite-result", caseId, view.dossier.id) }}
 {{ radios({ name: "result", id: "result", legend: words.resultLegend, items: view.results, error: (problem.text if (problem and problem.field == "result") else none) }) }}
 {{ radios({ name: "side", id: "side", legend: words.sideLegend, items: sides, error: (problem.text if (problem and problem.field == "side") else none) }) }}
@@ -305,7 +305,7 @@
 <p>{{ words.noOthers }}</p>
 {% else %}
 <p>{% if view.kind == "add-item" %}{{ words.addLede }}{% else %}{{ words.citeLede }}{% endif %}</p>
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {% if view.kind == "add-item" %}
 {{ hidden(csrfToken, "dossier-item", caseId, view.dossier.id) }}
 {{ radios({ name: "node", id: "node", legend: words.itemLegend, items: view.items, error: (problem.text if (problem and problem.field == "node") else none) }) }}
@@ -323,7 +323,7 @@
 <p>{{ view.dossier.hypothesis }}</p>
 <h1>{{ words.questionTitle }}</h1>
 {% if view.mayChange %}
-<form method="post" action="/cases/dossiers" novalidate>
+<form data-working-area method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-question", caseId, view.dossier.id) }}
 {{ radios({ name: "question", id: "question", legend: words.questionTitle, items: view.choices }) }}
 {{ button({ text: words.questionButton }) }} <a href="{{ view.dossierHref }}">{{ words.cancel }}</a>

@@ -19,7 +19,7 @@
 {% from "ui/tag.njk" import tag %}
 {% from "ui/textField.njk" import textField %}
 {% macro listTable(caption, columns, rows) %}{% set head = [] %}{% for column in columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}{% set body = [] %}{% for row in rows %}{% set cells = [] %}{% for cell in row %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set body = (body.push(cells), body) %}{% endfor %}{{ table({ caption: caption, head: head, rows: body, firstCellIsHeader: true }) }}{% endmacro %}
-{% macro alertDaysForm(error, kept) %}<form method="post" action="{{ view.sectionHref }}">
+{% macro alertDaysForm(error, kept) %}<form data-working-area method="post" action="{{ view.sectionHref }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="alert-days">
 {{ textField({ id: "alert-days", name: "days", label: words.alertDaysLabel, value: kept, error: error, numeric: true, width: "short" }) }}
@@ -44,7 +44,7 @@
 <input type="hidden" name="section" value="operations">
 {% set items = [] %}{% for w in windows %}{% set items = (items.push({ value: w.days, text: w.label, checked: w.days == view.days }), items) %}{% endfor %}
 {{ radios({ name: "days", id: "window", legend: words.window, items: items, inline: true }) }}
-{{ button({ text: words.show }) }}
+{{ button({ text: words.show, kind: "secondary" }) }}
 </form>
 <p>{{ view.rollup.units }} {{ words.withheldNote }}</p>
 {% if view.rollup.rows | length == 0 %}<p>{{ words.noRuns }}</p>
@@ -65,7 +65,7 @@
 <h3>{{ words.quotas }}</h3>
 {% if view.rollup.quotas | length == 0 %}<p>{{ words.noQuota }}</p>
 {% else %}{{ listTable(words.quotas, words.quotaColumns, view.rollup.quotas) }}
-{% if "administer_system" in rights and "operate_schedules" in rights %}{% for q in view.rollup.quotaRows %}<form method="post" action="{{ view.sectionHref }}">
+{% if "administer_system" in rights and "operate_schedules" in rights %}{% for q in view.rollup.quotaRows %}<form data-working-area method="post" action="{{ view.sectionHref }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="quota">
 <input type="hidden" name="scope" value="{{ q.scope }}">
@@ -80,7 +80,7 @@
 <p>{{ words.schedulesLede }}</p>
 {% if view.schedules | length == 0 %}<p>{{ words.noSchedules }}</p>
 {% else %}{% set head = [] %}{% for column in words.schedulesColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for s in view.schedules %}{% set nameCell %}{{ s.label }}{% for note in s.notes %}<br>{{ note }}{% endfor %}<br><a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}">{{ words.runsLink(s.label) }}</a>{% endset %}{% set actionsCell %}<form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{% if s.paused %}resume{% else %}pause{% endif %}"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.resume if s.paused else words.pause, kind: "secondary", attributes: { "aria-label": words.resumeLabel(s.label) if s.paused else words.pauseLabel(s.label) } }) }}</form> <form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="run"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.runNow, kind: "secondary", attributes: { "aria-label": words.runNowLabel(s.label) } }) }}</form> <a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}&amp;change=1" aria-label="{{ words.changeLabel(s.label) }}">{{ words.change }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.caseId }, { text: s.schedule }, { text: s.nextRun }, { text: s.lastRun }, { html: actionsCell }]), rows) %}{% endfor %}
+{% set rows = [] %}{% for s in view.schedules %}{% set nameCell %}{{ s.label }}{% for note in s.notes %}<br>{{ note }}{% endfor %}<br><a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}">{{ words.runsLink(s.label) }}</a>{% endset %}{% set actionsCell %}<form data-working-area method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{% if s.paused %}resume{% else %}pause{% endif %}"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.resume if s.paused else words.pause, kind: "secondary", attributes: { "aria-label": words.resumeLabel(s.label) if s.paused else words.pauseLabel(s.label) } }) }}</form> <form data-working-area method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="run"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.runNow, kind: "secondary", attributes: { "aria-label": words.runNowLabel(s.label) } }) }}</form> <a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}&amp;change=1" aria-label="{{ words.changeLabel(s.label) }}">{{ words.change }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.caseId }, { text: s.schedule }, { text: s.nextRun }, { text: s.lastRun }, { html: actionsCell }]), rows) %}{% endfor %}
 {{ table({ caption: words.schedulesCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% endif %}
 {% elif view.kind == "runs" %}
@@ -94,7 +94,7 @@
 {% elif view.kind == "change" %}
 {% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#cron" }] }) }}
 {% endif %}<h2>{{ words.changeTitle(view.label) }}</h2>
-<form method="post" action="{{ view.sectionHref }}">
+<form data-working-area method="post" action="{{ view.sectionHref }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="change">
 <input type="hidden" name="schedule" value="{{ view.id }}">
