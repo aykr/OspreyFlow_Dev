@@ -94,6 +94,14 @@ Two exceptions to the Labels column, so that nodes can be told apart (ADR-071): 
 fewer names every node at any zoom, and a node that is selected, under the pointer or on a found
 path is always named.
 
+The GOV.UK pages' live graph differs from the 40-node line above (R241, the owner's ruling R248, "Organic A"): up to 25
+items it names every item; above 25 it always names the items chosen and those on a route lit (a found path), then their neighbours and the most linked, each of those only where its
+name lies clear of every other drawn name and inside the room the legend leaves, and names any other item while the pointer is
+on it or once it is chosen. The page says how many it names, in words beside the canvas ("Labels shown for 25 of 47 items.
+Hover or choose an item to see its name."), which is the canvas's description for a screen reader. Past 200 items Sigma's own
+label thinning applies, as before. The drawing is fitted by its items alone while names are thinned. Tests:
+`graph-organic.spec.ts` GO1 to GO4 and `live-label-thinning.test.ts` LT1 to LT8.
+
 Three rules that make the transitions usable rather than jarring:
 
 - **Nothing appears or disappears abruptly.** Labels and edges fade across a band boundary rather

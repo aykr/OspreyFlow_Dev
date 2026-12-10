@@ -153,7 +153,7 @@
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
 {#- The review's S5: an empty graph says on the canvas how to start; the module shows it while the graph holds nothing. -#}
-<div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
+<div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help live-graph-labels-note"></div>
 <div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
 <p id="live-graph-selection-count" role="status" aria-live="polite"></p>
 <p id="live-graph-selection-actions"></p>
@@ -161,6 +161,8 @@
 </div>
 {#- The item chosen, said to a screen reader alone (the B1 items 1-4 review, S3: the final prototype draws no such line). -#}
 <p class="live-graph__announce govuk-visually-hidden" id="live-graph-announce" role="status" aria-live="polite"></p>
+{#- R241 (Organic A): while a crowded graph names only some of its items, how many, said in words beside the canvas; read by a screen reader as the canvas's description. -#}
+<p class="govuk-hint live-graph__labels-note" id="live-graph-labels-note"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
 {#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="notice-close" hidden>{{ words.closeMessage }}</button></p>

@@ -144,6 +144,8 @@ function lookStyles(halo: string) {
       backdropPadding: 5,
       // Readable labels (item 2): 14px, the size the page measures its labels at (`LABEL_PX`), where Sigma 4 draws 12 by default.
       labelSize: 14,
+      // R241 (Organic A): on a crowded graph the page names some items (`labelShown`); the rest are named while the pointer is on them.
+      labelVisibility: { whenData: "labelShown", then: "visible", else: { whenState: "isHovered", then: "visible", else: "auto" } },
     },
   } as const;
 }
