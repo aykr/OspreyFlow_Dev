@@ -1,11 +1,11 @@
 """R228, item 6: the doctor says, before building, when the disk would be too full for OpenSearch.
 
-Run 3 r2's pack-walkthroughs failed with OpenSearch 403 `index_create_block_exception` at the
-search index stage: the disk's *share* in use is what OpenSearch blocks on (flood stage 95%, high 90%), and
-the doctor's `disk` check compares free bytes only. The harness's preflight
-(`harness/preflight/disk.py`) holds the same verdict for the container runtime's own filesystem;
-this package may not import it (ADR-114 decision 3), so the constants are copied and the last test
-fails if they differ.
+Run 3 r2's pack-walkthroughs failed with OpenSearch 403 `index_create_block_exception` at
+the search index stage. The disk's *share* in use is what OpenSearch blocks on (flood stage
+95%, high 90%), and the doctor's `disk` check compares free bytes only. The harness's preflight
+(`harness/preflight/disk.py`) holds the same verdict for the container runtime's own
+filesystem; this package may not import it (ADR-114 decision 3), so the constants are copied
+and the last test fails if they differ.
 """
 
 from __future__ import annotations
