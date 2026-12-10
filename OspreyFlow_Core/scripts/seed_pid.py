@@ -1139,6 +1139,10 @@ class PictureSummary:
     missing: list[str] = field(default_factory=list)
     #: Subjects the picture service refused, with the reason.
     refused: list[tuple[str, str]] = field(default_factory=list)
+    #: Item 1 of the 0.7.5 UX phase: the step's seconds, and the slowest one picture's (its
+    #: attach, the object store's write within it).
+    seconds: float = 0.0
+    slowest: float = 0.0
 
     @property
     def ok(self) -> bool:
@@ -1155,6 +1159,7 @@ async def seed_pictures(
     history is left alone (`attach` answers False: Amendment 27), one no reference finds is counted
     and fails the seed, and one the service refuses is named with its reason and fails it."""
     summary = PictureSummary()
+    began = time.monotonic()
     for key, (_, name, data) in zip(
         plan.picture_subjects, pid_writes.picture_writes(plan), strict=True
     ):
@@ -1163,15 +1168,19 @@ async def seed_pictures(
         if node is None:
             summary.missing.append(key)
             continue
+        started = time.monotonic()
         try:
             attached = await attach(node.id, name=name, data=data, legal_basis=LEGAL_BASIS)
         except (UploadRefusedError, NodeNotFoundError, ValueError) as error:
             summary.refused.append((key, f"{type(error).__name__}: {error}"))
             continue
+        finally:
+            summary.slowest = max(summary.slowest, time.monotonic() - started)
         if attached:
             summary.attached += 1
         else:
             summary.skipped += 1
+    summary.seconds = time.monotonic() - began
     return summary
 
 
@@ -1293,7 +1302,8 @@ def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[
 def picture_lines(summary: PictureSummary, subjects: int) -> list[str]:
     lines = [
         f"pictures: {subjects:,} subjects, {summary.attached:,} attached, {summary.skipped:,} "
-        "already had a picture history and were left alone"
+        "already had a picture history and were left alone",
+        f"the pictures took {summary.seconds:.1f} s; the slowest {summary.slowest:.1f} s",
     ]
     if summary.missing:
         lines.append(

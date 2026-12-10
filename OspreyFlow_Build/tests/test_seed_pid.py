@@ -112,6 +112,7 @@ printed, what the exit is)
 from __future__ import annotations
 
 import ast
+import asyncio
 import dataclasses
 import re
 import sys
@@ -1209,6 +1210,24 @@ async def test_a_second_pass_over_subjects_that_all_have_a_picture_attaches_noth
     assert summary.ok and fake.attached == []
     said = "\n".join(seed_pid.picture_lines(summary, 60))
     assert re.search(r"\b0 attached\b", said), "the line the live test reads, exactly"
+
+
+async def test_the_pictures_line_says_how_long_they_took_and_the_slowest() -> None:
+    """Item 1 of the 0.7.5 UX phase (the owner's yes, counts and times only): an install stopped
+    when the object store went quiet partway through the pictures, and nothing said how long a
+    picture had taken. The line gives the step's time and the slowest picture's, never a name."""
+
+    class _Slow(_Pictures):
+        async def attach(self, node_id: str, **kwargs: Any) -> bool:
+            if len(self.attached) == 2:
+                await asyncio.sleep(0.3)
+            return await super().attach(node_id, **kwargs)
+
+    fake = _Slow()
+    summary = await seed_pid.seed_pictures(_plan_of(5), find=fake.find, attach=fake.attach)
+    assert summary.slowest >= 0.3 and summary.seconds >= summary.slowest
+    said = "\n".join(seed_pid.picture_lines(summary, 5))
+    assert re.search(r"the pictures took \d+\.\d s; the slowest \d+\.\d s", said), said
 
 
 def test_every_picture_subject_is_found_by_the_property_the_replay_names() -> None:
