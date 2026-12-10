@@ -42,6 +42,9 @@ test("GO1: Graph -> Map -> Graph by the switch's plain links, the graph's items 
       await nav(page).getByRole("link", { name: "Map", exact: true }).press("Enter");
       await page.waitForURL(`**${MAP_PATH}`);
       await expect(page.locator("#case-map-items tbody tr th")).toHaveText(["Hale, Rowan", "White van"]);
+      // The trail's list is counted by one sightings read a subject (R231); the world answers them, so both are listed. A world that answered
+      // nothing there would be the case's 404 and the whole map the page of a case not found (this test's first red on int, 03f56b870).
+      await expect(page.locator('#case-map-trail input[name="trail"]')).toHaveCount(2);
       await nav(page).getByRole("link", { name: "Graph", exact: true }).press("Enter");
       await page.waitForURL(`**${LIVE_PATH}`);
       await expect(nav(page).getByText("Graph", { exact: true })).toHaveAttribute("aria-current", "page");
