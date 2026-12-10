@@ -522,9 +522,13 @@ rows:
     name: planetiler
     pin: "v0.10.2 sha256:f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d"
     ships: >-
-      Never shipped: the owner's own jar, given to `ospreyflow map build --planetiler-jar`. It is the
-      tool that builds the basemap and fetches M10 to M12. Any planetiler is accepted; one that is not
-      this release is warned about, not refused.
+      Never shipped, and never in an image: `ospreyflow install` downloads this release's own jar
+      (https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar) into the
+      deployment's tiles folder, `<tiles>/planetiler/planetiler.jar`, and checks its SHA-256 against
+      the pin; a downloaded jar whose hash differs is refused and nothing is written (the install goes
+      on without it). An offline install skips the download and says so. The owner's own jar, given
+      to `ospreyflow map build --planetiler-jar`, is also accepted, and one that is not this release
+      is warned about, not refused. It is the tool that builds the basemap and fetches M10 to M12.
     named_in: [scripts/build_local_basemap.py]
     licence: Apache-2.0
     where_read: >-
@@ -781,6 +785,99 @@ rows:
       The installed wheel's own metadata and licence file at 2026.11.26, the version `uv.lock` resolves:
       `tifffile-2026.11.26.dist-info/METADATA` ("License: BSD-3-Clause", "License-File: LICENSE") and `licenses/LICENSE`,
       "Copyright (c) 2008-2026, Christoph Gohlke", the three-clause BSD text, read on 6 December 2026.
+    test: osi-software
+    status: confirmed
+
+  - id: P5
+    kind: package
+    name: "@playwright/test"
+    pin: "@playwright/test 1.64.1"
+    ships: >-
+      A build-time package of the pages service (`apps/pages/package.json`), with the `playwright` and `playwright-core` it
+      depends on at the same version (`package-lock.json`): it runs the pages' browser specs (keyboard, scripts off, CSP, the
+      design check) and, from owner ruling R200 (9 December 2026), the pack walkthroughs on a seeded deployment
+      (`test/walkthroughs/`). Never in an image that ships. It downloads its own browser build when CI runs
+      `npx playwright install`; that browser is not this row's (the pin it fetches is Chromium revision 1248, version
+      156.0.8078.4, on linux/amd64 and linux/arm64 alike).
+    named_in: [apps/pages/package.json]
+    licence: Apache-2.0
+    where_read: >-
+      The installed packages' own `package.json` files at 1.64.1, the version `package-lock.json` resolves:
+      `@playwright/test`, `playwright` and `playwright-core` each `"license": "Apache-2.0"`, and `playwright-core/LICENSE`, the
+      Apache License 2.0 text (with its NOTICE and ThirdPartyNotices.txt beside it); read on 9 December 2026. The same
+      packages serve linux/amd64 and linux/arm64: they are JavaScript, with no per-architecture build.
+    test: osi-software
+    status: confirmed
+
+  # ---- what Playwright downloads (the owner's ruling R208 (b), 9 December 2026) ------------------------------------
+  # `npx playwright install --only-shell chromium` (R208 (a) and (c1): the walkthroughs and test-pages) fetches Chrome's headless
+  # shell and Playwright's own ffmpeg build, never the full Chrome for Testing (a Google Chrome build, not registered). A row per
+  # platform CI runs on, pinned `<revision> <platform>`; the gate holds each to the revision the installed playwright-core's
+  # `browsers.json` gives, that playwright-core being the version P5 pins (`tools/licence_register.py`, `_browsers`).
+
+  - id: BR1
+    kind: browser
+    name: "chromium-headless-shell"
+    pin: "1248 linux/amd64"
+    ships: &shell_ships >-
+      Fetched in CI only, by `npx playwright install --only-shell chromium` (the pages' browser specs, the design check and the
+      pack walkthroughs), from Playwright's CDN (builds/cft/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip, 125,797,539
+      bytes; 273 MB unpacked). Never in an image that ships, never sent to an attendee.
+    named_in: [apps/pages/package.json]
+    licence: BSD-3-Clause
+    where_read: &shell_read >-
+      The download's own LICENSE.headless_shell at revision 1248 (Chrome Headless Shell 156.0.8078.4, as playwright-core 1.64.1's
+      browsers.json gives it): "The Chromium Project", the three-clause BSD text, then the third-party notices of what it
+      includes (45,099 lines in all); read on 9 December 2026.
+    test: osi-software
+    status: confirmed
+    note: &shell_note >-
+      The third-party notices travel with the download (LICENSE.headless_shell); the build is used to run tests and is never
+      redistributed. The full Chrome for Testing build the plain `install chromium` also fetches reads "Google Chrome … Copyright
+      2026 Google LLC. All rights reserved … See the Terms of Service" and is not registered: CI no longer fetches it (R208 (c1)).
+
+  - id: BR2
+    kind: browser
+    name: "chromium-headless-shell"
+    pin: "1248 linux/arm64"
+    ships: >-
+      As BR1, on linux/arm64: builds/cft/156.0.8078.4/linux-arm64/chrome-headless-shell-linux-arm64.zip (125,711,061 bytes).
+    named_in: [apps/pages/package.json]
+    licence: BSD-3-Clause
+    where_read: *shell_read
+    test: osi-software
+    status: confirmed
+    note: *shell_note
+
+  - id: BR3
+    kind: browser
+    name: "ffmpeg"
+    pin: "1013 linux/amd64"
+    ships: >-
+      Fetched in CI only, with the headless shell (`--only-shell` still fetches it: the install's own dry run at 1.64.1), from
+      Playwright's CDN (builds/ffmpeg/1013/ffmpeg-linux.zip; 5.1 MB unpacked): Playwright records video with it. Never shipped.
+    named_in: [apps/pages/package.json]
+    licence: LGPL-2.1-or-later
+    where_read: >-
+      The download at revision 1013: its COPYING.LGPLv2.1, and the binary's own `-version` and `-L` ("ffmpeg version
+      n7.0.1-playwright-build-1013 … is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser
+      General Public License"), built with no --enable-gpl and no --enable-nonfree, statically linking libvpx (BSD-3-Clause) and
+      zlib (Zlib); read on 9 December 2026.
+    test: osi-software
+    status: confirmed
+
+  - id: BR4
+    kind: browser
+    name: "ffmpeg"
+    pin: "1013 linux/arm64"
+    ships: >-
+      As BR3, on linux/arm64: builds/ffmpeg/1013/ffmpeg-linux-arm64.zip (sha256
+      457360e803a7d8d5f8f7f5ecf562b2d338f6b4f7f86339d0c31938a451e8878b).
+    named_in: [apps/pages/package.json]
+    licence: LGPL-2.1-or-later
+    where_read: >-
+      The arm64 download at revision 1013, read without running it: its COPYING.LGPLv2.1 (the LGPL 2.1 text) and the binary's
+      own strings (`n7.0.1-playwright-build-1013`, aarch64; neither --enable-gpl nor --enable-nonfree); read on 9 December 2026.
     test: osi-software
     status: confirmed
   - id: B1

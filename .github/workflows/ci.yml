@@ -975,6 +975,9 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/working_set/test_connection_strength_access_control.py
           ../OspreyFlow_Build/tests/services/api/test_alert_close_approval.py
           ../OspreyFlow_Build/tests/services/api/test_rule_schedule.py
+          ../OspreyFlow_Build/tests/services/api/test_case_routes_without_investigate_live.py
+          ../OspreyFlow_Build/tests/services/api/test_private_rule_owner_alone.py
+          ../OspreyFlow_Build/tests/services/api/test_rule_audit_owners_alone_store.py
           ../OspreyFlow_Build/tests/services/api/test_list_refresh_schedule.py
           ../OspreyFlow_Build/tests/services/api/test_load_checks.py
           ../OspreyFlow_Build/tests/services/api/test_pin_calls_refresh_live.py
@@ -1039,6 +1042,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/search_index/test_search_leak_live.py
           ../OspreyFlow_Build/tests/services/search_index/test_ask_whole_case_leak_live.py
           ../OspreyFlow_Build/tests/services/search_index/test_conduit_feed_live.py
+          ../OspreyFlow_Build/tests/services/search_index/test_rebuild_waits_for_the_graph.py
           ../OspreyFlow_Build/tests/services/api/test_batch_expansion_live.py
           ../OspreyFlow_Build/tests/connectors/test_sql_connector_live.py
           ../OspreyFlow_Build/tests/services/api/test_list_rows_parquet_live.py
@@ -1067,6 +1071,154 @@ jobs:
         if: ${{ always() }}
         working-directory: ${{ runner.temp }}  # exists even when checkout never ran (R75)
         run: docker rm -f azurite objectstore 2>/dev/null || true
+
+  # R198 condition 6 (the owner, 9 December 2026): the Prison Intelligence seed, whole, into a fresh stack, through the
+  # command an operator runs (`python -m scripts.seed_pid`, which `test_pid_seed_live.py` runs as a subprocess): a second
+  # seed adds nothing, the rehearsal reset restores the starting state, a live reports run with resolution on enqueues
+  # its job, and the demo analyst fetches a picture. The module skips unless OSPREYFLOW_RUN_SLOW=1, so `conformance`'s
+  # stores part collects it (tests/ingest) and skips it; this job is where it runs. Its own job and its own stores,
+  # never `conformance`'s: the seed writes about 100,000 rows into ArcadeDB's `ospreyflow` database (run_resources.py
+  # fixes that name), and its cases count what the stack holds. Its own host ports too (12482, 5436, 6382, 9002), so it
+  # can share a runner host with `conformance`. The stack dump is off, as for `conformance`'s Prison Intelligence
+  # module (the owner, 3 December 2026): the seed runs for minutes inside one fixture.
+  pid-seed-live:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, conformance]
+    timeout-minutes: 60
+    services:
+      arcadedb:
+        image: arcadedata/arcadedb:26.10.1
+        ports:
+          - 127.0.0.1:12482:2480
+        env:
+          JAVA_OPTS: "-Darcadedb.server.rootPassword=playwithdata123 -Darcadedb.gremlin.engine=groovy"
+          ARCADEDB_OPTS_MEMORY: "-Xms1G -Xmx4G"
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost:2480/api/v1/ready"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8.0
+        ports:
+          - 127.0.0.1:6382:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      postgres:
+        image: postgres:16
+        ports:
+          - 127.0.0.1:5436:5432
+        env:
+          POSTGRES_USER: osprey
+          POSTGRES_PASSWORD: playwithdata123
+          POSTGRES_DB: ospreyflow
+        options: >-
+          --health-cmd "pg_isready -U osprey -d ospreyflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ARCADEDB_HOST: localhost
+      ARCADEDB_HTTP_PORT: "12482"
+      ARCADEDB_ROOT_PASSWORD: playwithdata123
+      VALKEY_HOST: localhost
+      VALKEY_PORT: "6382"
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5436"
+      POSTGRES_USER: osprey
+      POSTGRES_PASSWORD: playwithdata123
+      POSTGRES_DB: ospreyflow
+      MINIO_ENDPOINT: "localhost:9002"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      OSPREYFLOW_RUN_SLOW: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      # The object store needs its own command line, which `services:` cannot give it (as in `conformance`).
+      - name: Start the object store (SeaweedFS)
+        run: |
+          docker rm -f pid-seed-objectstore 2>/dev/null || true
+          docker run -d --name pid-seed-objectstore -p 127.0.0.1:9002:8333 \
+            -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
+            -e WEED_MASTER_VOLUME_GROWTH_COPY_1=1 \
+            chrislusf/seaweedfs:4.48 \
+            server -s3 -dir=/data -s3.port=8333 -volume.max=1000 \
+            -master.volumeSizeLimitMB=1024 -master.volumePreallocate=false
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:9002/healthz >/dev/null && break
+            sleep 3
+          done
+          curl -sf http://localhost:9002/healthz >/dev/null || { docker logs pid-seed-objectstore; exit 1; }
+      - run: uv sync
+      # The module's scratch (`<tmp>/pid-seed-live`) and the seed's DuckDB, in this run's own folder, so a self-hosted
+      # runner's earlier run leaves nothing for this one to find.
+      - name: The Prison Intelligence seed, whole, on a fresh stack
+        env:
+          TMPDIR: ${{ runner.temp }}
+          ANALYTICS_DB_PATH: ${{ runner.temp }}/pid-seed-analytics.duckdb
+        run: >-
+          rm -rf "$TMPDIR/pid-seed-live" "$ANALYTICS_DB_PATH" &&
+          uv run pytest -c ../OspreyFlow_Build/pytest.ini -o faulthandler_timeout=0 -v
+          ../OspreyFlow_Build/tests/ingest/test_pid_seed_live.py
+      - name: Remove the hand-started container (a self-hosted runner keeps it otherwise)
+        if: ${{ always() }}
+        working-directory: ${{ runner.temp }}  # exists even when checkout never ran (R75)
+        run: docker rm -f pid-seed-objectstore 2>/dev/null || true
+
+  # Owner ruling R200 (9 December 2026): a fresh local-lite deployment, built from this checkout and installed by the operator's own
+  # command with the demo accounts and the three demo packs (hmp, operation-ledger, prison-intelligence: each seeded by `demo add`'s
+  # own `scripts.seed_internal`), then Playwright walkthroughs of the three packs on that same deployment. They check behaviour only
+  # (apps/pages/test/walkthroughs/checks.ts: each step loads, its key elements are found by role or label, no 5xx, no console error;
+  # no pixels), as the demo analyst: each pack's steps file (steps/<pack>.json), and for HMP and Operation Ledger the case walk lifted
+  # from the owner's visual sweep of 9 December 2026 (case-walk.ts, R205), whose known faults (F01, F02, F03, F05) are strict
+  # test.fail: a fix that lands makes the run fail until its marker comes off. Its own job, apart from
+  # pid-seed-live: that module needs the Conduit stopped and the stores' own ports, and resets and re-runs what it seeds, so it
+  # proves the Prison Intelligence seed on stores of its own while this job walks a deployment as an analyst meets it. A whole
+  # deployment needs about 16 GiB (harness.apply's preflight floor, exit-tests.yml), and Chromium's headless shell about 273 MB
+  # unpacked (126 MB to download).
+  pack-walkthroughs:
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, osprey, suite]
+    timeout-minutes: 120
+    env:
+      # A name and an address of this run's own, under a home folder of this run's own (OSPREY_WALK_HOME, set by the first step;
+      # deployment.sh): nothing is shared with an earlier run, the checkout's osprey.yaml or the runner user's own deployments.
+      OSPREY_WALK_NAME: walk-${{ github.run_id }}
+      OSPREY_WALK_ORIGIN: https://walk-${{ github.run_id }}.localhost:18643
+    steps:
+      # The runner context is not allowed in a job-level env, so the home folder is set here, first, for every later step
+      # (the deployment's removal too).
+      - name: This run's own home folder
+        working-directory: ${{ runner.temp }}  # exists before the checkout (R75)
+        run: echo "OSPREY_WALK_HOME=$RUNNER_TEMP/walk-home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: uv sync
+      - run: npm ci
+      # The headless shell alone (R208 (a)): every launch here is headless, and it and its ffmpeg are the builds the register holds
+      # (BR1-BR4); not the full Chrome for Testing build `install chromium` also fetches.
+      - run: npx playwright install --only-shell chromium
+        working-directory: OspreyFlow_Core/apps/pages
+      # The four checks shown red on planted faults before anything leans on them (CLAUDE.md rule 15): a plain local server, no stack.
+      - name: The walkthroughs' checks, on planted faults
+        run: npm run test:walkthroughs:selftest --workspace apps/pages
+      - name: A fresh local-lite deployment with the three demo packs
+        run: bash apps/pages/test/walkthroughs/deployment.sh up
+      - name: The three packs' walkthroughs, as the demo analyst
+        # R200: non-blocking in run 3 only, blocking after; the owner deletes this line once run 3's walkthroughs are on record.
+        continue-on-error: true
+        run: npm run test:walkthroughs --workspace apps/pages
+      - name: Remove the deployment (a self-hosted runner keeps it otherwise)
+        if: ${{ always() }}
+        run: bash apps/pages/test/walkthroughs/deployment.sh down
 
   # `ModelPort`'s conformance suite (Phase 6 Stage 1) — needs a live LiteLLM
   # proxy in front of Ollama, pinned per spec/06_DECISIONS.md ADR-020. A
@@ -1487,6 +1639,9 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/working_set/test_connection_strength_access_control.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_alert_close_approval.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_rule_schedule.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_case_routes_without_investigate_live.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_private_rule_owner_alone.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_rule_audit_owners_alone_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_list_refresh_schedule.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_load_checks.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_pin_calls_refresh_live.py
@@ -1550,6 +1705,7 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/search_index/test_search_leak_live.py
           --ignore=../OspreyFlow_Build/tests/services/search_index/test_ask_whole_case_leak_live.py
           --ignore=../OspreyFlow_Build/tests/services/search_index/test_conduit_feed_live.py
+          --ignore=../OspreyFlow_Build/tests/services/search_index/test_rebuild_waits_for_the_graph.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_batch_expansion_live.py
           --ignore=../OspreyFlow_Build/tests/harness/test_restore_drawn_layer.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_grading_registry.py
@@ -1604,7 +1760,9 @@ jobs:
       - run: npm ci
       # The kit's contrast check (ruling R18) measures pages in Chromium.
       # Chromium's system packages are installed once on the self-hosted server (the owner's admin step).
-      - run: npx playwright install chromium
+      # R208 (c1): the headless shell alone (every launch here is headless; the register's BR1-BR4 hold it and its ffmpeg), not
+      # the full Chrome for Testing build a plain `install chromium` also fetches.
+      - run: npx playwright install --only-shell chromium
         working-directory: OspreyFlow_Core/apps/pages
       - name: make test-pages
         working-directory: .
