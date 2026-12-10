@@ -2,7 +2,7 @@
 // prototype draws no empty graph of its own): the canvas's legend, which lists nothing while the graph holds nothing, was drawn over the
 // empty state's sentence ("Nothing is on this case's gra[...]"). Now nothing covers the empty state: each word of it, and each of its
 // links and buttons, is the topmost thing where it is drawn. Measured as a deployment draws it (the pack's stylesheet joined in), in the
-// graph-empty walk's world (`graphEmptyWalk.ts`).
+// graph-empty walk's world (`graphEmptyWalk.ts`). Words for a screen reader alone are not drawn, so are not measured (P4, 740a85342).
 import { expect, test } from "@playwright/test";
 
 import { openCases, withCases } from "./casesServer.js";
@@ -32,6 +32,9 @@ for (const width of [1280, 1440]) {
           const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
           for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             const text = n as Text;
+            // Words for a screen reader alone (a button's `govuk-visually-hidden` ": Vance, Ryan") are clipped to one pixel and drawn
+            // nowhere, so nothing can be drawn over them; their text runs on past the clip, where the canvas is (P4 put the list inside it).
+            if (text.parentElement?.closest(".govuk-visually-hidden")) continue;
             const words = text.data.split(/(\s+)/);
             let at = 0;
             for (const w of words) {

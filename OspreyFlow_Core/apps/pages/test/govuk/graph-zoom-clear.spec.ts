@@ -3,8 +3,10 @@
 // buttons, links, fields, summaries and the status lines (the canvas's own drawing, the backdrop the zoom lies on, is not content).
 // Boxes are clipped by their scrolling ancestors first, so a row scrolled out of the empty list's own window is not counted.
 //
-// Red at 0608a6b81 (the real page): at 390 the empty list, a box centred on the canvas that ran past it, lay under Zoom in, Zoom out and Fit
-// to view, and the zoom lay over the timeline's heading. Run: `npx playwright test --config test/govuk/playwright.config.ts graph-zoom-clear`
+// Red at 0608a6b81 (the real page, run 10 December 2026): ZC1 at 390 fails on "the list lies inside the canvas's box" (the list was drawn
+// above the canvas and ran past it); in this world at 390x900 the zoom met no content there, so the overlap check itself was shown red by
+// a plant instead: the zoom moved to the canvas's top left (`top` for `bottom`) meets the empty list and the graph's own links, ZC1 and ZC2
+// at every width. Run: `npx playwright test --config test/govuk/playwright.config.ts graph-zoom-clear`
 // from `OspreyFlow_Core/apps/pages`. Measured as a deployment draws it (the pack's stylesheet joined in).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

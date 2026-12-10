@@ -71,8 +71,12 @@ test.describe("what raises alerts with scripts", () => {
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
         "a: Home",
+        // R223 (P2): the frame's plain Search link (this world draws no pack stylesheet, so it and the box are both stops).
+        "a: Search",
         "input: Search this case", "button: Search",
         "a: Your account", "button: Sign out",
+        // R223 (P2): the case bar's Ask AI on a page outside /cases with a case chosen.
+        "a: AI Ask AI about this case",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
         // R109: with a case chosen, the tree begins with a plain Change case.
@@ -170,8 +174,13 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Home",
           "a: Analyse networks",
           "a: Rules and alerts",
+          // R223 (P2): the frame's plain Search link (this world draws no pack stylesheet, so it and the box are both stops).
+          "a: Search",
           "input: Search this case", "button: Search",
           "a: Your account", "button: Sign out",
+          // R223 (P2): Where you are's place, a parent crumb, and the case bar's Ask AI.
+          "a: Rules and alerts",
+          "a: AI Ask AI about this case",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
           "a: Change case",
           ...treeStops("case-rulebook", null),

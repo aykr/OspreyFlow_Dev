@@ -39,7 +39,11 @@ const TAB_ORDER = [
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
   // Rules and alerts: this reader can open a Reports page, a page of it (the owner's answer of 5 December 2026, 12:21, point 3).
+  // R223 (P2): the frame's plain Search link (this world draws no pack stylesheet, so it and the box are both stops).
+  "a: Search",
   "input: ", "button: Search", "a: Your account", "button: Sign out",
+  // R223 (P2): the case chosen, Where you are's place is a parent crumb; no Ask AI, as this reader holds no right to investigate (R121).
+  "a: Analyse networks",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
   // the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts').
