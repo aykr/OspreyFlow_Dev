@@ -35,21 +35,26 @@ async function holder(page: Page): Promise<string> {
  * An address with no fragment, or one naming nothing that can take focus, is not waited on: no focus will come to wait for.
  */
 export async function settledForKeys(page: Page, within = SETTLE_MS): Promise<void> {
-  await page.waitForLoadState("load");
-  const id = decodeURIComponent(new URL(page.url()).hash.slice(1));
-  if (id === "") return;
-  const waits = await page.evaluate((target) => {
-    const t = document.getElementById(target);
-    return t !== null && t.matches("a[href], area[href], button, input, select, textarea, summary, [tabindex], [contenteditable]");
-  }, id);
-  if (!waits) return;
   const deadline = Date.now() + within;
+  let id = "";
   for (;;) {
-    const done = await page.evaluate((target) => {
-      const at = document.activeElement;
-      return at === document.getElementById(target) || (at !== null && at !== document.body);
-    }, id);
-    if (done) return;
+    try {
+      // The whole look is made again whenever a navigation lands in the middle of it (PE55 and PE56 under load: a form's page was
+      // still being replaced when the first look was made, and `page.evaluate` said its context was destroyed): the page read is the
+      // one now showing, never the one a step ago.
+      await page.waitForLoadState("load");
+      id = decodeURIComponent(new URL(page.url()).hash.slice(1));
+      if (id === "") return;
+      const state = await page.evaluate((target) => {
+        const t = document.getElementById(target);
+        const focusable = t !== null && t.matches("a[href], area[href], button, input, select, textarea, summary, [tabindex], [contenteditable]");
+        const at = document.activeElement;
+        return { focusable, done: at === t || (at !== null && at !== document.body) };
+      }, id);
+      if (!state.focusable || state.done) return;
+    } catch (error) {
+      if (!/Execution context was destroyed|because of a navigation/i.test(String(error))) throw error;
+    }
     if (Date.now() > deadline) {
       throw new Error(`The browser never gave #${id} the focus its address names, in ${String(within / 1000)} s; ${await holder(page)} has it.`);
     }

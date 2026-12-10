@@ -165,3 +165,46 @@ test.describe("focus then Enter, with scripts switched off, where no fragment's 
     }
   });
 });
+
+// A navigation landing in the middle of the helper's own look at the page (PE55 and PE56 at `aec8b4732`, under load: a form's page was still
+// being replaced when the helper's first `page.evaluate` ran, and the browser said "Execution context was destroyed, most likely because of
+// a navigation"). The plant is that same error, made by the browser itself: the first `evaluate` the helper makes starts a navigation from
+// inside the page, as the evaluation itself, and never returns, so it rejects the moment the old page goes.
+function navigatesDuringFirstLook(page: Page, to: string): Page {
+  let looks = 0;
+  return new Proxy(page, {
+    get(target, key) {
+      if (key === "evaluate") {
+        return (...args: unknown[]): Promise<unknown> => {
+          looks += 1;
+          if (looks === 1) {
+            // Synchronously: with scripts off a page's own timers never run, but the evaluation does.
+            return target.evaluate((next) => {
+              location.href = next;
+              return new Promise<never>(() => undefined);
+            }, to);
+          }
+          return (target.evaluate as (...a: unknown[]) => Promise<unknown>)(...args);
+        };
+      }
+      const v: unknown = Reflect.get(target, key);
+      return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
+}
+
+test.describe("focus then Enter, with scripts switched off, when a navigation lands in the middle of its look", () => {
+  test("it looks again at the page now showing, and Enter opens the step's drawer", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}${PIPELINE}&item=1#drawer`);
+      await page.waitForLoadState("load");
+      const meanwhile = navigatesDuringFirstLook(page, `${PIPELINE}&item=2#drawer`);
+      await focusThenEnter(meanwhile, stepLink(page));
+      await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
+    } finally {
+      await s.stop();
+    }
+  });
+});
