@@ -56,14 +56,16 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN, "Quay lights"],
   ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN, "Quay lights"],
   ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
-  ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
+  ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", true, RA, "Harbour inquiry"],
   // The alert's reader holds their role's real rights (the recording corrected to the Conduit: review should-fix 1), the gate among them:
   // they can open the alert, so Rules and alerts is drawn and current (point 3).
-  ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false, RA],
-  ["Alert rules", "/rules?case=case-b9", "b9-rules", false, RA],
-  ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false, RA],
+  ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", true, RA, "Perimeter inquiry"],
+  ["Alert rules", "/rules?case=case-b9", "b9-rules", true, RA, "Perimeter inquiry"],
+  ["Hotlists", "/watches?case=case-b9", "b9-hotlists", true, RA, "Perimeter inquiry"],
+  // R223 (P2): Reports, Rules and alerts and Connection strength carry the case in the address, so they draw Where you are with the case's
+  // name and Ask AI as the case's own pages do (an alert's own page takes its case from the render's `frameCase`; a reader without investigate has no Ask AI, R121, as on Figures).
   // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55): Figures is Analyse networks'.
-  ["Figures", "/reports?case=case-wing", "reports-figures", false, AN],
+  ["Figures", "/reports?case=case-wing", "reports-figures", false, AN, "Wing review"],
   ["Admin", "/admin", "admin-index", false, "Admin"],
   ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false, "Admin"],
   ["Your account", "/account", "account", false, null],
@@ -155,7 +157,7 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
   // FE1 (R96): Search in the service navigation row, none in the context bar; the strip and that row pinned.
   it("FE1: a Search left out of the service navigation, or one drawn in the context bar, is found", async () => {
     const real = await html("/cases?case=c-quay", "case-page");
-    const form = /<form class="app-nav-search"[\s\S]*?<\/form>/.exec(real)?.[0];
+    const form = /<form class="app-nav-search[^"]*"[\s\S]*?<\/form>/.exec(real)?.[0];
     expect(form).toBeDefined();
     const gone = real.replace(form as string, "");
     expect((await frameProblems(gone, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the service navigation has no Search"]);

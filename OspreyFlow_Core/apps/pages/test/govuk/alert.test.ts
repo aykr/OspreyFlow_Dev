@@ -26,7 +26,7 @@ import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
 import { checkPage } from "../kit/pageRules.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { PAGES_REPORTS, treeLinks, treeStops } from "../support/placeTree.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -199,7 +199,7 @@ describe("an alert's own page (the govuk tree)", () => {
     // are drawn by them), and the case's members for the Give to form, which the route refuses a Viewer: GETs and nothing else.
     const calls = w.conduit.calls.map((c) => `${c.method} ${c.path}`);
     expect(calls[0]).toBe(`GET ${addressPath(CLAIMED)}`);
-    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights", ...FRAME_READS].sort());
+    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights", ...CASE_FRAME_READS].sort());
     // The case's members are refused a Viewer (403, the route's own): that read is no golden, and the form is not drawn.
     expect(w.conduit.misses.map((m) => m.path)).toEqual(["/v1/investigations/case-wing/alert-assignees"]);
     // A Conduit that is not the route: the same explanation with no name for its holder. The page says "a member", never the id.
@@ -448,7 +448,9 @@ describe("an alert's own page (the govuk tree)", () => {
     const real = (await p.get(pageUrl(CITING))).text;
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
-      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "button: Search", "a: Your account", "button: Sign out",
+      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Search", "button: Search", "a: Your account", "button: Sign out",
+      // R223 (P2): the alert's case flows through: its place a link in Where you are, and Ask AI.
+      "a: Rules and alerts", "a: AI Ask AI about this case",
       // Batch 9: Rules and alerts' tree, beside the alert, for its case; then (R52) Show on the graph, in What matched, before the
       // work forms.
       "a: Change case",

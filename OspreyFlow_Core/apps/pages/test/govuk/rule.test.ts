@@ -35,7 +35,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { testClock } from "../support/clock.js";
 import { checkPage } from "../kit/pageRules.js";
-import { FRAME_PATHS } from "../support/frameRead.js";
+import { CASE_FRAME_PATHS, FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -318,7 +318,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
     expect(words(last.text)).toContain("Showing 301 to 340 of 340 entries.");
     expect(auditRows(last.text)).toHaveLength(40);
     expect(linksOf(last.text).map((l) => l.text)).not.toContain("Show more");
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([AUDIT, ...FRAME_PATHS, `${AUDIT}?offset=100`, ...FRAME_PATHS, `${AUDIT}?offset=300`, ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([AUDIT, ...CASE_FRAME_PATHS, `${AUDIT}?offset=100`, ...CASE_FRAME_PATHS, `${AUDIT}?offset=300`, ...CASE_FRAME_PATHS]);
   });
 
   it("RU21: access control, the audit read: an entry withheld from one reader is neither drawn nor counted for them", async () => {

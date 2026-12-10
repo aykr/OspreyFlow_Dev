@@ -33,7 +33,7 @@ import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/gla
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -803,9 +803,12 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
       // The frame's Search (FE1, R96: in the service navigation row, before the account): outside a case, Search your cases.
+      "/cases Search",
       "button Search",
       "/account Your account",
       "button Sign out",
+      // R223 (P2): Where you are names the case, so its place is a link to the place's first page.
+      "/cases Analyse networks",
       // The case's Reports tab row, Figures current (owner, 14:55: Reports is the case's, not Rules and alerts'); its tabs those this
       // reader's rights hold (GR6a1: Published, for the Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in
       // this app's page list).
@@ -848,7 +851,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(v.conduit.calls.map((c) => c.path)).toEqual([
       `/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`,
       // The GOV.UK frame's own two reads (FRM1: the places' rights, HM2; the marking scheme, SB2), after the page's.
-      ...FRAME_READS.map((read) => read.split(" ")[1]),
+      ...CASE_FRAME_READS.map((read) => read.split(" ")[1]),
     ]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);

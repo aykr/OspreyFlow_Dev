@@ -273,7 +273,8 @@ describe("the places in the GOV.UK header", () => {
     const w = await world(["investigate", "manage_people"]);
     const html = (await get(w, "/help")).text;
     // Then the frame's Search (FE1, R96), before the account.
-    expect(stops(html).slice(0, 7)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Admin", "button: Search", "a: Your account", "button: Sign out"]);
+    // R223 (P2): the plain Search link, shown in a narrow window in the box's place, comes first.
+    expect(stops(html).slice(0, 8)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Admin", "a: Search", "button: Search", "a: Your account", "button: Sign out"]);
     expect(navOf(html)).not.toMatch(/<script|\son[a-z]+=/i);
   });
 

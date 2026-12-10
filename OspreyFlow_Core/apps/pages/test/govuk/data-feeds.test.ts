@@ -28,7 +28,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
-import { FRAME_PATHS } from "../support/frameRead.js";
+import { CASE_FRAME_PATHS, FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -243,7 +243,7 @@ describe("data feeds (the govuk tree)", () => {
   it("DF8: one render is one read of the feeds and one of the person's rights, as the person; the page is in the route list and the page list", async () => {
     const v = await visit("official-editor");
     await v.get(page());
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/data-feeds`, "/v1/me/rights", ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/data-feeds`, "/v1/me/rights", ...CASE_FRAME_PATHS]);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     expect(PAGES.find((p) => p.id === "reports-data-feeds")).toMatchObject({ path: PATH, methods: ["GET"], trees: ["govuk"] });
     expect(readFileSync(join(PAGES_DIR, "tree-govuk", "routes.yaml"), "utf8").match(/^ {2}- \/reports\/data-feeds$/gm)?.length).toBe(1);

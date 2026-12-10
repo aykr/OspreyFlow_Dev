@@ -60,9 +60,19 @@ export interface CaseBar {
 const SEARCH_PATH = "/cases/search";
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
+/**
+ * The pages outside `/cases` that are a case's when their address names one (R109; the owner's R223, P2): Reports, Connection strength,
+ * and Rules and alerts' pages. They draw the case bar (the case in Where you are, Ask AI) but not the case's own navigation (P3's).
+ * Load data (`/studio`) is not here: it is keyed by the unit's datasets, never a case (FC14; ADR-146 Amendment 8).
+ */
+const CASE_PREFIXES: readonly string[] = ["/reports", "/connection-strength", "/alert-queue", "/alerts", "/rules", "/watches"];
+
+/** Whether `path` is one of the pages outside `/cases` that is a case's when its address names one. */
+export const carriesTheCase = (path: string): boolean => CASE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+
 /** The bar for a request to `path` with `query`, or `undefined` when it is not a case page. */
 export function caseBarFor(path: string, query: Record<string, unknown>): CaseBar | undefined {
-  if (path !== "/cases" && !path.startsWith("/cases/")) return undefined;
+  if (path !== "/cases" && !path.startsWith("/cases/") && !carriesTheCase(path)) return undefined;
   const caseId = query["case"];
   if (!plain(caseId)) return undefined;
   const id = encodeURIComponent(caseId);
@@ -114,7 +124,11 @@ export function caseBarInFrame(): RequestHandler {
       // A page's own refusal of what was asked on it (the search page's, `keepCaseBar`) keeps the bar: the words are searched from the
       // frame there. Every other answer of 400 or more, a refusal of the reader included, has none.
       const kept = opts["keepCaseBar"] === true && req.path === SEARCH_PATH;
-      const bar = view === "error" || (res.statusCode >= 400 && !kept) || !req.session?.auth ? undefined : caseBarFor(req.path, req.query as Record<string, unknown>);
+      // An alert's page names the alert in its address and the case in the render's `frameCase` (`chosenCaseOf`, R109).
+      const asked = req.query as Record<string, unknown>;
+      const frameCase = (res.locals as Record<string, unknown> | undefined)?.["frameCase"];
+      const named = carriesTheCase(req.path) && asked["case"] === undefined && typeof frameCase === "string" ? { ...asked, case: frameCase } : asked;
+      const bar = view === "error" || (res.statusCode >= 400 && !kept) || !req.session?.auth ? undefined : caseBarFor(req.path, named);
       if (bar === undefined) {
         render(view, opts, cb);
         return;
@@ -129,12 +143,14 @@ export function caseBarInFrame(): RequestHandler {
       const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
       // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
       const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-      const caseTabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined), typeof (req.query as Record<string, unknown> | undefined)?.["analyse"] === "string");
+      // The pages outside /cases have no case navigation (P3's to change): the bar alone.
+      const inCases = req.path === "/cases" || req.path.startsWith("/cases/");
+      const caseTabs = !inCases ? undefined : caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined), typeof (req.query as Record<string, unknown> | undefined)?.["analyse"] === "string");
       // FC2: a page's own tools (the graph's) join the row's More tools; the page has offered only what its reader may open.
-      const tabs = Array.isArray(own.moreTools) ? withMoreTools(caseTabs, own.moreTools as { text: string; href: string }[]) : caseTabs;
+      const tabs = caseTabs !== undefined && Array.isArray(own.moreTools) ? withMoreTools(caseTabs, own.moreTools as { text: string; href: string }[]) : caseTabs;
       // FE1 (the owner's ruling (b) of 6 December 2026): on a view's own page (its render says `caseHeading`) whose tab is current, the
       // case's name is the page's one h1 and the page's own name an h2; every other case page keeps its own h1. The title is the page's.
-      const caseHeading = opts["caseHeading"] === true && tabs.views.some((v) => v.current);
+      const caseHeading = tabs !== undefined && opts["caseHeading"] === true && tabs.views.some((v) => v.current);
       render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, tabs, caseHeading, ...about } }, cb);
     }) as typeof res.render;
     next();

@@ -459,7 +459,8 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf((m[2] as string).replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, "")));
     // The Generic header's home link (the organisation's name), then the service's name to Home, the places, the header links, and the account.
     // The frame's Search (FE1, R96) sits before the account; its box is no link or button.
-    expect(stops.slice(0, 8)).toEqual(["Skip to main content", "A department", "Test service", "Analyse networks", "Help", "Search", "Your account", "Sign out"]);
+    // R223 (P2): the plain Search link, for a narrow window, comes first (the stylesheet shows it or the box, never both).
+    expect(stops.slice(0, 9)).toEqual(["Skip to main content", "A department", "Test service", "Analyse networks", "Help", "Search", "Search", "Your account", "Sign out"]);
     expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
   });
 });

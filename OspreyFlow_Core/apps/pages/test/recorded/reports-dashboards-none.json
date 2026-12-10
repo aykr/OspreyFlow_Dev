@@ -1,6 +1,7 @@
 {
   "about": "The Dashboards page for a person who may read reports and may open no dashboard: none is registered, or none counts only cases they can see (the route answers both with an empty list). Synthetic.",
   "answers": [
+    { "request": "GET /v1/investigations", "status": 200, "body": [{"id": "c-harbour", "name": "Harbour inquiry"}, {"id": "case-harbour", "name": "Harbour inquiry"}] },
     { "request": "GET /v1/reports/dashboards", "status": 200, "body": [] },
     { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["read_reports"] } },
     { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } }

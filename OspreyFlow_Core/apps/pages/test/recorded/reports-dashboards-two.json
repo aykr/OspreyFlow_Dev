@@ -1,6 +1,7 @@
 {
   "about": "The Dashboards page for a person who may read reports and may open two dashboards, each counted for a dashboard identity whose every case they can see. The pass for the first is as the guest-token route gives it (a five-minute read-only pass, the embedded dashboard's id, and the address the dashboards are served from). Synthetic: no real address, name or key.",
   "answers": [
+    { "request": "GET /v1/investigations", "status": 200, "body": [{"id": "c-harbour", "name": "Harbour inquiry"}, {"id": "case-harbour", "name": "Harbour inquiry"}] },
     { "request": "GET /v1/reports/dashboards", "status": 200, "body": [{ "slug": "harbour-weekly", "title": "Harbour weekly figures" }, { "slug": "compliance-board", "title": "Compliance board" }] },
     { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["read_reports", "investigate"] } },
     { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } },
