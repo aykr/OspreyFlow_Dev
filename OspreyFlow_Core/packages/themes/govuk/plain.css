@@ -420,3 +420,8 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 .govuk-template main h2:not(:first-child):not(.live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *, .search-layout__side *) { margin-top: 30px; }
 .govuk-template main p + :is(ul, ol):not(.live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *) { margin-top: 10px; }
 .govuk-template main form :is(input.govuk-input, textarea.govuk-textarea):not([class*="--width-"]):not(table *, .live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *) { max-width: 32.5rem; }
+
+/* 0.7.5 P7 (the prototype's `reports` screen): a page's title row, the h1 and its one primary action at the right of it. */
+.govuk-template .app-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-24); margin-bottom: var(--sp-16); }
+.govuk-template .app-title-row > h1 { margin: 0; }
+.govuk-template .app-title-row > .govuk-button { margin: 0 0 0 auto; }

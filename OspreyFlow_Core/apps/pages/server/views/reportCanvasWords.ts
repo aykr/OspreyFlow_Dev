@@ -24,7 +24,7 @@ export const VIEW_CHOICES: Readonly<Record<"item" | "event", { value: string; te
 };
 
 export const CANVAS_WORDS = {
-  title: "Reports built in this case",
+  title: "Reports",
   lede: "Charts and tables built from this case's data to help test a hypothesis. Open one to read it, or change it with Edit.",
   ledeViewer: "Charts and tables built from this case's data to help test a hypothesis.",
   reportHead: "Report",

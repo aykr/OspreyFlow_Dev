@@ -25,7 +25,7 @@ test.describe("the report canvas with scripts switched off", () => {
     await withReportCanvas(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${REPORT_CANVAS_PAGE}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports built in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports");
       await expect(page.getByRole("link", { name: "Calls around the throw-overs", exact: true })).toHaveAttribute("href", `${REPORT_CANVAS_PAGE}&report=r-calls`);
       await page.getByRole("link", { name: "Start a report" }).or(page.getByRole("button", { name: "Start a report" })).first().press("Enter");
       await page.getByLabel("Report title").fill("Weekend calls");

@@ -100,7 +100,7 @@ test.describe("Reports › Published by keyboard", () => {
       await expect(places.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("href", `/reports/canvas?case=${CASE}`);
       await press(page, places.getByRole("link", { name: "Reports", exact: true }));
       await expect(page).toHaveURL(`${base}/reports/canvas?case=${CASE}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports built in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports");
       // On its own page the tab is the current one, said and not linked; Published is a link back.
       await expect(places.getByRole("link", { name: "Reports", exact: true })).toHaveCount(0);
       await press(page, places.getByRole("link", { name: "Published", exact: true }));

@@ -29,10 +29,9 @@
 {% if view.kind == "list" %}
 {#- FC12's tab row (relay 14:41, Q-F2): Reports current, above the list, as the other Reports places draw it. -#}
 {% call sideNav(view.places) %}
-<h1>{{ words.title }}</h1>
+{#- P7 (the prototype's `reports` screen): the title is "Reports" and Start a report stands at the right of its row. -#}
+<div class="app-title-row"><h1>{{ words.title }}</h1>{% if view.mayChange %}{{ button({ text: words.start, href: view.startHref }) }}{% endif %}</div>
 <p>{{ words.lede if view.mayChange else words.ledeViewer }}</p>
-{% if view.mayChange %}<p>{{ button({ text: words.start, href: view.startHref }) }}</p>
-{% endif %}
 {% if view.rows.length %}
 {% set rows = [] %}
 {% for r in view.rows %}
