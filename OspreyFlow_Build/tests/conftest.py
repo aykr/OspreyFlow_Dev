@@ -40,11 +40,14 @@ from tests.port_guard import outside_reserved, pytest_configure, pytest_report_h
 # tests/local_docker_guard.py).
 # tests.worker_isolation: each pytest-xdist worker its own stores (admin T1 part 4); a no-op without -n.
 # tests.clock_skew: OSPREY_TEST_CLOCK_SKEW_SECONDS moves the clock past collection (CO2b); a no-op unset.
+# tests.faulthandler_timeout: pytest.mark.faulthandler_timeout(seconds), one slow test's own stack-dump timeout in place
+# of pytest.ini's 300 s (0.7.5 UX item 3); a no-op for a test without the mark.
 pytest_plugins = [
     "tests.store_mark",
     "tests.local_docker_guard",
     "tests.worker_isolation",
     "tests.clock_skew",
+    "tests.faulthandler_timeout",
 ]
 
 
