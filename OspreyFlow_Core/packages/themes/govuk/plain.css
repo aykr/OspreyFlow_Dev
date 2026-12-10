@@ -409,3 +409,11 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 }
 /* With the column hidden, Show takes the map's top right corner and the camera's buttons stand under it. */
 .govuk-template .case-map-layout[data-side-column="hidden"] .case-map__controls { top: calc(var(--sp-8) + var(--h-control-24) + var(--sp-16)); }
+
+/* 0.7.5 N4 (the owner's "compare: 1", R241; compare REPORT 15): the rhythm of a content page, ordinary or a case's view page. A heading that follows other
+   content has 30px above it (its own margin joins the margin of what ends above, so the larger holds); a paragraph and the list under it have 10px
+   between; and a form's text fields and areas stand at reading width, 520px, unless the page gave one a width class of its own. The graph's and the
+   map's working areas, the side panels and tables are not touched: their headings and fields are other patterns (N1, N2, P4). */
+.govuk-template main h2:not(:first-child):not(.live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *, .search-layout__side *) { margin-top: 30px; }
+.govuk-template main p + :is(ul, ol):not(.live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *) { margin-top: 10px; }
+.govuk-template main form :is(input.govuk-input, textarea.govuk-textarea):not([class*="--width-"]):not(table *, .live-graph *, .case-map-layout *, .panel-frames *, .app-side-type *) { max-width: 32.5rem; }
