@@ -1,5 +1,5 @@
 {
-  "about": "Batch 6, the case map's heat layer and hotspot cells (A2's answers as they will be once the analytics fix A1 is in: no bucket names or counts an end the reader cannot see). The map's own answers are map-depots.json's. Synthetic. Group 4 (f): the person's own record, which the marking strip reads when the page could not read what it draws (the owner, 5 December: never the floor). C-0154 Q3 (FC1): with the case's own read and its working set's members (`GET …/working-set/members`, a Subgraph sorted by id) holding the saved view's same items, or its same refusal, for the case's own map (`graph=now`).",
+  "about": "Batch 6, the case map's heat layer and hotspot cells (A2's answers as they will be once the analytics fix A1 is in: no bucket names or counts an end the reader cannot see). The map's own answers are map-depots.json's. Synthetic. Group 4 (f): the person's own record, which the marking strip reads when the page could not read what it draws (the owner, 5 December: never the floor). C-0154 Q3 (FC1): with the case's own read and its working set's members (`GET …/working-set/members`, a Subgraph sorted by id) holding the saved view's same items, or its same refusal, for the case's own map (`graph=now`). P8 (R231): the case map reads each vehicle's and person's sightings to count them for the trail's list (`POST /v1/analytics/sightings`, one subject a call); none here has any, answered as the real route answers a subject with none (`[]`).",
   "answers": [
     {
       "request": "GET /v1/handling-scheme",
@@ -2034,6 +2034,11 @@
         ],
         "edges": []
       }
+    },
+    {
+      "request": "POST /v1/analytics/sightings",
+      "status": 200,
+      "body": []
     }
   ]
 }

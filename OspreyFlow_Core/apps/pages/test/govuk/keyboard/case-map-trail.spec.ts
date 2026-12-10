@@ -251,6 +251,82 @@ test.describe("the case map's trail (batch 7, piece 5)", () => {
   });
 });
 
+/** An element's box on the page, or `undefined` when it is not drawn. */
+const boxOf = async (page: Page, selector: string): Promise<{ x: number; y: number; width: number; height: number } | undefined> => (await page.locator(selector).first().boundingBox()) ?? undefined;
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test.describe("the player over the map (P8; the owner's ruling R231)", () => {
+  test("MT9: with the map drawn, the player is over the map's bottom with a tick per sighting, and Play, Previous, Next and the slider work there by keyboard", async ({ page }) => {
+    switchReads({ trail: true });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      // Moved into the map's own box, out of the side panel.
+      await expect(page.locator("#case-map > #case-map-trail-player")).toBeVisible();
+      await expect(page.locator("#case-map-panel #case-map-trail-player")).toHaveCount(0);
+      // One tick per sighting, each its subject's, and decorative: the slider and the table carry the meaning.
+      const ticks = page.locator("#case-map-trail-ticks line");
+      await expect(ticks).toHaveCount(4);
+      await expect(page.locator("#case-map-trail-ticks")).toHaveAttribute("aria-hidden", "true");
+      expect(await ticks.evaluateAll((lines) => lines.map((l) => l.getAttribute("class")))).toEqual([
+        "case-map__tick case-map__tick--0",
+        "case-map__tick case-map__tick--1",
+        "case-map__tick case-map__tick--0",
+        "case-map__tick case-map__tick--0",
+      ]);
+      // Placed by time across the slice (07:00 to 09:00, 1,000 units): 07:31 is 258.
+      expect(Number(await ticks.first().getAttribute("x1"))).toBeCloseTo(((31 * 60) / (120 * 60 + 59)) * 1000, 0);
+      await tabToButton(page, TRAIL_WORDS.play);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#map")).toHaveAttribute("data-trail-playing", "on");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#map")).toHaveAttribute("data-trail-playing", "off");
+      await tabToButton(page, TRAIL_WORDS.next);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#map")).not.toHaveAttribute("data-trail-step", "-1");
+      const stepped = await attr(page, "data-trail-step");
+      await tabToButton(page, TRAIL_WORDS.previous);
+      await page.keyboard.press("Enter");
+      await expect.poll(async () => Number(await attr(page, "data-trail-step"))).toBeLessThanOrEqual(Number(stepped));
+      await tabTo(page, "the time slider", (el) => el.id === "case-map-trail-time");
+      await page.keyboard.press("Home");
+      await expect(page.locator("#map")).toHaveAttribute("data-trail-time", "2026-03-08T07:00:00Z");
+      registerCovered(REGISTRY, "use-the-player-over-the-map-by-keyboard");
+    }, WORLD);
+  });
+
+  // 1280 by 600: a short window, the map at its floor (30rem), where the player and the buttons come closest.
+  for (const [width, height] of [[1440, 900], [1280, 600], [1024, 768], [768, 1024], [390, 844]] as const) {
+    test(`MT10 at ${width}: the player covers none of the map's buttons; over the map's bottom, or under the map on a narrow window`, async ({ page }) => {
+      switchReads({ trail: true });
+      await page.setViewportSize({ width, height });
+      await withCaseMap(assets, async ({ base }) => {
+        await drawn(page, base);
+        const player = await boxOf(page, "#case-map-trail-player");
+        const map = await boxOf(page, "#map");
+        expect(player && map).toBeTruthy();
+        if (!player || !map) return;
+        // R225: no control of the map covered, its camera buttons nor any control MapLibre draws (a scale, if one is ever added).
+        for (const control of await page.locator(".case-map__controls button, .maplibregl-ctrl").all()) {
+          const box = await control.boundingBox();
+          if (box) expect(overlaps(player, box), `the player covers ${await control.textContent()}`).toBe(false);
+        }
+        if (width >= 640) {
+          // Over the map, along its bottom, inside it.
+          expect(player.y).toBeGreaterThan(map.y);
+          expect(player.y + player.height).toBeLessThanOrEqual(map.y + map.height + 0.5);
+          expect(player.x).toBeGreaterThanOrEqual(map.x - 0.5);
+          expect(player.x + player.width).toBeLessThanOrEqual(map.x + map.width + 0.5);
+        } else {
+          // 390: under the map, never over it.
+          expect(player.y).toBeGreaterThanOrEqual(map.y + map.height - 0.5);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }, WORLD);
+    });
+  }
+});
+
 test.describe("the trail with scripts off (batch 7, piece 5)", () => {
   test.use({ javaScriptEnabled: false });
 

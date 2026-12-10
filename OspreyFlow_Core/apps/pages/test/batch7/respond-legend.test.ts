@@ -81,7 +81,8 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
   it("RK2: with the heat read off (as before A1), no counts are asked for, every place is one size, and the page says why", async () => {
     switchReads({ heat: false });
     const page = await openPage(MAP, { recording: mapWorld() });
-    expect(page.calls.filter((c) => c.startsWith("POST /v1/analytics/"))).toEqual(["POST /v1/analytics/geometries"]);
+    // The trail's counts of each subject's sightings (R231) are the trail's own read, not the heat layer's.
+    expect(page.calls.filter((c) => c.startsWith("POST /v1/analytics/") && c !== "POST /v1/analytics/sightings")).toEqual(["POST /v1/analytics/geometries"]);
     const data = dataOf(page.html);
     expect(data.respond?.places.every((p) => p.events === null)).toBe(true);
     expect(text(doc(page.html).getElementById("case-map-key"))).toContain(RESPOND_WORDS.notSized);

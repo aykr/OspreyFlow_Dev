@@ -11,7 +11,11 @@
  *    then the body as `SightingRequest` reads it (a `filter` with a string `investigation_scope`, else 422), then the case's Viewer gate
  *    (a case not this world's: 404 `investigation_not_found`), then the subject's own sightings, inside the window with both ends
  *    included (`occurred_at >= valid_from AND occurred_at <= valid_to`, the adapters' own predicate), earliest first, at most
- *    `SIGHTINGS_CAP` (the adapters' `_MAX_SIGHTINGS`: cut short, as they are);
+ *    `SIGHTINGS_CAP` (the adapters' `_MAX_SIGHTINGS`: cut short, as they are). A sighting the reader may not see (`Model.withheld`) is
+ *    left out of every answer and nothing else changes: the adapters read the reader's access in their own `WHERE`
+ *    (`packages/adapters/analytics_duckdb/adapter.py:583-590`, `self._predicate(req.filter, principal)`; ClickHouse's alike), and the route
+ *    returns what they found (`services/api/app.py:13439-13465`), so a subject whose every sighting is withheld is answered `200 []`,
+ *    exactly as one with none;
  *  - `POST /v1/analytics/seen-together` (the "near" lane's route, `2026-12-03_0929_near-shape.md` §2): `investigate` first (403), then
  *    **501 `{"error": "not_available_yet"}` whatever is sent** (R47, the note's Revision 2), unless the test records what it answers
  *    once A1 lands.
@@ -79,7 +83,7 @@ export const SEEN: Record<string, Sighting[]> = {
 
 /** The depots, with the trail's vehicles, person and cameras added to the view and the Vehicle type to the ontology. */
 export function trailWorld(change: WorldChange = {}): Recording {
-  return mapWorld({
+  const world = mapWorld({
     ...change,
     items: [VAN, HATCH, KEEPER, ...CAMERAS, ...(change.items ?? [])],
     geometries: [
@@ -89,6 +93,10 @@ export function trailWorld(change: WorldChange = {}): Recording {
     ],
     types: [VEHICLE_TYPE, ...(change.types ?? [])],
   });
+  // The depots' recording answers the sightings read with `[]` (its night driver has none); here the route is modelled instead
+  // (`trailConduit`), unless the test recorded an answer itself.
+  if ((change.answers ?? []).some((a) => a.request === SIGHTINGS)) return world;
+  return { ...world, answers: world.answers.filter((a) => a.request !== SIGHTINGS) };
 }
 
 /** The recording with one more answer (or one replaced). */
@@ -128,12 +136,29 @@ export interface TrailConduit {
   url: string;
   seen: Seen[];
   unrecorded: string[];
+  /** The most sightings reads that were in flight at once. */
+  mostAtOnce: () => number;
   close(): Promise<void>;
 }
 
-export async function trailConduit(rec: Recording, seen: Record<string, Sighting[]>, rights: string[] = ["investigate", "run_pipelines"]): Promise<TrailConduit> {
+/** How the modelled sightings route behaves beyond its recording. */
+export interface Model {
+  /** Sightings the reader may not see: left out of every answer, as the adapters leave them out (see the header). */
+  withheld?: readonly Sighting[];
+  /** Each sightings read waits this long before it is answered, so reads overlap. */
+  delayMs?: number;
+  /** Subjects (item ids) whose read is never answered: the Conduit gone quiet. */
+  hang?: readonly string[];
+  /** Subjects (item ids) whose read fails with a 500. */
+  fail?: readonly string[];
+}
+
+export async function trailConduit(rec: Recording, seen: Record<string, Sighting[]>, rights: string[] = ["investigate", "run_pipelines"], model: Model = {}): Promise<TrailConduit> {
   const log: Seen[] = [];
   const unrecorded: string[] = [];
+  const visible: Record<string, Sighting[]> = Object.fromEntries(Object.entries(seen).map(([id, rows]) => [id, rows.filter((r) => !(model.withheld ?? []).includes(r))]));
+  let inFlight = 0;
+  let most = 0;
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -166,8 +191,18 @@ export async function trailConduit(rec: Recording, seen: Record<string, Sighting
       if (bare === SIGHTINGS || bare === TOGETHER) {
         if (!rights.includes("investigate")) return send(403, RIGHT_REFUSED);
         if (bare === TOGETHER) return send(501, NOT_YET);
-        const out = sightingsOf(body, seen);
-        return send(out.status, out.body);
+        const filter = isObject(body) && isObject(body["filter"]) ? body["filter"] : {};
+        const ids = Array.isArray(filter["node_ids"]) ? (filter["node_ids"] as string[]) : [];
+        if (ids.some((id) => (model.hang ?? []).includes(id))) return;
+        if (ids.some((id) => (model.fail ?? []).includes(id))) return send(500, { detail: "Internal Server Error" });
+        const out = sightingsOf(body, visible);
+        inFlight += 1;
+        most = Math.max(most, inFlight);
+        setTimeout(() => {
+          inFlight -= 1;
+          send(out.status, out.body);
+        }, model.delayMs ?? 0);
+        return;
       }
       unrecorded.push(withQuery);
       send(501, { detail: `no recording: ${withQuery}` });
@@ -178,7 +213,12 @@ export async function trailConduit(rec: Recording, seen: Record<string, Sighting
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     seen: log,
     unrecorded,
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    mostAtOnce: () => most,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -187,6 +227,8 @@ export interface TrailPage extends OpenedPage {
   asked: Seen[];
   /** The analytics reads among them (the geometries' left out). */
   reads: Seen[];
+  /** The most sightings reads in flight at once while the page was made. */
+  mostAtOnce: number;
 }
 
 const opened: TrailConduit[] = [];
@@ -197,8 +239,8 @@ export async function closeTrail(): Promise<void> {
 }
 
 /** Opens `path` signed in, against the trail's Conduit over `rec`; fails naming any request nobody recorded. */
-export async function openTrail(path: string, rec: Recording = trailWorld(), seen: Record<string, Sighting[]> = SEEN, rights?: string[]): Promise<TrailPage> {
-  const conduit = await trailConduit(rec, seen, rights);
+export async function openTrail(path: string, rec: Recording = trailWorld(), seen: Record<string, Sighting[]> = SEEN, rights?: string[], model?: Model): Promise<TrailPage> {
+  const conduit = await trailConduit(rec, seen, rights, model);
   opened.push(conduit);
   const forward = { conduitUrl: conduit.url, bodyMaxBytes: 1024 * 1024, uploadMaxBytes: 1024 * 1024, upstreamTimeoutSeconds: 2 };
   const page = await openPage(path, { recording: rec, app: { forward } });
@@ -210,7 +252,28 @@ export async function openTrail(path: string, rec: Recording = trailWorld(), see
 export function withReads(page: OpenedPage, conduit?: TrailConduit): TrailPage {
   const c = conduit ?? opened[opened.length - 1];
   const asked = c ? c.seen.splice(0) : [];
-  return { ...page, asked, reads: asked.filter((s) => s.request === SIGHTINGS || s.request === TOGETHER) };
+  return { ...page, asked, reads: asked.filter((s) => s.request === SIGHTINGS || s.request === TOGETHER), mostAtOnce: c ? c.mostAtOnce() : 0 };
+}
+
+/** The vehicles and people on the world's graph, by item id: each read once, with no window, for the trail's list (R231). */
+export const COUNTED = [KEEPER.id, VAN.id, HATCH.id, "k-person-1"] as string[];
+
+/**
+ * The reads a page made after the list's counts (R231). The counts come first, one read a subject with no window, each subject once and
+ * in no set order (they run side by side); this fails if they did not, and gives back what the page read after them.
+ */
+export function afterCounts(page: { reads: Seen[] }, counted: readonly string[] = COUNTED): Seen[] {
+  const first = page.reads.slice(0, counted.length);
+  const ids = first.map((r) => {
+    const filter = isObject(r.body) && isObject(r.body["filter"]) ? r.body["filter"] : {};
+    const nodes = filter["node_ids"];
+    if (r.request !== SIGHTINGS || filter["investigation_scope"] !== CASE || "window" in filter || !Array.isArray(nodes) || nodes.length !== 1) {
+      throw new Error(`not a count read: ${JSON.stringify(r)}`);
+    }
+    return String(nodes[0]);
+  });
+  if (JSON.stringify([...ids].sort()) !== JSON.stringify([...counted].sort())) throw new Error(`the counts read ${ids.join(", ")}, not ${counted.join(", ")}`);
+  return page.reads.slice(counted.length);
 }
 
 /** A path with the trail's fields added. */

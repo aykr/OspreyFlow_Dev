@@ -32,7 +32,7 @@ import { TRAIL_WORDS } from "../../server/views/batch7TrailWords.js";
 import { closeAll } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { switchReads } from "../support/analyticsSeam.js";
-import { CASE, CASE_NOT_FOUND, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, RIGHT_REFUSED, TOGETHER, VAN, answering, closeTrail, openTrail, trailPath, trailWorld } from "./support/trailWorld.js";
+import { CASE, CASE_NOT_FOUND, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, RIGHT_REFUSED, TOGETHER, VAN, afterCounts, answering, closeTrail, openTrail, trailPath, trailWorld } from "./support/trailWorld.js";
 
 beforeEach(() => switchReads({}));
 afterEach(async () => {
@@ -110,7 +110,7 @@ describe("seen at the same camera (R33, R47)", () => {
     for (const bad of ["0", "1441", "ten", "1.5"]) {
       const refused = await openTrail(trailPath({ ...TWO, trail_tolerance: bad }));
       expect(doc(refused.html).querySelector(".govuk-error-summary")?.textContent).toContain(TRAIL_WORDS.badTolerance);
-      expect(refused.reads).toEqual([]);
+      expect(afterCounts(refused)).toEqual([]);
     }
   }, 60_000);
 

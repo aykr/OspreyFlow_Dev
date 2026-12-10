@@ -6,7 +6,8 @@
  * Run with the kit against batch 6's depots and the trail's world (`support/trailWorld.ts`).
  *
  * Which test fails if it is broken (rule 12):
- *  - the list not the view's vehicles and people, by name, in the view's order; a value that is an item id, not an index  -> TC1
+ *  - the list not the view's vehicles and people with sightings, each counted, in the view's order (R231; trail-subjects has the
+ *    rest); a value that is an item id, not its index among all the vehicles and people                                     -> TC1
  *  - the form needing a script, or the page breaking an every-page rule                                                    -> TC1, TC2
  *  - more than two chosen accepted, or refused without words at the field and in an error summary                           -> TC2
  *  - a value that is not one of the list's indexes accepted or ignored unsaid                                               -> TC3
@@ -27,7 +28,7 @@ import { checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
 import { switchReads } from "../support/analyticsSeam.js";
 import { mapWorld } from "./support/mapWorld.js";
-import { CAMERAS, HATCH, KEEPER, MAP, SUBJECT_NAMES, VAN, closeTrail, openTrail, trailPath, trailWorld, withReads } from "./support/trailWorld.js";
+import { CAMERAS, HATCH, KEEPER, MAP, NORTH, SEEN, SUBJECT_NAMES, VAN, afterCounts, closeTrail, openTrail, trailPath, trailWorld, withReads } from "./support/trailWorld.js";
 
 afterEach(async () => {
   switchReads({});
@@ -49,11 +50,16 @@ function boxes(html: string): { value: string; name: string; checked: boolean }[
 }
 
 describe("the trail: whom to play (R32)", () => {
-  it("TC1: a GET form lists the view's vehicles and people by name, each by its index in that list, never an item id", async () => {
+  it("TC1: a GET form lists the view's vehicles and people with sightings, each counted and by its index among them all, never an item id", async () => {
     const page = await openTrail(MAP);
     expect(page.status).toBe(200);
     await checkPage(page);
-    expect(boxes(page.html)).toEqual(SUBJECT_NAMES.map((name, i) => ({ value: String(i), name, checked: false })));
+    // R231: the keeper and the night driver have no sightings, so the van (1) and the hatchback (2) alone, each by its index among all four.
+    expect(SUBJECT_NAMES).toEqual(["Rowan Tull", "ZZ26 VXA", "ZZ19 KPT", "Night driver"]);
+    expect(boxes(page.html)).toEqual([
+      { value: "1", name: TRAIL_WORDS.countedInAll("ZZ26 VXA", 5), checked: false },
+      { value: "2", name: TRAIL_WORDS.countedInAll("ZZ19 KPT", 2), checked: false },
+    ]);
     const form = doc(page.html).querySelector("#case-map-trail form");
     expect(form?.getAttribute("method")).toBe("get");
     expect(form?.getAttribute("action")).toBe("/cases/map");
@@ -62,29 +68,31 @@ describe("the trail: whom to play (R32)", () => {
     const sent = withReads(await submit(page, { button: TRAIL_WORDS.show }, { trail: ["1", "2"] }));
     expect(sent.status).toBe(200);
     expect(sent.url).toContain("trail=1&trail=2");
-    expect(boxes(sent.html).filter((b) => b.checked).map((b) => b.name)).toEqual(["ZZ26 VXA", "ZZ19 KPT"]);
+    expect(boxes(sent.html).filter((b) => b.checked).map((b) => b.name)).toEqual([TRAIL_WORDS.countedInAll("ZZ26 VXA", 5), TRAIL_WORDS.countedInAll("ZZ19 KPT", 2)]);
     await checkPage(sent);
   }, 30_000);
 
-  it("TC2: more than two chosen is said at the field and in an error summary, and nothing is read", async () => {
+  it("TC2: more than two chosen is said at the field and in an error summary, and nothing is read but the list's counts", async () => {
     switchReads({ trail: true });
-    const page = await openTrail(trailPath({ trail: ["0", "1", "2"] }));
+    // The keeper given a sighting, so three are listed to choose from (R231).
+    const page = await openTrail(trailPath({ trail: ["0", "1", "2"] }), trailWorld(), { ...SEEN, [KEEPER.id as string]: [{ occurred_at: "2026-03-08T07:50:00Z", lat: NORTH.lat, lon: NORTH.lon }] });
     expect(page.status).toBe(200);
     await checkPage(page);
     const d = doc(page.html);
     expect(d.querySelector(".govuk-error-summary")?.textContent).toContain(TRAIL_WORDS.tooMany(3));
     expect(d.querySelector(".govuk-error-summary a")?.getAttribute("href")).toBe("#trail");
     expect(d.querySelector("#case-map-trail .govuk-error-message")?.textContent).toContain(TRAIL_WORDS.tooMany(3));
-    expect(page.reads).toEqual([]);
+    expect(afterCounts(page)).toEqual([]);
   }, 30_000);
 
-  it("TC3: a value that is not one of the list's indexes is said, and nothing is read", async () => {
+  it("TC3: a value that is not one of the list's indexes is said, and nothing is read but the list's counts", async () => {
     switchReads({ trail: true });
-    for (const value of ["9", "x", "-1", "01"]) {
+    // "0" is the keeper's index: a vehicle or person of the case's graph, but not listed, having no sightings (R231).
+    for (const value of ["9", "x", "-1", "01", "0"]) {
       const page = await openTrail(trailPath({ trail: value }));
       expect(page.status).toBe(200);
       expect(mainText(page.html)).toContain(TRAIL_WORDS.notInList);
-      expect(page.reads).toEqual([]);
+      expect(afterCounts(page)).toEqual([]);
       await closeTrail();
     }
   }, 30_000);
@@ -94,7 +102,7 @@ describe("the trail: whom to play (R32)", () => {
     const page = await openTrail(trailPath({ trail: "1", trail_from: ["8 March 2026 07:00", "8 March 2026 08:00"], trail_to: "8 March 2026 09:00" }));
     expect(page.status).toBe(200);
     expect(mainText(page.html)).toContain(TRAIL_WORDS.twice);
-    expect(page.reads).toEqual([]);
+    expect(afterCounts(page)).toEqual([]);
   }, 30_000);
 
   it("TC5: with the trail's read off (as before A1) nothing is asked of the sightings or seen-together routes, the page says so, and no trail is drawn", async () => {
@@ -110,7 +118,8 @@ describe("the trail: whom to play (R32)", () => {
     expect(text).toContain(TRAIL_WORDS.togetherNotYet);
     expect(doc(page.html).querySelector("#case-map-trail-sightings")).toBeNull();
     expect(dataOf(page.html)["trail"]).toBeUndefined();
-    // The two chosen are still shown as chosen: only the reads wait.
+    // The two chosen are still shown as chosen, from the whole list uncounted (nothing is read, R231): only the reads wait.
+    expect(boxes(page.html).map((b) => b.name)).toEqual(SUBJECT_NAMES);
     expect(boxes(page.html).filter((b) => b.checked).map((b) => b.name)).toEqual(["ZZ26 VXA", "ZZ19 KPT"]);
     for (const id of IDS) expect(page.html).not.toContain(id);
   }, 30_000);

@@ -107,6 +107,15 @@ export function trailFrame(data: TrailData, t: number, tail: number): { lines: F
   return { lines, marks, now, unknown };
 }
 
+/** The track's width in its own units (the SVG's `viewBox`): a tick's `x` is its sighting's time across the slice, 0 to this. */
+export const TRACK_UNITS = 1000;
+
+/** The player's track (P8; the owner's ruling R231): one tick a sighting, placed by its time across the slice, with its subject. */
+export function trailTicks(data: TrailData): { x: number; s: number }[] {
+  const span = Math.max(1, data.to - data.from);
+  return data.sightings.map((s) => ({ x: Math.round(((s.t - data.from) / span) * TRACK_UNITS * 10) / 10, s: s.s }));
+}
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const two = (n: number): string => String(n).padStart(2, "0");
 /** A moment in words, as the server writes it: "8 March 2026 at 07:44 UTC". */
@@ -143,8 +152,12 @@ export function wireTrail(context: CaseMapContext): void {
     paint: { "text-color": colourOf },
   } as never);
 
-  // The player: shown, with the slider made here; the links for scripts off hidden.
+  // The player: shown, with the slider made here; the links for scripts off hidden. P8 (R231): moved from the side panel to just after
+  // the map, where the stylesheet lays it over the map's bottom (`.case-map__player`), or under the map on a narrow window. This runs
+  // only once the map is drawn: with no map (no basemap, no WebGL), the player stays in the panel, as before.
   player.hidden = false;
+  player.classList.add("case-map__player");
+  container.after(player);
   const links = document.getElementById("case-map-trail-steps");
   if (links) links.hidden = true;
   const playButton = player.querySelector<HTMLButtonElement>('button[data-trail="play"]');
@@ -159,7 +172,26 @@ export function wireTrail(context: CaseMapContext): void {
   const label = document.createElement("label");
   label.htmlFor = slider.id;
   label.textContent = words["sliderLabel"] ?? "";
-  holder?.append(label, slider);
+  // Above the slider, a tick a sighting, by its subject's class (its colour and dash are the stylesheet's tokens). Decorative: the
+  // slider's own words (`aria-valuetext`) and the sightings table say the same.
+  const SVG = "http://www.w3.org/2000/svg";
+  const track = document.createElementNS(SVG, "svg");
+  track.id = "case-map-trail-ticks";
+  track.setAttribute("class", "case-map__ticks");
+  track.setAttribute("viewBox", `0 0 ${TRACK_UNITS} 10`);
+  track.setAttribute("preserveAspectRatio", "none");
+  track.setAttribute("aria-hidden", "true");
+  track.setAttribute("focusable", "false");
+  for (const tick of trailTicks(data)) {
+    const line = document.createElementNS(SVG, "line");
+    line.setAttribute("class", `case-map__tick case-map__tick--${tick.s}`);
+    line.setAttribute("x1", String(tick.x));
+    line.setAttribute("x2", String(tick.x));
+    line.setAttribute("y1", "0");
+    line.setAttribute("y2", "10");
+    track.append(line);
+  }
+  holder?.append(label, track, slider);
 
   const first = data.sightings[0];
   let t = data.current !== null ? (data.sightings[data.current] as TrailSighting).t : (first?.t ?? data.from);

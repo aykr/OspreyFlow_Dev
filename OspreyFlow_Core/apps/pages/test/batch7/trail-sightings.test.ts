@@ -27,8 +27,9 @@ import { SIGHTINGS_CAP, TRAIL_WORDS } from "../../server/views/batch7TrailWords.
 import { closeAll } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
+import type { Item } from "../govuk/savedViewConduit.js";
 import { switchReads } from "../support/analyticsSeam.js";
-import { CAMERAS, CASE, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, NOWHERE, RIGHT_REFUSED, CASE_NOT_FOUND, SEEN, SIGHTINGS, VAN, answering, closeTrail, openTrail, trailPath, trailWorld, withReads } from "./support/trailWorld.js";
+import { CAMERAS, CASE, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, NOWHERE, RIGHT_REFUSED, CASE_NOT_FOUND, SEEN, SIGHTINGS, VAN, afterCounts, answering, closeTrail, openTrail, trailPath, trailWorld, withReads } from "./support/trailWorld.js";
 
 beforeEach(() => switchReads({}));
 afterEach(async () => {
@@ -45,7 +46,8 @@ const cells = (html: string, id: string): string[][] =>
 const IDS = [VAN.id, HATCH.id, KEEPER.id, "k-person-1", ...CAMERAS.map((c) => c.id)];
 const SLICE = { trail_from: "8 March 2026 07:00", trail_to: "8 March 2026 09:00" };
 const WINDOW = { valid_from: "2026-03-08T07:00:00Z", valid_to: "2026-03-08T09:00:59Z" };
-const sightingReads = (page: { reads: { request: string; body: unknown }[] }): unknown[] => page.reads.filter((r) => r.request === SIGHTINGS).map((r) => r.body);
+/** The sightings reads after the list's counts (R231: each vehicle and person read once with no window, first; `afterCounts`). */
+const sightingReads = (page: { reads: { request: string; body: unknown }[] }, counted?: readonly string[]): unknown[] => afterCounts(page, counted).filter((r) => r.request === SIGHTINGS).map((r) => r.body);
 
 describe("the trail's sightings, after A1 (R41)", () => {
   it("TS1: one subject is read with the slice as its window, and each sighting is listed, named by the case place at its position or 'a camera'", async () => {
@@ -66,11 +68,11 @@ describe("the trail's sightings, after A1 (R41)", () => {
     for (const id of IDS) expect(page.html).not.toContain(id);
   }, 30_000);
 
-  it("TS2: with no slice typed, the slice is the day (UTC) of the first sighting, found by one read with no window, and said", async () => {
+  it("TS2: with no slice typed, the slice is the day (UTC) of the first sighting, found from the list's own read with no window, and said", async () => {
     const page = await openTrail(trailPath({ trail: String(I_VAN) }));
     expect(page.status).toBe(200);
+    // The first sighting is the list's count read's (R231): no read with no window after the counts.
     expect(sightingReads(page)).toEqual([
-      { filter: { investigation_scope: CASE, node_ids: [VAN.id] } },
       { filter: { investigation_scope: CASE, node_ids: [VAN.id], window: { valid_from: "2026-03-08T00:00:00Z", valid_to: "2026-03-08T23:59:59Z" } } },
     ]);
     const text = mainText(page.html);
@@ -220,10 +222,13 @@ describe("the trail's sightings, after A1 (R41)", () => {
   }, 60_000);
 
   it("TS9: no sighting at all, or none in the slice, is said", async () => {
-    const none = await openTrail(trailPath({ trail: String(I_VAN) }), trailWorld(), {});
+    // Nobody with no sighting is listed when the list is counted (R231: trail-subjects, TL4), so "none at all" is said of a list too long
+    // to count: 51 vehicles and people, nothing read for the list, and the van chosen read once with no window for its first day.
+    const more: Item[] = Array.from({ length: 47 }, (_, i) => ({ id: `b7-v-zz-${String(i).padStart(3, "0")}`, type: "Vehicle", properties: { name: `ZZ${String(i).padStart(2, "0")} MOR` }, marking: "OFFICIAL" }));
+    const none = await openTrail(trailPath({ trail: String(I_VAN) }), trailWorld({ items: more }), {});
     expect(none.status).toBe(200);
     expect(mainText(none.html)).toContain(TRAIL_WORDS.noneAtAll);
-    expect(sightingReads(none)).toHaveLength(1);
+    expect(sightingReads(none, [])).toEqual([{ filter: { investigation_scope: CASE, node_ids: [VAN.id] } }]);
     const empty = await openTrail(trailPath({ trail: String(I_VAN), trail_from: "1 April 2026 07:00", trail_to: "1 April 2026 09:00" }));
     expect(mainText(empty.html)).toContain(TRAIL_WORDS.noneInSlice);
     expect(doc(empty.html).querySelector("#case-map-trail-sightings")).toBeNull();
