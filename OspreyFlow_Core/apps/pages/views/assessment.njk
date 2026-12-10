@@ -105,7 +105,7 @@
 <input type="hidden" name="action" value="gap">
 {{ textarea({ id: "gap-question", name: "question", label: words.question, value: record.gap.question, rows: 3, error: forms.beside["gap-question"] }) }}
 {{ group("checkboxes", "gap-entities", "entities", words.linkedEntities, record.gap.entities, forms.beside["gap-entities"], words.noEvidence) }}
-{{ button({ text: words.saveGap }) }}
+{{ button({ text: words.saveGap, kind: "secondary" }) }}
 </form>
 <h3 id="record-assumption">{{ words.assumptionHeading }}</h3>
 <form method="post" action="{{ forms.action }}" novalidate>
@@ -114,11 +114,13 @@
 {{ textarea({ id: "assumption-statement", name: "statement", label: words.statement, value: record.assumption.statement, rows: 3, error: forms.beside["assumption-statement"] }) }}
 {{ textarea({ id: "assumption-if-false", name: "if_false", label: words.ifFalse, hint: words.ifFalseHint, value: record.assumption.ifFalse, rows: 3, error: forms.beside["assumption-if-false"] }) }}
 {{ group("checkboxes", "assumption-judgements", "judgements", words.linkedJudgements, record.assumption.judgements, forms.beside["assumption-judgements"], words.noJudgementsToLink) }}
-{{ button({ text: words.saveAssumption }) }}
+{{ button({ text: words.saveAssumption, kind: "secondary" }) }}
 </form>
 {% endif %}
 {% if forms.exporting %}
 {% set exporting = forms.exporting %}
+{#- R223 (P6): the export is a working area of its own, with its own one primary button (Export), apart from the record's (Save the judgement). -#}
+<div data-working-area>
 <h2 id="export">{{ words.exportHeading }}</h2>
 {% if exporting.blocked %}
 <div>
@@ -147,9 +149,11 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="export">
 {{ group("radios", "export-kind", "kind", words.whatToExport, exporting.kinds, forms.beside["export-kind"], "") }}
-{{ button({ text: words.exportButton }) }}
+{#- With the override's form drawn above it the override is the area's one primary. -#}
+{{ button({ text: words.exportButton, kind: ("secondary" if exporting.override else "primary") }) }}
 </form>
 {% endif %}
+</div>
 {% endif %}
 {% endif %}
 {% elif view.kind == "right" %}
