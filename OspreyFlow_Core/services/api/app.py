@@ -1620,6 +1620,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     alerts_store.answers_for = answers_for_datasets(datasets_store, investigations)
     # L2.10's carry: a settle on a read path purges the working-set copies it re-marked at once.
     alerts_store.working_set = app.state.working_set
+    # Report 1843, option (a) (rule 3): a private rule's alerts raised as the case's before R's fix
+    # moved to its owner alone, audited by id; nothing on a second start. Before the facts below.
+    await alerts_store.move_private_rule_alerts_to_owner(audit)
     # ADR-134 decision 3: the analytics store's alert facts brought into line with the alert store
     # at every start, so alert trends recover from any write the analytics store missed.
     await alerts_store.publish_all_facts()
