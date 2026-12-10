@@ -95,7 +95,9 @@
 
 /* The stage: the canvas, with the zoom (bottom left), the legend (a corner, top right at first) and the selection bar (bottom middle)
    drawn on it; the Labels and Icons menus open above it, in the page's flow. */
-.live-graph__stage { position: relative; }
+/* Its own stacking context: with the Inspector filled in the sticky side column beside it, the browser painted the top of the stage's canvas cut
+   flat across the first item (10 December 2026, 47 items). GO6 reads it from a screenshot. */
+.live-graph__stage { position: relative; isolation: isolate; }
 .live-graph__stage > .live-graph__canvas { position: relative; display: block; width: 100%; }
 .live-graph__zoom { position: absolute; z-index: 10; left: var(--sp-16); bottom: 4.5rem; display: flex; flex-direction: column; gap: var(--sp-4); }
 .live-graph__zoom button { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }

@@ -2526,7 +2526,13 @@ function start(): void {
     // folds or unfolds, or the window changes.
     camera.setState(clearFit(h));
     refit = () => void camera.animate(clearFit(h), { duration: 150 });
-    window.addEventListener("resize", () => refit());
+    // A resize makes Sigma 4 index the items again, and it normalises their places (`getNodeDisplayData`'s x and y) in its next frame, not in
+    // this event: the fit read in between measured raw places against an extent of 0 to 1 and zoomed to 100 (the chosen item alone, "Labels
+    // shown for 1 of 47"). So the refit waits for the frame Sigma draws after the resize.
+    window.addEventListener("resize", () => {
+      h.renderer.once("afterRender", () => refit());
+      h.renderer.scheduleRender();
+    });
     h.renderer.on("afterRender", () => {
       thinLabels(h);
       sayExtent(h);
