@@ -218,6 +218,24 @@ class World:
             if body["sentence"].get("scope") != "just_me":
                 return 409, {"detail": {"error": "use_the_rule_editor"}}
             return 201, {"id": "rule-just-me", "name": body["name"], "status": "active"}
+        if route == "/v1/me":
+            return 200, {"id": f"id-{who}"}
+        if (
+            self.rule is not None
+            and route == f"/v1/investigations/{CASE}/rules/{self.rule['id']}/draft"
+        ):
+            if self.rule["status"] != "draft":
+                return 200, None
+            return 200, {
+                "version": 1,
+                "proposed_by": f"id-{self.rule['writer']}",
+                "tested_at": "2026-12-10T20:00:00Z" if self.rule["tested"] else None,
+                "tested_by": f"id-{self.rule['tested_by']}" if self.rule["tested"] else None,
+                # Rule 7: the count is told to the person who tested, and to no one else.
+                "would_raise": self.rule.get("would_raise")
+                if self.rule.get("tested_by") == who
+                else None,
+            }
         if route == f"/v1/investigations/{CASE}/rules" and method == "GET":
             return 200, ([] if self.rule is None else [self._rule_view()])
         if route == f"/v1/investigations/{CASE}/rules/drafts" and method == "POST":
@@ -233,6 +251,8 @@ class World:
             if who != "admin":
                 return 403, {"detail": {"error": "author_required"}}
             self.rule["tested"] = True
+            self.rule["tested_by"] = who
+            self.rule["would_raise"] = self.plan.would_raise
             return 200, {"rule_id": self.rule["id"], "version": 1, "days": 30,
                          "would_raise": self.plan.would_raise, "words": "would raise some"}  # fmt: skip
         if (
@@ -618,7 +638,7 @@ def test_the_module_has_no_route_that_closes_proposes_or_approves_an_alert() -> 
         s for s in strings if s.startswith("/")
     ]  # a route or a piece of one (f-strings split them); not a docstring that mentions one
     assert len(routes) >= 4, "the scan reads the module's own routes"
-    for forbidden in ("dispose", "approve", "close", "decide", "claim"):
+    for forbidden in ("dispose", "approve", "close", "decide", "claim", "retire"):
         assert not [r for r in routes if forbidden in r], forbidden
     world = World()
     plays(world).play_chapter_nine()
@@ -865,7 +885,11 @@ def test_the_report_says_what_test_found_and_each_rule_step_took_its_time() -> N
     chapters.play_chapter_nine()
     lines = chapters.report()
     assert any("Test said the rule would raise 2 alert(s)" in line for line in lines)
-    for step in ("drafts", "tests", "makes the rule live"):
+    for step in (
+        "saves the rule as a draft",
+        "tests the rule over the last 30 days",
+        "deploys the rule",
+    ):
         assert any(step in line and "took" in line for line in lines), step
 
 
@@ -1009,3 +1033,185 @@ def test_the_command_takes_resume_from_rule_for_chapter_nine_alone(
             environ={},
         )
     assert "resume" in capsys.readouterr().err.lower()
+
+
+# --- continuing from a saved draft (a stop at Test or at Deploy the rule leaves one) ---------------
+
+
+def _with_a_draft(
+    world: World,
+    *,
+    writer: str = "admin",
+    tested: bool = False,
+    tested_by: str = "admin",
+    count: int = 3,
+    status: str = "draft",
+) -> None:
+    world.rule = {
+        "id": "rule-1", "name": pid_monitoring.P1_RULE_NAME, "writer": writer, "tested": tested,
+        "tested_by": tested_by, "would_raise": count if tested else None, "status": status,
+    }  # fmt: skip
+
+
+def _the_posts(world: World) -> list[tuple[str, str]]:
+    return [
+        (
+            p,
+            r.split("/v1/")[-1]
+            .replace(f"investigations/{CASE}/", "")
+            .replace(f"datasets/{DATASET}/ingest/recipes/", ""),
+        )
+        for p, m, r in world.log
+        if m in {"POST", "RELEASE"}
+    ]
+
+
+def _continues(world: World, *, waiting: Any = None) -> play.Chapters:
+    return play.Chapters(
+        session(world), recipes=RECIPES, file_rows=ROWS, release=world.release, review_date=date(2026, 12, 31),
+        file_is_waiting=waiting or (lambda f: f in world.released),
+    )  # fmt: skip
+
+
+def test_continuing_from_an_untested_draft_tests_it_then_deploys_and_never_drafts_again() -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world)
+    chapters = _continues(world)
+    chapters.continue_chapter_nine_from_draft()
+    assert _the_posts(world) == [
+        ("admin", "rules/rule-1/test"),
+        ("analyst", "rules/rule-1/make-live"),
+        ("engineer", "recipe-contacts/schedule/resume"),
+    ]
+    assert chapters.would_raise == 2
+    assert [(q.kind, q.number) for q in play.read_queue(session(world), "analyst", CASE)] == [
+        (e.kind, e.number.removeprefix("+")) for e in pid_monitoring.EXPECTED_ALERTS
+    ]
+
+
+def test_continuing_from_a_tested_draft_reads_the_test_first_and_does_not_test_again() -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world, tested=True, count=3)
+    chapters = _continues(world)
+    chapters.continue_chapter_nine_from_draft()
+    assert _the_posts(world) == [
+        ("analyst", "rules/rule-1/make-live"),
+        ("engineer", "recipe-contacts/schedule/resume"),
+    ]
+    assert chapters.would_raise == 3
+    assert any(e[1] == "GET" and e[2].endswith("/rules/rule-1/draft") for e in world.log), (
+        "the draft's test state is read first"
+    )
+
+
+def test_continuing_from_a_draft_tested_by_someone_else_tests_it_again_for_a_count_it_may_read() -> (
+    None
+):
+    world = _after_the_bookings()
+    _with_a_draft(world, tested=True, tested_by="analyst", count=9)
+    chapters = _continues(world)
+    chapters.continue_chapter_nine_from_draft()
+    assert _the_posts(world)[0] == ("admin", "rules/rule-1/test")
+    assert chapters.would_raise == 2
+
+
+@pytest.mark.parametrize(
+    "spoil, words",
+    [
+        ("no_rule", "draft"),
+        ("rule_live", "draft"),
+        ("rule_retired", "draft"),
+        ("draft_by_the_analyst", "written"),
+        ("no_hotlist", "hotlist"),
+        ("one_alert", "queue"),
+        ("an_alert_closed", "open"),
+        ("contacts_not_paused", "paused"),
+        ("file_not_waiting", "waiting"),
+        ("contacts_run_exists", "run"),
+    ],
+)
+def test_continuing_refuses_any_state_but_a_saved_draft_in_words_and_writes_nothing(
+    spoil: str, words: str
+) -> None:
+    world = _after_the_bookings()
+    waiting = lambda f: f in world.released  # noqa: E731
+    if spoil == "no_rule":
+        world.rule = None
+    elif spoil == "rule_live":
+        _with_a_draft(world, tested=True, status="active")
+    elif spoil == "rule_retired":
+        _with_a_draft(world, tested=True, status="retired")
+    elif spoil == "draft_by_the_analyst":
+        _with_a_draft(world, writer="analyst")
+    else:
+        _with_a_draft(world)
+    if spoil == "no_hotlist":
+        world.hotlists.clear()
+    elif spoil == "one_alert":
+        world.alerts.pop()
+    elif spoil == "an_alert_closed":
+        world.alerts[0]["alert"]["status"] = "closed"
+    elif spoil == "contacts_not_paused":
+        world.resumed.append(RECIPES["contacts"])
+    elif spoil == "file_not_waiting":
+        waiting = lambda f: f != pid_monitoring.PIN_NEW_CONTACTS  # noqa: E731
+    elif spoil == "contacts_run_exists":
+        world.runs[RECIPES["contacts"]] = [
+            {
+                "run_id": "r",
+                "trigger": "watch",
+                "outcome": "succeeded",
+                "rows_read": 14,
+                "rows_rejected": 0,
+            }
+        ]
+    with pytest.raises(play.Stop) as stopped:
+        _continues(world, waiting=waiting).continue_chapter_nine_from_draft()
+    assert words in str(stopped.value).lower(), str(stopped.value)
+    assert not _the_posts(world), "nothing is written when the state is not the one expected"
+
+
+def test_a_continue_whose_deploy_is_refused_stops_and_leaves_the_draft_where_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world, tested=True)
+    monkeypatch.setattr(play, "RULE_DEPLOYER", "admin")  # the writer: refused 409 by the route
+    with pytest.raises(play.Stop) as stopped:
+        _continues(world).continue_chapter_nine_from_draft()
+    assert "rule_writer_cannot_deploy" in str(stopped.value)
+    assert world.rule is not None and world.rule["status"] == "draft"
+    assert not [e for e in world.log if "retire" in e[2]], "a draft is never retired by this module"
+    assert RECIPES["contacts"] not in world.resumed
+
+
+def test_continuing_does_not_deploy_when_test_answers_no_number() -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world)
+    world.plan.would_raise = None
+    with pytest.raises(play.Stop):
+        _continues(world).continue_chapter_nine_from_draft()
+    assert world.rule is not None and world.rule["status"] == "draft"
+    assert not world.rule_deployed
+
+
+def test_continuing_with_no_way_to_see_the_waiting_file_refuses() -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world)
+    with pytest.raises(play.Stop) as stopped:
+        plays(world).continue_chapter_nine_from_draft()
+    assert "waiting" in str(stopped.value).lower()
+    assert not _the_posts(world)
+
+
+def test_the_command_takes_continue_from_draft_alone_and_for_chapter_nine(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for extra in (["--resume-from-rule"], ["--chapter", "12"]):
+        with pytest.raises(SystemExit):
+            play.main(
+                ["--api-url", "https://api.test", "--continue-from-draft", *extra],
+                http=World().http,
+                environ={},
+            )
+        assert "continue" in capsys.readouterr().err.lower()
