@@ -2100,9 +2100,18 @@ Stated explicitly because the default behaviours are all wrong for this domain.
   (`conduit_common.s3`): a person's request is `interactive`, 5 s with no byte back, 3 s to
   connect, two tries, so a hung store ends it in about 10 s; install, ingest (a Studio run started
   by a request included), backup, seed, schedules and every other job are `background`, 30 s, 10 s,
-  five tries, a store quiet for about two and a half minutes. The limit is on silence, not on the
-  whole request: a large upload that keeps moving is not cut off. Where one client serves both,
-  each use builds its own. A person is told in words, `503` with `file_store_unavailable` and a
+  five tries, a store quiet for about two and a half minutes. The limit is on silence as the client
+  sees it, not on the whole request: an upload that runs past it passes while bytes keep moving
+  from the client. But the client writes a part into the kernel's socket buffers well before the
+  store has read it, and the store's reading of those buffered bytes is silence to the client, so
+  the limit acts as a minimum speed for the store: about the bytes still in flight (1.5 to 2.7 MB a
+  part in Linux, about 0.5 MB on macOS) divided by the request limit. Measured in Linux with a
+  store reading at a steady rate (3 MB and 12 MB puts alike; B-izi's report
+  `2026-12-10_1516_B-izi-item1-drip-matrix-and-run4.md`, item 1 of the 0.7.5 UX phase):
+  `interactive` passes at 1 MB/s and fails at 200 KB/s and 50 KB/s; `background` passes at 1 MB/s
+  and 200 KB/s and fails at 50 KB/s. These are the store's speeds, not a person's connection's: a
+  person's upload reaches the Conduit whole before the store is asked. Where one client serves
+  both, each use builds its own. A person is told in words, `503` with `file_store_unavailable` and a
   message naming what was not fetched or kept, never a bare 500 and never that a file is missing:
   the media port keeps `MediaNotFoundError` for a file the store does not hold and raises
   `MediaUnavailableError` for a store that did not answer (ADR-094 Amendment 4, draft; §04's
