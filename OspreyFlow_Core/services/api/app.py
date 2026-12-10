@@ -157,7 +157,7 @@ from ports.analytics import (
 )
 from ports.compute import ComputePort
 from ports.graph import FindLimitExceeded, GraphPort
-from ports.media import MediaStore
+from ports.media import MediaStore, MediaUnavailableError
 from ports.model import ModelPort
 from ports.recognise import RecogniserRefusedError, RecogniserUnavailableError
 from principal_auth import (
@@ -3883,6 +3883,90 @@ async def _held_row_not_found_handler(request: Request, exc: HeldRowNotFoundErro
 @app.exception_handler(ReleaseRefused)
 async def _release_refused_handler(request: Request, exc: ReleaseRefused) -> JSONResponse:
     return JSONResponse(status_code=422, content={"error": "release_refused", "detail": str(exc)})
+
+
+#: R222 and R226 (item 1 of the 0.7.5 UX phase): what a person is told when the object store does
+#: not answer a request they are waiting on (`conduit_common.s3`'s `interactive` profile ends it in
+#: about 10 s). Never "missing", and never a bare 500: the file may well be there.
+STORE_WORDS = {
+    "picture": (
+        "The picture could not be fetched: the file store did not answer. Try again in a minute."
+    ),
+    "picture kept": (
+        "The picture was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "document": (
+        "The document's file could not be fetched: the file store did not answer. "
+        "Try again in a minute."
+    ),
+    "document kept": (
+        "The document was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "site image": (
+        "The site plan's image could not be fetched: the file store did not answer. "
+        "Try again in a minute."
+    ),
+    "site kept": (
+        "The site plan was not kept: the file store did not answer. Nothing was kept. "
+        "Try again in a minute."
+    ),
+    "site page": (
+        "The page was not drawn: the file store did not answer. Choose it again in a minute."
+    ),
+    "tile": "The map's tile store did not answer.",
+    "file": "The file store did not answer. Try again in a minute.",
+}
+
+
+class StoreDidNotAnswer(Exception):
+    """A request's own object-store call failed for want of an answer: said in `words`, 503."""
+
+    def __init__(self, words: str) -> None:
+        super().__init__(words)
+        self.words = words
+
+
+async def _from_the_store(words: str, call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """`call`, a synchronous object-store call, off the event loop (R222 (c)); its failure for want
+    of an answer said in `words` (`StoreDidNotAnswer`). A file the store does not hold is not that:
+    `FileNotFoundError` goes on as it is."""
+    try:
+        return await asyncio.to_thread(call, *args, **kwargs)
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise StoreDidNotAnswer(words) from error
+
+
+def _store_answer(words: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"error": "file_store_unavailable", "message": words},
+        headers={"Retry-After": "60"},
+    )
+
+
+@app.exception_handler(StoreDidNotAnswer)
+async def _store_did_not_answer_handler(request: Request, exc: StoreDidNotAnswer) -> JSONResponse:
+    return _store_answer(exc.words)
+
+
+@app.exception_handler(MediaUnavailableError)
+async def _media_unavailable_handler(request: Request, exc: MediaUnavailableError) -> JSONResponse:
+    """ADR-094 Amendment 4 (draft): the media store did not answer. Said by what the request was
+    doing, a picture or a document, fetched or kept; never as a missing file (the port keeps
+    `MediaNotFoundError` for that)."""
+    path, reading = request.url.path, request.method in ("GET", "HEAD")
+    if path.endswith("/picture"):
+        words = STORE_WORDS["picture" if reading else "picture kept"]
+    elif "/documents" in path:
+        words = STORE_WORDS["document" if reading or path.endswith("/extract") else "document kept"]
+    else:
+        words = STORE_WORDS["file"]
+    logger.warning("the media store did not answer: %s %s", request.method, path)
+    return _store_answer(words)
 
 
 @app.exception_handler(AuditWriteError)
@@ -12472,7 +12556,8 @@ async def get_map_tile_route(
     cache_key = cache_key_for(provider_id, z, x, y)
     if provider.cache is not None:
         # R222 (c): a synchronous store call, so off the event loop.
-        cached = await asyncio.to_thread(
+        cached = await _from_the_store(
+            STORE_WORDS["tile"],
             read_cached_tile,
             storage=tile_cache_storage,
             object_key=cache_key,
@@ -12511,9 +12596,13 @@ async def get_map_tile_route(
             ),
         ) from None
     if provider.cache is not None:
-        await asyncio.to_thread(
-            write_cached_tile, tile_bytes, storage=tile_cache_storage, object_key=cache_key
-        )
+        try:
+            await asyncio.to_thread(
+                write_cached_tile, tile_bytes, storage=tile_cache_storage, object_key=cache_key
+            )
+        except OSError:
+            # The tile was fetched: the person is given it, kept or not (R226).
+            logger.warning("a map tile could not be kept in the tile cache: %s", provider_id)
     return Response(content=tile_bytes, media_type=image_content_type(tile_bytes))
 
 
@@ -13647,9 +13736,10 @@ async def create_site(
         pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
         if pages is not None and len(pages) > 1:
             # R226: every store call here is synchronous, so off the event loop.
-            await asyncio.to_thread(
-                write_site_image, data, storage=storage, object_key=held_plan_key_for(site_id)
-            )
+            await _from_the_store(
+                STORE_WORDS["site kept"],
+                write_site_image, data, storage=storage, object_key=held_plan_key_for(site_id),
+            )  # fmt: skip
             try:
                 waiting = await sites.create(
                     principal,
@@ -13677,9 +13767,10 @@ async def create_site(
             )
             return SiteCreated(**waiting.model_dump())
     plan = await asyncio.to_thread(read_plan, data, page=page or 1)  # PlanRefused: its handler
-    await asyncio.to_thread(
-        write_site_image, plan.image, storage=storage, object_key=object_key_for(site_id)
-    )
+    await _from_the_store(
+        STORE_WORDS["site kept"],
+        write_site_image, plan.image, storage=storage, object_key=object_key_for(site_id),
+    )  # fmt: skip
     site = await sites.create(
         principal,
         investigation_id=investigation.id,
@@ -13772,9 +13863,14 @@ async def choose_site_plan_page(
     written = False
     try:
         # R222 (c): every store call here is synchronous, so off the event loop.
-        data = await asyncio.to_thread(read_site_image, storage=storage, object_key=held)
+        data = await _from_the_store(
+            STORE_WORDS["site page"], read_site_image, storage=storage, object_key=held
+        )
         plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
-        await asyncio.to_thread(write_site_image, plan.image, storage=storage, object_key=image_key)
+        await _from_the_store(
+            STORE_WORDS["site page"], write_site_image, plan.image, storage=storage,
+            object_key=image_key,
+        )  # fmt: skip
         written = True
         drawn = await sites.finish_plan(
             site.id, principal, claim, image_object_key=image_key, width=plan.width,
@@ -13843,9 +13939,10 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
     process can see, not a signed URL handed out to whoever asks."""
     _refuse_a_plan_still_to_choose(site)
     # R222 (c): a synchronous store call, so off the event loop.
-    data = await asyncio.to_thread(
-        read_site_image, storage=storage, object_key=site.image_object_key
-    )
+    data = await _from_the_store(
+        STORE_WORDS["site image"], read_site_image, storage=storage,
+        object_key=site.image_object_key,
+    )  # fmt: skip
     return Response(content=data, media_type=image_content_type(data))
 
 

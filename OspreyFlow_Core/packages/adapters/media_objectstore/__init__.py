@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import pyarrow.fs as pa_fs
 
 from conduit_common.s3 import S3Profile, s3_bucket, s3_keys, s3_region, s3_timeouts
-from ports.media import MediaNotFoundError
+from ports.media import MediaNotFoundError, MediaUnavailableError
 
 #: The extension a reference carries for each content type the Studio and the reader handle.
 EXTENSIONS = {
@@ -107,16 +107,26 @@ class ObjectStoreMediaStore:
             self._bucket_ready = True
 
     def _put(self, data: bytes, ref: str) -> None:
-        self._ensure_bucket()
-        with self._fs.open_output_stream(self._path(ref)) as out:
-            out.write(data)
+        try:
+            self._ensure_bucket()
+            with self._fs.open_output_stream(self._path(ref)) as out:
+                out.write(data)
+        except OSError as error:
+            raise MediaUnavailableError(f"the media store did not keep {ref}: {error}") from error
 
     def _get(self, ref: str) -> bytes:
+        # ADR-094 Amendment 4 (draft): a key the store says it does not hold is missing; any other
+        # failure of the client (no connection, no answer in time, a store error) is the store
+        # unavailable, never a missing file. Before it, every `OSError` read as missing.
         try:
             with self._fs.open_input_stream(self._path(ref)) as handle:
                 return bytes(handle.read())
-        except (FileNotFoundError, OSError) as error:
+        except FileNotFoundError as error:
             raise MediaNotFoundError(ref) from error
+        except OSError as error:
+            raise MediaUnavailableError(
+                f"the media store did not answer for {ref}: {error}"
+            ) from error
 
     async def put(self, data: bytes, content_type: str) -> str:
         ref = reference_for(data, content_type)

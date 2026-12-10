@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from adapters.media_objectstore import checked, reference_for
-from ports.media import MediaNotFoundError
+from ports.media import MediaNotFoundError, MediaUnavailableError
 
 #: The REST version every request names (`x-ms-version`); Azurite 3.35 accepts it.
 API_VERSION = "2025-01-05"
@@ -117,8 +117,17 @@ class BlobMediaStore:
     async def _send(
         self, method: str, url: str, *, content: bytes = b"", headers: dict[str, str] | None = None
     ) -> httpx.Response:
+        """ADR-094 Amendment 4 (draft): no answer (no connection, none in time) and a service error
+        (`5xx`, Azure's own "busy") are the store unavailable, never a missing file; any other
+        answer is the caller's to read."""
         signed = signed_headers(self._config, method, url, headers or {}, len(content))
-        return await self._http.request(method, url, content=content, headers=signed)
+        try:
+            response = await self._http.request(method, url, content=content, headers=signed)
+        except httpx.TransportError as error:
+            raise MediaUnavailableError(f"Blob Storage did not answer: {error!r}") from error
+        if response.status_code >= 500:
+            raise MediaUnavailableError(f"Blob Storage failed the call: {response.status_code}")
+        return response
 
     async def _ensure_container(self) -> None:
         # Made on first use, as the object-store adapter makes its bucket: a fresh deployment needs

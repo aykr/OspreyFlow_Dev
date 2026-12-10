@@ -6,10 +6,12 @@ Parametrised over `MEDIA_STORE_ADAPTERS`. The object-store adapter needs an S3-c
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from adapters.media_objectstore import ObjectStoreMediaStore
-from ports.media import MediaNotFoundError
+from ports.media import MediaNotFoundError, MediaUnavailableError
 from tests.conformance.media_store.store_faults import QuietStore, through
 from tests.conformance.registry import MEDIA_STORE_ADAPTERS, MediaStoreFactory
 
@@ -98,3 +100,43 @@ async def test_a_put_is_tried_again_when_the_store_drops_it_four_times(
             ref = await through(store, dropping).put(PICTURE, "image/png")
         assert dropping.seen == 5
         assert await store.get(ref) == PICTURE
+
+
+async def test_a_hung_store_ends_a_person_s_read_in_about_ten_seconds_as_unavailable(
+    factory: MediaStoreFactory,
+) -> None:
+    """ADR-094 Amendment 4 (draft), R226: the real store, its reads held by the proxy for a minute.
+    A read in the `interactive` profile (5 s with no byte back, two tries) ends in about 10 s as
+    `MediaUnavailableError`: never `MediaNotFoundError`, and never two and a half minutes. Before
+    it, every failure of the client read as a missing file."""
+    if factory.label != "media_objectstore":
+        pytest.skip("only the object-store adapter speaks to an object store")
+    async with factory.context() as store:
+        assert isinstance(store, ObjectStoreMediaStore)
+        ref = await store.put(PICTURE, "image/png")
+        async with QuietStore(store._config.endpoint, quiet_for=60.0, reads=True) as hung:
+            started = time.monotonic()
+            with pytest.raises(MediaUnavailableError):
+                await through(store, hung, profile="interactive").get(ref)
+            took = time.monotonic() - started
+        assert hung.seen >= 1  # the read reached the proxy, and was held there
+        assert 4.0 < took < 20.0, took
+        assert await store.get(ref) == PICTURE  # the file was there all along
+
+
+async def test_a_file_the_real_store_does_not_hold_is_still_missing_through_the_proxy(
+    factory: MediaStoreFactory,
+) -> None:
+    """The other half: the real store's own refusal of a key it does not hold, through the same
+    proxy, holding nothing, stays `MediaNotFoundError`."""
+    if factory.label != "media_objectstore":
+        pytest.skip("only the object-store adapter speaks to an object store")
+    async with factory.context() as store:
+        assert isinstance(store, ObjectStoreMediaStore)
+        await store.put(PICTURE, "image/png")  # the bucket is there
+        async with QuietStore(store._config.endpoint) as passing:
+            with pytest.raises(MediaNotFoundError) as missing:
+                await through(store, passing, profile="interactive").get(
+                    "media/" + "0" * 64 + ".png"
+                )
+        assert not isinstance(missing.value, MediaUnavailableError)

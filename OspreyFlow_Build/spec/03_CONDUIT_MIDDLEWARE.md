@@ -2095,3 +2095,16 @@ Stated explicitly because the default behaviours are all wrong for this domain.
   no data loss. This is the property the staging layer buys.
 - **The audit stream is unavailable.** Reject reads. This is the one case where the platform
   fails closed.
+- **The object store does not answer** (item 1 of the 0.7.5 UX phase; the owner's rulings R222 and
+  R226). How long a call waits follows who waits for it, never the client's type
+  (`conduit_common.s3`): a person's request is `interactive`, 5 s with no byte back, 3 s to
+  connect, two tries, so a hung store ends it in about 10 s; install, ingest (a Studio run started
+  by a request included), backup, seed, schedules and every other job are `background`, 30 s, 10 s,
+  five tries, a store quiet for about two and a half minutes. The limit is on silence, not on the
+  whole request: a large upload that keeps moving is not cut off. Where one client serves both,
+  each use builds its own. A person is told in words, `503` with `file_store_unavailable` and a
+  message naming what was not fetched or kept, never a bare 500 and never that a file is missing:
+  the media port keeps `MediaNotFoundError` for a file the store does not hold and raises
+  `MediaUnavailableError` for a store that did not answer (ADR-094 Amendment 4, draft; §04's
+  MediaStore suite). Each such call is made off the event loop, so one person's wait never holds
+  the Conduit's other requests. A map tile fetched but not kept in the tile cache is still given.
