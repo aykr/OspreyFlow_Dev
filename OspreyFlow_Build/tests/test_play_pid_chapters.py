@@ -36,6 +36,7 @@ going on:
 from __future__ import annotations
 
 import ast
+import itertools
 import json
 import urllib.parse
 from dataclasses import dataclass, field
@@ -92,6 +93,7 @@ class Plan:
     fail_run: str | None = None  # a recipe whose run fails
     rows_off: str | None = None  # a recipe whose run reads one row too few
     never_runs: str | None = None  # a recipe whose watch never takes its file
+    newest_first: bool = False  # the queue answers in the reverse of the order raised
     rejects_a_row: str | None = None  # a recipe whose run rejects one row, though it reads them all
     extra_alert_on_bookings: bool = False  # as if the rule were already deployed
     queue_not_empty: bool = False
@@ -194,7 +196,8 @@ class World:
                 return 201, self.hotlists[-1]
             return 200, {"hotlists": self.hotlists}
         if route == f"/v1/investigations/{CASE}/alert-queue":
-            return 200, [a for a in self.alerts if a["_owner_only"] is False or who == "analyst"]
+            rows = [a for a in self.alerts if a["_owner_only"] is False or who == "analyst"]
+            return 200, rows[::-1] if self.plan.newest_first else rows
         if route == f"/v1/investigations/{CASE}/rules/sentence" and method == "POST":
             if who != "admin":
                 return 403, {"detail": {"error": "author_required"}}
@@ -258,15 +261,28 @@ class World:
         return self.now
 
 
+_STAMP = itertools.count(1)
+
+
 def _alert(kind: str, number: str, *, owner: bool) -> dict[str, Any]:
+    """A queue row as `alert_queue.summary_of` words it: a hotlist alert has no words or typology of
+    its own and is said as "A hotlisted identifier appeared: <the node's value_normalised>"; a rule's
+    is its sentence's own words, which lead with the number (the golden test's S1)."""
+    hotlist = kind == "hotlist"
+    words = (
+        None
+        if hotlist
+        else f"{number} (Endpoint): within 2 step(s) of Device 4cb2a1. When an Endpoint is near a Device"
+    )
     return {
         "alert": {
             "id": f"a-{kind}-{number}",
-            "typology": "sentence" if kind == "sentence" else "hotlist",
-            "words": f"{number} (Endpoint): matched.",
+            "typology": None if hotlist else "sentence",
+            "words": words,
             "status": "open",
+            "created_at": f"2026-12-10T12:00:{next(_STAMP):02d}Z",
         },
-        "summary": f"{number} matched.",
+        "summary": f"A hotlisted identifier appeared: {number}" if hotlist else str(words),
         "kind": kind,
         "severity": "high",
         "_owner_only": owner,
@@ -433,6 +449,17 @@ def test_chapter_nine_plays_in_the_run_sheets_order_as_each_persona_and_raises_e
         ("admin", "POST", "rules/sentence"),
         ("engineer", "POST", "recipe-contacts/schedule/resume"),
     ]
+    queue = play.read_queue(session(world), "analyst", CASE)
+    assert [(q.kind, q.number) for q in queue] == [
+        (e.kind, e.number.removeprefix("+")) for e in pid_monitoring.EXPECTED_ALERTS
+    ]
+
+
+def test_chapter_nine_reads_the_queue_in_the_order_the_alerts_were_raised_whatever_order_it_answers_in() -> (
+    None
+):
+    world = World(Plan(newest_first=True))
+    plays(world).play_chapter_nine()
     queue = play.read_queue(session(world), "analyst", CASE)
     assert [(q.kind, q.number) for q in queue] == [
         (e.kind, e.number.removeprefix("+")) for e in pid_monitoring.EXPECTED_ALERTS

@@ -320,16 +320,15 @@ def read_queue(session: Session, persona: str, case_id: str) -> list[QueueRow]:
     """The case's whole alert queue as `persona` may read it, in the order raised."""
     rows = session.call(persona, "GET", f"/v1/investigations/{case_id}/alert-queue?status=all")
     found = []
-    for row in rows:
+    # In the order raised: the route answers by its own order, and the golden test sorts by
+    # `created_at` too. A hotlist alert has no words or typology of its own (they are null), so it
+    # is read from its summary, "A hotlisted identifier appeared: <the number>"
+    # (`alert_queue.summary_of`).
+    for row in sorted(rows, key=lambda r: r["alert"].get("created_at") or ""):
         alert = row["alert"]
+        summary = row.get("summary") or ""
         kind = "sentence" if alert.get("typology") == "sentence" else str(row.get("kind", ""))
-        found.append(
-            QueueRow(
-                kind,
-                _number_of(alert.get("words", ""), row.get("summary", "")),
-                row.get("summary", ""),
-            )
-        )
+        found.append(QueueRow(kind, _number_of(alert.get("words") or "", summary), summary))
     return found
 
 
