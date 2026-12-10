@@ -293,8 +293,11 @@ one command has run, and Preflight reports it as a warning rather than refusing 
 else — ingest, the graph, search, assessment, export — works meanwhile.
 
 Tier 1 is one button. **Build local basemap** asks for an area — Great Britain, a US state or
-region, or a custom bounding box — then downloads the extract, runs planetiler, loads the OSM
-gazetteer and registers the provider, with progress and the resulting tile size shown as it goes.
+region, or a custom bounding box — then fetches the extract and planetiler's three sources on the
+host (`scripts.fetch_map_sources`: each checked as the licence register records it, nothing written
+on a refusal), and the Conduit, which never reaches the internet for the map, runs planetiler with
+its downloads off, loads the OSM gazetteer and registers the provider, with progress and the
+resulting tile size shown as it goes.
 Nothing to sign, no account, and the result works offline. The demo, the acceptance scenarios and
 CI all run on this, so the test suite never depends on anyone's entitlement.
 

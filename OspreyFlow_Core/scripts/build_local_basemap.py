@@ -207,26 +207,75 @@ PLANETILER_PIN = {
     "sha256": "f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d",
 }
 
-#: What `planetiler --download` fetches for that release's OpenMapTiles profile, with the SHA-256 of
-#: each file as read on 21 November 2026. The fetch happens inside the jar, which this code cannot
-#: change, so **this is a record, not a check**: nothing here compares the downloaded file to its
-#: hash. `water_polygons` is republished upstream every few days (its Last-Modified was 20 November
-#: 2026), so its hash is a snapshot that will not match a later download; the other two have not
-#: changed since 2022.
-PLANETILER_SOURCES = {
+#: The three auxiliary sources that release's OpenMapTiles profile needs beside the OSM extract
+#: (the licence register's M10 to M12), with the SHA-256 of each file as read on 21 November 2026.
+#:
+#: **Fetched by `ospreyflow` on the host, never by the Conduit** (item 1b of the 0.7.5 UX phase,
+#: the owner's ruling R218): in lite the Conduit is on the internal network only, so the host's
+#: `scripts.fetch_map_sources` downloads each into the tiles folder's `sources/` and checks it
+#: (`check`), and planetiler runs with its own downloads off, told each file by `--<argument>_path`.
+#: `argument` and `file` are planetiler v0.10.2's own names, read from the pinned jar's classes
+#: (`org.openmaptiles.OpenMapTilesMain`: `lake_centerlines` is plural there); `url` is the address
+#: that jar's `com.onthegomap.planetiler.Main` passes (the register's `ships:`).
+#:
+#: `check`: `sha256`, the file's hash equals the pin (M10 and M11 have not changed since 2022);
+#: `shape`, for M12 only, which is republished upstream every few days (its Last-Modified was 20
+#: November 2026), so its hash is a snapshot no later download will match: it is checked by what it
+#: is (`scripts.fetch_map_sources.WATER_POLYGONS_MEMBERS` and its size band), and the hash actually
+#: fetched is recorded in the tiles folder (the conductor's 15:27 answer, option 1).
+PLANETILER_SOURCES: dict[str, dict[str, str]] = {
     "lake_centerline": {
         "url": "https://github.com/acalcutt/osm-lakelines/releases/download/v12/lake_centerline.shp.zip",
         "sha256": "6c900507c88fc9f5b5a386f90fd0a42d0495e8755a03d075538fb9a6801a3192",
+        "argument": "lake_centerlines",
+        "file": "lake_centerline.shp.zip",
+        "check": "sha256",
+        "register": "M10",
     },
     "natural_earth": {
         "url": "https://naciscdn.org/naturalearth/packages/natural_earth_vector.sqlite.zip",
         "sha256": "375da61836d4779dffa8b87887bc4faa94dac77745ba0ee3914bd7cbedf40a02",
+        "argument": "natural_earth",
+        "file": "natural_earth_vector.sqlite.zip",
+        "check": "sha256",
+        "register": "M11",
     },
     "water_polygons": {
         "url": "https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip",
         "sha256": "6194ad9ae31741a5ce8db71635f5d41053329b236aa13bb4eece9d8e5aff2737",
+        "argument": "water_polygons",
+        "file": "water-polygons-split-3857.zip",
+        "check": "shape",
+        "register": "M12",
     },
 }
+
+#: Where the host puts what the build reads, under the deployment's tiles folder: the three sources
+#: above, and each region's extract in `extracts/` (`extract_in`). The Conduit reads it read-only.
+SOURCES_FOLDER = "sources"
+
+
+def extract_in(sources_dir: Path, region: str) -> Path:
+    """Where the host's fetch puts a region's OSM extract, and the Conduit's build reads it."""
+    return sources_dir / "extracts" / f"{region}.osm.pbf"
+
+
+def missing_sources(sources_dir: Path) -> list[str]:
+    """The auxiliary sources' files not in `sources_dir`, by file name."""
+    files = [s["file"] for s in PLANETILER_SOURCES.values()]
+    return [name for name in files if not (sources_dir / name).is_file()]
+
+
+#: How a missing file is answered: the host fetches it, the Conduit never does.
+FETCH_ON_THE_HOST = (
+    "They are fetched on the host, never by the Conduit: run `ospreyflow map [--name <deployment>] "
+    "build {region}` on the deployment's machine, which downloads and checks them before it asks "
+    "the Conduit to build."
+)
+
+
+class MissingMapSourceError(RuntimeError):
+    """A file the build reads is not in the tiles folder; nothing was run or fetched."""
 
 
 def jar_is_the_pinned_release(jar_path: Path) -> bool:
@@ -243,6 +292,7 @@ def run_planetiler(
     output_pmtiles_path: Path,
     *,
     jar_path: Path,
+    sources_dir: Path,
     subprocess_run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run,
     heap: str = PLANETILER_HEAP,
 ) -> Path:
@@ -272,7 +322,20 @@ def run_planetiler(
        this pipeline's artefacts already go.
 
     `--osm-path`, `--output` and `--force` were right as they stood, confirmed against the same
-    real `--help` output; planetiler accepts either `-` or `_` in a flag name."""
+    real `--help` output; planetiler accepts either `-` or `_` in a flag name.
+
+    **`--download` taken away again, 10 December 2026** (item 1b, R218): in lite the Conduit, where
+    this runs, has no route to the internet, and the ruling keeps it so. The three sources are
+    fetched and checked on the host into `sources_dir` (`scripts.fetch_map_sources`), and each is
+    given to planetiler as `--<argument>_path`; with no `--download`, planetiler refuses a missing
+    file itself, and this refuses it first, in words, before anything runs."""
+    missing = missing_sources(sources_dir)
+    if missing:
+        region = osm_pbf_path.name.removesuffix(".osm.pbf")
+        raise MissingMapSourceError(
+            f"planetiler's sources are not in {sources_dir}: {', '.join(missing)}. "
+            + FETCH_ON_THE_HOST.format(region=region)
+        )
     if jar_path.suffix.lower() != ".jar" and jar_path.is_file():
         raise PlanetilerNotAvailableError(
             f"{jar_path} is not a .jar. `--planetiler-jar` wants the planetiler release jar "
@@ -309,8 +372,10 @@ def run_planetiler(
             str(jar_path),
             f"--osm-path={osm_pbf_path}",
             f"--output={output_pmtiles_path}",
-            "--download",
-            f"--download_dir={output_pmtiles_path.parent / 'sources'}",
+            *(
+                f"--{s['argument']}_path={sources_dir / s['file']}"
+                for s in PLANETILER_SOURCES.values()
+            ),
             "--force",
         ],
         check=True,
@@ -490,6 +555,15 @@ def set_tiles_root(config_path: Path, host_dir: Path) -> None:
     config_path.write_text(yaml.safe_dump(raw, sort_keys=False))
 
 
+def fetch_sources_here(sources_dir: Path) -> None:
+    """The three auxiliary sources, fetched and checked into `sources_dir` from this machine: the
+    host's own build path (`--tiles-only` and the whole build run from a checkout), never the
+    Conduit's (`scripts.fetch_map_sources`)."""
+    from scripts.fetch_map_sources import fetch_planetiler_sources
+
+    fetch_planetiler_sources(sources_dir)
+
+
 def build_tiles_only(
     *,
     region: str,
@@ -499,6 +573,7 @@ def build_tiles_only(
     existing_extract: Path | None = None,
     downloader: Callable[[str, Path], Path] = download_extract,
     planetiler_runner: Callable[..., Path] = run_planetiler,
+    source_fetcher: Callable[[Path], object] = fetch_sources_here,
     progress: Callable[[str], None] = print,
 ) -> Path:
     """The map without the database: the tiles, the deployment's tiles folder and the provider
@@ -509,8 +584,13 @@ def build_tiles_only(
     pbf_path = resolve_extract(
         region, output_dir, existing=existing_extract, downloader=downloader, progress=progress
     )
+    progress("Fetching planetiler's sources...")
+    source_fetcher(output_dir / SOURCES_FOLDER)
     progress("Running planetiler...")
-    planetiler_runner(pbf_path, pmtiles_path, jar_path=planetiler_jar_path)
+    planetiler_runner(
+        pbf_path, pmtiles_path, jar_path=planetiler_jar_path,
+        sources_dir=output_dir / SOURCES_FOLDER,
+    )
     progress(f"Registering provider osm-local-{region} and the tiles folder...")
     register_local_provider(
         osprey_config_path,
@@ -536,6 +616,7 @@ async def build_local_basemap(
     progress: Callable[[str], None] = print,
     downloader: Callable[[str, Path], Path] = download_extract,
     planetiler_runner: Callable[..., Path] = run_planetiler,
+    source_fetcher: Callable[[Path], object] = fetch_sources_here,
     existing_extract: Path | None = None,
     gazetteer_dataset: str,
     gazetteer_unit: str | None = None,
@@ -552,8 +633,13 @@ async def build_local_basemap(
         region, output_dir, existing=existing_extract, downloader=downloader, progress=progress
     )
 
+    progress("Fetching planetiler's sources...")
+    source_fetcher(output_dir / SOURCES_FOLDER)
     progress("Running planetiler...")
-    planetiler_runner(pbf_path, pmtiles_path, jar_path=planetiler_jar_path)
+    planetiler_runner(
+        pbf_path, pmtiles_path, jar_path=planetiler_jar_path,
+        sources_dir=output_dir / SOURCES_FOLDER,
+    )
 
     progress("Loading the OSM-derived gazetteer...")
     report = await load_gazetteer(

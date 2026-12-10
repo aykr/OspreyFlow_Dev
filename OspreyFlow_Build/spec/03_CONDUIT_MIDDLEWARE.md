@@ -1094,7 +1094,9 @@ in the first place.
 ### 3.7 Geospatial admin actions
 
 ```
-POST   /v1/admin/geospatial/build-basemap   tier-1 pipeline: download, planetiler, gazetteer load — streamed
+POST   /v1/admin/geospatial/build-basemap   tier-1 pipeline from the files the host fetched: planetiler
+                                            (downloads off), gazetteer load — streamed; a missing
+                                            file is a 409 in words naming `ospreyflow map build`
 POST   /v1/admin/geospatial/verify          attribution and, for a tier-4 provider, a live CRS/zoom probe
 ```
 
