@@ -525,6 +525,22 @@ def test_a_persona_without_the_right_is_refused_by_the_fake_as_the_real_route_re
         assert str(status) in str(stopped.value)
 
 
+def test_the_command_without_the_exchange_settings_stops_naming_them_and_prints_no_secret(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    world = World()
+    status = play.main(
+        ["--api-url", "https://api.test", "--case", CASE, "--dataset", DATASET],
+        http=world.http,
+        environ={"OIDC_TOKEN_EXCHANGE_CLIENT_SECRET": SECRET},
+    )
+    shown = capsys.readouterr()
+    assert status == 1
+    assert "OIDC_TOKEN_EXCHANGE_URL" in shown.err and "OIDC_TOKEN_EXCHANGE_CLIENT_ID" in shown.err
+    assert SECRET not in shown.err and SECRET not in shown.out
+    assert world.log == [] and world.idp_calls == [], "nothing was asked of anyone"
+
+
 # --- chapter 12 -----------------------------------------------------------------------------------
 
 

@@ -559,15 +559,18 @@ def main(
     parser.add_argument(
         "--timeout", type=float, default=1800.0, help="seconds to wait for each load"
     )
-    parser.add_argument("--data-root", type=Path, default=Path("/data"))
+    parser.add_argument(
+        "--data-root", type=Path, default=None, help="default: the seed's own ingest root"
+    )
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
     try:
-        from scripts import seed_pid  # the seed's own release, with its own guard
-
         settings = Settings.from_environment(
             environ, api_url=args.api_url, case_id=args.case, dataset_id=args.dataset
         )
-        root = args.data_root
+        from scripts import seed_pid  # the seed's own release, with its own guard
+        from services.api.ingest_sources import ingest_root
+
+        root = args.data_root or ingest_root()
         files = (*CHAPTER_9_FILES, *pid_chapter12.CHAPTER_12_FILES)
         file_rows = {
             f: _csv_rows(seed_pid.incoming_folder(root) / f)
