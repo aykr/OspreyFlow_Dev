@@ -21,7 +21,11 @@ What a mistake would do, and the case that catches it:
 - a retried commit that does not carry its marker into the replay, so every retried commit fails
   its proof (`test_a_retried_commit_replays_its_marker_and_is_proved`);
 - a read-back that fails taken for a failed commit and replayed, writing an applied transaction
-  twice (`test_a_read_back_that_fails_is_raised_and_never_replays_the_commit`);
+  twice (`test_a_read_back_that_always_fails_is_commit_unconfirmed_and_never_replays`);
+- a transient read-back failure raised at once, leaving an applied commit unrecorded
+  (`test_a_read_back_that_fails_once_is_retried_and_the_commit_succeeds`);
+- a definitive absence retried, or reported as unknown
+  (`test_a_read_back_that_finds_no_row_is_commit_not_applied_after_one_read`);
 - a commit for a session this client holds no transaction for sent anyway
   (`test_a_commit_for_a_session_never_begun_or_abandoned_is_not_sent`).
 
@@ -147,23 +151,111 @@ async def test_a_retried_commit_replays_its_marker_and_is_proved() -> None:
     await client.aclose()
 
 
-async def test_a_read_back_that_fails_is_raised_and_never_replays_the_commit() -> None:
-    server = Server()
+def _read_back_answers(server: Server, answers: list[httpx.Response | Exception]) -> list[bytes]:
+    """The fake's read-back (`SELECT count`) answers each read from `answers`, in order, the last
+    one for any further read; every other command is the fake's own. Returns the reads seen."""
     real_answer = server.markers.answer
+    reads: list[bytes] = []
 
-    def failing_select(request: httpx.Request, session: str | None) -> httpx.Response | None:
+    def scripted(request: httpx.Request, session: str | None) -> httpx.Response | None:
         if b"SELECT count" in request.content:
-            return httpx.Response(503, json={"error": "try again"})
+            reads.append(request.content)
+            step = answers[min(len(reads), len(answers)) - 1]
+            if isinstance(step, Exception):
+                raise step
+            return step
         return real_answer(request, session)
 
-    server.markers.answer = failing_select  # type: ignore[method-assign]
+    server.markers.answer = scripted  # type: ignore[method-assign]
+    return reads
+
+
+def _no_wait(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The read-back's backoff, recorded and not waited."""
+    waited: list[float] = []
+
+    async def record(seconds: float) -> None:
+        waited.append(seconds)
+
+    monkeypatch.setattr(arcadedb_client, "_sleep_before_read_retry", record)
+    return waited
+
+
+def _commits_and_begins(server: Server) -> tuple[list[str], list[str]]:
+    return (
+        [p for p, _, _ in server.seen if p == "commit"],
+        [p for p, _, _ in server.seen if p == "begin"],
+    )
+
+
+async def test_a_read_back_that_fails_once_is_retried_and_the_commit_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 503 on the read-back is not a failed commit: the read is repeated (a read is idempotent),
+    the marker is found, and the commit is never sent twice."""
+    server = Server()
+    found = httpx.Response(200, json={"result": [{"n": 1}]})
+    reads = _read_back_answers(server, [httpx.Response(503, json={"error": "try again"}), found])
+    waited = _no_wait(monkeypatch)
     client = client_for(server, keepalive_seconds=None)
     tx = await client.begin_transaction()
-    with pytest.raises(arcadedb_client.ArcadeDBError) as raised:
+    await client.commit_transaction(tx)
+    assert len(reads) == 2
+    assert waited == [0.25]
+    commits, begins = _commits_and_begins(server)
+    assert commits == ["commit"], "the commit is sent exactly once"
+    assert begins == ["begin"], "and never replayed"
+    await client.aclose()
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.Response(503, json={"error": "try again"}),
+        httpx.ReadTimeout("no answer"),
+        httpx.ConnectError("dropped"),
+    ],
+    ids=["503", "timeout", "dropped"],
+)
+async def test_a_read_back_that_always_fails_is_commit_unconfirmed_and_never_replays(
+    monkeypatch: pytest.MonkeyPatch, failure: httpx.Response | Exception
+) -> None:
+    server = Server()
+    reads = _read_back_answers(server, [failure])
+    waited = _no_wait(monkeypatch)
+    client = client_for(server, keepalive_seconds=None)
+    tx = await client.begin_transaction()
+    with pytest.raises(arcadedb_client.CommitUnconfirmed) as raised:
         await client.commit_transaction(tx)
-    assert raised.value.status_code == 503
-    assert [p for p, _, _ in server.seen if p == "begin"] == ["begin"], "no replay"
-    assert [p for p, _, _ in server.seen if p == "commit"] == ["commit"]
+    assert not isinstance(raised.value, arcadedb_client.CommitNotApplied)
+    assert isinstance(raised.value, arcadedb_client.ArcadeDBError)
+    assert "audit_lost_writes.py" in str(raised.value)
+    assert "unknown" in str(raised.value)
+    assert len(reads) == 3, "three attempts, no more"
+    assert waited == [0.25, 0.5]
+    commits, begins = _commits_and_begins(server)
+    assert commits == ["commit"], "the commit is sent exactly once"
+    assert begins == ["begin"], "no replay"
+    assert held_nothing(client)
+    await client.aclose()
+
+
+async def test_a_read_back_that_finds_no_row_is_commit_not_applied_after_one_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A definitive answer is not retried: the read succeeded and the marker is not there."""
+    server = Server()
+    reads = _read_back_answers(server, [httpx.Response(200, json={"result": [{"n": 0}]})])
+    waited = _no_wait(monkeypatch)
+    client = client_for(server, keepalive_seconds=None)
+    tx = await client.begin_transaction()
+    with pytest.raises(arcadedb_client.CommitNotApplied):
+        await client.commit_transaction(tx)
+    assert len(reads) == 1, "exactly one read"
+    assert waited == []
+    commits, begins = _commits_and_begins(server)
+    assert commits == ["commit"]
+    assert begins == ["begin"]
     await client.aclose()
 
 
