@@ -11,8 +11,13 @@ the tests look for in everything the module says.
 - the hotlist create to a persona without `keep_watches` (the engineer): 403 `right_required`
   (`create_hotlist_route`, line 9149);
 - the schedule resume to anyone but the source approver (`resume_recipe_schedule`, line 18936);
-- the sentence deploy to anyone below the case's Author level: "this case" needs the Author level
-  (`deploy_rule_sentence`, line 21316; the demo analyst is an Editor);
+- the older sentence deploy to any rule for the case: 409 `use_the_rule_editor`
+  (`deploy_rule_sentence`, `_refuse_outside_just_me`; ADR-146 Amendment 6 decision 10);
+- the rule editor (ADR-146 Amendments 6 and 9, `app.py` 21559 to 21870): a draft and its *Test* only
+  to the case's Author (403 `author_required`); *Make live* only to a holder of `deploy_rules` at
+  the Editor level (403 otherwise), never to the person who wrote the draft (409
+  `rule_writer_cannot_deploy`, `typology_rules.py:924`), and never before the draft is tested (409
+  `rule_untested`);
 - a change to a case's domain packs: 409 `packs_from_the_model` (`rename_investigation`, line 5275).
 
 What each mistake would do, and the case that catches it (rule 12):
@@ -97,6 +102,8 @@ class Plan:
     rejects_a_row: str | None = None  # a recipe whose run rejects one row, though it reads them all
     extra_alert_on_bookings: bool = False  # as if the rule were already deployed
     queue_not_empty: bool = False
+    would_raise: Any = 2  # what *Test* answers (30 days); anything but a number is a bad answer
+    rule_exists: bool = False  # a rule of the committed name is already in the case
     hotlist_exists: bool = False
     polls_before_run: int = 2
     other_cases: list[dict[str, str]] = field(
@@ -119,6 +126,9 @@ class World:
     alerts: list[dict[str, Any]] = field(default_factory=list)
     hotlists: list[dict[str, Any]] = field(default_factory=list)
     rule_deployed: bool = False
+    rule: dict[str, Any] | None = (
+        None  # the rule editor's one rule: id, name, writer, tested, status
+    )
     now: float = 0.0
 
     def __post_init__(self) -> None:
@@ -128,6 +138,11 @@ class World:
             )
         if self.plan.queue_not_empty:
             self.alerts.append(_alert("hotlist", NUMBER, owner=True))
+        if self.plan.rule_exists:
+            self.rule = {
+                "id": "rule-old", "name": pid_monitoring.P1_RULE_NAME, "writer": "admin",
+                "tested": True, "status": "active",
+            }  # fmt: skip
 
     # --- the transport the module is given ----------------------------------------------------
     def http(
@@ -199,10 +214,45 @@ class World:
             rows = [a for a in self.alerts if a["_owner_only"] is False or who == "analyst"]
             return 200, rows[::-1] if self.plan.newest_first else rows
         if route == f"/v1/investigations/{CASE}/rules/sentence" and method == "POST":
+            # Since ADR-146 Amendment 6 decision 10: a rule for the case is the rule editor's.
+            if body["sentence"].get("scope") != "just_me":
+                return 409, {"detail": {"error": "use_the_rule_editor"}}
+            return 201, {"id": "rule-just-me", "name": body["name"], "status": "active"}
+        if route == f"/v1/investigations/{CASE}/rules" and method == "GET":
+            return 200, ([] if self.rule is None else [self._rule_view()])
+        if route == f"/v1/investigations/{CASE}/rules/drafts" and method == "POST":
+            if who != "admin":  # `author_rules` at the case's Author level: the demo admin
+                return 403, {"detail": {"error": "author_required"}}
+            self.rule = {"id": "rule-1", "name": body["name"], "writer": who, "tested": False,
+                         "status": "draft", "body": body}  # fmt: skip
+            return 201, self._rule_view()
+        if (
+            self.rule is not None
+            and route == f"/v1/investigations/{CASE}/rules/{self.rule['id']}/test"
+        ):
             if who != "admin":
                 return 403, {"detail": {"error": "author_required"}}
+            self.rule["tested"] = True
+            return 200, {"rule_id": self.rule["id"], "version": 1, "days": 30,
+                         "would_raise": self.plan.would_raise, "words": "would raise some"}  # fmt: skip
+        if (
+            self.rule is not None
+            and route == f"/v1/investigations/{CASE}/rules/{self.rule['id']}/make-live"
+        ):
+            if who not in {"analyst", "admin"}:  # `deploy_rules` at the Editor level
+                return 403, {"detail": {"error": "right_required", "right": "deploy_rules"}}
+            if self.rule["writer"] == who:  # the writer never deploys, whatever they hold
+                return 409, {"detail": {"error": "rule_writer_cannot_deploy"}}
+            if not self.rule["tested"]:
+                return 409, {"detail": {"error": "rule_untested"}}
+            self.rule["status"] = "active"
             self.rule_deployed = True
-            return 201, {"id": "rule-1", "name": body["name"], "status": "active"}
+            return 200, self._rule_view()
+        if route == f"/v1/investigations/{CASE}/data-feeds":
+            return 200, [
+                {"recipe_id": r, "label": r, "paused": r not in self.resumed}
+                for r in RECIPES.values()
+            ]
         for recipe, file in FILE_OF.items():
             base = f"/v1/datasets/{DATASET}/ingest/recipes/{recipe}"
             if route == f"{base}/schedule/resume":
@@ -220,6 +270,10 @@ class World:
                         self._load(recipe, file)
                 return 200, self.runs.get(recipe, [])
         return 404, {"detail": "no such route"}
+
+    def _rule_view(self) -> dict[str, Any]:
+        assert self.rule is not None
+        return {k: self.rule[k] for k in ("id", "name", "status")}
 
     def _load(self, recipe: str, file: str) -> None:
         failed = recipe == self.plan.fail_run
@@ -446,7 +500,9 @@ def test_chapter_nine_plays_in_the_run_sheets_order_as_each_persona_and_raises_e
         ),
         ("engineer", "POST", "recipe-comms/schedule/resume"),
         ("engineer", "POST", "recipe-bookings/schedule/resume"),
-        ("admin", "POST", "rules/sentence"),
+        ("admin", "POST", "rules/drafts"),
+        ("admin", "POST", "rules/rule-1/test"),
+        ("analyst", "POST", "rules/rule-1/make-live"),
         ("engineer", "POST", "recipe-contacts/schedule/resume"),
     ]
     queue = play.read_queue(session(world), "analyst", CASE)
@@ -466,7 +522,7 @@ def test_chapter_nine_reads_the_queue_in_the_order_the_alerts_were_raised_whatev
     ]
 
 
-def test_chapter_nine_deploys_the_committed_sentence_by_name_in_the_cases_dataset() -> None:
+def test_chapter_nine_drafts_the_committed_sentence_by_name_in_the_cases_dataset() -> None:
     world = World()
     seen: list[Any] = []
     original = world.http
@@ -474,7 +530,7 @@ def test_chapter_nine_deploys_the_committed_sentence_by_name_in_the_cases_datase
     def spy(
         method: str, url: str, headers: dict[str, str], body: bytes | None, timeout: float
     ) -> tuple[int, bytes]:
-        if url.endswith("/rules/sentence"):
+        if url.endswith("/rules/drafts"):
             seen.append(json.loads(body or b"{}"))
         return original(method, url, headers, body, timeout)
 
@@ -583,11 +639,13 @@ def test_a_persona_without_the_right_is_refused_by_the_fake_as_the_real_route_re
             f"/v1/datasets/{DATASET}/ingest/recipes/recipe-comms/schedule/resume",
             403,
         ),
-        ("analyst", "POST", f"/v1/investigations/{CASE}/rules/sentence", 403),
+        ("analyst", "POST", f"/v1/investigations/{CASE}/rules/drafts", 403),
         ("admin", "PATCH", f"/v1/investigations/{CASE}", 409),
+        # The older sentence route refuses a rule for the case, whoever asks (Amendment 6).
+        ("admin", "POST", f"/v1/investigations/{CASE}/rules/sentence", 409),
     ]:
         with pytest.raises(play.Stop) as stopped:
-            s.call(persona, method, path, {"name": "x"})
+            s.call(persona, method, path, {"name": "x", "sentence": {"scope": "this_case"}})
         assert str(status) in str(stopped.value)
 
 
@@ -685,3 +743,269 @@ def test_the_run_records_counts_before_and_after_and_a_time_for_each_step_and_ne
     assert "before" in text and "after" in text
     assert text.count("took") >= 6, "a time for each of chapter 9's six steps"
     assert "alerts 0" in text and "alerts 3" in text
+
+
+# --- the rule editor: drafted and tested by the Author, made live by someone else (ADR-146 Am 6, 9) ----
+
+
+def _after_the_bookings() -> World:
+    """`sweep` as the 10 December run left it: the number hotlisted, the three files released, H1 and
+    H2 raised, no rule, and the PIN watch still paused."""
+    world = World()
+    chapters = plays(world)
+    chapters.check_the_case()
+    chapters._timed("hotlist", lambda: None)
+    s = chapters.session
+    s.call(
+        "analyst",
+        "POST",
+        f"/v1/investigations/{CASE}/hotlists",
+        {"identifier": "07700 900640", "audience": "only_me"},
+    )
+    world.release(play.CHAPTER_9_FILES)
+    chapters._load("Seized media", "comms", pid_files.BATCH_2)
+    chapters._load("Visit bookings", "bookings", pid_monitoring.VISIT_BOOKINGS)
+    world.log.clear()
+    return world
+
+
+def _the_rule_writes(world: World) -> list[tuple[str, str]]:
+    return [(p, r.split("/rules/")[-1]) for p, m, r in world.log if m == "POST" and "/rules" in r]
+
+
+def test_the_older_sentence_route_is_never_called() -> None:
+    world = World()
+    plays(world).play_chapter_nine()
+    assert not [e for e in world.log if e[2].endswith("/rules/sentence")]
+    source = Path(play.__file__).read_text(encoding="utf-8")
+    assert "rules/sentence" not in "".join(
+        n.value
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("/")
+    )
+
+
+def test_the_rule_is_drafted_and_tested_by_the_author_and_made_live_by_the_analyst_who_did_not_write_it() -> (
+    None
+):
+    world = World()
+    chapters = plays(world)
+    chapters.play_chapter_nine()
+    assert _the_rule_writes(world) == [
+        ("admin", "drafts"), ("admin", "rule-1/test"), ("analyst", "rule-1/make-live"),
+    ]  # fmt: skip
+    assert (
+        world.rule is not None
+        and world.rule["writer"] == "admin"
+        and world.rule["status"] == "active"
+    )
+    assert chapters.would_raise == 2
+
+
+def test_the_fake_refuses_the_writer_deploying_an_untested_draft_and_a_persona_without_the_right() -> (
+    None
+):
+    """Rule 15: what the real route refuses, the fake refuses too."""
+    world = World()
+    s = session(world)
+    drafts = f"/v1/investigations/{CASE}/rules/drafts"
+    s.call("admin", "POST", drafts, {"name": "x"})
+    live = f"/v1/investigations/{CASE}/rules/rule-1/make-live"
+    with pytest.raises(play.Stop) as untested:
+        s.call("analyst", "POST", live)
+    assert "rule_untested" in str(untested.value)
+    s.call("admin", "POST", f"/v1/investigations/{CASE}/rules/rule-1/test")
+    with pytest.raises(play.Stop) as writer:
+        s.call(
+            "admin", "POST", live
+        )  # the admin holds the analyst role too: only the writer rule stops them
+    assert "rule_writer_cannot_deploy" in str(writer.value)
+    with pytest.raises(play.Stop) as refused:
+        s.call("engineer", "POST", live)  # not an Editor of the case, whatever else they hold
+    assert "403" in str(refused.value)
+    s.call("analyst", "POST", live)
+    assert world.rule is not None and world.rule["status"] == "active"
+
+
+def test_a_deployer_who_is_the_writer_is_refused_and_the_run_stops_before_the_pin_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The plant: the module made to deploy as the admin (the writer) must stop, not go on."""
+    world = World()
+    chapters = plays(world)
+    monkeypatch.setattr(play, "RULE_DEPLOYER", "admin")
+    with pytest.raises(play.Stop) as stopped:
+        chapters.play_chapter_nine()
+    assert "rule_writer_cannot_deploy" in str(stopped.value)
+    assert "recipe-contacts" not in world.resumed
+
+
+def test_a_test_that_does_not_answer_a_number_stops_before_make_live() -> None:
+    for bad in (None, "2", True, "many"):
+        world = World(Plan(would_raise=bad))
+        with pytest.raises(play.Stop) as stopped:
+            plays(world).play_chapter_nine()
+        assert "would_raise" in str(stopped.value) or "Test" in str(stopped.value)
+        assert not world.rule_deployed
+        assert not [e for e in world.log if e[2].endswith("make-live")], bad
+        assert "recipe-contacts" not in world.resumed
+
+
+def test_a_test_that_would_raise_nothing_is_recorded_and_the_run_goes_on() -> None:
+    world = World(Plan(would_raise=0))
+    chapters = plays(world)
+    chapters.play_chapter_nine()
+    assert chapters.would_raise == 0
+    assert any("would raise 0" in line for line in chapters.report())
+
+
+def test_the_report_says_what_test_found_and_each_rule_step_took_its_time() -> None:
+    world = World()
+    chapters = plays(world)
+    chapters.play_chapter_nine()
+    lines = chapters.report()
+    assert any("Test said the rule would raise 2 alert(s)" in line for line in lines)
+    for step in ("drafts", "tests", "makes the rule live"):
+        assert any(step in line and "took" in line for line in lines), step
+
+
+def test_a_rule_that_does_not_read_as_active_after_make_live_stops_before_the_pin_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = World()
+    original = World._rule_view
+
+    def stays_a_draft(self: World) -> dict[str, Any]:
+        view = original(self)
+        return {**view, "status": "draft"} if self.rule_deployed else view
+
+    monkeypatch.setattr(World, "_rule_view", stays_a_draft)
+    with pytest.raises(play.Stop) as stopped:
+        plays(world).play_chapter_nine()
+    assert "active" in str(stopped.value)
+    assert "recipe-contacts" not in world.resumed
+
+
+# --- resuming from the rule -----------------------------------------------------------------------
+
+
+def _resumes(world: World) -> play.Chapters:
+    return play.Chapters(
+        session(world), recipes=RECIPES, file_rows=ROWS, release=world.release, review_date=date(2026, 12, 31),
+        file_is_waiting=lambda f: f in world.released,
+    )  # fmt: skip
+
+
+def test_the_resume_starts_at_the_rule_and_replays_nothing_before_it() -> None:
+    world = _after_the_bookings()
+    chapters = _resumes(world)
+    chapters.resume_chapter_nine_from_rule()
+    posts = [(p, m, r.split("/v1/")[-1]) for p, m, r in world.log if m in {"POST", "RELEASE"}]
+    assert posts == [
+        ("admin", "POST", f"investigations/{CASE}/rules/drafts"),
+        ("admin", "POST", f"investigations/{CASE}/rules/rule-1/test"),
+        ("analyst", "POST", f"investigations/{CASE}/rules/rule-1/make-live"),
+        ("engineer", "POST", f"datasets/{DATASET}/ingest/recipes/recipe-contacts/schedule/resume"),
+    ]
+    queue = play.read_queue(session(world), "analyst", CASE)
+    assert [(q.kind, q.number) for q in queue] == [
+        (e.kind, e.number.removeprefix("+")) for e in pid_monitoring.EXPECTED_ALERTS
+    ]
+    assert not [
+        e for e in world.log if e[1] == "RELEASE" or e[2].endswith("/hotlists") and e[1] == "POST"
+    ]
+
+
+@pytest.mark.parametrize(
+    "spoil, words",
+    [
+        ("no_hotlist", "hotlist"),
+        ("hotlist_twice", "hotlist"),
+        ("hotlist_team", "only me"),
+        ("one_alert", "queue"),
+        ("three_alerts", "queue"),
+        ("an_alert_closed", "open"),
+        ("rule_exists", "rule"),
+        ("contacts_not_paused", "paused"),
+        ("file_not_waiting", "waiting"),
+        ("contacts_run_exists", "run"),
+    ],
+)
+def test_the_resume_refuses_any_state_but_the_one_it_expects_in_words_and_writes_nothing(
+    spoil: str, words: str
+) -> None:
+    world = _after_the_bookings()
+    waiting = lambda f: f in world.released  # noqa: E731
+    if spoil == "no_hotlist":
+        world.hotlists.clear()
+    elif spoil == "hotlist_twice":
+        world.hotlists.append(dict(world.hotlists[0], id="h-2"))
+    elif spoil == "hotlist_team":
+        world.hotlists[0]["audience"] = "team"
+    elif spoil == "one_alert":
+        world.alerts.pop()
+    elif spoil == "three_alerts":
+        world.alerts.append(_alert("sentence", "+447700900718", owner=False))
+    elif spoil == "an_alert_closed":
+        world.alerts[0]["alert"]["status"] = "closed"
+    elif spoil == "rule_exists":
+        world.rule = {
+            "id": "rule-old",
+            "name": pid_monitoring.P1_RULE_NAME,
+            "writer": "admin",
+            "tested": True,
+            "status": "active",
+        }
+    elif spoil == "contacts_not_paused":
+        world.resumed.append(RECIPES["contacts"])
+    elif spoil == "file_not_waiting":
+        waiting = lambda f: f != pid_monitoring.PIN_NEW_CONTACTS  # noqa: E731
+    elif spoil == "contacts_run_exists":
+        world.runs[RECIPES["contacts"]] = [
+            {
+                "run_id": "r",
+                "trigger": "watch",
+                "outcome": "succeeded",
+                "rows_read": 14,
+                "rows_rejected": 0,
+            }
+        ]
+    chapters = play.Chapters(
+        session(world), recipes=RECIPES, file_rows=ROWS, release=world.release, review_date=date(2026, 12, 31), file_is_waiting=waiting,
+    )  # fmt: skip
+    with pytest.raises(play.Stop) as stopped:
+        chapters.resume_chapter_nine_from_rule()
+    assert words in str(stopped.value).lower(), str(stopped.value)
+    assert not [e for e in world.log if e[1] in {"POST", "RELEASE"}], (
+        "nothing is written when the state is not the one expected"
+    )
+
+
+def test_a_resume_with_no_way_to_see_the_waiting_file_refuses_rather_than_assumes_it() -> None:
+    world = _after_the_bookings()
+    chapters = plays(world)  # no `file_is_waiting`
+    with pytest.raises(play.Stop) as stopped:
+        chapters.resume_chapter_nine_from_rule()
+    assert "waiting" in str(stopped.value).lower()
+    assert not [e for e in world.log if e[1] in {"POST", "RELEASE"}]
+
+
+def test_the_resume_stops_before_make_live_when_test_answers_no_number() -> None:
+    world = _after_the_bookings()
+    world.plan.would_raise = None
+    with pytest.raises(play.Stop):
+        _resumes(world).resume_chapter_nine_from_rule()
+    assert not world.rule_deployed
+    assert RECIPES["contacts"] not in world.resumed
+
+
+def test_the_command_takes_resume_from_rule_for_chapter_nine_alone(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        play.main(
+            ["--api-url", "https://api.test", "--resume-from-rule", "--chapter", "12"],
+            http=World().http,
+            environ={},
+        )
+    assert "resume" in capsys.readouterr().err.lower()

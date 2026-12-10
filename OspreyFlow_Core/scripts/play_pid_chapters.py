@@ -28,8 +28,12 @@ Conduit is never stopped here.
 
 **What it does and does not do.** Chapter 9: the analyst hotlists the coordinator's number (*Only
 me*); the engineer releases chapter 9's three files and resumes *Seized media*'s watch (H1), then
-*Visit bookings*' (H2); the case's Author deploys `P1_SENTENCE`, and only then the engineer resumes
-*PIN phone first contacts*' watch (S1). Chapter 12: the engineer releases its three files and
+*Visit bookings*' (H2); then the rule, through the rule editor (ADR-146 Amendments 6 and 9): the
+case's Author drafts `P1_SENTENCE` and runs *Test*, and an analyst who did not write it makes it
+live, at once; and only then the engineer resumes *PIN phone first contacts*' watch (S1). The older
+sentence route is never used: it refuses a rule for the case (409 `use_the_rule_editor`).
+`--resume-from-rule` plays chapter 9 from that step, and only when the state is exactly the one a
+stop at the rule leaves. Chapter 12: the engineer releases its three files and
 resumes *Cameras*, *Vehicles and their keepers* and *Number-plate reads*, each after the one before
 has run. It closes, proposes, approves and claims no alert (chapters 10 and 11 are not played), and
 it never writes a store: every change is a route the product offers a person.
@@ -85,6 +89,11 @@ RUN_SHEET_ROWS: Mapping[str, int] = {
 }
 
 COORDINATOR_NUMBER = "07700 900640"
+#: The rule editor's two people (ADR-146 Amendment 9): the case's Author writes and tests; another
+#: holder of `deploy_rules` at the Editor level makes it live, never the writer (409
+#: `rule_writer_cannot_deploy`). The demo analyst is that other person; no account or role is added.
+RULE_WRITER = "admin"
+RULE_DEPLOYER = "analyst"
 #: The packs the demo's case must hold (the run-sheet's: `domains: ["niem"]`).
 REQUIRED_PACK = "niem"
 #: Chapter 9's files, in the order the seed lists them (`seed_pid.CHAPTER_9_FILES`).
@@ -274,6 +283,7 @@ class QueueRow:
     kind: str
     number: str
     text: str
+    status: str = "open"
 
 
 _NUMBER = re.compile(r"\+?\d[\d ]{8,}\d")
@@ -328,7 +338,14 @@ def read_queue(session: Session, persona: str, case_id: str) -> list[QueueRow]:
         alert = row["alert"]
         summary = row.get("summary") or ""
         kind = "sentence" if alert.get("typology") == "sentence" else str(row.get("kind", ""))
-        found.append(QueueRow(kind, _number_of(alert.get("words") or "", summary), summary))
+        found.append(
+            QueueRow(
+                kind,
+                _number_of(alert.get("words") or "", summary),
+                summary,
+                str(alert.get("status", "open")),
+            )
+        )
     return found
 
 
@@ -349,7 +366,10 @@ class Chapters:
         file_rows: Mapping[str, int],
         release: Callable[[tuple[str, ...]], None],
         review_date: date,
+        file_is_waiting: Callable[[str], bool] | None = None,
     ) -> None:
+        self.file_is_waiting = file_is_waiting
+        self.would_raise: int | None = None
         self.session = session
         self.recipes = recipes
         self.file_rows = file_rows
@@ -494,27 +514,130 @@ class Chapters:
             lambda: self._load("Visit bookings", "bookings", pid_monitoring.VISIT_BOOKINGS),
         )
         self._expect_alerts("the visit bookings (H2)", pid_monitoring.EXPECTED_ALERTS[:2])
-        # Only after the bookings: deployed before them, the rule would flag the coordinator's
-        # number too.
-        rule = {
-            "name": pid_monitoring.P1_RULE_NAME,
-            "sentence": dict(pid_monitoring.P1_SENTENCE),
-            "dataset_id": s.settings.dataset_id,
-        }
-        self._timed(
-            "4 the case's Author deploys the rule",
-            lambda: s.call(
-                "admin", "POST", f"/v1/investigations/{self._case()}/rules/sentence", rule
-            ),
-        )
+        self._deploy_the_rule()
+        self._play_the_pin_contacts()
+        self._expect_alerts("PIN phone first contacts (S1)", pid_monitoring.EXPECTED_ALERTS)
+        self._snapshot("after chapter 9")
+
+    def _play_the_pin_contacts(self) -> None:
         self._timed(
             "6 PIN phone first contacts' watch resumed and its load run (S1)",
             lambda: self._load(
                 "PIN phone first contacts", "contacts", pid_monitoring.PIN_NEW_CONTACTS
             ),
         )
+
+    def _deploy_the_rule(self) -> None:
+        """The rule through the rule editor's own routes. Only after the bookings: deployed before
+        them, the rule would flag the coordinator's number too. Drafting and *Test* change no
+        alert; making live cannot be undone, so it is reached only when *Test* has answered a
+        number, and the rule must then read as active before the PIN watch is resumed."""
+        s = self.session
+        rules = f"/v1/investigations/{self._case()}/rules"
+        rule = {
+            "name": pid_monitoring.P1_RULE_NAME,
+            "sentence": dict(pid_monitoring.P1_SENTENCE),
+            "dataset_id": s.settings.dataset_id,
+        }
+        draft = self._timed(
+            "4a the case's Author drafts the rule",
+            lambda: s.call(RULE_WRITER, "POST", f"{rules}/drafts", rule),
+        )
+        rule_id = str(draft.get("id") or "")
+        if not rule_id:
+            raise Stop("the rule editor saved a draft but named no rule id: nothing was made live")
+        tested = self._timed(
+            "4b the case's Author tests the rule over its last 30 days",
+            lambda: s.call(RULE_WRITER, "POST", f"{rules}/{rule_id}/test"),
+        )
+        would = tested.get("would_raise")
+        if isinstance(would, bool) or not isinstance(would, int):
+            raise Stop(
+                f"Test answered would_raise {would!r}, not a number: the rule was drafted and "
+                "not made live"
+            )
+        self.would_raise = would
+        self._timed(
+            "4c an analyst who did not write it makes the rule live",
+            lambda: s.call(RULE_DEPLOYER, "POST", f"{rules}/{rule_id}/make-live"),
+        )
+        listed = [r for r in s.call(RULE_WRITER, "GET", rules) if str(r.get("id")) == rule_id]
+        if len(listed) != 1 or listed[0].get("status") != "active":
+            raise Stop(
+                f"after Make live the rule should read as active and reads as {listed}: "
+                "the PIN watch was not resumed"
+            )
+
+    def resume_chapter_nine_from_rule(self) -> None:
+        """Chapter 9 from the rule on, after a stop there: only when the state is exactly the one a
+        stop at the rule leaves, and never a step before it again. Everything is checked before
+        anything is written."""
+        s = self.session
+        self._snapshot("before the resume")
+        hotlist = s.call("analyst", "GET", f"/v1/investigations/{self._case()}/hotlists")
+        entries = [
+            h
+            for h in hotlist["hotlists"]
+            if _number_of(h["identifier"]) == _number_of(COORDINATOR_NUMBER)
+        ]
+        if len(entries) != 1:
+            raise Stop(
+                f"the coordinator's number should be hotlisted once and is hotlisted "
+                f"{len(entries)} time(s): nothing was changed"
+            )
+        if entries[0].get("audience") != "only_me":
+            raise Stop(
+                "the coordinator's hotlist entry should be for the analyst alone (only me) and is "
+                f"for {entries[0].get('audience')!r}: nothing was changed"
+            )
+        rows = read_queue(s, "analyst", self._case())
+        first_two = pid_monitoring.EXPECTED_ALERTS[:2]
+        if not _same(rows, first_two):
+            raise Stop(
+                f"the alert queue should hold {[(e.kind, e.number) for e in first_two]} "
+                f"and holds {[(r.kind, '+' + r.number) for r in rows]}: nothing was changed"
+            )
+        closed = [r.number for r in rows if r.status != "open"]
+        if closed:
+            raise Stop(f"the alerts for {closed} should be open and are not: nothing was changed")
+        named = [
+            r
+            for r in s.call(RULE_WRITER, "GET", f"/v1/investigations/{self._case()}/rules")
+            if str(r.get("name", "")).casefold() == pid_monitoring.P1_RULE_NAME.casefold()
+        ]
+        if named:
+            raise Stop(
+                f"the case already holds a rule named {pid_monitoring.P1_RULE_NAME!r} "
+                f"({named[0].get('status')}): nothing was changed"
+            )
+        feeds = s.call("engineer", "GET", f"/v1/investigations/{self._case()}/data-feeds")
+        feed = [f for f in feeds if f.get("recipe_id") == self.recipes["contacts"]]
+        if len(feed) != 1 or not feed[0].get("paused"):
+            raise Stop(
+                "PIN phone first contacts' watch should be paused and its feed is "
+                f"{feed}: nothing was changed"
+            )
+        if self.file_is_waiting is None or not self.file_is_waiting(
+            pid_monitoring.PIN_NEW_CONTACTS
+        ):
+            raise Stop(
+                f"{pid_monitoring.PIN_NEW_CONTACTS} should be waiting in the listed folder and "
+                "cannot be seen there: nothing was changed"
+            )
+        ran = [
+            r
+            for r in s.call("engineer", "GET", self._runs(self.recipes["contacts"]))
+            if r.get("trigger") == "watch"
+        ]
+        if ran:
+            raise Stop(
+                f"PIN phone first contacts' watch has already run {len(ran)} time(s): nothing was "
+                "changed"
+            )
+        self._deploy_the_rule()
+        self._play_the_pin_contacts()
         self._expect_alerts("PIN phone first contacts (S1)", pid_monitoring.EXPECTED_ALERTS)
-        self._snapshot("after chapter 9")
+        self._snapshot("after the resume")
 
     # --- chapter 12
     # ---------------------------------------------------------------------------------
@@ -550,6 +673,10 @@ class Chapters:
             for when, counts in self.counts
         ]
         lines += [f"step {label} took {seconds:.1f} s" for label, seconds in self.steps]
+        if self.would_raise is not None:
+            lines.append(
+                f"Test said the rule would raise {self.would_raise} alert(s) over the last 30 days"
+            )
         return lines
 
 
@@ -583,12 +710,20 @@ def main(
         help="repeat to play both; default both",
     )
     parser.add_argument(
+        "--resume-from-rule",
+        action="store_true",
+        help="play chapter 9 from the rule on, only if the state is exactly the one a stop at the "
+        "rule leaves; replays nothing before it",
+    )
+    parser.add_argument(
         "--timeout", type=float, default=1800.0, help="seconds to wait for each load"
     )
     parser.add_argument(
         "--data-root", type=Path, default=None, help="default: the seed's own ingest root"
     )
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
+    if args.resume_from_rule and (args.chapter or [9]) != [9]:
+        parser.error("--resume-from-rule resumes chapter 9 only: leave out --chapter 12")
     try:
         settings = Settings.from_environment(
             environ, api_url=args.api_url, case_id=args.case or "", dataset_id=args.dataset or ""
@@ -627,10 +762,13 @@ def main(
             recipes=recipes,
             file_rows=file_rows,
             release=release, review_date=date.today() + timedelta(days=365),
+            file_is_waiting=lambda f: (seed_pid.listed_folder(root) / f).is_file(),
         )  # fmt: skip
         wanted = args.chapter or [9, 12]
         try:
-            if 9 in wanted:
+            if args.resume_from_rule:
+                chapters.resume_chapter_nine_from_rule()
+            elif 9 in wanted:
                 chapters.play_chapter_nine()
             if 12 in wanted:
                 chapters.play_chapter_twelve()
