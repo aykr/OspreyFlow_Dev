@@ -7,6 +7,7 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { PNG } from "../documentConduit.js";
 import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, PHOTO_TAB_ORDER, markByKeyboard, findingsByKeyboard, scanByKeyboard, placeByKeyboard, showByKeyboard, dismissByKeyboard, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -35,15 +36,13 @@ test.describe("the reader page with scripts switched off", () => {
   test("DO2: the way back to the case and the way Home work by Enter with no script", async ({ page }) => {
     await withDocuments(assets, async (base) => {
       await openDocument(page, base, "k-note");
-      await page.getByRole("link", { name: "Back to the case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to the case" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=${CASE_ID}$`));
       // The case's page is About this case, its name the caption above the heading (R54).
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
       await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await page.goBack();
-      await page.getByRole("link", { name: "Back to Home" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to Home" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
     });
   });
@@ -52,8 +51,7 @@ test.describe("the reader page with scripts switched off", () => {
     await withDocuments(assets, async (base) => {
       await openDocument(page, base, "k-kept");
       expect(await tabOrder(page)).toEqual(KEPT_TAB_ORDER);
-      await page.getByRole("link", { name: "Open the document's file" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Open the document's file" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/v1/investigations/${CASE_ID}/documents/k-kept/file$`));
       await expect(page.locator("body")).toHaveText("A kept note, from the file.");
     });
@@ -63,8 +61,7 @@ test.describe("the reader page with scripts switched off", () => {
     await withDocuments(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/cases?case=${CASE_ID}`);
-      await page.getByRole("link", { name: "Add a file" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Add a file" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/document\\?case=${CASE_ID}&add=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add a file to the case");
       expect(await namedTabOrder(page)).toEqual(ADD_TAB_ORDER);
@@ -75,8 +72,7 @@ test.describe("the reader page with scripts switched off", () => {
       await page.locator("#legal-basis").focus();
       await page.keyboard.type("Synthetic: a made-up power, for this test alone");
       await page.locator("#file-to-add").setInputFiles({ name: "gate-photo.png", mimeType: "image/png", buffer: PNG });
-      await page.getByRole("button", { name: "Add the file" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Add the file" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/document\\?case=${CASE_ID}&document=content`));
       await expect(page.getByRole("status")).toHaveText("The file was added to the case.");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("gate-photo.png");

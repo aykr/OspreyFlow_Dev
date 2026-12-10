@@ -7,6 +7,7 @@ import { GAPS_SNAPSHOT } from "../graphGapsWorld.js";
 import { buildPackedAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -44,8 +45,7 @@ test("PO1: with no script, the server's Inspector offers Provenance; Enter opens
       await openLive(page, server.base, `${LIVE_PATH}&node=g-prison`);
       const link = page.locator("#inspector").getByRole("link", { name: "Provenance", exact: true });
       await expect(link).toHaveAttribute("href", `/cases/provenance?case=${CASE}&node=g-prison`);
-      await link.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, link);
       await expect(page).toHaveURL(new RegExp(`/cases/provenance\\?case=${CASE}&node=g-prison$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Fenwick Moor Prison");
       // The page's own parts, in `main` (the footer's "Support links" is every page's).
@@ -53,8 +53,7 @@ test("PO1: with no script, the server's Inspector offers Provenance; Enter opens
       await expect(page.locator("main")).toContainText("Establishments loader");
       await expect(page.locator("main")).toContainText("Wing F review");
       const back = page.getByRole("link", { name: "Back to the case's graph" });
-      await back.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, back);
       await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&node=g-prison$`));
     },
     { snapshots: [GAPS_SNAPSHOT], provenance: { "g-prison": PRISON } },

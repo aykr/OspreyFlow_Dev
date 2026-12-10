@@ -10,6 +10,7 @@ import type { Page } from "@playwright/test";
 import type { FakeConduit, FakeModel, Person } from "../support/fakeConduit.js";
 import { CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
 import { openStudio } from "./studioServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 const ME = "alice-1";
 export const MODEL = `/studio/model?dataset=${DATASET}`;
@@ -48,8 +49,7 @@ export function seedFirst(conduit: FakeConduit): void {
 const makes = (conduit: FakeConduit) => conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/make-live"));
 
 async function enterOn(page: Page, name: string, role: "link" | "button" = "link"): Promise<void> {
-  await page.getByRole(role, { name, exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole(role, { name, exact: true }));
 }
 
 /** From the Model page: "Make this draft live", the impact read, "Make live" pressed, and the banner read. */

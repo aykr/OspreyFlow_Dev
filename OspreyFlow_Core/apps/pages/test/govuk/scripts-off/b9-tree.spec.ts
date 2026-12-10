@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { QUEUE, TREE_CASE, withTree } from "../b9TreeServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -28,8 +29,7 @@ test.describe("Rules and alerts' tree with scripts switched off", () => {
         ["All alert rules", `/rules?case=${TREE_CASE}`, "All alert rules"],
         ["Screening lists", `/rules?case=${TREE_CASE}&part=screening`, "Screening lists"],
       ] as const) {
-        await tree.getByRole("link", { name: leaf, exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, tree.getByRole("link", { name: leaf, exact: true }));
         await expect(page).toHaveURL(`${base}${address}`);
         if (heading) await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
         await expect(tree.getByText(leaf, { exact: true })).toHaveAttribute("aria-current", "page");

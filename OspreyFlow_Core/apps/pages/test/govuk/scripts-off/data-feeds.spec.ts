@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { FEEDS_CASE, FEEDS_TAB_ORDER, withFeeds } from "../dataFeedsServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -32,8 +33,7 @@ test.describe("the data feeds page with scripts switched off", () => {
     await withFeeds(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/reports/data-feeds?case=${FEEDS_CASE}`);
-      await page.getByRole("link", { name: "Back to Home" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to Home" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
     });
   });

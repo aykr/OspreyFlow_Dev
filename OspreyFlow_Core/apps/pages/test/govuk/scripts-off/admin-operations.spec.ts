@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -66,8 +67,7 @@ test.describe("Admin › Operations with scripts switched off", () => {
       await expect(page.getByRole("radio", { name: "the last 7 days" })).toBeChecked();
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "the last 30 days" })).toBeChecked();
-      await page.getByRole("button", { name: "Show" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Show" }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations&days=30$`));
       await expect(page.getByRole("radio", { name: "the last 30 days" })).toBeChecked();
     });
@@ -77,12 +77,10 @@ test.describe("Admin › Operations with scripts switched off", () => {
     await withOperations(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=operations`);
-      await page.getByRole("link", { name: "Runs of Harbour nightly" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Runs of Harbour nightly" }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations&schedule=pl-harbour$`));
       await expect(page.getByRole("table", { name: "Runs of Harbour nightly" })).toHaveCount(1);
-      await page.getByRole("link", { name: "Back to Operations" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to Operations" }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
     });
   });

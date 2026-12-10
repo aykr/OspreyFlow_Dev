@@ -12,6 +12,7 @@ import { buildAssets } from "../../scripts/assets.mjs";
 // @ts-expect-error a plain .mjs build script
 import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
 import type { Assets } from "./helpServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 /** The page's assets with the pack's stylesheet, as the built service serves them (`apps/pages/scripts/build.mjs`): the pin is in it. */
 export async function buildPackAssets(): Promise<Assets> {
@@ -45,8 +46,7 @@ export async function expectPinned(page: Page, reached: Locator): Promise<void> 
 
 /** The walk: a section's link by Enter (the page jumps), then the way back by Tab; each time the rows are pinned and the stop in view. */
 export async function walkPinned(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Teams, leads and Authors" }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("link", { name: "Teams, leads and Authors" }));
   await expect(page).toHaveURL(/#help-teams$/);
   await expectPinned(page, page.locator("#help-teams"));
   await page.getByRole("link", { name: "Read the user guide (PDF)" }).focus();

@@ -8,6 +8,7 @@ import { GAPS_SNAPSHOT } from "../graphGapsWorld.js";
 import { buildPackedAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,8 +27,7 @@ test("GO3: How to use the graph opens by Enter with no script and says what Draw
       await openLive(page, server.base);
       const how = page.locator("details.live-graph__how");
       await expect(page.locator("#graph-draw-hint")).toBeHidden();
-      await how.locator("summary").focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, how.locator("summary"));
       await expect(page.locator("#graph-draw-hint")).toBeVisible();
       await expect(page.locator("#graph-draw-hint")).toHaveText('"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.');
       for (const selector of ["#live-graph-jumps", "#live-graph-help"]) await expect(page.locator(selector), selector).toBeHidden();
@@ -46,8 +46,7 @@ test("GO5: the server's Inspector has Show on the map, Relationships and Neighbo
       const row = page.locator("#inspector .inspector__jumps");
       await expect(row.getByRole("link")).toHaveText(["Show on the map", "Relationships", "Neighbourhood risk"]);
       await expect(row.getByRole("link", { name: "Show on the map" })).toHaveAttribute("href", /^\/cases\/map\?case=[^&]+&graph=now$/);
-      await row.getByRole("link", { name: "Relationships" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, row.getByRole("link", { name: "Relationships" }));
       await expect(page).toHaveURL(/\/cases\/connections\?case=[^&]+$/);
       await expect(page.locator("#connections-from")).toBeVisible();
     },

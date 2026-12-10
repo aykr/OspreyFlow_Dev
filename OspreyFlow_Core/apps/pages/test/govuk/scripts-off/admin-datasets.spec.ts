@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 test.use({ javaScriptEnabled: false });
 
@@ -71,8 +72,7 @@ async function openSuppliers(page: import("@playwright/test").Page, base: string
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/admin?section=datasets`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Datasets");
-  await page.getByRole("link", { name: "Suppliers", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("link", { name: "Suppliers", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
 }
 
@@ -84,8 +84,7 @@ test.describe("Admin › Datasets with scripts off", () => {
       await group.getByRole("radio", { name: "none — never sent to a hosted engine" }).focus();
       await page.keyboard.press("ArrowDown");
       await expect(group.getByRole("radio", { name: "contracted — only to a provider under a privacy contract" })).toBeChecked();
-      await page.getByRole("button", { name: "Save egress" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save egress" }));
       await expect(page.getByRole("alert").filter({ hasText: "Suppliers: egress is now contracted." })).toHaveCount(1);
     });
   });
@@ -97,8 +96,7 @@ test.describe("Admin › Datasets with scripts off", () => {
       await group.getByRole("radio", { name: "Author promotes" }).focus();
       await page.keyboard.press("ArrowDown");
       await expect(group.getByRole("radio", { name: "Second person reviews" })).toBeChecked();
-      await page.getByRole("button", { name: "Save promotion policy" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save promotion policy" }));
       await expect(page.getByRole("alert").filter({ hasText: "Suppliers: Second person reviews." })).toHaveCount(1);
     });
   });
@@ -107,8 +105,7 @@ test.describe("Admin › Datasets with scripts off", () => {
   test("DS21: Change owner by keyboard: the link by Enter, an account typed, Save owners by Enter, the new Authors said once", async ({ page }) => {
     await withDatasets(async (base) => {
       await openSuppliers(page, base);
-      await page.getByRole("link", { name: "Change owner of Suppliers" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Change owner of Suppliers" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change owner of Suppliers");
       await page.getByRole("textbox", { name: "New owners of Suppliers: people's account ids, separated by commas" }).focus();
       await page.keyboard.press("End");
@@ -124,12 +121,10 @@ test.describe("Admin › Datasets with scripts off", () => {
   test("DS32: a merge dry run by keyboard: its button by Enter, the result said, and back to the dataset by Enter", async ({ page }) => {
     await withDatasets(async (base) => {
       await openSuppliers(page, base);
-      await page.getByRole("button", { name: "Merge Old orders review into the dataset (dry run)" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Merge Old orders review into the dataset (dry run)" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Merge Old orders review into the dataset (dry run)");
       await expect(page.getByRole("status").filter({ hasText: "Would merge 5 items and 2 links (700 bytes)" })).toHaveCount(1);
-      await page.getByRole("link", { name: "Back to Suppliers" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to Suppliers" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
     });
   });
@@ -137,11 +132,9 @@ test.describe("Admin › Datasets with scripts off", () => {
   test("DS32: a delete dry run then Delete now by keyboard: each button by Enter, the layer's deletion said once", async ({ page }) => {
     await withDatasets(async (base) => {
       await openSuppliers(page, base);
-      await page.getByRole("button", { name: "Delete Old orders review's layer (dry run)" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Delete Old orders review's layer (dry run)" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete Old orders review's layer (dry run)");
-      await page.getByRole("button", { name: "Delete Old orders review's layer now" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Delete Old orders review's layer now" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
       await expect(page.getByRole("alert").filter({ hasText: "Old orders review: The layer was deleted" })).toHaveCount(1);
     });

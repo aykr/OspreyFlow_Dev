@@ -7,6 +7,7 @@ import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DATASET, startPipelinesService } from "../pipelinesServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -43,8 +44,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);
-      await page.getByRole("link", { name: "Step 4 Load Load" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Step 4 Load Load" }));
       // Since slice IS4b a step opens its drawer, on the same page.
       await expect(page).toHaveURL(/&step=l#drawer$/);
       await expect(page.getByRole("complementary", { name: "The drawer of Load" })).toBeVisible();
@@ -52,8 +52,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
       // user lands in it. Until then a focus given to another link is taken back by the drawer: on a loaded runner the link was
       // focused first and Enter fell on the drawer (CI run 47194164105; shown here by delaying the stylesheet 3 s).
       await expect(page.locator("aside#drawer")).toBeFocused();
-      await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "All pipelines of this dataset" }));
       await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?dataset=${DATASET}$`));
       await expect(page.getByRole("table")).toBeVisible();
     } finally {

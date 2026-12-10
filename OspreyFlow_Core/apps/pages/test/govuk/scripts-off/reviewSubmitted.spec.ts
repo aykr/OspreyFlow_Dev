@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { openReview, withReview } from "../reviewSubmittedServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -20,11 +21,9 @@ test.describe("Review submitted data with scripts switched off", () => {
     await withReview(assets, async (base) => {
       await openReview(page, base);
       await page.getByRole("checkbox", { name: "Choose SIM card 8812" }).check();
-      await page.getByRole("button", { name: "Dry run the chosen items" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Dry run the chosen items" }));
       await expect(page.getByText("Nothing has been merged yet.")).toBeVisible();
-      await page.getByRole("button", { name: "Merge 1 into the dataset" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Merge 1 into the dataset" }));
       await expect(page.getByRole("alert").filter({ hasText: "1 merged into" })).toContainText("as load L-0457");
     });
   });
@@ -32,11 +31,9 @@ test.describe("Review submitted data with scripts switched off", () => {
   test("RO2: Reject, the reason and the post work with no script, the queue saying it is rejected", async ({ page }) => {
     await withReview(assets, async (base) => {
       await openReview(page, base);
-      await page.getByRole("link", { name: "Reject SIM card 1930" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Reject SIM card 1930" }));
       await page.getByRole("textbox", { name: "Why it can't be merged" }).fill("Already loaded from the prison register.");
-      await page.getByRole("button", { name: "Reject", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Reject", exact: true }));
       await expect(page.getByRole("alert").filter({ hasText: "is rejected" })).toContainText("SIM card 1930 is rejected.");
     });
   });

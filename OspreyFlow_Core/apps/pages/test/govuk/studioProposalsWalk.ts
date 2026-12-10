@@ -11,6 +11,7 @@ import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import type { FakeProposal } from "../support/modelProposalsConduit.js";
 import { CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
 import { openStudio } from "./studioServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 const ME = "alice-1";
 export const PAGE = `/studio/model/proposals?dataset=${DATASET}`;
@@ -33,8 +34,7 @@ async function openList(page: Page, base: string): Promise<void> {
 }
 
 async function enterOn(page: Page, name: string, role: "link" | "button" = "link"): Promise<void> {
-  await page.getByRole(role, { name, exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole(role, { name, exact: true }));
 }
 
 async function typeReason(page: Page, reason: string): Promise<void> {

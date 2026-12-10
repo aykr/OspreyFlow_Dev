@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -62,8 +63,7 @@ test.describe("Admin › System with scripts switched off", () => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=system`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("System");
-      await page.getByRole("link", { name: "Ask again" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Ask again" }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=system$`));
       await expect(page.getByRole("table", { name: "Engines" })).toHaveCount(1);
     });
@@ -76,8 +76,7 @@ test.describe("Admin › System with scripts switched off", () => {
       await page.getByRole("radio", { name: "People and teams" }).focus();
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "People only" })).toBeChecked();
-      await page.getByRole("button", { name: "Save" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save" }));
       await expect(page.getByRole("alert").filter({ hasText: "Dataset owners may now be: people only." })).toHaveCount(1);
       await expect(page.getByRole("radio", { name: "People only" })).toBeChecked();
     });

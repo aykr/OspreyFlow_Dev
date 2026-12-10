@@ -9,6 +9,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
 import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
+import { focusHeld, focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -40,23 +41,18 @@ test.describe("the boards page with scripts switched off", () => {
   test("BO2: a board's link and every way back work by Enter with no script", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await page.getByRole("link", { name: "Empty start" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Empty start" }));
       await expect(page.getByRole("heading", { level: 2, name: "Empty start", exact: true })).toBeVisible();
       await expect(page.getByText("No items are shown on this board.")).toBeVisible();
-      await page.getByRole("link", { name: "Back to this case's boards" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to this case's boards" }));
       await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "Back to this case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to this case" }));
       // The case's page is About this case, its name the caption above the heading (R54).
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
       await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
-      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Whiteboards in this case" }));
       await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "Back to Home" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to Home" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
     });
   });
@@ -65,19 +61,16 @@ test.describe("the boards page with scripts switched off", () => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
       expect(await tabOrder(page)).toEqual(DRAW_LIST_TAB_ORDER);
-      await page.getByRole("textbox", { name: "Board name" }).focus();
+      await focusHeld(page, page.getByRole("textbox", { name: "Board name" }));
       await page.keyboard.type("Supply routes");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 2, name: "Supply routes", exact: true })).toBeVisible();
       await openBoards(page, base, EMPTY_PATH);
-      await page.getByRole("button", { name: "Share with the case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Share with the case" }));
       await expect(page.getByRole("definition").first()).toHaveText("Visible to everyone in the case");
-      await page.getByRole("link", { name: "Delete this board" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Delete this board" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete this board?");
-      await page.getByRole("button", { name: "Delete board" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Delete board" }));
       await expect(page.getByRole("alert")).toContainText("The board was deleted.");
       await expect(page.getByRole("link", { name: "Supply routes" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Empty start" })).toHaveCount(0);
@@ -115,14 +108,11 @@ test.describe("the boards page with scripts switched off", () => {
       }
       await page.getByRole("textbox", { name: "Source note" }).focus();
       await page.keyboard.type("Companies register");
-      await page.getByRole("button", { name: "Add to board" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Add to board" }));
       await expect(page.getByRole("alert")).toContainText("Harbour Lines Ltd added to the board, with a watch for it.");
-      await page.getByRole("link", { name: "Withdraw Harbour Lines Ltd" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Withdraw Harbour Lines Ltd" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Harbour Lines Ltd?");
-      await page.getByRole("button", { name: "Withdraw it" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Withdraw it" }));
       await expect(page.getByRole("alert")).toContainText("Harbour Lines Ltd withdrawn. It is kept in the audit.");
     }, DRAWS);
   });
@@ -130,11 +120,9 @@ test.describe("the boards page with scripts switched off", () => {
   test("BO5: Not the same is decided by its link and its form with no script (slice GG4f1, BD68)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
-      await page.getByRole("link", { name: "Not the same: Tall man and Tom Mann" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Not the same: Tall man and Tom Mann" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tall man and Tom Mann are not the same?");
-      await page.getByRole("button", { name: "Yes, keep them apart" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Yes, keep them apart" }));
       await expect(page.getByRole("alert")).toContainText("Kept apart: Tall man and Tom Mann are not the same.");
     }, DRAWS);
   });
@@ -148,8 +136,7 @@ test.describe("the boards page with scripts switched off", () => {
       await page.getByRole("textbox", { name: "Source note" }).focus();
       await page.keyboard.type("Taken at the quay");
       await page.locator("#picture-file").setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
-      await page.getByRole("button", { name: "Upload the picture" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Upload the picture" }));
       await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
     }, DRAWS);
   });
@@ -157,13 +144,11 @@ test.describe("the boards page with scripts switched off", () => {
   test("BO7: two items are submitted as the same by their form with no script (FC8 part 2)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
-      await page.getByRole("link", { name: "Same as…" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Same as…" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Two items that are the same");
       await page.getByRole("group", { name: "First item", exact: true }).getByRole("radio", { name: "Tall man" }).check();
       await page.getByRole("group", { name: "Second item", exact: true }).getByRole("radio", { name: "Evening Tide" }).check();
-      await page.getByRole("button", { name: "Submit as the same" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Submit as the same" }));
       await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
     }, DRAWS);
   });
@@ -181,8 +166,7 @@ test.describe("the boards page with scripts switched off", () => {
       for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
         await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
       }
-      await page.getByRole("button", { name: "Draw the link" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Draw the link" }));
       await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
     }, DRAWS);
   });
@@ -191,8 +175,7 @@ test.describe("the boards page with scripts switched off", () => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, "/cases/boards?case=k-harbour&place=k-mann");
       await page.getByRole("group", { name: "Which board", exact: true }).getByRole("radio", { name: "Empty start" }).check();
-      await page.getByRole("button", { name: "Add to the board" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Add to the board" }));
       await expect(page.getByRole("alert")).toContainText("Mann added to the board.");
     }, DRAWS);
   });
@@ -206,8 +189,7 @@ test.describe("the boards page with scripts switched off", () => {
       for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
         await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
       }
-      await page.getByRole("button", { name: "Attach" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Attach" }));
       await expect(page.getByRole("alert")).toContainText("Evidence attached to Mann.");
     }, DRAWS);
   });
@@ -230,22 +212,19 @@ test.describe("the boards page with scripts switched off", () => {
         await page.keyboard.press("Space");
         await page.getByRole("radio", { name: "Tall man" }).focus();
         await page.keyboard.press("Space");
-        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "Arrange", exact: true }));
         await expect(page.getByRole("alert")).toContainText("The board is arranged: Hierarchy.");
         expect(layoutCalls).toHaveLength(1);
         const sent = (JSON.parse(layoutCalls[0] as string) as { positions: Record<string, { y: number }> }).positions;
         expect(sent["k-tall"]?.y).toBeLessThan(sent["k-vessel"]?.y as number);
         // The owner's ruling (a) of 6 December: Undo is a plain form too. It puts back the places the board had, once.
         await expect(page.locator("#board-undo")).toContainText("Undo puts the board back as it was before Hierarchy.");
-        await page.getByRole("button", { name: "Undo", exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "Undo", exact: true }));
         await expect(page.getByRole("alert")).toContainText("Undone: the board is back as it was before Hierarchy.");
         expect(layoutCalls).toHaveLength(2);
         await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
         await openBoards(page, base, `${QUAY_PATH}&add=item&x=0.4&y=0.7`);
-        await page.getByRole("link", { name: "Person", exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("link", { name: "Person", exact: true }));
         await expect(page.locator("form input[name='x']")).toHaveValue("0.4");
         await expect(page.locator("form input[name='y']")).toHaveValue("0.7");
       },

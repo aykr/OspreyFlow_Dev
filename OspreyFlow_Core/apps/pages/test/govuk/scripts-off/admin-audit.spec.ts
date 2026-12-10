@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -63,16 +64,13 @@ test.describe("Admin › Audit with scripts switched off", () => {
       await page.goto(`${base}/admin?section=audit`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Audit");
       await expect(page.getByRole("status")).toContainText("Entries 1–50 of 120, newest first.");
-      await page.getByRole("link", { name: "Older entries", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Older entries", exact: true }));
       await expect(page.getByRole("status")).toContainText("Entries 51–100 of 120, newest first.");
-      await page.getByRole("link", { name: "Newer entries", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Newer entries", exact: true }));
       await expect(page.getByRole("status")).toContainText("Entries 1–50 of 120, newest first.");
       await page.locator("#kind").focus();
       await page.keyboard.press("ArrowDown");
-      await page.getByRole("button", { name: "Show entries", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Show entries", exact: true }));
       await expect(page).toHaveURL(/kind=assertions/);
       await expect(page.getByRole("status")).toContainText("of 40, newest first.");
     });

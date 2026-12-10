@@ -9,6 +9,7 @@ import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHO
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { askWorld } from "../askConduit.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 /** Tab until `target` has the focus (at most 60 stops), as a keyboard reader reaches it with no script (the review's S2, 03:46). */
 async function tabUntil(page: import("@playwright/test").Page, target: import("@playwright/test").Locator): Promise<void> {
@@ -44,8 +45,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO2: the way back to the case works by Enter with no script", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await page.getByRole("link", { name: "Back to the case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to the case" }));
       await expect(page).toHaveURL(`${base}${CASE_PATH}`);
       // The case's page is About this case, its name the caption above the heading (R54).
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
@@ -59,13 +59,11 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await openAsk(page, base);
       await page.getByRole("textbox", { name: "Your question" }).focus();
       await page.keyboard.type(ASKED);
-      await page.getByRole("button", { name: "Check what will be read" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Check what will be read" }));
       await expect(page.getByText(WILL_READ)).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Your question" })).toHaveValue(ASKED);
       expect(await askTabOrder(page)).toEqual(ASK_TAB_ORDER.map((stop) => (stop === "textarea: " ? `textarea: ${ASKED}` : stop)));
-      await page.getByRole("button", { name: "Ask", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Ask", exact: true }));
       await expect(page).toHaveURL(`${base}${ASK_PATH}`);
       await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
       await expect(page.getByText("The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].")).toBeVisible();
@@ -76,8 +74,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO4: with no script, Reject on the pending proposal returns to its answer, which says rejected and has no buttons", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }));
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
       await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
@@ -114,8 +111,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO8: with no script, Show all on graph lands on the live graph: the banner, then the sentence that the graph needs scripts", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` }));
       await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour&answer=q-graph-in`);
       await expect(page.getByRole("status").first()).toHaveText("3 items put on the case's graph.");
       const text = (await page.getByRole("main").textContent()) ?? "";
@@ -127,11 +123,9 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO9: with no script, the graph fact's marker opens what it stands for, and Show on the graph lands on the live graph naming it", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await page.getByRole("link", { name: SHOWN_MARKER }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: SHOWN_MARKER }));
       await expect(page).toHaveURL(`${base}${ASK_PATH}&answer=q-graph-in&marker=g1#marker`);
-      await page.getByRole("button", { name: "Show [G-1] on the graph" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Show [G-1] on the graph" }));
       await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour`);
       await expect(page.getByRole("main")).toContainText(`${SHOWN_MARKER}: 3 items put on the case's graph.`);
     });

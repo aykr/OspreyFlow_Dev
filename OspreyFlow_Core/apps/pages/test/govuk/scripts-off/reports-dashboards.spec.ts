@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CHOSEN_TAB_ORDER, DASHBOARDS_CASE, DASHBOARDS_ORIGIN, LIST_TAB_ORDER, withDashboards } from "../dashboardsServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -35,14 +36,12 @@ test.describe("the dashboards page with scripts switched off", () => {
     await withDashboards(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/reports/dashboards?case=${DASHBOARDS_CASE}`);
-      await page.getByRole("link", { name: "Harbour weekly figures" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Harbour weekly figures" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour weekly figures");
       await expect(page.getByText("This dashboard is drawn by a script, and your browser is not running scripts on this page.")).toBeVisible();
       await expect(page.locator("iframe")).toHaveCount(0);
       expect(await tabOrder(page)).toEqual(CHOSEN_TAB_ORDER);
-      await page.getByRole("link", { name: "See all your dashboards" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "See all your dashboards" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboards");
       expect(framed).toEqual([]);
     });

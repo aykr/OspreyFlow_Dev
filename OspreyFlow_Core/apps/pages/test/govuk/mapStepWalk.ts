@@ -6,6 +6,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
 
@@ -77,8 +78,7 @@ export async function mapTemplateScriptsOffWalk(page: Page, base: string): Promi
   await page.goto(`${base}${MAP_DELIVERY}`);
   await expect(page.getByText("The drawing needs scripts; the forms below do the same job.")).toBeVisible();
   await expect(page.locator("#map-template-canvas canvas")).toHaveCount(0);
-  await page.getByRole("button", { name: "Bind delivered_at", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("button", { name: "Bind delivered_at", exact: true }));
   await expect(page.getByLabel("Adapter", { exact: true })).toBeVisible();
 }
 

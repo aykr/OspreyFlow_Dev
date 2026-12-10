@@ -8,6 +8,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCasePage, withOwnership } from "../ownershipServer.js";
+import { focusHeld, focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,17 +23,15 @@ test.describe("the Ownership page with scripts switched off", () => {
   test("OO1: the case's link, the find form and a match's link each work by keyboard with no script, and the stops come in order", async ({ page }) => {
     await withOwnership(assets, async (base) => {
       await openCasePage(page, base);
-      await page.getByRole("link", { name: "Ownership and due diligence in this case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Ownership and due diligence in this case" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ownership");
       expect(await tabOrder(page)).toEqual(FIND_TAB_ORDER);
-      await page.getByLabel("Organisation, account or person").focus();
+      await focusHeld(page, page.getByLabel("Organisation, account or person"));
       await page.keyboard.type("Aegean");
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/ownership\\?case=${CASE_ID}&q=Aegean$`));
       expect(await tabOrder(page)).toEqual(FOUND_TAB_ORDER);
-      await page.getByRole("link", { name: "Aegean Fiduciary Trust" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Aegean Fiduciary Trust" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aegean Fiduciary Trust");
       expect(await tabOrder(page)).toEqual(ENTITY_TAB_ORDER);
     });
@@ -50,8 +49,7 @@ test.describe("the Ownership page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`threshold=40$`));
       await expect(page.getByText("Beneficial owners at 40%: A. Petrov (40%); Brook Vale (20%, possibly more); Cora Lind (0%, controls)")).toBeVisible();
-      await page.getByRole("link", { name: "Back to the case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to the case" }));
       // The way back opens the case's graph, which every reader of the case may open (the R54 fixes' review, N3).
       await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE_ID}$`));
       await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();

@@ -12,6 +12,7 @@ import type { Running } from "../../../server/start.js";
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusHeld, focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -66,11 +67,9 @@ test.describe("Admin › Models with scripts switched off", () => {
       await expect(page.getByRole("table", { name: "Subscriptions", exact: true })).toHaveCount(1);
       expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: local-extractor-synthetic", "a: local-asker-synthetic", "a: local-larger-synthetic", "a: local-transcriber-synthetic", "a: local-embedder-synthetic", "summary: How a model is installed or removed", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add a subscription", "a: Choose the default for Ask", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
-      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Admin", exact: true }).last());
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
-      await page.getByRole("main").getByRole("link", { name: "Models", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("main").getByRole("link", { name: "Models", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
     });
   });
@@ -79,11 +78,10 @@ test.describe("Admin › Models with scripts switched off", () => {
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
-      await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
       expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-      await page.locator("#key").focus();
+      await focusHeld(page, page.locator("#key"));
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
       await page.keyboard.press("Tab");
@@ -92,11 +90,9 @@ test.describe("Admin › Models with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Key set.");
       await expect(page.locator("#key")).toHaveValue("");
       await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
-      await page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }));
       await expect(page.getByRole("heading", { level: 1, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
-      await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Yes, remove the key", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Key removed.");
       await expect(page.getByText("No key", { exact: true })).toHaveCount(1);
     });
@@ -106,29 +102,23 @@ test.describe("Admin › Models with scripts switched off", () => {
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
-      await page.getByRole("link", { name: "Add a subscription", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await page.getByRole("link", { name: "Provider Epsilon", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Add a subscription", exact: true }));
+      await focusThenEnter(page, page.getByRole("link", { name: "Provider Epsilon", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&new=1&provider=pr_epsilon$`));
       await page.locator("#role_extraction").focus();
       await page.keyboard.type("epsilon-model-synthetic");
-      await page.locator("#key").focus();
+      await focusHeld(page, page.locator("#key"));
       await page.keyboard.type("sk-test-0000-synthetic");
-      await page.getByRole("button", { name: "Check", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Check", exact: true }));
       await expect(page.getByRole("heading", { level: 1, name: "The check passed", exact: true })).toHaveCount(1);
-      await page.getByRole("button", { name: "Add the engine", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Add the engine", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Provider Epsilon is added");
       await page.goto(`${base}/admin?section=models&engine=pr-beta`);
-      await page.getByRole("link", { name: "Edit Provider Beta", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Edit Provider Beta", exact: true }));
       await page.locator("#label").focus();
       await page.keyboard.press("End");
       await page.keyboard.type(" Two");
-      await page.getByRole("button", { name: "Save the engine", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save the engine", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Provider Beta Two is saved.");
     });
   });
@@ -137,29 +127,22 @@ test.describe("Admin › Models with scripts switched off", () => {
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
-      await page.getByRole("link", { name: "Change each job's default engine", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Change each job's default engine", exact: true }));
       await page.getByRole("radio", { name: "Provider Beta" }).first().focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Save the defaults", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save the defaults", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Each job's default engine is saved.");
       await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
-      await page.getByRole("link", { name: "Set limits for Provider Alpha", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Set limits for Provider Alpha", exact: true }));
       await page.locator("#requests_per_minute").focus();
       await page.keyboard.press("Control+A");
       await page.keyboard.type("90");
-      await page.getByRole("button", { name: "Save the limits", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Save the limits", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Provider Alpha: its limits are saved");
-      await page.getByRole("button", { name: "Test the connection to Provider Alpha", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Test the connection to Provider Alpha", exact: true }));
       await expect(page.getByRole("status")).toContainText("Connected: the engine answered.");
-      await page.getByRole("link", { name: "Remove Provider Alpha", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await page.getByRole("button", { name: "Yes, remove the engine", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Remove Provider Alpha", exact: true }));
+      await focusThenEnter(page, page.getByRole("button", { name: "Yes, remove the engine", exact: true }));
       await expect(page.getByRole("alert")).toContainText("Provider Alpha is removed.");
     });
   });

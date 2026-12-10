@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 import { tabOrder } from "./helpServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 /** The drawing shows, adds no tab stop, the steps' stops come in the drawing's order, and Enter on one opens its drawer. */
 export async function canvasWalk(page: Page, base: string): Promise<void> {
@@ -21,8 +22,7 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   const at = (name: RegExp): number => steps.findIndex((s) => name.test(s));
   expect(at(/ Join Orders with suppliers$/)).toBeLessThan(at(/ Filter Open orders$/));
   // Enter on the list's step opens its drawer, and the drawing outlines the chosen box.
-  await page.getByRole("link", { name: /^Step \d+ Join Orders with suppliers$/ }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("link", { name: /^Step \d+ Join Orders with suppliers$/ }));
   await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
   await expect(page.locator("figure.pipeline-canvas a.pipeline-canvas__box--chosen")).toHaveAttribute("data-key", "step:join_suppliers");
   // A box of the drawing opens its drawer too (its link, given focus and Enter). The landing-A brief (21:59): the page Enter
@@ -30,9 +30,7 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   await page.waitForLoadState("load");
   const item = page.locator("figure.pipeline-canvas a[data-key='item:1']");
   await expect(item).toBeVisible();
-  await item.focus();
-  await expect(item).toBeFocused();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, item);
   await expect(page).toHaveURL(/&item=1#drawer$/);
   await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();
   // The boxes are not tab stops (`tabindex="-1"`), so a keyboard user with scripts off reaches every one of them another way: a
@@ -131,8 +129,7 @@ export async function canvasEditScriptsOffWalk(page: Page, base: string): Promis
   expect(stops.some((s) => s.startsWith("a: ") && s.includes("Orders with suppliers") && !s.includes("Step"))).toBe(false);
   await page.getByLabel("What to add").selectOption("step:filter");
   await page.getByLabel("Reads", { exact: true }).selectOption("join_suppliers");
-  await page.getByRole("button", { name: "Add", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("button", { name: "Add", exact: true }));
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
 }
 
@@ -178,8 +175,7 @@ export async function canvasDotsScriptsOffWalk(page: Page, base: string): Promis
   expect(await page.locator("figure.pipeline-canvas [data-dot]").count()).toBe(0);
   await page.getByLabel("From", { exact: true }).selectOption("suppliers");
   await page.getByLabel("To", { exact: true }).selectOption("lookup_depot");
-  await page.getByRole("button", { name: "Add the line", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("button", { name: "Add the line", exact: true }));
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Depot names read Open orders; it now reads Suppliers.");
 }
 
@@ -210,8 +206,7 @@ export async function canvasTargetsWalk(page: Page, base: string): Promise<void>
   // Its choice, by keyboard: the radio focused and Space, then Apply.
   await drawer.getByLabel("Create", { exact: true }).focus();
   await page.keyboard.press("Space");
-  await drawer.getByRole("button", { name: "Apply step settings", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, drawer.getByRole("button", { name: "Apply step settings", exact: true }));
   await expect(page.locator("figure.pipeline-canvas a[data-key='item:3']")).not.toHaveClass(/pipeline-canvas__box--unchosen/);
   // A link drawn by the two link dots.
   await tabTo(page, `Link dot of ${ref}`);
@@ -228,20 +223,17 @@ export async function canvasTargetsScriptsOffWalk(page: Page, base: string): Pro
   expect(await page.locator(".pipeline-palette").count()).toBe(0);
   expect(await page.locator("figure.pipeline-canvas [data-dot]").count()).toBe(0);
   await page.getByLabel("What to add").selectOption("item:Organisation");
-  await page.getByRole("button", { name: "Add", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("button", { name: "Add", exact: true }));
   await expect(page.getByRole("complementary", { name: /^Settings of / })).toBeVisible();
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added an Organisation.");
   await page.getByLabel("What to add").selectOption("link");
   // A choice among few is radios (REQ-006; batch 1, slice 17).
   await page.getByRole("group", { name: "From item" }).locator("input[value='org']").check();
   await page.getByRole("group", { name: "To item" }).locator("input[value='depot']").check();
-  await page.getByRole("button", { name: "Add", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, page.getByRole("button", { name: "Add", exact: true }));
   const link = page.getByRole("complementary", { name: "A link between two items" });
   await link.getByLabel("SUPPLIES", { exact: true }).focus();
   await page.keyboard.press("Space");
-  await link.getByRole("button", { name: "Add the link", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, link.getByRole("button", { name: "Add the link", exact: true }));
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added the link SUPPLIES from org to depot.");
 }

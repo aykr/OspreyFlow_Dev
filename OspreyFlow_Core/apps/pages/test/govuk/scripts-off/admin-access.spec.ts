@@ -12,6 +12,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 test.use({ javaScriptEnabled: false });
 
@@ -80,10 +81,8 @@ test.describe("Admin's units and a dashboard's cases with scripts switched off",
     await withUnits("unit-south", async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=units`);
-      await page.getByRole("link", { name: "unit-south" }).focus();
-      await page.keyboard.press("Enter");
-      await page.getByRole("button", { name: "Remove the unit" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "unit-south" }));
+      await focusThenEnter(page, page.getByRole("button", { name: "Remove the unit" }));
       await expect(page.getByRole("alert").filter({ hasText: "unit-south is removed from the list." })).toHaveCount(1);
     });
   });
@@ -103,8 +102,7 @@ test.describe("Admin's units and a dashboard's cases with scripts switched off",
         await box.focus();
         await page.keyboard.press("Space");
         await expect(box).toBeChecked();
-        await page.getByRole("button", { name: "Save", exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "Save", exact: true }));
         await expect(page.getByRole("alert").filter({ hasText: "The cases osprey-dashboard-orders reads are saved." })).toHaveCount(1);
         await expect(page.getByRole("checkbox", { name: "Wing F phones" })).toBeChecked();
       });

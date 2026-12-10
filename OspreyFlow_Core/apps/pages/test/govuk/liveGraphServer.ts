@@ -46,6 +46,7 @@ import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 const UNIT = "keyboard-unit";
 export const CASE = "k-harbour";
@@ -490,8 +491,7 @@ export const moreTool = (page: Page, action: string): Locator => page.locator(`d
 export async function openMore(page: Page): Promise<void> {
   const more = page.locator("details.live-graph__more");
   if (await more.evaluate((el) => (el as HTMLDetailsElement).open)) return;
-  await more.locator("summary").focus();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, more.locator("summary"));
   await more.locator(".live-graph__more-items").waitFor({ state: "visible" });
 }
 

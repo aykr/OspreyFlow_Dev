@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { openCases, withCases } from "../casesServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -21,8 +22,7 @@ test.describe("the GOV.UK Home with scripts switched off", () => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/");
       const card = page.getByRole("main").getByRole("heading", { level: 2, name: "Analyse networks" }).getByRole("link");
-      await card.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, card);
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
     });
   });
@@ -33,8 +33,7 @@ test.describe("the GOV.UK Home with scripts switched off", () => {
       const recent = page.getByRole("table").getByRole("link").first();
       const name = (await recent.textContent())?.trim() ?? "";
       expect(name).not.toBe("");
-      await recent.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, recent);
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=`)); // Opening a case opens its graph (R54).
       const opened = page.url();
       // Home again in the same session (not signed in afresh): the session keeps the last case.
@@ -42,8 +41,7 @@ test.describe("the GOV.UK Home with scripts switched off", () => {
       const card = page.getByRole("main").getByRole("region", { name: "Analyse networks" });
       const resume = card.getByRole("link", { name, exact: true });
       await expect(card.locator('[data-part="line"]').filter({ hasText: "Continue:" })).toHaveText(`Continue: ${name}`);
-      await resume.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, resume);
       await expect(page).toHaveURL(opened);
     });
   });

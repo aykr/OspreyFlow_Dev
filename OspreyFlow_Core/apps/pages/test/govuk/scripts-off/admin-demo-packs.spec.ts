@@ -12,6 +12,7 @@ import type { Running } from "../../../server/start.js";
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -76,11 +77,9 @@ test.describe("Admin › Demo packs with scripts switched off", () => {
         ...FOOTER_TAB_STOPS,
       ]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
-      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Admin", exact: true }).last());
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
-      await page.getByRole("main").getByRole("link", { name: "Demo packs", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("main").getByRole("link", { name: "Demo packs", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=demo-packs$`));
     });
   });

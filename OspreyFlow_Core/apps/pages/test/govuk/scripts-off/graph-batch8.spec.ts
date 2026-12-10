@@ -13,6 +13,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, openLive, withLive } from "../liveGraphServer.js";
 import type { TimelineHistograms } from "../liveGraphServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -96,8 +97,7 @@ test("B8S4: with scripts off, About this case in the graph's case bar opens the 
     assets,
     async ({ base, streams }) => {
       await openLive(page, base, GRAPH);
-      await page.locator(".app-context-bar").getByRole("link", { name: "About this case", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.locator(".app-context-bar").getByRole("link", { name: "About this case", exact: true }));
       await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
       expect(streams).toHaveLength(0);
     },
@@ -112,8 +112,7 @@ test("B8S-ASK: with scripts off, the bar's Ask opens Ask with focus on the quest
     assets,
     async (server) => {
       await openLive(page, server.base, GRAPH);
-      await page.locator(".app-context-bar a", { hasText: "Ask AI about this case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.locator(".app-context-bar a", { hasText: "Ask AI about this case" }));
       await expect(page).toHaveURL(/ask=open/);
       await expect(page.getByLabel("Your question")).toBeFocused();
       await page.keyboard.type("Who is connected to Northgate Supplies?");
@@ -140,8 +139,7 @@ test("B8S-TRY: with scripts off, Ask's Try link by Enter opens Analyse on the tw
     async (server) => {
       await openLive(page, server.base, `${GRAPH}&ask=open`);
       const tryLink = page.locator("#graph-ask [data-ask-try]").getByRole("link", { name: "How is Northgate Supplies connected to Delivery 9?" });
-      await tryLink.focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, tryLink);
       await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected&source=ls&target=ld&steps=6&via=ai#analyse$`));
       const panel = page.locator("[data-panel-slot='connections']");
       await expect(panel.locator("[data-analyse-via]")).toHaveText("Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.");

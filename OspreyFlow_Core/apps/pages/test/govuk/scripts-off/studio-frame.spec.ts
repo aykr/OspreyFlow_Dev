@@ -9,6 +9,7 @@ import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 import { profile, seed, source } from "../studioSourcesConduit.js";
 import { LAYOUT_LISTS, LAYOUT_SOURCES, buildAssetsWithPack, frameLaidOut } from "../studioFrameLayoutWalk.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 /** From the top of a fresh page, by Tab alone: the bar's control comes before any leaf of the side navigation (C-2314). */
 async function tabToTheBar(page: import("@playwright/test").Page): Promise<void> {
@@ -65,8 +66,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
       // Nothing happens on its own with no script: the page is still the open dataset's.
       expect(page.url()).toBe(`${base}/studio?dataset=${DATASET}`);
-      await page.getByRole("button", { name: "Switch dataset" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Switch dataset" }));
       // The switch is a GET form: its own address names the dataset, and no case is read or carried.
       await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
@@ -77,12 +77,10 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
   test("GO3 (SF8, SF6): Enter on the help opens it with no script, and Enter on a place follows it", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await page.locator("#studio-help > summary").focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.locator("#studio-help > summary"));
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
-      await page.getByRole("link", { name: "Sources and pipelines" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Sources and pipelines" }));
       await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
     });
   });
@@ -91,8 +89,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       const nav = page.getByRole("navigation", { name: "Load data's pages" });
-      await nav.getByRole("link", { name: "Load rules" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, nav.getByRole("link", { name: "Load rules" }));
       await page.waitForURL(`${base}/studio/load-rules?dataset=${DATASET}`);
       await expect(nav.locator('[aria-current="page"]')).toHaveText("Load rules");
       await expect(nav.getByRole("link", { name: "Load rules" })).toHaveCount(0);

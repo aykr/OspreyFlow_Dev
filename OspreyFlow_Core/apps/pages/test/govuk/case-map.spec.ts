@@ -13,6 +13,7 @@ import { CASE_MAP_WORDS } from "../../server/views/caseMapWords.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { NONE_GRAPH, NONE_PATH, READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -238,8 +239,7 @@ test.describe("the case map with scripts off", () => {
       // fold by its summary.
       expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places on the case's graph: 12 places", "summary: Items on the graph now: 17 items", "summary: The links between places on the case's graph: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: Back to this case", "a: Back to Home"]);
       // A fold opened by Enter on its summary: its places, each a link, are then reached by Tab.
-      await page.locator("details:has(#places-heading) > summary").focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.locator("details:has(#places-heading) > summary"));
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Depot A");
     });

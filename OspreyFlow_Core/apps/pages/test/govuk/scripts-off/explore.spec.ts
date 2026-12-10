@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE_ID, CONNECTIONS_TAB_ORDER, EXPLORE_TAB_ORDER, ROUTE_ID, openPage, withExplore } from "../exploreServer.js";
+import { focusHeld, focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -23,8 +24,7 @@ test.describe("the Explore and Find connections pages with scripts switched off"
       await expect(page.getByRole("table", { name: "Entity types in this case" }).getByRole("row")).toHaveCount(5);
       await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["Starter questions", "What this case holds", "Most connected", "By entity type", "Busiest links", "Busiest days", "Groups and bridges", "What's new"]);
       expect(await tabOrder(page)).toEqual(EXPLORE_TAB_ORDER);
-      await page.getByRole("link", { name: "Show the next 2 busiest days" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Show the next 2 busiest days" }));
       await expect(page).toHaveURL(`${base}/cases/explore?case=${CASE_ID}&more=days&offset=10#days`);
       await expect(page.getByText("Busiest days 11 to 12 of 12: the last of them.")).toBeVisible();
     });
@@ -36,17 +36,15 @@ test.describe("the Explore and Find connections pages with scripts switched off"
       expect(await tabOrder(page)).toEqual(CONNECTIONS_TAB_ORDER);
       await page.getByRole("textbox", { name: "From" }).focus();
       await page.keyboard.type("halloran");
-      await page.getByRole("textbox", { name: "To" }).focus();
+      await focusHeld(page, page.getByRole("textbox", { name: "To" }));
       await page.keyboard.type("clearwater");
       await page.keyboard.press("Enter");
       await page.getByRole("radio", { name: "R. Halloran (Endpoint)" }).focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Find connections" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Find connections" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/connections\\?case=${ROUTE_ID}&from_name=halloran&to_name=clearwater&from=r-halloran&to=r-clearwater&step=find$`));
       await expect(page.getByText("R. Halloran → Communicated with → Northgate Depot → Supplies → Clearwater Freight")).toBeVisible();
-      await page.getByRole("link", { name: "Show routes at 3 degrees" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Show routes at 3 degrees" }));
       await expect(page.getByRole("heading", { level: 3 })).toHaveText(["At 2 degrees", "At 3 degrees"]);
     });
   });

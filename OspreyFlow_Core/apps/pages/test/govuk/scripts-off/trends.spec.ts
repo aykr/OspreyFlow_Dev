@@ -9,6 +9,7 @@ import type { GoldenConduit } from "../../support/goldenConduit.js";
 import { startQueueService } from "../alertQueueServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets, Govuk } from "../helpServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -42,8 +43,7 @@ test.describe("Trends with scripts switched off", () => {
       await page.keyboard.press("Space");
       await page.getByLabel("Against the hypothesis").focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Cite in the dossier" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Cite in the dossier" }));
       await expect(page).toHaveURL(/\/cases\/dossiers\?case=case-estuary&dossier=dossier-harbour$/);
       expect(conduit.calls.some((c) => c.method === "POST" && c.url.endsWith("/dossiers/dossier-harbour/results"))).toBe(true);
     });

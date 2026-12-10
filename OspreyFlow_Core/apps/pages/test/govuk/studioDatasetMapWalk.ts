@@ -11,6 +11,7 @@ import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.js";
 // (A control is named by its label here, so the dataset select is "Dataset".)
 import { STRIP_STOPS, leafStopsBut, openStudio } from "./studioServer.js";
+import { focusThenEnter } from "./focusThenEnter.js";
 
 export const PATH = `/studio/dataset-map?dataset=${DATASET}`;
 
@@ -169,9 +170,7 @@ export async function drawnBoxesWalk(page: Page, base: string): Promise<void> {
   expect(reached.map(column)).toEqual([...reached.map(column)].sort((a, b) => a - b));
   // Enter on the first pipeline's box follows its link.
   const first = page.locator("figure.dataset-map-drawing [data-key^='pipeline:']").first();
-  await first.focus();
-  await expect(first).toBeFocused();
-  await page.keyboard.press("Enter");
+  await focusThenEnter(page, first);
   await expect(page).toHaveURL(/[?&]chosen=pipeline%3A|[?&]chosen=pipeline:/);
 }
 

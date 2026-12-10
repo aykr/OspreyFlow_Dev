@@ -9,6 +9,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { AUTHOR_CASE_TAB_ORDER, BEFORE_CONTENTS, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, caseTabOrder, openCases, tabFromTop, withCases } from "../casesServer.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -25,8 +26,7 @@ test.describe("the places in the header with scripts switched off (slice HM2; sc
       await openCases(page, base, "/cases?case=k-harbour");
       // The place by its task name (H1); the banner under its own heading.
       await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › Harbour watch");
-      await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
     });
   });
@@ -51,17 +51,14 @@ test.describe("the cases page with scripts switched off", () => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
       // The hidden words name the case: "About this case for Ferry routes" (the R54 review's W4).
-      await page.getByRole("link", { name: "About this case for Ferry routes", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "About this case for Ferry routes", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-ferry$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
       await expect(page.getByText("This case has no brief yet.")).toBeVisible();
-      await page.getByRole("link", { name: "Back to your cases" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to your cases" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your cases");
       // The case's name opens its graph (R54). Last, after the case's own page.
-      await page.getByRole("link", { name: "Ferry routes", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Ferry routes", exact: true }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-ferry$`));
     });
   });
@@ -71,14 +68,12 @@ test.describe("the cases page with scripts switched off", () => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The facts' part is Case details, the page itself About this case (R54).
       for (const [name, part] of [["Case details", "about"], ["Brief", "brief"]] as const) {
-        await page.getByRole("link", { name, exact: true }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("link", { name, exact: true }));
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
       // The contents' History, by its target: the case's part link to the whole case's History page is "Case history" (FS7), so the two names differ (WCAG 2.4.4).
-      await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
       // R146: no save form, and no contents link to one.
@@ -95,8 +90,7 @@ test.describe("the cases page with scripts switched off", () => {
       assets,
       async (base) => {
         await openCases(page, base);
-        await page.getByRole("button", { name: "New case" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "New case" }));
         // R86: no field makes a dataset; the case names one of the unit's, chosen by Space.
         await expect(page.getByRole("textbox", { name: "Name of the new dataset" })).toHaveCount(0);
         await expect(page.getByRole("radio", { name: "Gate camera log" })).toBeVisible();
@@ -106,8 +100,7 @@ test.describe("the cases page with scripts switched off", () => {
         await page.keyboard.type("No script");
         await page.getByRole("radio", { name: "Gate camera log" }).focus();
         await page.keyboard.press("Space");
-        await page.getByRole("button", { name: "Create case" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "Create case" }));
         // The case's page is About this case, its name the caption above the heading (R54).
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
         await expect(page.locator("[data-case-caption]")).toHaveText("No script");
@@ -132,8 +125,7 @@ test.describe("the cases page with scripts switched off", () => {
   test("CO6 (CS69): with no script the settings page is whole, its link and its way back work by Enter, and its stops come in order", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "Settings and access" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Settings and access" }));
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case settings");
       // The prototype's screen: no domain models and no level here; who can work it, then the history.
@@ -141,8 +133,7 @@ test.describe("the cases page with scripts switched off", () => {
       await expect(page.getByRole("main").getByText("Your level")).toHaveCount(0);
       await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Who can work this case", "History"]);
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
-      await page.getByRole("link", { name: "Back to the case" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Back to the case" }));
       // The way back opens the case's graph, which every reader of the case may open (the sweep, B8S1).
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
       await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
@@ -155,8 +146,7 @@ test.describe("the cases page with scripts switched off", () => {
         await openCases(page, base, "/cases?case=k-harbour&settings=1");
         await page.getByRole("radio", { name: "Gate camera log · ds-k-gate" }).focus();
         await page.keyboard.press("Space");
-        await page.getByRole("button", { name: "Change the dataset" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("button", { name: "Change the dataset" }));
         await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
         await expect(page.getByRole("radio", { name: "Gate camera log · ds-k-gate" })).toBeChecked();
       },
@@ -168,8 +158,7 @@ test.describe("the cases page with scripts switched off", () => {
       assets,
       async (base) => {
         await openCases(page, base, "/cases?case=k-harbour&settings=1");
-        await page.getByRole("link", { name: "Change name" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("link", { name: "Change name" }));
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1&edit=name$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change the case's name");
         const field = page.getByRole("textbox", { name: "Name" });
@@ -181,8 +170,7 @@ test.describe("the cases page with scripts switched off", () => {
         await page.keyboard.press("Enter");
         // Refused in words, nothing sent: the summary's link takes the focus to the field.
         await expect(page.getByRole("alert")).toContainText("Enter the case's name");
-        await page.getByRole("link", { name: "Enter the case's name" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.getByRole("link", { name: "Enter the case's name" }));
         await expect(field).toBeFocused();
         await page.keyboard.type("Harbour night watch");
         await page.keyboard.press("Tab");

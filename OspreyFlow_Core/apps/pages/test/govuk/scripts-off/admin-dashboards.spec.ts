@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 test.use({ javaScriptEnabled: false });
 
@@ -68,8 +69,7 @@ test.describe("Admin › Dashboard identities with scripts off", () => {
   test("DI11: Register a dashboard by keyboard: its green button (a link) by Enter, its fields typed, a clearance by the arrow keys, Register by Enter, its secret's page shown", async ({ page }) => {
     await withDashboards(async (base) => {
       await openDashboards(page, base);
-      await page.getByRole("button", { name: "Register a dashboard" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Register a dashboard" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Register a dashboard");
       await page.getByRole("textbox", { name: "Name" }).focus();
       await page.keyboard.type("Supplier figures");
@@ -90,11 +90,9 @@ test.describe("Admin › Dashboard identities with scripts off", () => {
   test("DI11: Remove a dashboard by keyboard: its link by Enter, the confirmation's button by Enter, the removal said once", async ({ page }) => {
     await withDashboards(async (base) => {
       await openDashboards(page, base);
-      await page.getByRole("link", { name: "Remove osprey-dashboard-orders" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Remove osprey-dashboard-orders" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Remove osprey-dashboard-orders");
-      await page.getByRole("button", { name: "Remove osprey-dashboard-orders" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Remove osprey-dashboard-orders" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboards");
       await expect(page.getByRole("alert").filter({ hasText: "osprey-dashboard-orders is removed." })).toHaveCount(1);
     });

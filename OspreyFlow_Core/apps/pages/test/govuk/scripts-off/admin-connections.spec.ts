@@ -11,6 +11,7 @@ import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 test.use({ javaScriptEnabled: false });
 
@@ -73,8 +74,7 @@ test.describe("Admin › Connections with scripts off", () => {
   test("CX9: Test connection by keyboard: the first test button by Enter, Connected said on its row", async ({ page }) => {
     await withConnections(async (base) => {
       await openConnections(page, base);
-      await page.getByRole("button", { name: "Test connection: Supplier database" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Test connection: Supplier database" }));
       await expect(page.getByRole("status").filter({ hasText: "Connected Signed in over TLS; the login is read-only." })).toHaveCount(1);
     });
   });
@@ -94,14 +94,12 @@ test.describe("Admin › Connections with scripts off", () => {
   test("CX21: Name a connection by keyboard: the kind by the arrow keys, Continue by Enter, its fields typed, a dataset by Space, Name the connection by Enter, said once", async ({ page }) => {
     await withConnections(async (base) => {
       await openConnections(page, base);
-      await page.getByRole("link", { name: "Name a connection" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("link", { name: "Name a connection" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name a connection");
       await page.getByRole("radio", { name: "Files", exact: true }).focus();
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "SQL database" })).toBeChecked();
-      await page.getByRole("button", { name: "Continue" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Continue" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name a connection: SQL database");
       for (const [label, typed] of [["Connection name", "Orders database"], ["Host", "orders.example.org"], ["Database", "orders"], ["Read-only login", "reader"], ["Secret's name (the login's password)", "ORDERS_PASSWORD"]] as const) {
         await page.getByRole("textbox", { name: label, exact: true }).focus();
@@ -111,8 +109,7 @@ test.describe("Admin › Connections with scripts off", () => {
       await box.focus();
       await page.keyboard.press("Space");
       await expect(box).toBeChecked();
-      await page.getByRole("button", { name: "Name the connection" }).focus();
-      await page.keyboard.press("Enter");
+      await focusThenEnter(page, page.getByRole("button", { name: "Name the connection" }));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connections");
       await expect(page.getByRole("alert").filter({ hasText: "Named Orders database." })).toHaveCount(1);
     });

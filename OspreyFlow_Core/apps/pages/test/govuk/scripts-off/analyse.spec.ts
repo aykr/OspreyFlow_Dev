@@ -8,6 +8,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
 import type { Locator, Page } from "@playwright/test";
+import { focusThenEnter } from "../focusThenEnter.js";
 
 /** Presses Tab from the top of the page until `target` has focus; fails if it never does (rule 13: by Tab, never `.focus()`). */
 async function tabTo(page: Page, target: Locator, limit = 300): Promise<void> {
@@ -39,12 +40,10 @@ test.describe("the Analyse panel with scripts switched off", () => {
         await page.keyboard.press("Space");
         await panel.getByRole("group", { name: "To" }).getByRole("radio", { name: "07700 900418" }).focus();
         await page.keyboard.press("Space");
-        await panel.getByRole("button", { name: "Find the connection" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, panel.getByRole("button", { name: "Find the connection" }));
         await expect(page).toHaveURL(/[?&]analyse=connected&source=n-ryan&target=n-phone&steps=6(&|$|#)/);
         await expect(page.locator("#analyse [data-analyse-steps] li")).toHaveText(["Vance, Ryan", "USES → Seized handset", "CALLED → 07700 900418"]);
-        await page.locator("#analyse").getByRole("link", { name: "Metrics" }).focus();
-        await page.keyboard.press("Enter");
+        await focusThenEnter(page, page.locator("#analyse").getByRole("link", { name: "Metrics" }));
         await expect(page.locator("#analyse [data-analyse-most] li")).toHaveText(["Seized handset (2 links)", "Vance, Ryan (2 links)", "07700 900418 (1 link)"]);
       },
       { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
