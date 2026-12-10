@@ -6,14 +6,11 @@ Parametrised over `MEDIA_STORE_ADAPTERS`. The object-store adapter needs an S3-c
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import dataclasses
-
 import pytest
 
 from adapters.media_objectstore import ObjectStoreMediaStore
 from ports.media import MediaNotFoundError
+from tests.conformance.media_store.store_faults import QuietStore, through
 from tests.conformance.registry import MEDIA_STORE_ADAPTERS, MediaStoreFactory
 
 pytestmark = pytest.mark.parametrize("factory", MEDIA_STORE_ADAPTERS, ids=str)
@@ -75,76 +72,18 @@ async def test_a_reference_this_store_does_not_make_is_not_found(
 PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(974)  # 982 bytes, as the 667th picture
 
 
-def _is_create_multipart_upload(chunk: bytes) -> bool:
-    line = chunk.split(b"\r\n", 1)[0]
-    return line.startswith(b"POST ") and b"?uploads" in line
-
-
-class _QuietStore:
-    """A TCP proxy to the real store. `quiet_for`: from the first CreateMultipartUpload it sees,
-    every one is held until that many seconds have passed. `drops`: that many CreateMultipartUpload
-    connections are closed before the store sees them. `seen` counts the requests that reached
-    it."""
-
-    def __init__(self, upstream: str, *, quiet_for: float = 0.0, drops: int = 0) -> None:
-        host, _, port = upstream.rpartition(":")
-        self._upstream = (host, int(port))
-        self._quiet_for, self._drops = quiet_for, drops
-        self._quiet_until: float | None = None
-        self.seen = 0
-        self.endpoint = ""
-
-    async def __aenter__(self) -> _QuietStore:
-        self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
-        self.endpoint = f"127.0.0.1:{self._server.sockets[0].getsockname()[1]}"
-        return self
-
-    async def __aexit__(self, *_: object) -> None:
-        self._server.close()
-
-    async def _handle(self, client: asyncio.StreamReader, to_client: asyncio.StreamWriter) -> None:
-        store, to_store = await asyncio.open_connection(*self._upstream)
-
-        async def requests() -> None:
-            while chunk := await client.read(65536):
-                if _is_create_multipart_upload(chunk):
-                    self.seen += 1
-                    if self._drops > 0:
-                        self._drops -= 1
-                        to_client.close()
-                        to_store.close()
-                        return
-                    now = asyncio.get_running_loop().time()
-                    if self._quiet_until is None:
-                        self._quiet_until = now + self._quiet_for
-                    await asyncio.sleep(max(0.0, self._quiet_until - now))
-                to_store.write(chunk)
-                await to_store.drain()
-            to_store.close()
-
-        async def replies() -> None:
-            while chunk := await store.read(65536):
-                to_client.write(chunk)
-                await to_client.drain()
-            to_client.close()
-
-        with contextlib.suppress(ConnectionError, OSError):
-            await asyncio.gather(requests(), replies())
-
-
-def _through(store: ObjectStoreMediaStore, proxy: _QuietStore) -> ObjectStoreMediaStore:
-    """The same adapter, with the settings `MediaStoreConfig.from_env()` gives it, sent through the
-    proxy."""
-    return ObjectStoreMediaStore(dataclasses.replace(store._config, endpoint=proxy.endpoint))
-
-
 async def test_a_put_waits_out_a_store_quiet_for_ten_seconds(factory: MediaStoreFactory) -> None:
+    """A regression check, not a discriminating one everywhere (the owner's ruling R221): it is red
+    without the fix on macOS and on CI's x86_64 Linux, where the SDK's default gives a try 3 s, but
+    on Linux arm64 it passes even without the fix (B-izi's 12:15 run in `osprey/api:local`: that
+    default did not fire within 10 s). The fix's own 30 s is honoured on Linux arm64 (12:29 run: a
+    second try at 31 s in a 40 s silence)."""
     if factory.label != "media_objectstore":
         pytest.skip("only the object-store adapter speaks to an object store")
     async with factory.context() as store:
         assert isinstance(store, ObjectStoreMediaStore)
-        async with _QuietStore(store._config.endpoint, quiet_for=10.0) as quiet:
-            ref = await _through(store, quiet).put(PICTURE, "image/png")
+        async with QuietStore(store._config.endpoint, quiet_for=10.0) as quiet:
+            ref = await through(store, quiet).put(PICTURE, "image/png")
         assert await store.get(ref) == PICTURE
 
 
@@ -155,7 +94,7 @@ async def test_a_put_is_tried_again_when_the_store_drops_it_four_times(
         pytest.skip("only the object-store adapter speaks to an object store")
     async with factory.context() as store:
         assert isinstance(store, ObjectStoreMediaStore)
-        async with _QuietStore(store._config.endpoint, drops=4) as dropping:
-            ref = await _through(store, dropping).put(PICTURE, "image/png")
+        async with QuietStore(store._config.endpoint, drops=4) as dropping:
+            ref = await through(store, dropping).put(PICTURE, "image/png")
         assert dropping.seen == 5
         assert await store.get(ref) == PICTURE

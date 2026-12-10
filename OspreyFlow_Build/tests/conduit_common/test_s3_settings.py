@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 from adapters.media_objectstore import MediaStoreConfig, ObjectStoreMediaStore
+from schemas.sources import S3ConnectionSettings
+from services.api.connector_reads import cloud_s3_store
 from services.api.object_transfer import store_from_env
 from services.api.site_images import site_image_storage_config
 from services.api.tile_cache import tile_cache_storage_config
@@ -84,7 +86,18 @@ def test_every_client_waits_out_a_quiet_store() -> None:
     an answer and 10 s for a connection (`conduit_common.s3.s3_timeouts`). How many times a call is
     tried pyarrow does not report back, so the media store's live suite holds that, by dropping the
     connection four times (`tests/conformance/media_store/test_suite.py`)."""
-    for name, client in _every_client().items():
-        settings = _settings(client)
-        assert settings["request_timeout"] >= 30, name
-        assert settings["connect_timeout"] >= 10, name
+    clients = {
+        **_every_client(),
+        # Read-only, on the deployment's own cloud identity; built with no network call.
+        "cloud connector": cloud_s3_store(
+            S3ConnectionSettings(region="eu-west-2", bucket="synthetic-exports")
+        ).fs,
+    }
+    # Every client is checked and every short one named, so a planted omission at one call site is
+    # seen there, not hidden behind the first client to fail (the conductor's 11:46 condition).
+    short = [
+        f"{name}: request {settings['request_timeout']}, connect {settings['connect_timeout']}"
+        for name, settings in ((name, _settings(client)) for name, client in clients.items())
+        if settings["request_timeout"] < 30 or settings["connect_timeout"] < 10
+    ]
+    assert short == []
