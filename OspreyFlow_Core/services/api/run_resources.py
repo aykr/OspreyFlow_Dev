@@ -121,6 +121,9 @@ class RunResources:
     analytics: AnalyticsPort
     close_analytics: Close
     media: MediaStore
+    #: A person's own (`conduit_common.s3`, R222): pictures and documents a person waits on wait 5 s
+    #: and try twice, never a run's two and a half minutes. Built here, as every store is.
+    person_media: MediaStore
     recogniser: RecogniseStanzaAdapter
     recogniser_for: RecogniserFor
     online_geocode: OnlineGeocode | None
@@ -321,6 +324,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
     # ADR-094: where a content item's file is kept; never the graph.
     # A run's own (`conduit_common.s3`): ingest and jobs wait out a quiet store.
     media = open_media_store(profile="background")
+    person_media = open_media_store(profile="interactive")
     # ADR-098 decision 2: the fast recogniser, the `ner` sidecar.
     recogniser = RecogniseStanzaAdapter(RecogniserConfig.from_env())
     # ADR-108 phase C: the pipeline runner's recogniser lookup and the online geocoding
@@ -376,6 +380,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         analytics=analytics,
         close_analytics=close_analytics,
         media=media,
+        person_media=person_media,
         recogniser=recogniser,
         recogniser_for=recogniser_for,
         online_geocode=online_geocode,

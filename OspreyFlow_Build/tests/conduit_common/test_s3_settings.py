@@ -120,7 +120,8 @@ def test_each_client_waits_as_its_profile_says() -> None:
 #: its own place, against the table B-izi listed and the conductor confirmed (14:50 and 15:10).
 PROFILE_SITES = sorted([
     # A person's request (`interactive`).
-    ("services/api/app.py", "lifespan", "open_media_store", "'interactive'"),  # pictures, documents
+    # pictures, documents
+    ("services/api/run_resources.py", "build_run_resources", "open_media_store", "'interactive'"),
     ("services/api/app.py", "lifespan", "from_env", "'interactive'"),  # a person's list rows
     ("services/api/app.py", "lifespan", "site_image_storage_config", "'interactive'"),
     ("services/api/app.py", "lifespan", "tile_cache_storage_config", "'interactive'"),

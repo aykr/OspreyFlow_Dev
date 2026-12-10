@@ -991,7 +991,6 @@ from .list_schedule import owner_refusal_words as list_owner_refusal_words
 from .load_checks import READ_ONLY, ChecksRefused, check_choice, checks_view, would_raise
 from .load_records import LedgerSink, may_see_counts, released_from_of, report_view
 from .mapconfig_loader import load_approved_servers, load_map_config, public_view
-from .media_store import open_media_store
 from .model_impact import flag_reason, impact_of, pack_types_of
 from .model_routing import (
     EngineRefused,
@@ -1426,7 +1425,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     analytics = with_case_datasets(resources.analytics, datasets_store)
     # `conduit_common.s3`: a person's request reads and writes files in the `interactive` profile; a
     # run started by a request (ingest, held rows released) keeps the run's own, `background`.
-    media = open_media_store(profile="interactive")
+    media = resources.person_media
     run_media = resources.media
     recogniser = resources.recogniser
     compute = resources.compute
