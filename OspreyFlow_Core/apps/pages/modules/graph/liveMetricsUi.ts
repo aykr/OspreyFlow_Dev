@@ -232,13 +232,13 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
     const open = body.hidden;
     body.hidden = !open;
     fold.setAttribute("aria-expanded", String(open));
-    // Its figures are in the side column's Metrics panel: opening the ranking shows the column and opens the panel, as their own
+    // Its figures are in the side column's Analyse panel (P5: Metrics is one of its tabs): opening the ranking shows the column and opens the panel, as their own
     // buttons would.
     if (open) {
       const show = document.querySelector<HTMLButtonElement>('[data-panel-frame="side"] button[data-action="show-side-panel"]');
       if (show && !show.hidden) show.click();
-      const metricsFold = document.querySelector<HTMLButtonElement>('button[data-action="toggle-fold"][data-panel="metrics"]');
-      if (metricsFold?.getAttribute("aria-expanded") === "false") metricsFold.click();
+      const panelFold = body.closest("[data-panel-slot]")?.querySelector<HTMLButtonElement>('button[data-action="toggle-fold"]');
+      if (panelFold?.getAttribute("aria-expanded") === "false") panelFold.click();
     }
     if (open && primary === null) {
       openWanted = true;

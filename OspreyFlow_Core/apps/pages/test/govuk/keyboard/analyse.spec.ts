@@ -74,6 +74,31 @@ test.describe("the Analyse panel by keyboard", () => {
     );
   });
 
+  // 0.7.5 P5 (the owner's 7c; rule 13): Metrics and Query are this panel's tabs, and the one Arrange control is the column's. Reached by
+  // Tab alone (AK2 above focuses its link), each tab activated by Enter: Metrics shows its most connected, with the ranking in the same
+  // panel; Query opens the query builder.
+  test("AK10: Tab reaches the panel's Metrics tab and Query tab, Enter on each opens it; the panel is the only home of both (no Metrics or Query builder panel)", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected`);
+        await expect(page.locator('[data-panel-slot="metrics"], [data-panel-slot="query-builder"]')).toHaveCount(0);
+        // The ranking's figures are in this panel, not in a panel of their own.
+        await expect(page.locator("#analyse #live-metrics")).toHaveCount(1);
+        await tabTo(page, page.locator("#analyse").getByRole("link", { name: "Metrics" }));
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=metrics(&|$|#)/);
+        await expect(page.locator("#analyse [data-analyse-most] li").first()).toHaveText("Seized handset (2 links)");
+        await tabTo(page, page.locator("#analyse").getByRole("link", { name: "Query" }));
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=query(&|$|#)/);
+        await expect(page.locator("#analyse").getByRole("link", { name: "Build a query" })).toBeVisible();
+        registerCovered("ANALYSE_ACTIONS", "open-the-analyse-tabs-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
+    );
+  });
+
   // R97: Analyse on 2 to 25 chosen items, from the selection bar: two chosen on the canvas by keyboard, then How are these connected?
   // in the bar, which opens the panel on those two (the address the case's search hands over, `choose=`).
   test("AK3: two chosen on the graph by keyboard, How are these connected? in the selection bar by Enter opens the panel on them", async ({ page }) => {

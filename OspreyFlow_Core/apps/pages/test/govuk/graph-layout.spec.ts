@@ -190,11 +190,11 @@ for (const width of [1280, 1440]) {
       expect(at("Labels")).toBeGreaterThan(at("Ranking"));
       await ranking.click();
       await expect(ranking).toHaveAttribute("aria-expanded", "true");
-      // Opened in the side column's Metrics panel, which Ranking unfolds. (This world answers no metric: the figures themselves are
+      // Opened in the side column's Analyse panel (P5), which Ranking unfolds. (This world answers no metric: the figures themselves are
       // keyboard/live-metrics.spec.ts MT15a's, in a world that does.)
-      const figures = page.locator('[data-panel-body="metrics"] #live-metrics-body');
+      const figures = page.locator('#analyse #live-metrics-body');
       await expect(figures).toBeVisible();
-      await expect(page.locator('[data-panel-slot="metrics"]')).toHaveAttribute("data-folded", "false");
+      await expect(page.locator('[data-panel-slot="connections"]')).toHaveAttribute("data-folded", "false");
     });
   });
 

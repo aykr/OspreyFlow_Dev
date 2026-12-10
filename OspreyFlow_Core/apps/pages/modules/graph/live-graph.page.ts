@@ -232,12 +232,14 @@ function start(): void {
   const chosenPanel = byId("live-graph-panel");
   const inspectorParts = byId("inspector");
   if (chosenPanel && inspectorParts) inspectorParts.after(chosenPanel);
-  // The owner's answer 2: the ranking's figures in the side column's Metrics panel, in place of its empty words.
+  // The owner's answer 2: the ranking's figures in the side column. 0.7.5 P5 (the owner's 7c): Metrics is no panel of its own but one of
+  // Analyse's tabs, so the figures go into the Analyse panel (under its tab's own words), which the toolbar's Ranking button folds.
   const rankingSection = byId("live-metrics");
-  const metricsBody = document.querySelector<HTMLElement>('[data-panel-body="metrics"]');
-  if (rankingSection && metricsBody) {
-    for (const said of Array.from(metricsBody.children)) if (said !== rankingSection) (said as HTMLElement).hidden = true;
-    metricsBody.append(rankingSection);
+  const analyseBody = byId("analyse") ?? document.querySelector<HTMLElement>('[data-panel-body="connections"]');
+  if (rankingSection && analyseBody) {
+    // Where the panel is the slot's own words ("Nothing to show here yet."), they give way to the figures.
+    if (analyseBody.matches("[data-panel-body]")) for (const said of Array.from(analyseBody.children)) if (said !== rankingSection) (said as HTMLElement).hidden = true;
+    analyseBody.append(rankingSection);
   }
   // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
   const matrixScripted = byId("live-matrix-scripted");

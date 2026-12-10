@@ -35,6 +35,7 @@
 </div>
 </div>
 <div class="panel-frames__side" data-panel-frame="side" role="region" aria-label="{{ sideName | capitalize }}"
+  data-label-arrange="Arrange the column" data-name-arrange="Arrange the column"
   data-label-full="Full width" data-name-full="Open the {{ sideName }} to the full width"
   data-label-normal="Normal width" data-name-normal="Return the {{ sideName }} to its normal width"
   data-label-narrow="Narrow" data-name-narrow="Narrow the {{ sideName }}"
@@ -46,7 +47,6 @@
 {%- set lower = panel.title | lower %}
 <section class="panel-frames__slot" data-panel-slot="{{ id }}" aria-labelledby="panel-{{ id }}-title">
 <div class="side-panel-header panel-frames__header" data-panel-header="{{ id }}"
-  data-label-arrange="Arrange" data-name-arrange="Arrange the {{ lower }}"
   data-label-up="Move up" data-name-up="Move up the {{ lower }}"
   data-label-down="Move down" data-name-down="Move down the {{ lower }}"
   data-name-resize="Resize the {{ lower }}">

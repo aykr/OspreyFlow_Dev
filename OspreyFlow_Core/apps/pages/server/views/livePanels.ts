@@ -17,11 +17,14 @@ export const LIVE_PANEL_WORDS = {
   empty: "Nothing to show here yet.",
 } as const;
 
-/** The four side panels' names, as the workspace and PL8b's fixture name them. */
+/**
+ * The live page's two side panels (0.7.5 P5; the owner's 7c, ruled in R223). Inspector says what is chosen; Analyse holds the rest, as its
+ * tabs: How are these connected?, Query (which opens the query builder) and Metrics (with the ranking, which the module brings into it).
+ * Metrics and Query builder were panels of their own, two of the four the frame can draw, and said "nothing" beside Analyse's tabs; the
+ * frame draws only the panels a page passes it, so neither is drawn here.
+ */
 export const SIDE_PANELS: readonly { id: SidePanelId; title: string }[] = [
   { id: "inspector", title: "Inspector" },
-  { id: "metrics", title: "Metrics" },
-  { id: "query-builder", title: "Query builder" },
   // FC2 (R96): Analyse, where Find connections stood ("How are these two connected? (paths and connections merged), Query, Metrics"):
   // the slot keeps its id, which the workspace's panel order shares (`SIDE_PANEL_IDS`).
   { id: "connections", title: "Analyse" },
