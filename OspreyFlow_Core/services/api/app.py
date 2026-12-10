@@ -12420,8 +12420,12 @@ async def get_map_tile_route(
 
     cache_key = cache_key_for(provider_id, z, x, y)
     if provider.cache is not None:
-        cached = read_cached_tile(
-            storage=tile_cache_storage, object_key=cache_key, ttl_days=provider.cache.ttl_days
+        # R222 (c): a synchronous store call, so off the event loop.
+        cached = await asyncio.to_thread(
+            read_cached_tile,
+            storage=tile_cache_storage,
+            object_key=cache_key,
+            ttl_days=provider.cache.ttl_days,
         )
         if cached is not None:
             return Response(content=cached, media_type=image_content_type(cached))
@@ -12456,7 +12460,9 @@ async def get_map_tile_route(
             ),
         ) from None
     if provider.cache is not None:
-        write_cached_tile(tile_bytes, storage=tile_cache_storage, object_key=cache_key)
+        await asyncio.to_thread(
+            write_cached_tile, tile_bytes, storage=tile_cache_storage, object_key=cache_key
+        )
     return Response(content=tile_bytes, media_type=image_content_type(tile_bytes))
 
 
@@ -13707,9 +13713,10 @@ async def choose_site_plan_page(
     image_key = f"{object_key_for(site.id)}-{claim.lower()}"
     written = False
     try:
-        data = read_site_image(storage=storage, object_key=held)
+        # R222 (c): every store call here is synchronous, so off the event loop.
+        data = await asyncio.to_thread(read_site_image, storage=storage, object_key=held)
         plan = await asyncio.to_thread(read_plan, data, page=body.page)  # PlanRefused: its handler
-        write_site_image(plan.image, storage=storage, object_key=image_key)
+        await asyncio.to_thread(write_site_image, plan.image, storage=storage, object_key=image_key)
         written = True
         drawn = await sites.finish_plan(
             site.id, principal, claim, image_object_key=image_key, width=plan.width,
@@ -13717,11 +13724,11 @@ async def choose_site_plan_page(
         )  # fmt: skip
     except PlanPageChosenError:
         # Overtaken: a claim older than a minute was taken by another choice, which drew its page.
-        delete_site_image(storage=storage, object_key=image_key)
+        await asyncio.to_thread(delete_site_image, storage=storage, object_key=image_key)
         raise chosen_already from None
     except BaseException:
         if written:
-            delete_site_image(storage=storage, object_key=image_key)
+            await asyncio.to_thread(delete_site_image, storage=storage, object_key=image_key)
         await sites.release_claim(site.id, claim)
         raise
     placed = isinstance(plan.placement, PlacedFromFile)
@@ -13737,7 +13744,7 @@ async def choose_site_plan_page(
     # The page list's review, S1, and its re-check's S2: the held PDF goes once the page is drawn; a
     # delete that fails is logged, and the purge takes it (`site_purge`, the site's claim kept).
     try:
-        delete_site_image(storage=storage, object_key=held)
+        await asyncio.to_thread(delete_site_image, storage=storage, object_key=held)
         await sites.held_plan_deleted(site.id)
     except Exception:  # noqa: BLE001 - the plan is drawn; the copy left is said, not the choice
         logger.exception("a site plan's held PDF could not be deleted: %s", held)
@@ -13777,7 +13784,10 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
     proxy"): credentials stay server-side and every read is a request this
     process can see, not a signed URL handed out to whoever asks."""
     _refuse_a_plan_still_to_choose(site)
-    data = read_site_image(storage=storage, object_key=site.image_object_key)
+    # R222 (c): a synchronous store call, so off the event loop.
+    data = await asyncio.to_thread(
+        read_site_image, storage=storage, object_key=site.image_object_key
+    )
     return Response(content=data, media_type=image_content_type(data))
 
 
