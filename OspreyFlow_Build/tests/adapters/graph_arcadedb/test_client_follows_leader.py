@@ -24,6 +24,7 @@ import pytest
 # Imported as a module, not by name: this test talks to a fake HTTP transport and needs no live
 # service, and `tools/test_file_coverage_check.py` treats an imported `ArcadeDBClient` as one.
 from adapters.graph_arcadedb import client as arcadedb_client
+from tests.adapters.graph_arcadedb.commit_markers import CommitMarkers
 
 _HEADER = "X-ArcadeDB-Read-Consistency"
 
@@ -37,6 +38,8 @@ class _Cluster:
         self.cluster_asks = 0
         self.sent: list[tuple[str, str, str | None]] = []  # (host, path, consistency header)
         self.unreachable: set[str] = set()
+        #: The commit markers (owner ruling R245), kept as the store keeps them.
+        self.markers = CommitMarkers()
 
     def _refused(self) -> httpx.Response:
         return httpx.Response(
@@ -64,7 +67,13 @@ class _Cluster:
             )
         consistency = request.headers.get(_HEADER)
         self.sent.append((host, path, consistency))
+        session = request.headers.get("arcadedb-session-id")
+        if path.startswith("/api/v1/commit/"):
+            self.markers.committed(session)
         if path.startswith("/api/v1/command/"):
+            marked = self.markers.answer(request, session)
+            if marked is not None:
+                return marked
             body = json.loads(request.content)
             bound = body.get("language") == "gremlin" and body.get("params")
             on_leader = self.standalone or host == self.leader

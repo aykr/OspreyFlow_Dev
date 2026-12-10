@@ -6,7 +6,9 @@ transaction session not found or expired"). The client sends each open session a
 and when it closes. The idle limit itself is shown against a real store by
 `test_a_transaction_idle_for_twenty_seconds_still_commits` (live, below the pure cases). The cases
 here run a short interval (0.3 s) over an in-memory transport, which answers as the real server does
-where it matters: a command or a commit for a session the server no longer knows is a 404.
+where it matters: a command for a session the server no longer knows is a 404, and a commit for one
+is answered 204 with nothing committed, as 26.10.1 answers it (ArcadeDB issue #10164; owner ruling
+R245). The commit markers are kept as the store keeps them (`commit_markers.py`).
 
 What a mistake would do, and the case that catches it:
 
@@ -33,6 +35,7 @@ import httpx
 import pytest
 
 from adapters.graph_arcadedb import client as arcadedb_client
+from tests.adapters.graph_arcadedb.commit_markers import CommitMarkers
 
 INTERVAL = 0.3
 
@@ -59,6 +62,10 @@ class Server:
         self.overlaps: list[str] = []
         self._active: set[str] = set()
         self._count = 0
+        self.markers = CommitMarkers()
+        #: 26.10.1 answers a commit for a session it no longer knows 204 and commits nothing;
+        #: 26.11.1 answers 404. Set to 404 for the later server.
+        self.expired_commit_status = 204
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         loop_time = asyncio.get_event_loop().time()
@@ -88,6 +95,10 @@ class Server:
             if stamp is None or (
                 self.expire_after is not None and loop_time - stamp > self.expire_after
             ):
+                self.live.pop(session, None)
+                self.markers.dropped(session)
+                if "/commit/" in request.url.path and self.expired_commit_status == 204:
+                    return httpx.Response(204)  # 26.10.1: "done", and nothing committed
                 return httpx.Response(
                     404, json={"error": "Remote transaction session not found or expired"}
                 )
@@ -105,7 +116,14 @@ class Server:
                 self.commit_failures -= 1
                 return httpx.Response(503, json={"error": "try again"})
             self.live.pop(session or "", None)
+            if "/commit/" in request.url.path:
+                self.markers.committed(session)
+            else:
+                self.markers.dropped(session)
             return httpx.Response(204)
+        marked = self.markers.answer(request, session)
+        if marked is not None:
+            return marked
         return httpx.Response(200, json={"result": []})
 
     def keepalives(self, session: str | None = None) -> int:
@@ -129,11 +147,12 @@ def held_nothing(client: arcadedb_client.ArcadeDBClient) -> bool:
     return all(not v for v in vars(client).values() if isinstance(v, dict | set))
 
 
-def test_the_interval_is_three_seconds() -> None:
-    """Amendment 20: whenever 3 seconds have passed since the session's last call."""
-    assert arcadedb_client.KEEPALIVE_SECONDS == 3.0
+def test_the_interval_is_one_second() -> None:
+    """Amendment 20 as the owner's ruling R245 changes it: whenever 1 second has passed since the
+    session's last call (3 s left a loop stall of 2 s past the interval enough to lose it)."""
+    assert arcadedb_client.KEEPALIVE_SECONDS == 1.0
     assert (
-        arcadedb_client.ArcadeDBClient(arcadedb_client.ArcadeDBConfig())._keepalive_seconds == 3.0
+        arcadedb_client.ArcadeDBClient(arcadedb_client.ArcadeDBConfig())._keepalive_seconds == 1.0
     )
 
 
@@ -325,22 +344,22 @@ async def test_the_task_is_stopped_when_the_client_closes() -> None:
     assert server.keepalives() == sent
 
 
-async def test_a_failed_keepalive_stops_the_task_and_the_next_real_call_reports_the_expiry() -> (
-    None
-):
-    """A keep-alive that fails ends the task (it is not retried for ever, and it does not raise into
-    whatever the run is doing); the transaction's next real call reports what the server says, as
-    it would without a keep-alive."""
+async def test_a_failed_keepalive_is_retried_once_then_the_next_real_call_raises() -> None:
+    """A keep-alive that fails is tried once more, then ends the task (it is not retried for ever,
+    and it does not raise into whatever the run is doing); the transaction's next real call raises
+    `SessionLost` and is not sent (owner ruling R245: before, the next call reached the server, and
+    a commit that was that call was answered 204 by 26.10.1 with nothing committed)."""
     server = Server()
     server.fail_keepalives = True
     client = client_for(server)
     tx = await client.begin_transaction()
-    await asyncio.sleep(INTERVAL * 4)
-    assert server.keepalives() == 1, "one attempt, then the task stops"
-    server.live.clear()  # the server has expired the session
-    with pytest.raises(arcadedb_client.ArcadeDBError) as raised:
+    await asyncio.sleep(INTERVAL * 4 + arcadedb_client.KEEPALIVE_RETRY_SECONDS)
+    assert server.keepalives() == 2, "one attempt and one retry, then the task stops"
+    sent = len(server.seen)
+    with pytest.raises(arcadedb_client.SessionLost):
         await client.sql("SELECT 2", session_id=tx)
-    assert raised.value.status_code == 404
+    assert len(server.seen) == sent, "nothing was sent"
+    await client.rollback_transaction(tx)
     await client.aclose()
 
 
@@ -356,7 +375,11 @@ async def test_a_keepalive_is_not_replayed_by_a_retried_commit() -> None:
     assert server.keepalives(tx) >= 1
     server.commit_failures = 1
     await client.commit_transaction(tx)
-    replayed = [body for path, s, body in server.seen if s == "s2" and path == "command"]
+    replayed = [
+        body
+        for path, s, body in server.seen
+        if s == "s2" and path == "command" and not CommitMarkers.is_marker_command(body)
+    ]
     assert len(replayed) == 1 and "SELECT 3" in replayed[0] and "SELECT 1" not in replayed[0]
     sent = server.keepalives()
     await asyncio.sleep(INTERVAL * 3)
@@ -376,9 +399,13 @@ async def test_a_replay_that_fails_part_way_is_retried_whole() -> None:
     for n in (31, 32, 33):
         await client.sql(f"SELECT {n}", session_id=tx)
     server.commit_failures = 1
-    server.replay_503_at = 2
+    server.replay_503_at = 3  # the second of the three, after the replayed commit marker
     await client.commit_transaction(tx)
-    replayed = [b for path, sid, b in server.seen if sid == "s3" and path == "command"]
+    replayed = [
+        b
+        for path, sid, b in server.seen
+        if sid == "s3" and path == "command" and not CommitMarkers.is_marker_command(b)
+    ]
     assert len(replayed) == 3
     for n, body in zip((31, 32, 33), replayed, strict=True):
         assert f"SELECT {n}" in body

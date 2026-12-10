@@ -20,17 +20,21 @@ import pytest
 # Imported as a module, not by name: this test talks to a fake HTTP transport and needs no live
 # service, and `tools/test_file_coverage_check.py` treats an imported `ArcadeDBClient` as one.
 from adapters.graph_arcadedb import client as arcadedb_client
+from tests.adapters.graph_arcadedb.commit_markers import CommitMarkers
 
 _LOGGER = "adapters.graph_arcadedb.client"
 
 
 class _Server:
-    """Answers begin, command and commit; each commit follows the script it is given."""
+    """Answers begin, command and commit; each commit follows the script it is given. The commit
+    markers (owner ruling R245) are kept as the store keeps them (`CommitMarkers`); `commands` is
+    every other command."""
 
     def __init__(self, commits: list[Callable[[], httpx.Response | Exception]]) -> None:
         self.commits = list(commits)
         self.sessions = 0
         self.commands: list[tuple[str, str]] = []
+        self.markers = CommitMarkers()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         session = request.headers.get("arcadedb-session-id", "")
@@ -38,11 +42,18 @@ class _Server:
             self.sessions += 1
             return httpx.Response(204, headers={"arcadedb-session-id": f"s{self.sessions}"})
         if "/command/" in request.url.path:
+            marked = self.markers.answer(request, session or None)
+            if marked is not None:
+                return marked
             self.commands.append((session, request.content.decode()))
             return httpx.Response(200, json={"result": []})
         outcome = self.commits.pop(0)()
         if isinstance(outcome, Exception):
             raise outcome
+        if outcome.status_code < 400:
+            self.markers.committed(session)
+        else:
+            self.markers.dropped(session)
         return outcome
 
 
@@ -92,7 +103,7 @@ async def test_a_replayed_commit_says_what_was_replayed_and_why(
     (record,) = caplog.records
     text = record.getMessage()
     assert "ConcurrentModificationException" in text
-    assert "2 recorded commands" in text
+    assert "3 recorded commands" in text  # the two and the commit marker (owner ruling R245)
     assert "attempt 1 of" in text
     assert server.sessions == 2  # the replay really happened, in a second transaction
     assert [s for s, _ in server.commands].count("s2") == 2
@@ -112,7 +123,7 @@ async def test_a_commit_that_got_no_answer_is_logged_as_unknown_not_as_failed(
     text = record.getMessage()
     assert "UNKNOWN" in text
     assert "ReadTimeout" in text
-    assert "2 recorded commands" in text
+    assert "3 recorded commands" in text  # the two and the commit marker
 
 
 async def test_the_last_attempt_failing_still_raises_after_logging_each_replay(

@@ -14,6 +14,10 @@ Run against a throwaway ArcadeDB 26.10.1 only, never a deployment's (rule 14):
     python -m pytest -p no:cacheprovider -q tests/ingest/test_lost_write_live.py
 
 Each case makes and drops its own `conformance_*` database, so it touches nothing else in the store.
+
+With the fix (R245) each commit proves it applied (`CommitNotApplied`) and a session the keep-alive
+lost is refused (`SessionLost`): case 1 shows the server's own 204 still (the dependency), and the
+product's commit raising on it; case 2 shows the load raising instead of returning.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ import pytest
 from services.api import studio_publish
 from services.api.studio_publish import load_with_rules
 
-from adapters.graph_arcadedb.client import ArcadeDBError
+from adapters.graph_arcadedb.client import ArcadeDBError, CommitNotApplied, SessionLost
 from adapters.graph_arcadedb.testing import arcadedb_adapter
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from ontology.handling import load_uk_le_scheme
@@ -59,13 +63,34 @@ BEFORE = (
 )
 
 
-# --- 1. The dependency's own refusal, in isolation ---------------------------------------------
+# --- 1. The dependency's own answer, and the product's commit on it ----------------------------
+
+
+async def test_the_server_answers_a_commit_of_an_expired_session_and_stores_nothing() -> None:
+    """The dependency, without the product's proof: keep-alive off, one write in the session, idle
+    past expiry, and the commit sent as it was before the fix (`_commit_once`, the bare request).
+    26.10.1 answers 204 and stores nothing (ArcadeDB issue #10164); 26.11.1 answers 404. Either
+    way nothing is stored; which answer came is printed, so a run records the server's behaviour."""
+    async with _adapter(keepalive_seconds=None) as adapter:
+        tx = await adapter.begin_transaction()
+        node = _person()
+        await adapter.upsert_nodes([node], tx)  # in-session: the session is live here
+        await asyncio.sleep(STALL_SECONDS)
+        try:
+            await adapter._client._commit_once(tx)
+            answer = "204: answered as committed"
+        except ArcadeDBError as refused:
+            assert refused.status_code == 404
+            answer = "404: refused"
+        print(f"the server's answer to the commit of an expired session: {answer}")
+        assert await adapter.get_node(node.id, READER) is None, "nothing was committed"
 
 
 async def test_a_commit_after_the_session_expired_either_raises_or_stores() -> None:
-    """Keep-alive off; one write inside the session; idle past expiry; commit. The real server must
-    refuse the commit (404) or have stored the write. Red today if 26.10.1 answers 204 and stores
-    nothing: the client then returns from `commit_transaction` as if it had committed."""
+    """The product's commit: keep-alive off; one write inside the session; idle past expiry;
+    `commit_transaction`. It must raise (the proof finds no marker on 26.10.1; the server's 404 on a
+    later one) or have stored the write. Red before R245: 26.10.1 answered 204, stored nothing,
+    and the client returned as if it had committed."""
     async with _adapter(keepalive_seconds=None) as adapter:
         tx = await adapter.begin_transaction()
         node = _person()
@@ -73,6 +98,9 @@ async def test_a_commit_after_the_session_expired_either_raises_or_stores() -> N
         await asyncio.sleep(STALL_SECONDS)
         try:
             await adapter.commit_transaction(tx)
+        except CommitNotApplied:
+            assert await adapter.get_node(node.id, READER) is None
+            return
         except ArcadeDBError as refused:
             assert refused.status_code == 404
             return
@@ -129,6 +157,12 @@ async def test_r5_with_a_stall_between_its_last_write_and_its_commit(
         monkeypatch.setattr(studio_publish, "_use_it_only_held_rows", stalled)
         try:
             report = await _r5_slice(graph, "repro-r5")
+        except (CommitNotApplied, SessionLost) as refused:
+            print(f"the load raised {type(refused).__name__}: {refused}")
+            assert (
+                await graph.find_node("Endpoint", "value_normalised", "PIN-Z2486ZZ", LOADER) is None
+            ), "it raised, and nothing of it is stored"
+            return
         except ArcadeDBError as refused:
             assert refused.status_code == 404  # refused in words
             return
