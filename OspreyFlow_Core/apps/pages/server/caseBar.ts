@@ -4,11 +4,16 @@
  * (`views/case-bar.njk`, included inside the main landmark before the page's content) from `caseBar`, which this wrapper adds to the
  * render's options, as `places.ts` adds the places.
  *
- * - **A case page** is a path that is `/cases` or under it, whose query names `case` once, as a plain value: not empty, not `.` or
- *   `..`, holding no slash (the pages' own check of a case id, `cases.ts`'s `plain`). The case list (`/cases` with no case) is not one.
+ * - **A case page** is a path that is `/cases` or under it, or one of the pages outside `/cases` that is a case's when a case is chosen
+ *   (`carriesTheCase`: Reports, Connection strength, Rules and alerts' pages; R223 P2), whose case is a plain value: not empty, not `.`
+ *   or `..`, holding no slash (the pages' own check of a case id, `cases.ts`'s `plain`). The case is the query's `case`, except on a page
+ *   outside `/cases` whose render set `frameCase` (an alert's page: the alert's own case, read as the person), which wins over the
+ *   address's (the P2 review). The case list (`/cases` with no case) is not one.
  * - **Only a page's own render**, below 400 and not the error view, as the places are drawn: the 404 page and every refusal are drawn
- *   with no bar, so they are the same for every reader. It reads nothing: the bar is the case's id, which the page's address already
- *   holds, and addresses made from it. Whether the person may search or ask is each page's own to say, and the Conduit's to decide.
+ *   with no bar, so they are the same for every reader. The bar itself reads nothing: it is the case's id, from the address or the
+ *   page's own render, and addresses made from it. The case's name in Where you are is the places' (`places.ts`), from the person's own
+ *   case list, so a case they hold no level on is never named. Whether the person may search or ask is each page's own to say, and the
+ *   Conduit's to decide.
  * - **The Ask address** is the case's Ask page, unless the page's own render passes `caseBar.askHref` (the graph page opens Ask beside
  *   the graph): that is kept.
  * - **On the search page** (`/cases/search`) the bar carries the words searched for (`q`) and `searchHere`: the frame's Search, in the
@@ -124,10 +129,11 @@ export function caseBarInFrame(): RequestHandler {
       // A page's own refusal of what was asked on it (the search page's, `keepCaseBar`) keeps the bar: the words are searched from the
       // frame there. Every other answer of 400 or more, a refusal of the reader included, has none.
       const kept = opts["keepCaseBar"] === true && req.path === SEARCH_PATH;
-      // An alert's page names the alert in its address and the case in the render's `frameCase` (`chosenCaseOf`, R109).
+      // An alert's page names the alert in its address and the case in the render's `frameCase` (`chosenCaseOf`, R109). The page's own
+      // case wins over the address's (the P2 review): an alert of case A opened with `&case=B` names A, and Ask AI is A's.
       const asked = req.query as Record<string, unknown>;
       const frameCase = (res.locals as Record<string, unknown> | undefined)?.["frameCase"];
-      const named = carriesTheCase(req.path) && asked["case"] === undefined && typeof frameCase === "string" ? { ...asked, case: frameCase } : asked;
+      const named = carriesTheCase(req.path) && typeof frameCase === "string" ? { ...asked, case: frameCase } : asked;
       const bar = view === "error" || (res.statusCode >= 400 && !kept) || !req.session?.auth ? undefined : caseBarFor(req.path, named);
       if (bar === undefined) {
         render(view, opts, cb);

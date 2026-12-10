@@ -13,7 +13,9 @@
  * - **A read that fails** (the Conduit unreachable, an answer that is not the route's, a 401, the session not renewable) draws no
  *   places and no banner and says nothing: the page is what it was before this part, and a 401 is the page's own to answer.
  * - **Where you are** (0.7.5 group 4: FRAME_SKETCH_v3's context bar, which replaced the notification banner) is the page's place,
- *   linked to its first page, then the case's name where the page is a case's (its query names `case`): from the page's own view
+ *   linked to its first page, then the case's name where the page is a case's (a page at or under `/cases` whose query names `case`,
+ *   or one of the pages outside it that `caseBar.ts`'s `carriesTheCase` lists with a case chosen, `chosenCaseOf`: the page's own
+ *   `frameCase` first, an alert's, else the address's `case`; R223 P2): from the page's own view
  *   (`view.name` on About this case and the graph, the case it already read), else the name the page's render hands over (`caseName`)
  *   from a read it made of its own, the case or the case list; else the frame reads the person's own case list once (`GET
  *   /v1/investigations`, no filter), or reuses the page's own read of it in the same request (`requestReads.ts`), and takes the name from it (the owner's answer of 5 December 2026, 12:21, S2 (ii), which replaces
@@ -127,14 +129,17 @@ export function placeLinks(
   }));
 }
 
+const plainCase = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+
 /**
- * The case chosen on this request (R109): the one its address names (a plain value, the pages' own check of a case id), else the one the
- * page's render says it is in (`res.locals.frameCase`: an alert's page, whose address names the alert and not its case). `null` for none.
+ * The case chosen on this request (R109): the one the page's render says it is in (`res.locals.frameCase`: an alert's page, whose address
+ * names the alert, and whose case is the alert's own, read as the person), else the one its address names (a plain value, the pages' own
+ * check of a case id). The page's own wins (the P2 review): an alert of case A opened with `&case=B` is A's, so B is never named on it.
+ * `null` for none.
  */
 export function chosenCaseOf(query: Record<string, unknown>, locals: Record<string, unknown>): string | null {
-  const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
-  if (plain(query["case"])) return query["case"];
-  return plain(locals["frameCase"]) ? locals["frameCase"] : null;
+  if (plainCase(locals["frameCase"])) return locals["frameCase"];
+  return plainCase(query["case"]) ? query["case"] : null;
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
@@ -212,7 +217,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       }
       const forward = settings.forward;
       const current = placeOfPath(req.path);
-      const caseQuery = req.query["case"];
+      // The case the crumb names: the page's own (`frameCase`) where it set one, else the address's (as `chosenCaseOf`).
+      const caseQuery = plainCase(res.locals["frameCase"]) ? res.locals["frameCase"] : req.query["case"];
       const chosen = chosenCaseOf(req.query as Record<string, unknown>, res.locals);
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       // R223 P2: so are Reports, Connection strength and Rules and alerts' pages when a case is chosen (`caseBar.ts`'s `carriesTheCase`).

@@ -10,6 +10,13 @@
  *  - the search page, at any width, with no box (the link's destination shows it)                                    -> TB7
  *  - the sentence that answers are suggested by AI drawn to the eye on a case page where Ask AI is not open          -> TB8
  *    (each answer's own label: `batch8/ai-mark.test.ts` B8F3 and `batch8/graph-ask.test.ts`)
+ *  - one of those pages naming, or answering differently for, a case the reader holds no level on, where the page    -> TB9a, TB9b
+ *    itself reads nothing of the case and the frame's own list read is the only filter (rules 3 and 4); a case read
+ *    refused drawing the bar or Ask AI, or differing from the unknown case's 404 page                                -> TB9c
+ *  - an alert's page opened with another case in its address naming that case, or pointing Ask AI at it, rather      -> TB10
+ *    than the alert's own case (`frameCase` wins on the page that sets it)
+ *  - with the rights read failed, Ask AI withdrawn (or offered where it was not) on a page outside /cases: the policy -> TB11
+ *    is `places.ts`'s, rights unread leaves Ask and the case's search offered and the Conduit answers for each
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -101,6 +108,102 @@ describe("the frame's Search (R223 P2)", () => {
     const said = doc(page.html).querySelector("#ask-ai-said");
     expect(said?.classList.contains("govuk-visually-hidden")).toBe(true);
     expect(doc(page.html).querySelector("a[aria-describedby=ask-ai-said]")).not.toBeNull();
+  });
+});
+
+describe("a case that is not the reader's, on the pages outside /cases (rules 3 and 4; the P2 review)", () => {
+  /** The page as served, its session's token, its nonce and the case's id put out of the way: what is left must not depend on the case. */
+  const sameFor = (html: string, id: string): string => {
+    const csrf = /name="csrf-token" content="([^"]+)"/.exec(html)?.[1] ?? "no-token";
+    return html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"').split(id).join("ID");
+  };
+  /**
+   * The walk's world, with Reports' dashboards list. Its case list is the Conduit's own: only the cases the person holds a level on
+   * (`GET /v1/investigations`), so `case-b4` and never `c-other`, which exists but is another's, nor `c-none`, which exists nowhere.
+   */
+  const world = (list: unknown[] = [{ id: CASE, name: NAME }]): Recording => {
+    const rec = recording(FLOW);
+    return {
+      answers: [
+        ...rec.answers.map((a) => (a.request === "GET /v1/investigations" ? { ...a, body: list } : a)),
+        { request: "GET /v1/reports/dashboards", status: 200, body: [{ slug: "harbour-weekly", title: "Harbour weekly figures" }] },
+      ],
+    };
+  };
+  const OTHER = "Ferry routes";
+  const PAGES: [string, string][] = [
+    ["/rules?case=ID&part=screening", "Where you are: Rules and alerts › Screening lists"],
+    ["/reports/dashboards?case=ID", "Where you are: Analyse networks"],
+  ];
+
+  it("TB9a: a page that reads nothing of the case, opened with another's case or one that does not exist, names neither, and the two are the same page", async () => {
+    for (const [path, crumb] of PAGES) {
+      const other = await openPage(path.replace("ID", "c-other"), { recording: world() });
+      const none = await openPage(path.replace("ID", "c-none"), { recording: world() });
+      for (const page of [other, none]) {
+        expect(page.status, page.url).toBe(200);
+        expect(where(page.html), page.url).toBe(crumb);
+        expect(page.html, page.url).not.toContain(OTHER);
+        expect(page.html, page.url).not.toContain(NAME);
+      }
+      expect(sameFor(other.html, "c-other"), path).toBe(sameFor(none.html, "c-none"));
+    }
+  });
+
+  it("TB9b: the crumb's filter is the list's alone: a list that held the case would name it (rule 15, the check shown able to fail)", async () => {
+    // The real call's shape, for a reader who does hold a level on c-other: the case is in their own list, and is named.
+    const held = world([{ id: CASE, name: NAME }, { id: "c-other", name: OTHER }]);
+    for (const [path] of PAGES) {
+      const page = await openPage(path.replace("ID", "c-other"), { recording: held });
+      expect(where(page.html), path).toContain(OTHER);
+    }
+  });
+
+  it("TB9c: the alert queue with another's case, its read refused, is the unknown case's 404 page byte for byte: no bar, no Ask AI", async () => {
+    const refused = world();
+    refused.answers.push(
+      { request: "GET /v1/investigations/c-other/alert-queue", status: 404, body: { detail: "Not found" } },
+      { request: "GET /v1/investigations/c-none/alert-queue", status: 404, body: { detail: "Not found" } },
+    );
+    const other = await openPage("/alert-queue?case=c-other", { recording: refused });
+    const none = await openPage("/alert-queue?case=c-none", { recording: refused });
+    for (const page of [other, none]) {
+      expect(page.status, page.url).toBe(404);
+      expect(page.html, page.url).not.toContain("data-case-bar");
+      expect(page.html, page.url).not.toContain("Ask AI");
+      expect(page.html, page.url).not.toContain(OTHER);
+    }
+    expect(sameFor(other.html, "c-other")).toBe(sameFor(none.html, "c-none"));
+  });
+});
+
+describe("an alert's own case wins over the address's (the P2 review)", () => {
+  it("TB10: an alert of case A opened with case B in its address names A in the crumb, and Ask AI and the place's link point at A", async () => {
+    const rec = recording("b9-alert");
+    const list = rec.answers.find((a) => a.request === "GET /v1/investigations") as { body: Record<string, unknown>[] };
+    // B is a case the reader does hold, so its name is in their list: only the page's own choice keeps it off the alert's page.
+    list.body = [...list.body, { ...list.body[0], id: "case-other", name: "Ferry routes" }];
+    const page = await openPage("/alerts?alert=alert-b9-s1&case=case-other", { recording: rec });
+    expect(page.status).toBe(200);
+    expect(where(page.html)).toBe("Where you are: Rules and alerts › Perimeter inquiry");
+    expect(page.html).not.toContain("Ferry routes");
+    const hrefs = Array.from(doc(page.html).querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs.filter((h) => h.includes("case-other"))).toEqual([]);
+    expect(hrefs).toContain("/cases/ask?case=case-b9");
+  });
+});
+
+describe("the rights read failed, on a page outside /cases (places.ts's policy, pinned: the P2 review)", () => {
+  it("TB11: Ask AI stays offered, for the case the address names, and the Conduit answers for the Ask page itself", async () => {
+    const rec = recording(FLOW);
+    const failed = { answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { request: a.request, status: 500, body: { detail: "unavailable" } } : a)) };
+    const page = await openPage(`/alert-queue?case=${CASE}`, { recording: failed });
+    expect(page.status).toBe(200);
+    expect(page.calls).toContain("GET /v1/me/rights");
+    expect(asks(page.html)).toHaveLength(1);
+    expect(doc(page.html).querySelector("a.app-ai-button")?.getAttribute("href")).toBe(`/cases/ask?case=${CASE}`);
+    // No places with the rights unread, so the crumb names no case either: the list is not read for it.
+    expect(where(page.html)).not.toContain(NAME);
   });
 });
 
