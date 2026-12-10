@@ -48,7 +48,8 @@ export const CRUMB_STOP = "a: Analyse networks";
  */
 export const NAV_SEARCH_STOPS = ["input: ", "button: Search"];
 /** The same, as the cases pages' walk says a field (its id, then its label). */
-export const NAV_SEARCH_STOPS_BY_ID = ["input#case-bar-q: Search this case", "button: Search"];
+// R223 (P2): a walk with no pack stylesheet (the scratch assets) draws both the Search link and the box, so the link is a stop before the box.
+export const NAV_SEARCH_STOPS_BY_ID = ["a: Search", "input#case-bar-q: Search this case", "button: Search"];
 /** The same, as the cases pages' step-by-step walk names a field (by its label). */
 export const NAV_SEARCH_STOPS_BY_LABEL = ["input: Search this case", "button: Search"];
 /** The same, as the document pages' walk past their controls says a field (its id alone). */
