@@ -21,7 +21,7 @@ export async function expectGraphIsTheCasesNotFound(page: Page, server: LiveServ
   const unseen = await page.goto(`${server.base}${UNSEEN_PATH}`);
   expect(unseen?.status(), "a case the reader cannot see").toBe(404);
   const noCase = await said();
-  expect(noCase).toContain("That page could not be found.");
+  expect(noCase).toContain("If you typed the web address, check it is correct.");
   const noRight = await page.goto(`${server.base}${LIVE_PATH}`);
   expect(noRight?.status(), "the graph, for a reader without the right to investigate").toBe(404);
   expect(await said()).toBe(noCase);

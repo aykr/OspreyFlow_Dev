@@ -46,6 +46,16 @@
   --brass-press:#a97427;
   --brass-ink:#141517;
 
+  /* The main action on a page (N9, R242 and R246): the brass under the OspreyFlow brand; the GOV.UK brand's block gives it GOV.UK's
+     green. The sign-in page's Continue is its first user. --action-shadow is the button's lower edge, which only GOV.UK draws. */
+  --action:var(--brass);
+  --action-hover:var(--brass-hover);
+  --action-press:var(--brass-press);
+  --action-ink:var(--brass-ink);
+  --action-shadow:transparent;
+  /* The grey band a service names itself in, under the organisation's bar (the sign-in page; ADR-132 Amendment 5, reversed by N9). */
+  --surface-band:var(--surface-panel);
+
   /* Semantic */
   --error:#e2695f;
   --warning:#d9a63f;
@@ -202,6 +212,10 @@
   --brass:#1d70b8; --brass-hover:#0f385c; --brass-press:#0f385c; --brass-ink:#ffffff;
   --error:#ca3535; --success:#0f7a52;
 
+  /* GOV.UK's green button and its lower edge (the Design System's own button colours), and its light grey service band (N9). */
+  --action:#00703c; --action-hover:#005a30; --action-press:#002d18; --action-ink:#ffffff; --action-shadow:#002d18;
+  --surface-band:#f3f2f1;
+
   /* A 3px yellow outline with a 2px dark inner shadow, the Design System's focus state. */
   --focus:#ffdd00; --focus-ink:#0b0c0c; --focus-width:3px; --focus-offset:0;
 
@@ -256,7 +270,7 @@
    welcome, start and Admin pages take GOV.UK's scale, 19px body. The workspace keeps the 13px base
    (DESIGN.md §9 exception 1): density across monitors is the analyst's job there. The tokens are
    redefined for these pages' subtrees, so every component inside them follows. */
-[data-brand="govuk"] :is(.welcome, .home, .admin-place) {
+[data-brand="govuk"] :is(.welcome, .home, .admin-place, .pf-v5-c-login) {
   --fs-11:14px; --lh-11:20px; --fs-12:16px; --lh-12:20px;
   --fs-13:19px; --lh-13:25px; --fs-14:19px; --lh-14:25px;
   --fs-16:19px; --lh-16:25px; --fs-19:24px; --lh-19:30px;

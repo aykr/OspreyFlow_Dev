@@ -277,7 +277,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
       const unknown = await getAs(w, NOWHERE);
       expect(refusalProblems(page, unknown), as).toEqual([]);
       // Planted: the 403 said in words, telling the reader the case exists.
-      expect(refusalProblems({ status: 403, text: page.text.replace("That page could not be found.", "You may not read this case.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 403, text: page.text.replace("If you typed the web address, check it is correct.", "You may not read this case.") }, unknown)).not.toEqual([]);
     }
     const w = await signedIn();
     const other = await getAs(w, pageOf("c-not-there"));

@@ -51,7 +51,7 @@ const stepUrl = (id: string): string => `${PIPELINE}&step=${encodeURIComponent(i
 
 const NOT_IN_PIPELINE = "That step is not in this pipeline.";
 const UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
-const NOT_FOUND = "That page could not be found.";
+const NOT_FOUND = "If you typed the web address, check it is correct.";
 const PREVIEW_IS_NOT_TEST = "A preview is not Test: nothing is marked tested and nothing is written.";
 
 // ------------------------------------------------------------------------------------------------ reading a page

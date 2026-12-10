@@ -645,7 +645,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       const res = await getAs(w, pageOf(address));
       expect(res.status, address).toBe(403);
       expect(mainText(res.text), address).toContain("You need the right “Investigate” to read a case's conversation with the model. Ask an administrator to give it to you.");
-      expect(mainText(res.text), address).not.toContain("That page could not be found");
+      expect(mainText(res.text), address).not.toContain("If you typed the web address, check it is correct");
       // The way back from the refusal is read for (`wayBack.ts`): the person's rights, true whatever the case.
       expect(calls(w.conduit), address).toEqual([`GET /v1/investigations/${address}/questions`, "GET /v1/me/rights"]);
     }
@@ -883,7 +883,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       const unknown = await getAs(w, NOWHERE);
       const refused = await getAs(w, THE_PAGE);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "You do not have access to this case.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "You do not have access to this case.") }, unknown)).not.toEqual([]);
       expect(failedProblems({ status: 200, text: empty })).not.toEqual([]);
       expect(callProblems([THE_READ, THE_READ], [THE_READ])).not.toEqual([]);
     });

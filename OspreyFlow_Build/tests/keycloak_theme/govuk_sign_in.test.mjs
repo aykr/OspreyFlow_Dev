@@ -66,20 +66,68 @@ test("the GOV.UK header, skip link and footer are added in reading order", () =>
   assert.ok(phase && phase.textContent.includes("Beta"));
 });
 
-// ADR-132 Amendment 5 (the owner's ruling of 4 November 2026): no service-name band under the GOV.UK
-// header, here as in the Glass; the service is named in the page title, as the Glass's is.
-test("no service-name band is drawn, and the page title names the service", () => {
+// N9 (R242 and R246, decision 1), which reverses ADR-132 Amendment 5 (the owner's ruling of 4 November 2026) for the sign-in
+// page: the grey service band is back, under the black organisation bar and above the phase banner, as in the prototype's
+// `#errors` screen. It names the service as text (the visitor is signed out: there is nothing to link to and no place to go);
+// GOV.UK Frontend's own service-navigation component is not used, so no stylesheet of its changes the band's colour. The page
+// title still names the service, as the Glass's does.
+test("the grey service band names the service, under the header and above the phase banner, and the title names it too", () => {
   const win = page({ brand: "govuk", settings: SETTINGS });
-  assert.equal(win.document.querySelector(".govuk-service-navigation"), null);
-  const names = [...win.document.querySelectorAll("a[href]")].map((a) => a.textContent.trim());
-  assert.ok(!names.includes("Prison Intelligence"));
-  assert.equal(win.document.title, "Prison Intelligence – GOV.UK");
+  const doc = win.document;
+  const band = doc.querySelector(".osprey-service-band");
+  assert.ok(band, "the band is drawn");
+  assert.equal(band.textContent.trim(), "Prison Intelligence");
+  assert.equal(band.querySelector("a"), null, "text, not a link");
+  assert.equal(doc.querySelector(".govuk-service-navigation"), null);
+  const header = doc.querySelector(".govuk-header");
+  const phase = doc.querySelector('[aria-label="Service phase"]');
+  assert.ok(header.compareDocumentPosition(band) & win.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(band.compareDocumentPosition(phase) & win.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(doc.title, "Prison Intelligence \u2013 GOV.UK");
 });
 
-test("without a service name the title falls back as the Glass's does", () => {
+test("without a service name there is no band to draw, and the title falls back as the Glass's does", () => {
   const win = page({ brand: "govuk", settings: { ...SETTINGS, serviceName: null, organisation: "Ministry of Examples" } });
-  assert.equal(win.document.title, "Ministry of Examples – GOV.UK");
+  assert.equal(win.document.title, "Ministry of Examples \u2013 GOV.UK");
+  assert.equal(win.document.querySelector(".osprey-service-band"), null);
   assert.equal(win.document.querySelector(".govuk-service-navigation"), null);
+});
+
+test("a service name in the band is text, never markup", () => {
+  const hostile = "<img src=x onerror=alert(1)>";
+  const win = page({ brand: "govuk", settings: { ...SETTINGS, serviceName: hostile } });
+  assert.equal(win.document.querySelector("img[src=x]"), null);
+  assert.equal(win.document.querySelector(".osprey-service-band").textContent.trim(), hostile);
+});
+
+// N9: the OFFICIAL strip, the deployment's own marking, above the black bar (the pages frame's first layer).
+test("the marking strip is the deployment's marking, a labelled region above the header", () => {
+  const win = page({ brand: "govuk", settings: { ...SETTINGS, marking: "OFFICIAL-SENSITIVE" } });
+  const doc = win.document;
+  const strip = doc.querySelector(".osprey-marking");
+  assert.equal(strip.textContent, "OFFICIAL-SENSITIVE");
+  assert.equal(strip.getAttribute("role"), "region");
+  assert.equal(strip.getAttribute("aria-label"), "Protective marking");
+  assert.ok(strip.compareDocumentPosition(doc.querySelector(".govuk-header")) & win.Node.DOCUMENT_POSITION_FOLLOWING);
+  const skip = doc.querySelector("a.govuk-skip-link");
+  assert.ok(skip.compareDocumentPosition(strip) & win.Node.DOCUMENT_POSITION_FOLLOWING, "the skip link stays first");
+});
+
+test("a marking is text, never markup, and none given draws no strip", () => {
+  const hostile = "<b>X</b>";
+  const win = page({ brand: "govuk", settings: { ...SETTINGS, marking: hostile } });
+  assert.equal(win.document.querySelector(".osprey-marking b"), null);
+  assert.equal(win.document.querySelector(".osprey-marking").textContent, hostile);
+  assert.equal(page({ brand: "govuk", settings: SETTINGS }).document.querySelector(".osprey-marking"), null);
+});
+
+// N9: the black bar carries the organisation's initials beside its name, as the pages' frame's does, drawn for a screen reader as nothing.
+test("with no GOV.UK identity the black bar draws the organisation's initials, hidden from a screen reader, beside its name", () => {
+  const win = page({ brand: "govuk", settings: { ...SETTINGS, organisation: "Ministry of Examples" } });
+  const initials = win.document.querySelector(".govuk-header .osprey-header-initials");
+  assert.equal(initials.textContent, "ME");
+  assert.equal(initials.getAttribute("aria-hidden"), "true");
+  assert.ok(win.document.querySelector(".govuk-header").textContent.includes("Ministry of Examples"));
 });
 
 test("the skip link's target is the page's main content, focusable", () => {
@@ -90,11 +138,10 @@ test("the skip link's target is the page's main content, focusable", () => {
   assert.equal(target.getAttribute("tabindex"), "-1");
 });
 
-test("a service name is text, never markup", () => {
+test("a service name in the page title is text, never markup", () => {
   const hostile = "<img src=x onerror=alert(1)>";
   const win = page({ brand: "govuk", settings: { ...SETTINGS, serviceName: hostile } });
-  assert.equal(win.document.querySelector("img[src=x]"), null);
-  assert.equal(win.document.title, `${hostile} – GOV.UK`);
+  assert.equal(win.document.title, `${hostile} \u2013 GOV.UK`);
 });
 
 const SIGN_IN = readFileSync(new URL("../../../OspreyFlow_Core/harness/sign_in_form.js", import.meta.url), "utf8");
@@ -108,16 +155,16 @@ const LOGIN_FORM = `<form id="kc-form-login" action="/login" method="post">
 function card(brand) {
   const dom = new JSDOM(`<!doctype html><html><body>${LOGIN_FORM}</body></html>`, { runScripts: "outside-only" });
   if (brand) dom.window.eval(`document.documentElement.setAttribute("data-brand", "${brand}");`);
-  dom.window.eval("window.OSPREY_RESET_BY_EMAIL = false;\n" + SIGN_IN);
+  dom.window.eval('window.OSPREY_RESET_BY_EMAIL = false;\nwindow.OSPREY_SIGN_IN = {"serviceName": "Prison Intelligence", "accountHelp": null, "helpHref": "https://glass.example.test/sign-in-help"};\n' + SIGN_IN);
   dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
   return dom.window.document.body.textContent;
 }
 
 // R102 (FC17 part 3, ee9337124): the card's words name no product under either brand.
 test("the card's words name no product, under GOV.UK and without it", () => {
-  assert.ok(card().includes("Ask your administrator") && !card().includes("OspreyFlow"), "the plain card names no product");
+  assert.ok(card().includes("I can't sign in") && !card().includes("OspreyFlow"), "the plain card names no product");
   const govuk = card("govuk");
-  assert.ok(govuk.includes("Ask your administrator"));
+  assert.ok(govuk.includes("I can't sign in"));
   assert.ok(!govuk.includes("OspreyFlow"));
 });
 
@@ -145,12 +192,11 @@ test("a lang Keycloak wrote is kept", () => {
 // ADR-132 Amendment 7: the deployment's own banner text on the sign-in page, as in the Glass.
 const DISCLAIMER = "Demonstration only: this is not a government service, and all data is synthetic.";
 
-test("the deployment's banner text follows the phase's tag, in place of the default words", () => {
+test("the deployment's banner text follows the phase's tag and the service's sentence, as the pages' frame says it", () => {
   const win = page({ brand: "govuk", settings: { ...SETTINGS, bannerText: DISCLAIMER } });
   const phase = win.document.querySelector('[aria-label="Service phase"]');
   assert.ok(phase.textContent.includes("Beta"));
-  assert.ok(phase.textContent.includes(DISCLAIMER));
-  assert.ok(!phase.textContent.includes("This is a new service."));
+  assert.equal(phase.querySelector(".govuk-phase-banner__text").textContent, `This is a new service. ${DISCLAIMER}`);
 });
 
 test("with no phase the banner text is shown alone, as text, never markup", () => {

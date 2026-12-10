@@ -986,7 +986,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       const unknown = await getAs(w, NOWHERE);
       const refused = await getAs(w, pageOf("c-away"));
       expect(refusalProblems(refused, unknown)).toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "You may not see this case.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "You may not see this case.") }, unknown)).not.toEqual([]);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
       const failedWorld = await world({ histogram_answer: () => ({ status: 500, body: {} }) });
       const failed = (await getAs(failedWorld, pageOf(CASE))).text;

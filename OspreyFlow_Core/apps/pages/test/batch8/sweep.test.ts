@@ -490,7 +490,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(noCase.status).toBe(404);
     expect(noRight.status).toBe(404);
     expect(said(noRight.html)).toBe(said(noCase.html));
-    expect(said(noRight.html)).toContain("That page could not be found.");
+    expect(said(noRight.html)).toContain("If you typed the web address, check it is correct.");
     expect(said(noRight.html)).not.toMatch(/investigate|right/i);
     expect(w.unrecorded).toEqual(new Set());
   });

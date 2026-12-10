@@ -12,6 +12,7 @@ drifts from the design system without any test noticing. Each test below names w
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -78,7 +79,7 @@ def test_the_stylesheet_introduces_no_colour_of_its_own() -> None:
     own = _own_rules()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", own)
     assert not re.search(r"\b(?:rgb|rgba|hsl|hsla|oklch|oklab)\(", own)
-    assert "var(--brass)" in own and "var(--surface-panel)" in own
+    assert "var(--brass)" in own and "var(--action)" in own
 
 
 def test_the_stylesheet_reaches_every_part_of_the_stock_page_it_replaces() -> None:
@@ -117,7 +118,8 @@ def test_the_page_says_ospreyflow_and_sign_in_in_plain_words() -> None:
     card says "Sign in" under the OspreyFlow lockup, as the handoff's card does."""
     messages = _theme()["login/messages/messages_en.properties"]
     assert "loginAccountTitle=Sign in\n" in messages
-    assert "doLogIn=Sign in" in messages
+    # N9 (R242, R246): the prototype's button word, "Continue", not "Sign in" under a title that says it.
+    assert "doLogIn=Continue\n" in messages
     assert DISPLAY_NAME == "OspreyFlow"
 
 
@@ -135,8 +137,10 @@ def _messages(reset_by_email: bool) -> dict[str, str]:
 
 def test_the_card_uses_the_handoffs_words() -> None:
     messages = _messages(reset_by_email=True)
-    assert messages["usernameOrEmail"] == "Email or username"
-    assert messages["doForgotPassword"] == "Forgot password?"
+    # N9 (R242, R246; the prototype's `#errors` screen): the field is "Sign-in name", and the way out
+    # of a sign-in that will not work is "I can't sign in" (the apostrophe doubled, as MessageFormat needs).
+    assert messages["usernameOrEmail"] == "Sign-in name"
+    assert messages["doForgotPassword"] == "I can''t sign in"
     assert messages["emailForgotTitle"] == "Reset your password"
     # FC17 part 3 (R102): no product named. The apostrophe is doubled as MessageFormat needs, and
     # Keycloak shows one.
@@ -150,11 +154,11 @@ def test_a_refused_sign_in_names_the_lock_and_a_way_back_that_this_deployment_ha
     """ADR-115 decisions 5 and 6: the lock-out the copy names is the realm's (5 failures, 15
     minutes); "reset your password" only where a mail server can send the link."""
     assert _messages(reset_by_email=True)["invalidUserMessage"] == (
-        "That email or username and password do not match an account. Check for typos, or "
+        "That sign-in name and password do not match an account. Check for typos, or "
         "reset your password. Five failed attempts lock the account for 15 minutes."
     )
     assert _messages(reset_by_email=False)["invalidUserMessage"] == (
-        "That email or username and password do not match an account. Check for typos, or "
+        "That sign-in name and password do not match an account. Check for typos, or "
         "ask your administrator to reset your sign-in. Five failed attempts lock the account "
         "for 15 minutes."
     )
@@ -172,6 +176,13 @@ def test_the_card_script_is_loaded_and_told_whether_reset_by_email_exists() -> N
         assert "js/osprey-sign-in.js" in theme[THEME_PROPERTIES]
         script = theme["login/resources/js/osprey-sign-in.js"]
         assert script.startswith(f"window.OSPREY_RESET_BY_EMAIL = {'true' if reset_by_email else 'false'};\n")
+        # N9: the second line is the settings the card cannot know for itself (decision 2: where "I can't
+        # sign in" leads), written every time so an absent key is never read as a setting.
+        second = script.split("\n", 2)[1]
+        assert second.startswith("window.OSPREY_SIGN_IN = ") and second.endswith(";")
+        assert set(json.loads(second.removeprefix("window.OSPREY_SIGN_IN = ").rstrip(";"))) == {
+            "serviceName", "accountHelp", "helpHref",
+        }
 
 
 def test_the_realm_locks_after_five_failures_for_fifteen_minutes_and_resets_by_email_only_with_mail() -> None:
@@ -367,18 +378,75 @@ def test_the_wordmark_splits_on_weight_alone_and_still_reads_as_the_realm_name()
     assert "font: 400 " in re.search(r"#kc-header-wrapper\s*\{([^}]*)\}", own).group(1)  # type: ignore[union-attr]
 
 
-def test_the_sign_in_card_is_centred_on_the_page_and_not_left_high_with_a_gap_above_it() -> None:
-    """Seen on the owner's deployment: the wordmark and card sat in the upper-middle of a tall dark
-    page with a wide empty band between them. Catches a page that is not centred vertically and a
-    header with no set distance to the card."""
+def test_the_sign_in_page_is_a_left_aligned_column_of_640px_and_not_a_centred_card() -> None:
+    """N9 (R242, R246): the prototype's sign-in is a plain column, left-aligned in the page's width
+    container, 640px wide, with no card (no panel colour, no border). Red against the centred card:
+    `justify-content: center` and `align-items: center` on the page, a panel and a 26rem box."""
     own = _own_rules()
     page = re.search(r"^\.pf-v5-c-login\s*\{([^}]*)\}", own, flags=re.MULTILINE)
     assert page is not None
-    for declaration in ("display: flex", "justify-content: center", "min-height: 100vh"):
-        assert declaration in page.group(1), declaration
+    assert "justify-content: center" not in page.group(1)
+    assert "align-items: center" not in page.group(1)
+    container = re.search(r"\.pf-v5-c-login__container\s*\{([^}]*)\}", own)
+    assert container is not None and "max-width: 960px" in container.group(1)
+    main = re.search(r"\.pf-v5-c-login__main\s*\{([^}]*)\}", own)
+    assert main is not None
+    assert "max-width: 640px" in main.group(1)
+    assert "border: 0" in main.group(1)
+    assert "var(--surface-panel)" not in main.group(1)
     header = re.search(r"\.pf-v5-c-login__header\s*\{([^}]*)\}", own)
     assert header is not None
     assert "margin: 0" in header.group(1)
+
+
+def test_continue_is_a_button_of_auto_width_in_the_action_colour() -> None:
+    """N9: "a green Continue at auto width". The action colour is a token (green under GOV.UK, the
+    brass under the OspreyFlow brand); the button is not stretched across the column."""
+    own = _own_rules()
+    rules = re.findall(r"\.pf-v5-c-button\.pf-m-primary\s*\{([^}]*)\}", own)
+    assert rules
+    joined = " ".join(rules)
+    assert "width: 100%" not in joined
+    assert "width: auto" in joined
+    assert "background: var(--action)" in joined
+    assert "var(--action-hover)" in own and "var(--action-press)" in own
+
+
+def test_the_action_colour_and_the_grey_band_are_tokens_not_literals() -> None:
+    """N9: "New colours (the GOV.UK green, the grey band) become tokens" (ADR-152 Amendment 4). The
+    GOV.UK block of the tokens file defines them; the base block defines the OspreyFlow brand's own."""
+    govuk = TOKENS[TOKENS.index('[data-brand="govuk"] {') :]
+    govuk = govuk[: govuk.index("\n}\n")]
+    for token in ("--action:", "--action-hover:", "--action-press:", "--action-ink:", "--surface-band:"):
+        assert token in govuk, token
+        assert token in TOKENS[: TOKENS.index("[data-theme=")], f"{token} has no OspreyFlow value"
+    # The band is the GOV.UK chrome's, so its rule is in the GOV.UK brand's stylesheet, and it is no colour literal either.
+    from schemas.deployment import AppearanceConfig
+
+    css = render_login_theme(TOKENS, appearance=AppearanceConfig(brand="govuk"))[THEME_STYLESHEET]
+    band = re.search(r"\.osprey-service-band\s*\{([^}]*)\}", css)
+    assert band is not None and "background: var(--surface-band)" in band.group(1)
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css[css.index(".osprey-service-band") :])
+
+
+def test_the_password_is_never_masked_by_style_and_stays_the_identity_providers_own() -> None:
+    """N9: "`type=password`, never the prototype's CSS masking". A password masked by
+    `-webkit-text-security` is a text field the browser, a password manager and a screen reader
+    treat as plain text. Red with the prototype's masking rule added."""
+    theme = _theme()
+    for name, content in theme.items():
+        assert "text-security" not in content, name
+    script = theme["login/resources/js/osprey-sign-in.js"]
+    assert 'type = "text"' not in script and "type='text'" not in script
+
+
+def test_the_identity_providers_own_error_page_says_what_the_service_says() -> None:
+    """N9: the page Keycloak itself shows (an expired link, an unusable request) is titled as the
+    service's own failure page is, "Sorry, there is a problem with the service" (`errorTitle` is the
+    tab's, `errorTitleHtml` the heading's)."""
+    messages = _messages(reset_by_email=True)
+    assert messages["errorTitle"] == "Sorry, there is a problem with the service"
+    assert messages["errorTitleHtml"] == "Sorry, there is a problem with the service"
 
 
 def test_a_focused_field_has_one_ring_not_two() -> None:
@@ -429,6 +497,14 @@ def test_a_form_the_card_hides_stays_hidden() -> None:
     """ADR-115 E2, found live: Keycloak's sheet gives the login form `display: grid`, which beats the
     `hidden` attribute, so "Check your email" showed the form it had hidden."""
     assert re.search(r"#kc-form-login\[hidden\]\s*\{\s*display:\s*none\s*!important;", _own_rules())
+
+
+def test_the_refusal_the_card_lifts_into_its_summary_stays_hidden_where_it_was() -> None:
+    """N9: the script hides the identity provider's own refusal after moving its words into the error summary;
+    PatternFly's `display: flex` on an alert would beat `hidden`, so the refusal would show twice."""
+    own = _own_rules()
+    assert re.search(r"\.pf-v5-c-alert\[hidden\][^{]*\{\s*display:\s*none\s*!important;", own)
+    assert re.search(r"#input-error\[hidden\][^{]*\{\s*display:\s*none\s*!important;", own)
 
 
 def _named(name: str | None) -> OspreyConfig:

@@ -1293,7 +1293,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const unknown = await getAs(w, NOWHERE);
       const refused = await getAs(w, boardOfPath("b-blake"));
       expect(refusalProblems(refused, unknown)).toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "This board is not shared with you.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "This board is not shared with you.") }, unknown)).not.toEqual([]);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
       expect(refusalProblems({ status: 404, text: refused.text.replace("</main>", "<p>board_not_found</p></main>") }, unknown)).not.toEqual([]);
       expect(neverProblems(refused.text.replace("</main>", "<p>This board is not shared with you</p></main>"))).not.toEqual([]);

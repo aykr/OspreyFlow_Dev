@@ -1026,7 +1026,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       const refused = await getAs(engineer, entityOf("n-halcyon", "Organisation"));
       expect(refusalProblems(refused, unknown)).toEqual([]);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "You cannot trace ownership.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "You cannot trace ownership.") }, unknown)).not.toEqual([]);
       const failed = (await getAs(await world({ no_answer: ["trace"] }), entityOf("n-account", "Account"))).text;
       expect(failedProblems(failed)).toEqual([]);
       expect(failedProblems(failed.replace("</main>", `<table><caption>x</caption></table></main>`))).not.toEqual([]);

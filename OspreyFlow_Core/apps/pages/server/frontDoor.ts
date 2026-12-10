@@ -52,6 +52,26 @@ interface Settings {
   log: (message: string) => void;
 }
 
+/**
+ * N9 (R242 and R246, decision 2): where "I can't sign in" on the identity provider's page leads when the deployment names no help page and
+ * has no mail. Open without a session, reads nothing and calls no Conduit: the same words for everyone.
+ */
+export const SIGN_IN_HELP_PATH = "/sign-in-help";
+export const SIGN_IN_HELP_WORDS = {
+  title: "Help with signing in",
+  ask: "Ask your administrator to help you sign in.",
+  what: "They can tell you your sign-in name, reset your password, or check that your account is switched on.",
+  orHelp: "You can also",
+  helpLink: "get help with your account",
+  back: "Back to sign in",
+} as const;
+
+export function signInHelpGet(req: Request, res: Response): void {
+  const welcome = (req.app.locals["welcome"] as WelcomeSettings | undefined) ?? { about: true };
+  // A person with no session sees the signed-out frame (the service's name, no places and no account links); a signed-in one, the whole.
+  res.render("sign-in-help", { title: SIGN_IN_HELP_WORDS.title, page: "sign-in-help", words: SIGN_IN_HELP_WORDS, welcome, frameSignedOut: req.session?.auth === undefined });
+}
+
 /** The Welcome, for a person with no session. */
 export function welcomeGet(req: Request, res: Response): void {
   const welcome = (req.app.locals["welcome"] as WelcomeSettings | undefined) ?? { about: true };

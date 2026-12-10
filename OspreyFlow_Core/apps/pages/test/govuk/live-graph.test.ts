@@ -315,7 +315,7 @@ describe("the live graph page (scenario GW)", () => {
     const w = await world({ rights: ["read_cases"] });
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(404);
-    expect(mainText(res.text)).toContain("That page could not be found.");
+    expect(mainText(res.text)).toContain("If you typed the web address, check it is correct.");
     expect(mainText(res.text)).not.toMatch(/investigate|right/i);
     expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, "GET /v1/me/rights"]);
     const unread = await world({ rights_answer: { status: 500, body: { detail: "boom" } } });

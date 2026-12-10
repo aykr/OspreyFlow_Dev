@@ -15,6 +15,7 @@
  * queue "could not be read", never a row with a guess in it and never an empty queue (rule 2). The page filters, counts and orders nothing:
  * every row sent is a row drawn, in the order sent.
  */
+import { NOT_FOUND } from "./notFoundWords.js";
 
 export const ALERT_QUEUE_WORDS = {
   // The walkthrough v0.4, step 1: the page is "Alerts", captioned "Rules and alerts" (group 4, gap row 13).
@@ -45,7 +46,7 @@ export const ALERT_QUEUE_WORDS = {
   suppressed: "suppressed",
   utc: "UTC",
   /** A refusal of any kind is the words of a path nothing serves (rule 7: nothing says what was refused, or why). */
-  notFound: { title: "Page not found", message: "That page could not be found." },
+  notFound: NOT_FOUND,
   unavailable: { title: "The alert queue is not available", message: "The alert queue cannot reach the service just now. Nothing has changed. Try again in a few minutes." },
   /** RM1f: the queue's five filters, in React's words and values (`AlertQueue.tsx`), each the queue route's own parameter. */
   filters: {

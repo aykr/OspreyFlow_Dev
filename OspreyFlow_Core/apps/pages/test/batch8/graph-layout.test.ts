@@ -94,7 +94,7 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const without = await openPage(GRAPH, { recording: withRights() });
     expect(without.status).toBe(404);
     const theirs = docOf(without.html);
-    expect(words(theirs.querySelector("main"))).toContain("That page could not be found.");
+    expect(words(theirs.querySelector("main"))).toContain("If you typed the web address, check it is correct.");
     expect(words(theirs.querySelector("main"))).not.toMatch(/investigate|right/i);
     const theirHrefs = Array.from(theirs.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     for (const asks of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour", "/cases/views?case=c-harbour"]) expect(theirHrefs).not.toContain(asks);

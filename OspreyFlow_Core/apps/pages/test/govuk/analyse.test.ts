@@ -226,7 +226,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
       // the panel is never drawn, and nothing of the graph is asked.
       const { status, d } = await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`);
       expect(status, rights.join(",")).toBe(404);
-      expect(words(d.querySelector("main")), rights.join(",")).toContain("That page could not be found.");
+      expect(words(d.querySelector("main")), rights.join(",")).toContain("If you typed the web address, check it is correct.");
       expect(words(d.querySelector("main")), rights.join(",")).not.toMatch(/investigate|right/i);
       expect(d.querySelector("form#analyse-connected"), rights.join(",")).toBeNull();
       expect(pathCalls(w), rights.join(",")).toEqual([]);

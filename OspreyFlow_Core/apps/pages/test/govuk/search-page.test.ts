@@ -252,7 +252,7 @@ describe("a refusal for want of a right says which, and whom to ask (REQ-044)", 
     expect(mainWords(other).replace("c-nope", "c-quay")).toBe(words);
     // Rule 3: a case the person may not see, or that does not exist, is still the page of a path nothing serves.
     const hidden = await openPage(RESULTS, { recording: changed({ request: SEARCH, status: 404, body: { error: "investigation_not_found" } }) });
-    expect([hidden.status, mainWords(hidden)]).toEqual([404, expect.stringContaining("That page could not be found.")]);
+    expect([hidden.status, mainWords(hidden)]).toEqual([404, expect.stringContaining("If you typed the web address, check it is correct.")]);
   }, 30_000);
 
   it("SR4b: an add refused for want of the right asks an administrator; one refused for the case's level asks the case's Author", async () => {

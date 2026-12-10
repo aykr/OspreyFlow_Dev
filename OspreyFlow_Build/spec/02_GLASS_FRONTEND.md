@@ -2549,6 +2549,33 @@ Both satisfy the same requirement — a thrown client call is always visible, ne
 the mechanism proper to where the request was issued from, not by one component doing double duty
 across two different kinds of surface.
 
+### 4.2 The sign-in page and the service's own states (N9; the owner's rulings R242 and R246, "as recommended"; the prototype's `#errors` screen, R244)
+
+The sign-in page is the identity provider's, restyled with styles and scripts only (ADR-132 Amendment 2: no `.ftl` template is replaced). Under both brands
+it is a plain column, left-aligned, 640px wide inside the page's width container, with no card: the title "Sign in to <service>", "Sign-in name", "Password"
+(the identity provider's own `type=password`; no style masks a field), a Continue button of auto width in the action colour (GOV.UK's green under
+that brand, the brass under OspreyFlow's; both are tokens), and a link "I can't sign in" under it. Under the GOV.UK brand the page has the frame's layers
+above it: the protective-marking strip (the deployment's own marking), the black organisation bar, the grey service band (ADR-132 Amendment 5 is reversed
+for this page: Amendment 10), and the phase banner with "This is a new service." and the deployment's `banner_text`. Under the OspreyFlow brand it keeps
+its wordmark and carries none of the GOV.UK identity (ADR-132 Amendments 7 and 8; ADR-152 decision 14).
+
+- **An error** is a GOV.UK error summary at the top of the column, "There is a problem", each item a link to the field it names; focus moves to it; the page
+  title gains "Error: " while it is shown. The identity provider's own refusal is lifted into the same summary. The words name no product (R102).
+- **"I can't sign in"** leads to the deployment's account-help page when it names one (`welcome.account_help`); otherwise to the password reset when the
+  deployment has mail; otherwise to the Glass's short page "Help with signing in" (`/sign-in-help`, open with no session), which says to ask an administrator.
+- **The identity provider's own error page** is titled "Sorry, there is a problem with the service" and says to try later and whom to tell.
+- **Page not found** says "If you typed the web address, check it is correct.", "If you pasted the web address, check you copied the entire address." and
+  links "Go to Home". It is the same page, byte for byte but for the nonce, for a path nothing serves and for every refusal that is "not found" (rule 3).
+- **Problem with the service** is "Sorry, there is a problem with the service", "Try again later.", and a reference to give an administrator: eight random
+  characters in two groups (`7Q3K-9WDH`), generated per error, written to the log on the same line as the error, derived from nothing and naming no
+  product. The page says nothing of the cause.
+- **Signed out** is "You've been signed out", drawn in the signed-out frame (the service's name; no places, Search, account links or context bar). It states
+  the session's own idle period and limit, read from `sessionPolicy.ts` (`IDLE_SECONDS`, `ABSOLUTE_SECONDS`), never a figure written in the page. Sign in
+  again is a plain link.
+
+Proof: `tests/harness/test_keycloak_theme*.py`, `tests/keycloak_theme/*.test.mjs` (the keyboard walk in `keyboard_sign_in.test.mjs`; the live proof in
+`live_sign_in.test.mjs`), `apps/pages/test/govuk/error-pages.test.ts` and its keyboard spec.
+
 ## 5. Performance budget
 
 Measured on a 2021-class laptop, integrated graphics, against a 50k-node / 250k-edge working

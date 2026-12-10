@@ -7,7 +7,7 @@ import { createHmac } from "node:crypto";
 import { aboutHandler } from "./about.js";
 import { EXPLAINERS_PATH, explainersHandler } from "./explainers.js";
 import { WALKTHROUGH_HIDE_PATH, walkthroughHide, walkthroughLocals } from "./walkthrough.js";
-import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
+import { SIGN_IN_HELP_PATH, needsYouGet, placesGet, signInHelpGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
 import type { ErrorRequestHandler, Express, NextFunction, Request, Response, Router } from "express";
@@ -46,13 +46,15 @@ import { BACKCHANNEL_LOGOUT_PATH, LOGOUT_TOKEN_MAX_AGE_SECONDS } from "./oidc.js
 import { endMatching, useUp } from "./providerSessions.js";
 import { createSessionEventReporter } from "./sessionEvents.js";
 import type { SessionEventReporter } from "./sessionEvents.js";
-import { COOKIE_NAME, IDLE_SECONDS, MIN_SECRET_LENGTH, newRecord, randomToken } from "./sessionPolicy.js";
+import { ABSOLUTE_SECONDS, COOKIE_NAME, IDLE_SECONDS, MIN_SECRET_LENGTH, newRecord, randomToken } from "./sessionPolicy.js";
 import { LOGIN_KEY_PREFIX, LOGOUT_KEY_PREFIX } from "./sessionStore.js";
 import { STAGED_SWEEP_MS, endStaged } from "./staging.js";
 import { MemorySessionStore } from "./sessionStore.js";
 import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { PROBLEM_PAGE } from "./views/problemWords.js";
+import { newReference } from "./problemReference.js";
 import type { FrameSettings } from "./config.js";
 import { ABOUT_PATH, IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
 import type { FrameView } from "./frame.js";
@@ -207,7 +209,21 @@ function wantsJson(req: Request): boolean {
  * cookie cleared (`accessToken.ts` ends it before it throws).
  */
 /** The GOV.UK tree's ended-session page's words (slice SI2; O-S1 (a)): React's prompt (`SessionPrompt.tsx`). */
-export const SESSION_ENDED_PAGE = { title: "Your session has ended", message: "Sign in again to carry on.", signIn: "Sign in again" } as const;
+/** A period of the session policy in words: whole hours when it is whole hours, else whole minutes ("1 hour", "8 hours", "45 minutes"). */
+function periodWords(seconds: number): string {
+  const [amount, unit] = seconds % 3600 === 0 ? [seconds / 3600, "hour"] : [Math.round(seconds / 60), "minute"];
+  return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+}
+
+/**
+ * N9 (R242 and R246, decision 3): "You've been signed out", stating this service's own idle period and its own limit, read from the session policy
+ * (`sessionPolicy.ts`: idle `IDLE_SECONDS`, absolute `ABSOLUTE_SECONDS`), never a figure written here. Drawn in the signed-out frame.
+ */
+export const SESSION_ENDED_PAGE = {
+  title: "You've been signed out",
+  message: `You were signed out because you hadn't done anything for ${periodWords(IDLE_SECONDS)}, or because ${periodWords(ABSOLUTE_SECONDS)} had passed since you signed in. Anything you saved is kept.`,
+  signIn: "Sign in again",
+} as const;
 
 function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "govuk"): void {
   if (res.headersSent) return;
@@ -227,7 +243,7 @@ function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: Pag
     const signIn = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
     // The GOV.UK tree says why, on a page of its own (O-S1 (a)).
     if (tree === "govuk") {
-      res.status(401).render("session-ended", { ...SESSION_ENDED_PAGE, signInHref: signIn });
+      res.status(401).render("session-ended", { ...SESSION_ENDED_PAGE, signInHref: signIn, frameSignedOut: true });
       return;
     }
     res.redirect(302, signIn);
@@ -624,6 +640,7 @@ export function createApp(deps: AppDeps): Express {
   // and shows nothing of anyone's (whether it becomes the landing page for a person with no session waits on the owner, with B8).
   if (tree === "govuk") {
     app.get("/welcome", welcomeGet);
+    app.get(SIGN_IN_HELP_PATH, signInHelpGet);
     app.get("/needs-you", (req, res, next) => {
       needsYouGet(req, res).catch(next);
     });
@@ -747,12 +764,11 @@ export function createApp(deps: AppDeps): Express {
         unavailable(res);
         return;
       }
-      // Anything else came from the provider's side of the exchange and may carry its words: only the class is logged.
-      console.error("pages: sign-in failed: unexpected");
-      res.status(500).render("error", {
-        title: "Something went wrong",
-        message: "Something went wrong on our side. Try again in a few minutes.",
-      });
+      // Anything else came from the provider's side of the exchange and may carry its words: only the class is logged, and the reference
+      // the page gives (N9), so an administrator can find this line.
+      const reference = newReference();
+      console.error("pages: sign-in failed: unexpected", `ref ${reference}`);
+      res.status(500).render("error", { ...PROBLEM_PAGE, reference });
       return;
     }
     await startSession(req, res, provided, safeReturnTo(pending.returnTo));
@@ -848,12 +864,10 @@ export function createApp(deps: AppDeps): Express {
       res.status(status).render("error", { title: "Request not understood", message: "That request was not understood." });
       return;
     }
-    // The cause goes to the log, never to the page.
-    console.error("pages: unhandled error:", error instanceof Error ? error.message : String(error));
-    res.status(500).render("error", {
-      title: "Something went wrong",
-      message: "Something went wrong on our side. Try again in a few minutes.",
-    });
+    // The cause goes to the log, never to the page; the page gives a short reference (N9) which is logged beside the cause.
+    const reference = newReference();
+    console.error("pages: unhandled error:", `ref ${reference}`, error instanceof Error ? error.message : String(error));
+    res.status(500).render("error", { ...PROBLEM_PAGE, reference });
   };
   app.use(onError);
 

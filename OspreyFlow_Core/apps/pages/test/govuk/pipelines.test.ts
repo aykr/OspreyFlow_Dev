@@ -60,7 +60,7 @@ const PATH = "/studio/pipelines";
 const LIST = `${PATH}?dataset=${DATASET}`;
 const one = (id: string): string => `${LIST}&pipeline=${encodeURIComponent(id)}`;
 
-const NOT_FOUND = "That page could not be found.";
+const NOT_FOUND = "If you typed the web address, check it is correct.";
 const LIST_UNREADABLE = "The pipelines of this dataset could not be read just now. Try again in a few minutes.";
 const ONE_UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
 const EMPTY = "No pipeline loads this dataset yet.";

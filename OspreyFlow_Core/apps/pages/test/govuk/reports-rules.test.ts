@@ -42,11 +42,11 @@ describe("the Reports pages' reads", () => {
     expect(rightRefusal(problem("You need the right “Read data feeds” to see this case's data feeds.", "Ask an administrator to give you the right, then try again."), "Read data feeds")).toBe(true);
     expect(rightRefusal(problem("You need the right “Read reports” to see this.", "Ask an administrator to give you the right, then try again."), "Read data feeds")).toBe(false);
     expect(rightRefusal(problem("You need the right “Read data feeds” to see this.", "Try again later."), "Read data feeds")).toBe(false);
-    expect(rightRefusal(page(`<h1>Page not found</h1><p>That page could not be found.</p>`), "Read data feeds")).toBe(false);
+    expect(rightRefusal(page(`<h1>Page not found</h1><p>If you typed the web address, check it is correct.</p>`), "Read data feeds")).toBe(false);
   });
 
   it("RR4: takes only the not-found page, saying nothing of a right, as not found", () => {
-    expect(isNotFound(page(`<h1>Page not found</h1><p>That page could not be found.</p>`))).toBe(true);
+    expect(isNotFound(page(`<h1>Page not found</h1><p>If you typed the web address, check it is correct.</p>`))).toBe(true);
     expect(isNotFound(page(`<h1>Case not found</h1><p>This case is not one you can open.</p>`))).toBe(true);
     expect(isNotFound(page(`<h1>Page not found</h1><p>You need the right “Read reports”.</p>`))).toBe(false);
     expect(isNotFound(page(`<h1>Data feeds</h1><p>No pipeline loads into this case's data yet.</p>`))).toBe(false);
