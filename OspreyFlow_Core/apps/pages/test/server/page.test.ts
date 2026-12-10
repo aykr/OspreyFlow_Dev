@@ -156,7 +156,7 @@ describe("an unknown path", () => {
     const { app } = build();
     const res = await request(app).get("/no-such-page<script>");
     expect(res.status).toBe(404);
-    expect(res.text).toMatch(/could not be found/i);
+    expect(res.text).toMatch(/If you typed the web address, check it is correct/);
     expect(res.text).not.toContain("<script>");
     expect(res.text).not.toMatch(/at .*\.(ts|js):\d+/);
   });

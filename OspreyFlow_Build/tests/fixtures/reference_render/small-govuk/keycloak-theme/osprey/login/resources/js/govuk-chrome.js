@@ -1,13 +1,16 @@
-window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "https://osprey.example.org", "govukIdentity": false};
+window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "https://osprey.example.org", "marking": "OFFICIAL", "govukIdentity": false};
 /* The GOV.UK header, phase banner, skip link and footer on the identity provider's sign-in page,
    under the GOV.UK brand (ADR-132 Amendment 2). Keycloak's own templates are not replaced: this
    script adds the chrome around its page, so the form, password reset and error pages stay
    Keycloak's. Without JavaScript the page still takes the GOV.UK colours, font and corners from its
    stylesheet; only the header and footer are missing.
 
-   No service-name band under the header (ADR-132 Amendment 5, the owner's ruling of 4 November
-   2026): the service is named in the page title, "<service> – GOV.UK", as on the Glass
-   (`brandTitle` in `packages/glass-shared/src/brand/brand.ts`, whose fallbacks this follows).
+   The service-name band is back (N9, the owner's rulings R242 and R246, "as recommended"; it reverses ADR-132 Amendment 5, the
+   ruling of 4 November 2026, for this page): a grey band under the black organisation bar, as the pages' own frame has it, in
+   a class of its own so that GOV.UK Frontend's service-navigation component brings no background of its own. The service is also
+   named in the page title, "<service> – GOV.UK", as on the Glass (`brandTitle` in `packages/glass-shared/src/brand/brand.ts`,
+   whose fallbacks this follows). Above the black bar is the protective-marking strip, the deployment's own marking (`marking`
+   in the settings, which the harness writes from the Glass's own floor): its words are never written here.
 
    HEADER and FOOTER are the GOV.UK header and footer as the React workspace's components rendered them to static markup
    (kept as they were when 0.7.5 slice D3 deleted the workspace and the test that held them to it). The
@@ -51,11 +54,36 @@ window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Exampl
     skip.textContent = "Skip to main content";
     top.appendChild(skip);
 
+    // N9: the protective marking strip, the first layer of the frame after the skip link; text, never markup. None told, none drawn.
+    if (typeof settings.marking === "string" && settings.marking.trim()) {
+      var strip = document.createElement("div");
+      strip.className = "osprey-marking";
+      strip.setAttribute("role", "region");
+      strip.setAttribute("aria-label", "Protective marking");
+      strip.textContent = settings.marking;
+      top.appendChild(strip);
+    }
+
     var header = fragment(HEADER);
     while (header.firstChild) top.appendChild(header.firstChild);
 
-    // ADR-132 Amendment 7: the deployment's own words replace the default ones, and with no phase
-    // they are shown alone. Set as text, never as markup.
+    // N9: the grey service band, under the black bar: the service's name as text, in the window's width container. Without a service
+    // name there is no band (the black bar already says the organisation's).
+    if (typeof settings.serviceName === "string" && settings.serviceName.trim()) {
+      var band = document.createElement("div");
+      band.className = "osprey-service-band";
+      var bandWidth = document.createElement("div");
+      bandWidth.className = "govuk-width-container";
+      var bandName = document.createElement("span");
+      bandName.className = "osprey-service-band__name";
+      bandName.textContent = settings.serviceName;
+      bandWidth.appendChild(bandName);
+      band.appendChild(bandWidth);
+      top.appendChild(band);
+    }
+
+    // The phase banner: ADR-132 Amendment 7 and, since N9, the pages' frame's composition: under a phase, the tag, "This is a new
+    // service." and then the deployment's own words; with no phase, those words alone. Set as text, never as markup.
     var phased = settings.phase === "alpha" || settings.phase === "beta";
     var own = typeof settings.bannerText === "string" && settings.bannerText.trim() ? settings.bannerText : null;
     if (phased || own) {
@@ -73,7 +101,8 @@ window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Exampl
       }
       var words = document.createElement("span");
       words.className = "govuk-phase-banner__text";
-      words.textContent = own || "This is a new service.";
+      // As the pages' frame says it: under a phase, "This is a new service." and then the deployment's own words (N9).
+      words.textContent = phased ? "This is a new service." + (own ? " " + own : "") : own;
       content.appendChild(words);
       banner.appendChild(content);
       top.appendChild(banner);
@@ -93,7 +122,26 @@ window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Exampl
       if (logoLink) {
         var nameplate = document.createElement("span");
         nameplate.className = "govuk-header__homepage-link govuk-header__organisation-name";
-        nameplate.textContent = settings.organisation || settings.serviceName || "OspreyFlow";
+        var organisationName = settings.organisation || settings.serviceName || "OspreyFlow";
+        nameplate.textContent = organisationName;
+        // N9: the organisation's initials in a box beside its name, as the pages' frame draws them, hidden from a screen reader (the name is the
+        // text beside them). The first letters of the first two words that are not small joining words, as `initialsOf` in the pages' frame.
+        if (settings.organisation) {
+          var minor = { of: 1, the: 1, and: 1, for: 1, "&": 1 };
+          var letters = organisationName
+            .split(/\s+/)
+            .filter(function (word) { return word !== "" && !minor[word.toLowerCase()]; })
+            .slice(0, 2)
+            .map(function (word) { return word.charAt(0).toLocaleUpperCase("en-GB"); })
+            .join("");
+          if (letters) {
+            var initials = document.createElement("span");
+            initials.className = "osprey-header-initials";
+            initials.setAttribute("aria-hidden", "true");
+            initials.textContent = letters;
+            nameplate.insertBefore(initials, nameplate.firstChild);
+          }
+        }
         logoLink.parentNode.replaceChild(nameplate, logoLink);
         // ADR-152 decision 14: the department's name "with the service name"; one name is drawn once.
         if (settings.organisation && settings.serviceName && settings.serviceName !== settings.organisation) {

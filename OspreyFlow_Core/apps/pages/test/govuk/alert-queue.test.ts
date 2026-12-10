@@ -796,7 +796,7 @@ describe("the alert queue page (the govuk tree)", () => {
     const real = (await p.get(queueUrl(WING))).text;
     const nowhere = (await p.get(NOWHERE)).text;
     const refused = (await p.get(queueUrl("no-such-case"))).text;
-    expect(refused).toContain("That page could not be found.");
+    expect(refused).toContain("If you typed the web address, check it is correct.");
     const markers = MARKER_FIELDS(row).filter((m) => m !== row.summary);
     const cleanOf = (html: string): string => withoutOwnLinks(html, rows);
     // The real page and the real Conduit call are clean under every check (so a finding below is the plant's).
@@ -840,6 +840,6 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     // A refusal worded other than a missing page differs from it, so the comparison AQ5 makes can fail.
     expect(sameFor(refused, p.signed.csrf)).toBe(sameFor(nowhere, p.signed.csrf));
-    expect(sameFor(refused.replace("That page could not be found.", "You may not read that queue."), p.signed.csrf)).not.toBe(sameFor(nowhere, p.signed.csrf));
+    expect(sameFor(refused.replace("If you typed the web address, check it is correct.", "You may not read that queue."), p.signed.csrf)).not.toBe(sameFor(nowhere, p.signed.csrf));
   });
 });

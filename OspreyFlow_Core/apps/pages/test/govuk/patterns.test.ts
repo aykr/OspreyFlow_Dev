@@ -926,7 +926,7 @@ describe("each check is red with one thing changed", () => {
     const unknown = await getAs(e, NOWHERE);
     const refused = await getAs(e, loadOf("pat-bonded"));
     expect(refusalProblems(refused, unknown)).toEqual([]);
-    expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "That pattern is someone else's.") }, unknown)).not.toEqual([]);
+    expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "That pattern is someone else's.") }, unknown)).not.toEqual([]);
     expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
   });
 

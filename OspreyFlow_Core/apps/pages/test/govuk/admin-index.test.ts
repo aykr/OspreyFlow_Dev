@@ -324,7 +324,7 @@ describe("the Admin index (the govuk tree)", () => {
     expect(res.text).not.toContain('class="admin-nav"');
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
     // Planted: an index drawn empty, saying there are no sections.
-    const empty = { status: 200, text: nowhere.text.replace("That page could not be found.", "There are no sections for you.") };
+    const empty = { status: 200, text: nowhere.text.replace("If you typed the web address, check it is correct.", "There are no sections for you.") };
     expect(notFoundProblems(empty, nowhere)).not.toEqual([]);
   });
 });

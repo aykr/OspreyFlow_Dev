@@ -73,7 +73,7 @@ const W = {
   accepted: "Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.",
   rejected: "Rejected: nothing was added to the case.",
   stateAccepted: "accepted, inferred",
-  notFound: "That page could not be found.",
+  notFound: "If you typed the web address, check it is correct.",
   unreadable: "could not be read just now",
   askAbout: "Ask about this view",
 };

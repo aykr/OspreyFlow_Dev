@@ -1,6 +1,12 @@
+{#- The error page every refusal, "not found" and failure is drawn on. N9 (R242 and R246; the prototype's `#errors` screen): a page may also
+    give `lines` (more paragraphs), a `homeLink` (the words of a link to Home, as GOV.UK's own page-not-found pattern has) and, for the
+    service's own failure, a `reference` the person reads to an administrator, with the `tell` words before it. All printed escaped. -#}
 {% extends "layout.njk" %}
 {% set page = "error" %}
 {% block content %}
 <h1>{{ title }}</h1>
 <p>{{ message }}</p>
-{% endblock %}
+{% for line in lines %}<p>{{ line }}</p>
+{% endfor %}{% if reference %}<p>{{ tell }} <code>{{ reference }}</code></p>
+{% endif %}{% if homeLink %}<p><a class="govuk-link" href="/">{{ homeLink }}</a></p>
+{% endif %}{% endblock %}

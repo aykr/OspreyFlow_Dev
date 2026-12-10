@@ -142,8 +142,10 @@ describe("an ended session (the owner's O-S1 (a))", () => {
     }
     expect(res.status).toBe(401);
     expect(res.headers["location"]).toBeUndefined();
-    expect(res.text).toContain(`<h1>${SESSION_ENDED_PAGE.title}</h1>`);
-    expect(res.text).toContain(SESSION_ENDED_PAGE.message);
+    // The words carry apostrophes, which a template prints escaped: compared as a reader reads them.
+    expect(textOf(res.text)).toContain(SESSION_ENDED_PAGE.title);
+    expect(textOf(res.text)).toContain(SESSION_ENDED_PAGE.message);
+    expect(res.text).toMatch(/<h1>You(&#39;|')ve been signed out<\/h1>/);
     expect(res.text).toContain(`<a class="govuk-button" href="/session/sign-in?returnTo=%2F_test%2Fecho%3Fx%3D1">${SESSION_ENDED_PAGE.signIn}</a>`);
     expect(r.upstream.calls.length).toBe(before);
     // A returnTo safeReturnTo refuses is never passed on: an address of another site goes to the start.

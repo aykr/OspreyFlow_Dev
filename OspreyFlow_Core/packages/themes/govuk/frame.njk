@@ -26,6 +26,10 @@
     its own column with `{% set frameWidth = "full" %}` at the top of its template (or `frameWidth: "full"` in its render); every other
     page keeps GOV.UK's 960px column.
 
+    **The signed-out frame** (N9, R242 and R246): a render that sets `frameSignedOut` (the signed-out page, and the help page for a person with no session)
+    draws the same layers 1, 2, 4, 6 and 7, and of layer 3 only the service's name; no place, no wider-list link, no Search, no account link
+    (layer 3), and no context bar (layer 5): there is nowhere to go and nothing of anyone's to say.
+
     The plain GOV.UK-style look is the default (REQ-077). Only with the identity switch on and the service on a gov.uk address are the
     GOV.UK header (the crown and the logotype) and GOV.UK footer drawn, and the GOV.UK typeface's stylesheet linked. Every setting is
     printed escaped. -#}
@@ -50,17 +54,17 @@
 {{ govukSkipLink({ href: "#main", text: "Skip to main content" }) }}
 <div class="app-marking-pin" role="region" aria-label="Protective marking">{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor, frameMarkingOrder if marksAfterLoad else none, frame.markingFloor) }}</div>
 {%- set navigation = [] -%}
-{%- if framePlaces and framePlaces.links.length -%}{%- for place in framePlaces.links -%}{%- set navigation = (navigation.push({ text: place.name, href: place.href, active: place.current, current: place.current }), navigation) -%}{%- endfor -%}{%- endif -%}
+{%- if not frameSignedOut and framePlaces and framePlaces.links.length -%}{%- for place in framePlaces.links -%}{%- set navigation = (navigation.push({ text: place.name, href: place.href, active: place.current, current: place.current }), navigation) -%}{%- endfor -%}{%- endif -%}
 {#- A wider-list link to an `https://` address takes rel="noopener noreferrer" (slice AD4e), in the header and in the footer alike. -#}
 {%- set outsideRel = { rel: "noopener noreferrer" } -%}
-{%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {} }), navigation) -%}{%- endfor -%}
+{%- if not frameSignedOut -%}{%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {} }), navigation) -%}{%- endfor -%}{%- endif -%}
 {#- The account's two links, at the service navigation's end: *Your account*, then *Sign out*, a POST with the anti-forgery token (it
     works with scripts off) whose button is drawn as a link. -#}
-{%- set account -%}{% if csrfToken %}<div class="app-account"><a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a>
+{%- set account -%}{% if csrfToken and not frameSignedOut %}<div class="app-account"><a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a>
 <form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="app-account__button">Sign out</button></form></div>{% endif %}{%- endset -%}
 {#- FE1 (R96): the Search, in the service navigation row before Your account (`views/nav-search.njk`): the case's search inside a case,
     else a search of your cases. -#}
-{%- set navSearch -%}{% include "nav-search.njk" %}{%- endset -%}
+{%- set navSearch -%}{% if not frameSignedOut %}{% include "nav-search.njk" %}{% endif %}{%- endset -%}
 {#- The Generic header's words (layer 2): the appearance's logo (slice AD4c: decorative (the name is the text beside it, so its text
     alternative is empty); never with the GOV.UK identity) and the organisation's name. With no organisation set, the service's name, so the home link always has words. -#}
 {%- set homeWords -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% elif frame.initials and not frame.identity %}<span class="app-header__initials" aria-hidden="true">{{ frame.initials }}</span>{% endif %}<span class="app-generic-header__name">{{ frame.organisation or frame.headerName or "Home" }}</span>{%- endset -%}
@@ -71,7 +75,7 @@
 {{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, classes: "app-service-navigation", slots: { end: { html: '<div class="app-nav-end">' ~ navSearch ~ account ~ '</div>', align: "inline" } if (account or navSearch | trim) else none } }) }}
 </header>
 {% if frame.bannerWords %}<div class="app-phase" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords, classes: "app-frame-bar" }) }}</div>
-{% endif %}{% include "context-bar.njk" %}
+{% endif %}{% if not frameSignedOut %}{% include "context-bar.njk" %}{% endif %}
 {#- A page's band, the window's width under the context bar and before the main landmark (FE9: Load data's five-step strip). -#}
 {% block band %}{% endblock %}
 {%- set widthClass = "govuk-width-container app-width-container--full" if frameWidth == "full" else "govuk-width-container" %}

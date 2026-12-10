@@ -1,0 +1,11 @@
+{#- Help with signing in (N9, R242 and R246, decision 2): where "I can't sign in" leads on the identity provider's page when the deployment names no
+    help page of its own (`welcome.account_help`) and has no mail to send a reset link. Open without a session, as the Welcome is: it reads
+    nothing and shows nothing of anyone's. With a help page set, the deployment's own words link to it. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.ask }}</p>
+<p>{{ words.what }}</p>
+{% if welcome.accountHelp %}<p>{{ words.orHelp }} <a class="govuk-link" href="{{ welcome.accountHelp }}" rel="noopener noreferrer">{{ words.helpLink }}</a>.</p>
+{% endif %}<p><a class="govuk-link" href="/session/sign-in">{{ words.back }}</a></p>
+{% endblock %}

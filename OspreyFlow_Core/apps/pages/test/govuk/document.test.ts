@@ -1023,7 +1023,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       const unknown = await getAs(w, NOWHERE);
       const refused = await getAs(w, pageOf(CASE, SECRET.id));
       expect(refusalProblems(refused, unknown)).toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "You cannot see this document.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("If you typed the web address, check it is correct.", "You cannot see this document.") }, unknown)).not.toEqual([]);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
       expect(neverProblems(refused.text.replace("</main>", "<p>document_not_found</p></main>"))).not.toEqual([]);
       const one = `GET ${readerOf(CASE, LEDGER.id)}`;

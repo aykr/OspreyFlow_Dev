@@ -1,4 +1,7 @@
-{#- An ended session on a page of the GOV.UK tree (slice SI2; the owner's O-S1 (a), 28 November 2026): React's prompt
+{#- N9 (R242 and R246): the signed-out page's words say "You've been signed out" and the service's own idle period (`SESSION_ENDED_PAGE`, `app.ts`); a
+    render that sets `frameSignedOut` (the provider ended the session, `answerEnded`) is drawn in the signed-out frame, the service's name alone in the
+    navigation. The Conduit's own 401 pages (the alert queue, monitoring) keep the whole frame, as a person still signed in may need *Sign out*.
+    An ended session on a page of the GOV.UK tree (slice SI2; the owner's O-S1 (a), 28 November 2026): React's prompt
     (`apps/workspace/src/auth/SessionPrompt.tsx`) as a page, in place of a silent redirect, so the person knows why. *Sign in again* is
     a plain link back to the page asked for, as `safeReturnTo` allows. No form, no control and no script; nothing is asked of the
     Conduit. -#}

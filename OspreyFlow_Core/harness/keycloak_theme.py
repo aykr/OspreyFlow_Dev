@@ -33,6 +33,10 @@ THEME_NAME = LOGIN_THEME_NAME
 #: What the realm calls itself on the sign-in page and in the tab title.
 DISPLAY_NAME = REALM_DISPLAY_NAME
 
+#: The Glass's own page that says to ask an administrator, where "I can't sign in" leads when the deployment names no
+#: help page and has no mail (N9 decision 2; `apps/pages/server/frontDoor.ts`).
+SIGN_IN_HELP_PATH = "/sign-in-help"
+
 THEME_PROPERTIES = "login/theme.properties"
 THEME_STYLESHEET = "login/resources/css/osprey.css"
 THEME_MESSAGES = "login/messages/messages_en.properties"
@@ -90,15 +94,20 @@ _INSTRUCTION = (
     "password there instead."
 )
 
+#: N9 (R242, R246): what the identity provider's own error page is titled, as the service's own failure page is.
+_PROBLEM = "Sorry, there is a problem with the service"
+
 _MESSAGES = f"""\
 loginAccountTitle=Sign in
 loginTitleHtml={_WORDMARK_HTML}
-doLogIn=Sign in
-usernameOrEmail=Email or username
-doForgotPassword=Forgot password?
+doLogIn=Continue
+usernameOrEmail=Sign-in name
+doForgotPassword=I can't sign in
 emailForgotTitle=Reset your password
 emailInstruction={_INSTRUCTION}
 backToLogin=Back to sign in
+errorTitle={_PROBLEM}
+errorTitleHtml={_PROBLEM}
 """
 
 #: ADR-115 decisions 5 and 6, the handoff's words. Keycloak 26.0.8 says "Invalid username or
@@ -106,9 +115,9 @@ backToLogin=Back to sign in
 #: failures, 15 minutes, measured) is named here; "reset your password" only where a mail server
 #: can send the link. The text is a Java message format: an apostrophe is written twice.
 _REFUSED = {
-    True: "That email or username and password do not match an account. Check for "
+    True: "That sign-in name and password do not match an account. Check for "
     "typos, or reset your password. Five failed attempts lock the account for 15 minutes.",
-    False: "That email or username and password do not match an account. Check for "
+    False: "That sign-in name and password do not match an account. Check for "
     "typos, or ask your administrator to reset your sign-in. Five failed attempts lock "
     "the account for 15 minutes.",
 }
@@ -153,21 +162,19 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   color: var(--text-primary);
   font-family: var(--ui);
 }
-/* The page is centred, so the card does not sit high on a tall window. */
+/* N9 (R242, R246): the page is a plain column, not a centred card. It starts at the top of the page's own
+   width (GOV.UK's 960px container, its gutters), and the form is a 640px column inside it, left-aligned. */
 .pf-v5-c-login {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
+  display: block;
+  min-height: 0;
 }
 .pf-v5-c-login__container {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  max-width: 26rem;
+  max-width: 960px;
   margin-inline: auto;
-  padding: var(--sp-40) var(--sp-24);
+  padding: var(--sp-32) var(--govuk-gutter, var(--sp-24)) var(--sp-40);
 }
 /* Keycloak's own sheet puts the header in a second grid column from 1200px up, which left the name
    floating to the right of the card. One column, header first, above the card, a set distance
@@ -206,9 +213,11 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   mask: __MARK__ center / contain no-repeat;
 }
 .pf-v5-c-login__main {
-  background: var(--surface-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-panel);
+  max-width: 640px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
   color: var(--text-primary);
 }
@@ -216,8 +225,8 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   background: transparent;
   color: var(--text-primary);
 }
-.pf-v5-c-login__main-header { padding: var(--sp-32) var(--sp-32) 0; }
-.pf-v5-c-login__main-body { padding: var(--sp-16) var(--sp-32) var(--sp-32); }
+.pf-v5-c-login__main-header { padding: 0 0 var(--sp-16); }
+.pf-v5-c-login__main-body { padding: 0 0 var(--sp-32); }
 .pf-v5-c-title, #kc-page-title, h1 {
   color: var(--text-primary);
   font: 700 var(--fs-23) / var(--lh-23) var(--ui);
@@ -265,20 +274,22 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
 .pf-v5-c-input-group .pf-v5-c-form-control:not(:last-child) {
   border-radius: var(--r-control) 0 0 var(--r-control);
 }
+/* The action colour is a token (N9): the brass under the OspreyFlow brand, GOV.UK's green under GOV.UK's. */
 .pf-v5-c-button.pf-m-primary {
-  background: var(--brass);
-  border: 1px solid var(--brass);
+  background: var(--action);
+  border: 1px solid var(--action);
   border-radius: var(--r-control);
-  color: var(--brass-ink);
+  box-shadow: 0 2px 0 var(--action-shadow);
+  color: var(--action-ink);
   font: 600 var(--fs-14) / var(--lh-14) var(--ui);
   padding: var(--sp-12) var(--sp-16);
   transition: background var(--dur-fast) var(--ease);
 }
 .pf-v5-c-button.pf-m-primary:hover {
-  background: var(--brass-hover);
-  border-color: var(--brass-hover);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
-.pf-v5-c-button.pf-m-primary:active { background: var(--brass-press); }
+.pf-v5-c-button.pf-m-primary:active { background: var(--action-press); }
 #kc-form-buttons { margin-top: var(--sp-8); }
 .pf-v5-c-button.pf-m-control, .pf-v5-c-button.pf-m-plain {
   background: transparent;
@@ -300,7 +311,8 @@ a:hover { color: var(--brass-hover); }
 
 /* --- ADR-115 E2: the handoff's sign-in card. ----------------------------------------------- */
 .pf-v5-c-login__main-header .pf-v5-c-title, #kc-page-title {
-  font: 700 var(--fs-19) / var(--lh-19) var(--ui);
+  margin: 0;
+  font: 700 var(--fs-23) / var(--lh-23) var(--ui);
 }
 .pf-v5-c-form-control {
   background: var(--surface-sunken);
@@ -310,7 +322,10 @@ a:hover { color: var(--brass-hover); }
   font: 400 var(--fs-13) / var(--lh-13) var(--mono); letter-spacing: -0.005em;
 }
 .pf-v5-c-form-control:has(input[aria-invalid="true"]) { border-color: var(--error); }
-.pf-v5-c-button.pf-m-primary { min-height: var(--h-control-36); width: 100%; font-weight: 700; }
+/* Auto width (N9): a button the size of its word, not stretched across the column. */
+.pf-v5-c-button.pf-m-primary { min-height: var(--h-control-36); width: auto; font-weight: 700; }
+.pf-v5-c-button.pf-m-primary.pf-m-block { width: auto; }
+.pf-v5-c-form-control, .pf-v5-c-input-group { max-width: 460px; }
 /* The reset page's "Back to sign in": the handoff's quiet text button, not PatternFly's outline. */
 .pf-v5-c-button.pf-m-secondary {
   align-self: flex-start; width: auto; min-height: 0; padding: 0;
@@ -323,18 +338,31 @@ a:hover { color: var(--brass-hover); }
   margin: 0 0 var(--sp-16); color: var(--text-tertiary);
   font: 400 var(--fs-13) / var(--lh-13) var(--ui);
 }
-/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute. */
+/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute; so does an alert's `display: flex` (the refusal
+   the card's script lifts into its error summary, N9, leaves the alert in place, hidden). */
 #kc-form-login[hidden] { display: none !important; }
+.pf-v5-c-alert[hidden], #input-error[hidden] { display: none !important; }
 .osprey-field-error {
   display: block; margin-top: var(--sp-6);
-  color: var(--error); font: 400 var(--fs-12) / var(--lh-12) var(--ui);
+  color: var(--error); font: 700 var(--fs-13) / var(--lh-13) var(--ui);
 }
-.osprey-no-reset, .osprey-card-foot {
-  margin: var(--sp-8) 0 0; color: var(--text-tertiary);
-  font: 400 var(--fs-12) / var(--lh-12) var(--ui);
+/* N9: "I can't sign in", under Continue. A link, in the page's link colour, underlined. */
+.osprey-cant-sign-in { margin: var(--sp-16) 0 0; font: 400 var(--fs-13) / var(--lh-13) var(--ui); }
+.osprey-cant-sign-in a { border-bottom: 0; text-decoration: underline; text-underline-offset: 0.15em; }
+/* N9: the error summary, at the top of the card: a bordered box in the error colour that the script focuses. */
+.osprey-error-summary {
+  box-sizing: border-box; margin: 0 0 var(--sp-24); padding: var(--sp-16) var(--sp-20);
+  border: 5px solid var(--error); color: var(--text-primary);
 }
-.osprey-card-foot {
-  margin-top: var(--sp-16); padding-top: var(--sp-4); border-top: 1px solid var(--border-subtle);
+.osprey-error-summary:focus { outline: var(--focus-width) solid var(--focus); outline-offset: 0; }
+.osprey-error-summary h2 {
+  margin: 0 0 var(--sp-12); color: var(--text-primary);
+  font: 700 var(--fs-19) / var(--lh-19) var(--ui);
+}
+.osprey-error-summary ul { margin: 0; padding: 0; list-style: none; }
+.osprey-error-summary a {
+  color: var(--error); font-weight: 700; border-bottom: 0;
+  text-decoration: underline; text-underline-offset: 0.15em;
 }
 .osprey-back {
   width: 100%; min-height: var(--h-control-34); margin-top: var(--sp-16);
@@ -383,6 +411,52 @@ _GOVUK_RULES = """
 [data-brand="govuk"] .osprey-wordmark,
 [data-brand="govuk"] #kc-header-wrapper::before { display: none; }
 [data-brand="govuk"] #kc-header { display: none; }
+
+/* N9: the page is the frame's own, as the pages' frame draws it (the strip, the black bar, the grey band and the phase banner
+   above; the footer below), so the footer stays at the foot of a short page. */
+[data-brand="govuk"] body { display: flex; flex-direction: column; min-height: 100vh; }
+[data-brand="govuk"] .pf-v5-c-login { flex: 1 0 auto; }
+.osprey-marking {
+  box-sizing: border-box; padding: var(--sp-4); background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border); color: var(--text-primary);
+  font: 700 1rem / 1.25 var(--ui); letter-spacing: 0.5px; text-align: center;
+}
+.osprey-service-band { background: var(--surface-band); border-bottom: 1px solid var(--border); }
+.osprey-service-band__name {
+  display: block; padding: var(--sp-12) 0; color: var(--text-primary);
+  font: 700 1.1875rem / 1.25 var(--ui);
+}
+.osprey-header-initials {
+  display: inline-block; min-width: 1.5em; margin-inline-end: var(--sp-8); padding: 0 4px;
+  border: 2px solid currentColor; font-weight: 700; line-height: 1.25; text-align: center;
+}
+/* GOV.UK's own look for the form (the Design System's text input, label and button). */
+[data-brand="govuk"] .pf-v5-c-form__label-text, [data-brand="govuk"] label {
+  color: var(--text-primary); font-weight: 700;
+}
+[data-brand="govuk"] .pf-v5-c-form-control {
+  border: 2px solid var(--text-primary);
+}
+[data-brand="govuk"] .pf-v5-c-form-control { display: block; box-sizing: border-box; width: 100%; max-width: 460px; height: 40px; }
+[data-brand="govuk"] .pf-v5-c-input-group { display: block; width: 100%; max-width: 460px; border: 0; padding: 0; }
+[data-brand="govuk"] .pf-v5-c-input-group .pf-v5-c-form-control { max-width: none; }
+[data-brand="govuk"] .pf-v5-c-form-control input {
+  box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 var(--sp-8); border: 0; outline: 0; background: transparent; font-family: var(--ui); letter-spacing: 0;
+}
+/* The organisation bar the pages' frame draws (plain.css, "the Generic header"): black, 40px, the name in white 16px bold. */
+[data-brand="govuk"] .govuk-header {
+  background: var(--text-primary); border-bottom: 0; padding-block: 0;
+}
+[data-brand="govuk"] .govuk-header__container { border-bottom: 0; padding-block: var(--sp-8); }
+[data-brand="govuk"] .govuk-header__organisation-name { font: 700 1rem / 1.5 var(--ui); word-spacing: normal; letter-spacing: normal; }
+[data-brand="govuk"] .pf-v5-c-form-control:focus-within {
+  border-color: var(--focus-ink); outline: var(--focus-width) solid var(--focus);
+  box-shadow: inset 0 0 0 2px var(--focus-ink);
+}
+[data-brand="govuk"] .pf-v5-c-form-control:has(input[aria-invalid="true"]) { border-color: var(--error); }
+[data-brand="govuk"] .pf-v5-c-button.pf-m-primary {
+  border: 0; border-radius: 0; font-weight: 400; min-height: 0; padding: 8px 10px 7px;
+}
 """
 
 
@@ -402,14 +476,23 @@ class LoginThemeOptions(TypedDict):
     reset_by_email: bool
     appearance: AppearanceConfig
     glass_origin: str
+    account_help: str | None
+    marking: str | None
 
 
 def login_theme_options(config: OspreyConfig) -> LoginThemeOptions:
-    """What the theme needs from the deployment besides the tokens (ADR-115 decision 6, ADR-132)."""
+    """What the theme needs from the deployment besides the tokens (ADR-115 decision 6, ADR-132).
+    N9 (R242, R246) adds two: where "I can't sign in" leads when the deployment names a help page
+    (`welcome.account_help`), and the protective marking the page's strip says (the same floor the
+    Glass's frame draws, `harness.site.marking_floor`)."""
+    from harness.site import marking_floor
+
     return {
         "reset_by_email": config.mail is not None,
         "appearance": config.appearance,
         "glass_origin": page_addresses.client_origin(config),
+        "account_help": config.welcome.account_help,
+        "marking": marking_floor(config),
     }
 
 
@@ -419,6 +502,8 @@ def render_login_theme(
     reset_by_email: bool = False,
     appearance: AppearanceConfig | None = None,
     glass_origin: str | None = None,
+    account_help: str | None = None,
+    marking: str | None = None,
 ) -> dict[str, str]:
     """The theme's files, keyed by path relative to the theme's own directory. `reset_by_email` is
     whether the deployment has a mail server (ADR-115 decision 6). Under `appearance.brand: govuk`
@@ -440,12 +525,23 @@ def render_login_theme(
     # and `sign_in_form.js` says the same, matching the reset message's first words.
     messages = messages.replace("'", "''")
     flag = "true" if reset_by_email else "false"
+    # N9 decision 2: what the card cannot know for itself, written every time (an absent key is never read as a setting).
+    # The service's name is the deployment's (`appearance.service_name`), else the realm's own display name, which the
+    # script reads from the header when this is null (so the product's name never appears in a word of ours: R102).
+    told = {
+        "serviceName": appearance.service_name if appearance is not None else None,
+        "accountHelp": account_help,
+        "helpHref": (glass_origin.rstrip("/") + SIGN_IN_HELP_PATH) if glass_origin else None,
+    }
     files = {
         THEME_PROPERTIES: _PROPERTIES,
         THEME_STYLESHEET: tokens_css + _rules(),
         THEME_MESSAGES: messages,
         THEME_SCRIPT: read_theme_script(),
-        SIGN_IN_SCRIPT: f"window.OSPREY_RESET_BY_EMAIL = {flag};\n" + read_sign_in_script(),
+        SIGN_IN_SCRIPT: (
+            f"window.OSPREY_RESET_BY_EMAIL = {flag};\n"
+            f"window.OSPREY_SIGN_IN = {json.dumps(told)};\n" + read_sign_in_script()
+        ),
     }
     if not govuk:
         return files
@@ -456,6 +552,9 @@ def render_login_theme(
         "phase": appearance.phase,
         "glassOrigin": (glass_origin or "").rstrip("/"),
     }
+    if marking is not None:
+        # N9: the deployment's own marking, for the strip above the black bar; absent when none is given.
+        settings["marking"] = marking
     if appearance.banner_text is not None:
         # ADR-132 Amendment 7; absent when unset, so the theme is byte for byte as it was.
         settings["bannerText"] = appearance.banner_text
@@ -501,13 +600,20 @@ def write_login_theme(
     reset_by_email: bool = False,
     appearance: AppearanceConfig | None = None,
     glass_origin: str | None = None,
+    account_help: str | None = None,
+    marking: str | None = None,
 ) -> list[Path]:
     """Writes the theme where compose mounts it: `<out_dir>/keycloak-theme/osprey/`."""
     root = out_dir / THEME_DIRECTORY / THEME_NAME
     written: list[Path] = []
     tokens = read_tokens() if tokens_css is None else tokens_css
     rendered = render_login_theme(
-        tokens, reset_by_email=reset_by_email, appearance=appearance, glass_origin=glass_origin
+        tokens,
+        reset_by_email=reset_by_email,
+        appearance=appearance,
+        glass_origin=glass_origin,
+        account_help=account_help,
+        marking=marking,
     )
     for name, content in sorted(rendered.items()):
         target = root / name

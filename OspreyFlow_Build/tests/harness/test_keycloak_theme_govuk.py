@@ -32,7 +32,7 @@ GOVUK = AppearanceConfig(brand="govuk", service_name="Prison Intelligence", phas
 
 
 def test_the_ospreyflow_brand_renders_the_theme_it_always_did() -> None:
-    plain = render_login_theme(TOKENS)
+    plain = render_login_theme(TOKENS, glass_origin=GLASS)
     assert render_login_theme(TOKENS, appearance=AppearanceConfig(), glass_origin=GLASS) == plain
     assert GOVUK_CHROME_SCRIPT not in plain
     assert "/assets/govuk/" not in plain[THEME_STYLESHEET]
@@ -78,13 +78,66 @@ def test_a_service_name_is_escaped_where_keycloak_prints_it_unescaped() -> None:
     assert "loginTitleHtml=&lt;b&gt;Prison&lt;/b&gt; &amp; Probation\n" in messages
 
 
-def test_under_govuk_the_chrome_draws_no_service_name_band() -> None:
-    """ADR-132 Amendment 5, the owner's ruling of 4 November 2026: the band is removed everywhere.
-    The script that ships in the theme carries no band to draw; the name it is given is for the page
-    title (`govuk_sign_in.test.mjs` runs the script and checks the title)."""
+def test_under_govuk_the_chrome_draws_the_grey_service_band_and_names_the_service_in_the_title() -> None:
+    """N9 (R242 and R246, "as recommended": decision 1), which reverses ADR-132 Amendment 5 (the
+    owner's ruling of 4 November 2026) for the sign-in page: the grey service band is back under the
+    black organisation bar, as in the prototype's `#errors` screen and the pages' own frame. The
+    script that ships in the theme carries the band, in a class of its own (GOV.UK Frontend's
+    service-navigation component would bring its own background); `govuk_sign_in.test.mjs` runs it.
+    The page title still names the service."""
     chrome = render_login_theme(TOKENS, appearance=GOVUK, glass_origin=GLASS)[GOVUK_CHROME_SCRIPT]
+    assert "osprey-service-band" in chrome
     assert "govuk-service-navigation" not in chrome
     assert "document.title" in chrome
+
+
+def test_under_govuk_the_chrome_is_told_the_deployments_marking_and_draws_the_strip() -> None:
+    """N9: the OFFICIAL strip is the deployment's own marking (`governance.marking`, else the scheme's
+    default), told to the script in words, never hard-coded in it. Absent when none is given, so
+    a render that names none is byte for byte what it was."""
+    told = render_login_theme(TOKENS, appearance=GOVUK, glass_origin=GLASS, marking="OFFICIAL-SENSITIVE")
+    assert _first_settings(told[GOVUK_CHROME_SCRIPT])["marking"] == "OFFICIAL-SENSITIVE"
+    assert "osprey-marking" in told[GOVUK_CHROME_SCRIPT]
+    assert "'OFFICIAL" not in told[GOVUK_CHROME_SCRIPT] and '"OFFICIAL' not in told[GOVUK_CHROME_SCRIPT].split("\n", 1)[1]
+    assert "marking" not in _first_settings(
+        render_login_theme(TOKENS, appearance=GOVUK, glass_origin=GLASS)[GOVUK_CHROME_SCRIPT]
+    )
+
+
+def _first_settings(chrome: str) -> dict[str, object]:
+    return json.loads(chrome.split("\n", 1)[0].removeprefix("window.OSPREY_GOVUK = ").rstrip(";"))
+
+
+def test_the_sign_in_script_is_told_where_i_cant_sign_in_leads() -> None:
+    """N9 decision 2: the deployment's account-help page if one is set (`welcome.account_help`);
+    otherwise the script uses the identity provider's own reset link (when there is mail) or the
+    service's "ask your administrator" page, which is the Glass's `/sign-in-help`."""
+    sign_in = render_login_theme(
+        TOKENS, appearance=GOVUK, glass_origin=GLASS, account_help="https://help.example.test/accounts"
+    )["login/resources/js/osprey-sign-in.js"]
+    told = json.loads(sign_in.split("\n", 2)[1].removeprefix("window.OSPREY_SIGN_IN = ").rstrip(";"))
+    assert told == {
+        "serviceName": "Prison Intelligence",
+        "accountHelp": "https://help.example.test/accounts",
+        "helpHref": GLASS + "/sign-in-help",
+    }
+
+
+def test_the_theme_options_carry_the_account_help_and_the_marking_the_deployment_names() -> None:
+    from harness.keycloak_theme import login_theme_options
+
+    config = OspreyConfig.model_validate(
+        {
+            "network": {"public_origin": GLASS},
+            "welcome": {"account_help": "https://help.example.test/accounts"},
+            "governance": {"marking": "OFFICIAL-SENSITIVE"},
+        }
+    )
+    options = login_theme_options(config)
+    assert options["account_help"] == "https://help.example.test/accounts"
+    assert options["marking"] == "OFFICIAL-SENSITIVE"
+    plain = login_theme_options(_config())
+    assert plain["account_help"] is None and plain["marking"] == "OFFICIAL"
 
 
 def test_under_govuk_the_chrome_takes_the_header_s_crown_off_gov_uk() -> None:

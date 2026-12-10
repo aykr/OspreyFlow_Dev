@@ -244,7 +244,7 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(graph.status).toBe(404);
     // Neither the case bar's link nor the graph's own way to the case's page.
     expect(aboutLinks(graph.html)).toEqual([]);
-    expect(words(doc(graph.html).querySelector("main"))).toContain("That page could not be found.");
+    expect(words(doc(graph.html).querySelector("main"))).toContain("If you typed the web address, check it is correct.");
     expect(words(doc(graph.html).querySelector("main"))).not.toMatch(/investigate|right/i);
     await checkPage(graph);
     // The holder of the right is offered it, in the bar and below the graph.
@@ -339,7 +339,7 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(graph.status).toBe(404);
     const hrefs = Array.from(doc(graph.html).querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
     for (const href of [...needs, "/cases/views?case=c-quay"]) expect(hrefs).not.toContain(href);
-    expect(words(doc(graph.html).querySelector("main"))).toContain("That page could not be found.");
+    expect(words(doc(graph.html).querySelector("main"))).toContain("If you typed the web address, check it is correct.");
     expect(words(doc(graph.html).querySelector("main"))).not.toMatch(/investigate|right/i);
     expect(toAbout(graph.html, "c-quay")).toEqual([]);
     await checkPage(graph);

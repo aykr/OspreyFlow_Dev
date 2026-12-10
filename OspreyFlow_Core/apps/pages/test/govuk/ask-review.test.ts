@@ -289,7 +289,7 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
       expect(steady(res.text)).toBe(steady(unknown.text));
     }
     // The plant: an oracle that the candidate exists.
-    expect(steady(planted(foreign.text, "That page could not be found.", "You cannot review this."))).not.toBe(steady(unknown.text));
+    expect(steady(planted(foreign.text, "If you typed the web address, check it is correct.", "You cannot review this."))).not.toBe(steady(unknown.text));
   });
 
   it("AC39: a Viewer, or an Editor without extract_files: no buttons; a post by hand is 'You cannot review…' (403), refused by the route too", async () => {

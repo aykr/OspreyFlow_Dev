@@ -40,25 +40,34 @@ test("without a mail server: the card's words, no reset link, the administrator 
   try {
     const page = await b.newPage();
     await page.goto(auth(NOMAIL));
-    assert.equal((await page.textContent("#kc-page-title")).trim(), "Sign in");
-    assert.equal((await page.textContent("label[for=username]")).trim(), "Email or username");
+    // N9 (R242, R246): "Sign in to <service>" (the realm's own display name), the prototype's field and button words.
+    assert.match((await page.textContent("#kc-page-title")).trim(), /^Sign in to \S/);
+    assert.equal((await page.textContent("label[for=username]")).trim(), "Sign-in name");
+    assert.equal((await page.getAttribute("#username", "autocomplete")), "username");
+    assert.equal((await page.getAttribute("#password", "type")), "password");
+    assert.equal((await page.getAttribute("#kc-login", "value")) ?? (await page.textContent("#kc-login")).trim(), "Continue");
     assert.equal(await page.evaluate(() => window.OSPREY_RESET_BY_EMAIL), false);
     assert.equal(await page.locator("a", { hasText: /forgot/i }).count(), 0);
-    assert.equal((await page.textContent(".osprey-no-reset")).trim(),
-      "Forgot your password? Ask your OspreyFlow administrator to reset your sign-in. They'll give you a one-time code.");
-    assert.equal((await page.textContent(".osprey-card-foot")).trim(),
-      "No account yet? Your OspreyFlow administrator invites people and assigns roles.");
+    assert.equal(await page.locator(".osprey-no-reset, .osprey-card-foot").count(), 0);
+    // No mail and no account-help page: "I can't sign in" leads to the Glass's ask-your-administrator page, when the theme was told its address.
+    const cant = page.locator("a", { hasText: "I can't sign in" });
+    assert.equal(await cant.count(), 1);
+    // Keycloak's own tab order (tabindex 2, 3, 6, 7) is flattened: Tab from Continue reaches the link, not the page's chrome.
+    assert.equal(await page.locator("[tabindex]").evaluateAll((els) => els.filter((e) => Number(e.getAttribute("tabindex")) > 0).length), 0);
 
     const before = page.url();
     let posted = false;
     page.on("request", (r) => { if (r.method() === "POST") posted = true; });
     await page.click("#kc-login");
-    assert.equal(await errorOf(page, "username"), "Enter your email address or username.");
-    assert.equal(await errorOf(page, "password"), "Enter your password.");
+    assert.equal(await errorOf(page, "username"), "Enter your sign-in name");
+    assert.equal(await errorOf(page, "password"), "Enter your password");
+    // The error summary is at the top, focused, and the title carries "Error: ".
+    assert.equal(await page.evaluate(() => document.activeElement?.className), "osprey-error-summary");
+    assert.match(await page.title(), /^Error: /);
     await page.fill("#username", "j.okafor@acme");
     await page.fill("#password", "x");
     await page.click("#kc-login");
-    assert.equal(await errorOf(page, "username"), "Enter an email address in the format name@organisation.gov.uk, or use your username.");
+    assert.equal(await errorOf(page, "username"), "Enter your sign-in name in the correct format, like name@organisation.gov.uk");
     assert.equal(posted, false, "an invalid form never reaches Keycloak");
     assert.equal(page.url(), before);
 
@@ -66,8 +75,10 @@ test("without a mail server: the card's words, no reset link, the administrator 
     await page.fill("#password", "wrong-1");
     await page.click("#kc-login");
     await page.waitForLoadState();
-    const said = (await page.locator("#input-error, .pf-v5-c-helper-text__item-text, .pf-v5-c-alert").allTextContents()).join(" ");
-    assert.match(said, /That email or username and password do not match an OspreyFlow account\. Check for typos, or ask your OspreyFlow administrator to reset your sign-in\. Five failed attempts lock the account for 15 minutes\./);
+    // Keycloak's own refusal is lifted into the same summary, linked to the name field, and its own copies are hidden.
+    const said = (await page.locator(".osprey-error-summary a").allTextContents()).join(" ");
+    assert.match(said, /That sign-in name and password do not match an account\. Check for typos, or ask your administrator to reset your sign-in\. Five failed attempts lock the account for 15 minutes\./);
+    assert.equal(await page.locator(".osprey-error-summary a").first().getAttribute("href"), "#username");
   } finally {
     await b.close();
   }
@@ -81,10 +92,12 @@ test("with a mail server: reset your password, then check your email, and the ma
     await page.goto(auth(MAIL));
     assert.equal(await page.evaluate(() => window.OSPREY_RESET_BY_EMAIL), true);
     assert.equal(await page.locator(".osprey-no-reset").count(), 0);
-    await page.click("text=Forgot password?");
+    // With mail, "I can't sign in" is the password reset (Keycloak's own address, found on its own link, which is taken away).
+    assert.equal(await page.locator("a", { hasText: /forgot/i }).count(), 0);
+    await page.click("text=I can't sign in");
     await page.waitForLoadState();
     assert.equal((await page.textContent("#kc-page-title")).trim(), "Reset your password");
-    assert.match(await page.textContent("body"), /For OspreyFlow accounts only\. If you sign in through your organisation, reset your password there instead\./);
+    assert.match(await page.textContent("body"), /For this service's accounts only\. If you sign in through your organisation, reset your password there instead\./);
     assert.equal((await page.textContent("#kc-reset-password-form [type=submit]")).trim(), "Send reset link");
     assert.ok(await page.locator("a", { hasText: "Back to sign in" }).count());
     // A quiet text button in the tokens' secondary text, not PatternFly's own blue outline.
@@ -117,7 +130,7 @@ test("with a mail server: reset your password, then check your email, and the ma
     assert.equal(mails.messages[0]?.To?.[0]?.Address, "j.okafor@example.test");
     await page.click("text=Back to sign in");
     assert.equal(await page.isVisible("#kc-form-login"), true);
-    assert.equal((await page.textContent("#kc-page-title")).trim(), "Sign in");
+    assert.match((await page.textContent("#kc-page-title")).trim(), /^Sign in to \S/);
   } finally {
     await b.close();
   }

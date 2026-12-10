@@ -332,7 +332,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row removed", _without_row("AX4"), scenario_problems, "not ['AX1'"),
     ("a case retitled", _replace("page_test", 'it("AX6: ', 'it("AX66: '), scenario_problems, "titled AX6"),
     ("the offer called the control", _replace("spec_08", "**That offer is never the control**", "**That offer is the control**"), prose_problems, "not the control"),
-    ("words a source does not hold", _replace("spec_08", '`apps/pages/server/views/notFoundWords.ts` "That page could not be found."', '`apps/pages/server/views/notFoundWords.ts` "That page was not found."'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`apps/pages/server/views/notFoundWords.ts` "If you typed the web address, check it is correct."', '`apps/pages/server/views/notFoundWords.ts` "That page was not found."'), citation_problems, "does not hold"),
     ("the admin row without AX", _admin(scenario=", ".join(AP_IDS)), function_problems, "AP's ids then AX's"),
     ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("/admin left out of the route list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
