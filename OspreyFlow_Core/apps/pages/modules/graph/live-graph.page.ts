@@ -26,6 +26,7 @@ import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
 import { NODE_SIZE, PICTURED_NODE_SIZE, mountGraph } from "./index.js";
+import { THIN_ABOVE, chooseLabels, labelsShownSays } from "./liveLabelThinning.js";
 import { lookOf, sizeByLinks } from "./liveLook.js";
 import { ICON_WORDS, choiceOfValue, iconPickersOf, iconStore, nodeImageOf, ownPictureOf } from "./liveIcons.js";
 import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiFor, pictureCalls, picturesToRead } from "./livePictures.js";
@@ -2231,7 +2232,8 @@ function start(): void {
       if (!shown || shown.visibility === "hidden") return;
       const at = h.renderer.framedGraphToViewport(shown, { cameraState: whole });
       const text = typeof shown.label === "string" ? shown.label : "";
-      parts.push({ x: at.x - width / 2, y: at.y - height / 2, radius: PICTURED_NODE_SIZE, label: text !== "" && measure ? measure.measureText(text).width + 3 : 0 });
+      // A thinned graph is fitted by its items alone: its labels are chosen after the fit, to what room is left (`thinLabels`).
+      parts.push({ x: at.x - width / 2, y: at.y - height / 2, radius: PICTURED_NODE_SIZE, label: text !== "" && measure && !thinned(h) ? measure.measureText(text).width + 3 : 0 });
     });
     if (parts.length === 0 || room.right <= room.left || room.bottom <= room.top) return null;
     const extentAt = (zoom: number) => {
@@ -2300,8 +2302,73 @@ function start(): void {
     canvas.setAttribute("data-item-size-range", sizes.length === 0 ? "" : `${Math.min(...sizes)}-${Math.max(...sizes)}`);
     if (small !== wasSmall) {
       wasSmall = small;
-      h.renderer.setSetting("labelDensity", small ? ALL_LABELS : 1);
+      applyDensity(h);
     } else if (changed) h.renderer.refresh();
+  };
+  /** R241 (Organic A): whether labels are thinned by the page: a graph past `THIN_ABOVE` items and still one a page can draw whole. Past it,
+   * Sigma's own label grid thins them, as before. */
+  const thinned = (h: GraphHandle): boolean => h.graph.order > THIN_ABOVE && h.graph.order <= SMALL_GRAPH_MOST;
+  let density: number | null = null;
+  /** Every label on a small graph; none by Sigma's grid on a thinned one (the page names the ones it chooses, `labelShown`); the grid's own on a larger. */
+  const applyDensity = (h: GraphHandle): void => {
+    const want = h.graph.order > SMALL_GRAPH_MOST ? 1 : thinned(h) ? 0 : ALL_LABELS;
+    if (want === density) return;
+    density = want;
+    h.renderer.setSetting("labelDensity", want);
+  };
+  const labelsNote = byId("live-graph-labels-note");
+  /** R241 (Organic A): above `THIN_ABOVE` items, the labels drawn are the chosen items', their neighbours' and the most linked items', each clear of
+   * every other and inside the room the legend leaves; the page says how many of how many. Worked out after each render, and writing only
+   * what changed, so it settles. */
+  const thinLabels = (h: GraphHandle): void => {
+    applyDensity(h);
+    const g = h.graph;
+    if (!thinned(h)) {
+      let cleared = false;
+      g.forEachNode((id, a) => {
+        if (a["labelShown"] === true) {
+          g.setNodeAttribute(id, "labelShown", false);
+          cleared = true;
+        }
+      });
+      if (cleared) h.renderer.refresh();
+      if (labelsNote) labelsNote.textContent = "";
+      canvas.removeAttribute("data-labels-shown");
+      return;
+    }
+    const { width, height } = h.renderer.getDimensions();
+    const reserve = legendReserve();
+    const chosen = new Set(ring.filter((id) => g.hasNode(id)));
+    if (focused !== null && g.hasNode(focused)) chosen.add(focused);
+    const neighbours = new Set<string>();
+    for (const id of chosen) for (const other of g.neighbors(id)) neighbours.add(other);
+    const route = new Set((litRoute?.nodes ?? []).map((n) => n.id).filter((id) => g.hasNode(id)));
+    const boxes = drawnBoxes(h, false);
+    const shown = chooseLabels(
+      boxes.map((d) => ({ id: d.id, box: d.label, links: g.degree(d.id) })),
+      chosen,
+      route,
+      neighbours,
+      { l: reserve.left, t: 0, r: width - reserve.right, b: height },
+    );
+    let changed = false;
+    g.forEachNode((id, a) => {
+      const now = shown.has(id);
+      if ((a["labelShown"] === true) !== now) {
+        g.setNodeAttribute(id, "labelShown", now);
+        changed = true;
+      }
+    });
+    if (changed) h.renderer.refresh();
+    const named = boxes.filter((d) => d.named).length;
+    if (labelsNote) labelsNote.textContent = labelsShownSays(shown.size, named);
+    canvas.setAttribute("data-labels-shown", `${shown.size}/${named}`);
+    // For the page's tests: whether every item on the route lit is named (never an id).
+    if (route.size === 0) canvas.removeAttribute("data-route-labelled");
+    else canvas.setAttribute("data-route-labelled", [...route].every((id) => shown.has(id) || !boxes.find((d) => d.id === id)?.named) ? "1" : "0");
+    // For the page's tests: whether every item chosen is named (never an id).
+    if (chosen.size === 0) canvas.removeAttribute("data-chosen-labelled");
+    else canvas.setAttribute("data-chosen-labelled", [...chosen].every((id) => shown.has(id) || !boxes.find((d) => d.id === id)?.named) ? "1" : "0");
   };
   /** Sigma 4 holds no label size, weight or font among its settings: its labels are drawn in its own default, 14px Arial, normal. */
   const LABEL_PX = 14;
@@ -2329,7 +2396,7 @@ function start(): void {
   const LABEL_GAP_PX = 4;
   const SPACING_ROUNDS = 12;
   const spaceLabels = (h: GraphHandle): void => {
-    if (h.graph.order > EXTENT_MOST) return;
+    if (h.graph.order > EXTENT_MOST || thinned(h)) return;
     const camera = h.renderer.getCamera();
     for (let round = 0; round < SPACING_ROUNDS; round++) {
       camera.setState(clearFit(h));
@@ -2415,7 +2482,10 @@ function start(): void {
     camera.setState(clearFit(h));
     refit = () => void camera.animate(clearFit(h), { duration: 150 });
     window.addEventListener("resize", () => refit());
-    h.renderer.on("afterRender", () => sayExtent(h));
+    h.renderer.on("afterRender", () => {
+      thinLabels(h);
+      sayExtent(h);
+    });
     for (const button of Array.from(region?.querySelectorAll<HTMLButtonElement>(".live-graph__zoom button[data-action]") ?? [])) {
       const action = button.getAttribute("data-action");
       button.addEventListener("click", () => (action === "zoom-in" ? zoomIn() : action === "zoom-out" ? zoomOut() : fit()));
