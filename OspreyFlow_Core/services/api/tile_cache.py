@@ -50,7 +50,7 @@ def read_cached_tile(
 
 
 def write_cached_tile(data: bytes, *, storage: ObjectStorageConfig, object_key: str) -> None:
-    fs = filesystem(storage)
+    fs = filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     path = f"{storage.bucket}/{object_key}"
     with fs.open_output_stream(path) as sink:

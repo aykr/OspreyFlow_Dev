@@ -20,7 +20,7 @@ class MediaNotFoundError(Exception):
 
 class MediaUnavailableError(OSError):
     """The store could not be reached, did not answer in time, or failed the call: the file may
-    well be there (ADR-094 Amendment 4, draft). Never `MediaNotFoundError`, so a person is told the
+    well be there (ADR-094 Amendment 4, R228). Never `MediaNotFoundError`, so a person is told the
     store did not answer, not that a picture or a document is missing. An `OSError`, so a caller
     that tries a store's failure again (the seed's pictures) still does."""
 

@@ -16,7 +16,14 @@ from dataclasses import dataclass
 
 import pyarrow.fs as pa_fs
 
-from conduit_common.s3 import S3Profile, s3_bucket, s3_keys, s3_region, s3_timeouts
+from conduit_common.s3 import (
+    S3Profile,
+    for_writing,
+    s3_bucket,
+    s3_keys,
+    s3_region,
+    s3_timeouts,
+)
 from ports.media import MediaNotFoundError, MediaUnavailableError
 
 #: The extension a reference carries for each content type the Studio and the reader handle.
@@ -85,7 +92,16 @@ class MediaStoreConfig:
 class ObjectStoreMediaStore:
     def __init__(self, config: MediaStoreConfig) -> None:
         self._config = config
-        self._fs = pa_fs.S3FileSystem(
+        # Reads take the caller's profile; writes the write limits for it (R228): a person waits
+        # 5 s × 2 for a picture to be read and 15 s × 2 for one to be kept. A job's are one client.
+        self._fs = self._client(config.profile)
+        writing = for_writing(config.profile)
+        self._write_fs = self._fs if writing == config.profile else self._client(writing)
+        self._bucket_ready = False
+
+    def _client(self, profile: S3Profile) -> pa_fs.S3FileSystem:
+        config = self._config
+        return pa_fs.S3FileSystem(
             endpoint_override=config.endpoint,
             access_key=config.access_key,
             secret_key=config.secret_key,
@@ -94,28 +110,27 @@ class ObjectStoreMediaStore:
             # As ingest staging does: the media bucket is made on first use, so a fresh deployment
             # needs no separate provisioning step.
             allow_bucket_creation=True,
-            **s3_timeouts(config.profile),
+            **s3_timeouts(profile),
         )
-        self._bucket_ready = False
 
     def _path(self, ref: str) -> str:
         return f"{self._config.bucket}/{ref}"
 
     def _ensure_bucket(self) -> None:
         if not self._bucket_ready:
-            self._fs.create_dir(self._config.bucket, recursive=True)
+            self._write_fs.create_dir(self._config.bucket, recursive=True)
             self._bucket_ready = True
 
     def _put(self, data: bytes, ref: str) -> None:
         try:
             self._ensure_bucket()
-            with self._fs.open_output_stream(self._path(ref)) as out:
+            with self._write_fs.open_output_stream(self._path(ref)) as out:
                 out.write(data)
         except OSError as error:
             raise MediaUnavailableError(f"the media store did not keep {ref}: {error}") from error
 
     def _get(self, ref: str) -> bytes:
-        # ADR-094 Amendment 4 (draft): a key the store says it does not hold is missing; any other
+        # ADR-094 Amendment 4 (R228): a key the store says it does not hold is missing; any other
         # failure of the client (no connection, no answer in time, a store error) is the store
         # unavailable, never a missing file. Before it, every `OSError` read as missing.
         try:

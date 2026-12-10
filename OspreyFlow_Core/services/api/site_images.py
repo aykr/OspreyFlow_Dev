@@ -44,7 +44,7 @@ def write_site_image(
     object_key: str,
     fs: pa_fs.FileSystem | None = None,
 ) -> None:
-    fs = fs or filesystem(storage)
+    fs = fs or filesystem(storage, writing=True)
     fs.create_dir(storage.bucket)
     path = f"{storage.bucket}/{object_key}"
     with fs.open_output_stream(path) as sink:
@@ -67,7 +67,7 @@ def delete_site_image(
     """A removed plan's file deleted for good (`site_purge`): one object of the site's own,
     which nothing else holds. Idempotent: a file already gone is no error, answered `False`.
     `fs` is the tests' (the same `FileSystem` calls on another filesystem)."""
-    fs = fs or filesystem(storage)
+    fs = fs or filesystem(storage, writing=True)
     path = f"{storage.bucket}/{object_key}"
     if fs.get_file_info(path).type == pa_fs.FileType.NotFound:
         return False
