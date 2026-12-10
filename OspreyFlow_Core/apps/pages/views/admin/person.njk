@@ -23,7 +23,7 @@
 <p>{{ words.unitNow(view.person.org_unit) }}</p>
 <ul>{% for s in view.person.state %}<li>{{ s }}</li>{% endfor %}</ul>
 {% if view.lifecycle.disableHref %}<p><a href="{{ view.lifecycle.disableHref }}">{{ view.lifecycle.words.disableLink }}</a></p>
-{% endif %}{% if view.lifecycle.enable %}<form method="post" action="{{ action }}">
+{% endif %}{% if view.lifecycle.enable %}<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="enable">
 <input type="hidden" name="person" value="{{ view.person.id }}">
@@ -32,7 +32,7 @@
 {% endif %}{% if view.lifecycle.resetHref %}<p><a href="{{ view.lifecycle.resetHref }}">{{ view.lifecycle.resetWords }}</a></p>
 {% endif %}{% if view.lifecycle.removeHref %}<p><a href="{{ view.lifecycle.removeHref }}">{{ view.lifecycle.words.removeLink }}</a></p>
 {% endif %}<h2>{{ words.roles }}</h2>
-<form method="post" action="{{ action }}">
+<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="roles">
 <input type="hidden" name="person" value="{{ view.person.id }}">
@@ -44,7 +44,7 @@
 {% endif %}{{ button({ text: words.saveRoles }) }}
 </form>
 {% if view.accessForm %}<h2>{{ words.access }}</h2>
-<form method="post" action="{{ action }}">
+<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="access">
 <input type="hidden" name="person" value="{{ view.person.id }}">

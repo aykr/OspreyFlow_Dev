@@ -22,7 +22,7 @@
 <p>{{ words.brand(view.brand) }}</p>
 <p>{{ words.identity(view.govukIdentity) }}</p>
 <h2>{{ words.names }}</h2>
-<form method="post" action="{{ sectionHref }}">
+<form data-working-area method="post" action="{{ sectionHref }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="save">
 {% for f in [{ name: "organisation", label: words.organisation, hint: words.organisationHint }, { name: "service_name", label: words.serviceName, hint: words.serviceNameHint }] %}{{ textField({ name: f.name, label: f.label, hint: f.hint, value: view.values[f.name], error: err.words if at == f.name else none }) }}
@@ -43,7 +43,7 @@
 <p><img src="/v1/appearance/logo" alt=""></p>
 <p><a href="{{ removeHref }}">{{ words.removeLogo }}</a></p>
 {% else %}<p>{{ words.logoNone }}</p>
-{% endif %}<form method="post" action="{{ sectionHref }}" enctype="multipart/form-data">
+{% endif %}<form data-working-area method="post" action="{{ sectionHref }}" enctype="multipart/form-data">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="logo">
 {{ fileUpload({ name: "logo", label: words.upload, hint: words.logoLimits, error: (words.logoNotChanged + " " + view.logoError) if view.logoError else none }) }}
@@ -51,7 +51,7 @@
 </form>
 {% elif view.kind == "remove-logo" %}
 <h2>{{ words.removeQuestion }}</h2>
-<form method="post" action="{{ sectionHref }}">
+<form data-working-area method="post" action="{{ sectionHref }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="remove-logo">
 <input type="hidden" name="confirm" value="yes">

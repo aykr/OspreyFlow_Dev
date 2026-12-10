@@ -29,7 +29,7 @@
 {% for s in view.said %}<p>{{ s }}</p>
 {% endfor %}
 {% if view.canOverride %}<h2>{{ words.overrideTitle }}</h2>
-<form method="post" action="{{ view.action }}" novalidate>
+<form data-working-area method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {% if view.choosable.length > 0 %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.switchOff }}</legend>
 {% for c in view.choosable %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="off-{{ loop.index }}" name="off" type="checkbox" value="{{ c.id }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="off-{{ loop.index }}">{{ c.label }}</label></div>
@@ -53,8 +53,8 @@
 <p><a href="{{ view.addSet }}">{{ view.setWords.addToSet }}</a></p>
 {% if view.set.versions.length > 0 %}<ol class="strength__versions">
 {% for v in view.set.versions %}<li>{% for line in v.lines %}<p>{{ line }}</p>{% endfor %}{% if v.waiting and not v.own %}{% if view.confirmVersion == v.version %}<p>{{ view.setWords.confirmApprove(v.version) }}</p>
-<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1"><button type="submit" class="govuk-button">{{ view.setWords.yesApprove }}</button></form>
-{% else %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><button type="submit" class="govuk-button">{{ view.setWords.approve }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
+<form data-working-area method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1"><button type="submit" class="govuk-button">{{ view.setWords.yesApprove }}</button></form>
+{% else %}<form data-working-area method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><button type="submit" class="govuk-button">{{ view.setWords.approve }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
 {% endif %}<form method="post" action="{{ view.action }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="send-back"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1">
 <div class="govuk-form-group"><label class="govuk-label" for="send-back-{{ v.version }}">{{ view.setWords.why }}<span class="visually-hidden">: version {{ v.version }}</span></label><textarea class="govuk-textarea" id="send-back-{{ v.version }}" name="words" rows="2" maxlength="500"></textarea></div>
 <button type="submit" class="govuk-button govuk-button--secondary">{{ view.setWords.sendBack }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>

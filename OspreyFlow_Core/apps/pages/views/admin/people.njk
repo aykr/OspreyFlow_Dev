@@ -22,7 +22,7 @@
 <h2 id="arrivals">{{ signInWords.arrivals }}</h2>
 <p>{{ signInWords.arrivalsSays }}</p>
 {% set head = [] %}{% for column in signInWords.arrivalColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for a in signIn.arrivals %}{% set joinCell %}<form method="post" action="{{ action }}">
+{% set rows = [] %}{% for a in signIn.arrivals %}{% set joinCell %}<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="join-ask">
 <input type="hidden" name="subject" value="{{ a.subject }}">
@@ -34,7 +34,7 @@
 </section>
 {% endif %}{% if signIn and signIn.guests %}<section aria-labelledby="guests">
 <h2 id="guests">{{ signInWords.guests }}</h2>
-<form method="post" action="{{ action }}">
+<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="guests">
 {{ checkboxes({ name: "admitted", legend: signInWords.guests, hint: signInWords.guestsSays, items: [{ value: "yes", text: signInWords.admitGuests, checked: signIn.guests.admitted }] }) }}
@@ -43,7 +43,7 @@
 </section>
 {% endif %}{% if signIn and signIn.addByObjectId %}<section aria-labelledby="add-by-object-id">
 <h2 id="add-by-object-id">{{ signInWords.addByObjectId }}</h2>
-<form method="post" action="{{ action }}">
+<form data-working-area method="post" action="{{ action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="add">
 {{ textField({ name: "object_id", label: signInWords.objectId, hint: signInWords.objectIdHint, autocomplete: "off" }) }}
@@ -56,7 +56,7 @@
 {% endif %}<div class="app-people">
 {#- The Filter (the 6 December prototype): its values go to the Conduit, which narrows and orders (decision 5). A GET form, so it carries
     no anti-forgery token and writes nothing. -#}
-<form method="get" action="/admin" class="app-people__filter" novalidate>
+<form data-working-area method="get" action="/admin" class="app-people__filter" novalidate>
 <input type="hidden" name="section" value="people">
 <h2>{{ words.filter }}</h2>
 {{ textField({ name: "name", label: words.nameFilter, value: filters.name }) }}
