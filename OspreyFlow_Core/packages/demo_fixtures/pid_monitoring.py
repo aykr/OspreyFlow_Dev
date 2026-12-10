@@ -28,9 +28,9 @@ writes them.
 each first contact is a pair (account, number) the plan holds no call for. A test holds this.
 
 **What each batch must raise** is `EXPECTED_ALERTS`, in order, once the analyst has hotlisted the
-coordinator's number (chapter 9) and the rule `P1_SENTENCE` has been made live after the bookings load
-(drafted and tested by the case's Author, made live by an analyst who did not write it: ADR-146
-Amendments 6 and 9); the golden
+coordinator's number (chapter 9) and the rule `P1_SENTENCE` has been made live after the bookings
+load (drafted and tested by the case's Author, made live by an analyst who did not write it:
+ADR-146 Amendments 6 and 9); the golden
 tests (`tests/scenarios/test_pid_monitoring_storyline.py`) load the batches through the committed
 recipes and assert exactly these.
 """
@@ -90,9 +90,10 @@ NEW_CONTACTS_HEADER = (
     "sequence", *HANDLING_COLUMNS,
 )  # fmt: skip
 
-#: The rule the case's Author writes as a sentence in chapter 9 (ADR-133 decision 1), made live by an
-#: analyst who did not write it (ADR-146 Amendments 6 and 9), after the bookings load: "When an Endpoint whose endpoint kind is msisdn is within 2 steps of a Device,
-#: raise a high-severity alert for the case, after each load commits." A phone number is within
+#: The rule the case's Author writes as a sentence in chapter 9 (ADR-133 decision 1), made live by
+#: an analyst who did not write it (ADR-146 Amendments 6 and 9), after the bookings load:
+#: "When an Endpoint whose endpoint kind is msisdn is within 2 steps of a Device, raise a
+#: high-severity alert for the case, after each load commits." A phone number is within
 #: two steps of a handset only through a seized SIM that called it (`PAIRED_WITH` then
 #: `COMMUNICATED_WITH`): no other path in the plan reaches a `Device` in two steps. Plain data, so
 #: this module imports nothing; `schemas.sentences.RuleSentence` validates it.
