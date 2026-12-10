@@ -2113,8 +2113,9 @@ Stated explicitly because the default behaviours are all wrong for this domain.
   store reading at a steady rate (3 MB and 12 MB puts alike; B-izi's report
   `2026-12-10_1516_B-izi-item1-drip-matrix-and-run4.md`, item 1 of the 0.7.5 UX phase):
   `interactive` passes at 1 MB/s and fails at 200 KB/s and 50 KB/s; `background` passes at 1 MB/s
-  and 200 KB/s and fails at 50 KB/s. So a person's write takes 15 s, which by those figures passes a
-  store at 200 KB/s (not itself measured at 15 s). These are the store's speeds, not a person's
+  and 200 KB/s and fails at 50 KB/s. So a person's write takes 15 s, which passes a store at 200 KB/s:
+  a 3 MB write in 15.7 s, measured in Linux at 15 s (B-izi's report
+  `2026-12-10_1638_B-izi-live-fetch-and-drip-row-lease-back.md`). These are the store's speeds, not a person's
   connection's: a person's upload reaches the Conduit whole before the store is asked. Who waits is
   the caller's to say; whether a call reads or writes is the store's own, whose write path builds
   its client with `for_writing` (`tests/conduit_common/test_s3_write_profile.py` holds each). Where
