@@ -92,6 +92,8 @@ class FakeProbes:
         }
         #: Free disk by folder, else `disk_gb` (a server's Docker root can be another disk).
         self.disk_by_path: dict[str, float] = {}
+        #: `(total, used, free)` in bytes `disk_usage` answers, else a nearly empty petabyte (R228).
+        self.usage: tuple[int, int, int] | None = None
         #: Ports held on some interface, not necessarily loopback (ADR-114 Amendment 33): the
         #: loopback probe (`port_free`) does not see them, as the real one does not.
         self.held_elsewhere: set[int] = set()
@@ -131,6 +133,13 @@ class FakeProbes:
     def free_disk_gb(self, path: Path) -> float:
         self.asked.append(("disk", str(path)))
         return self.disk_by_path.get(str(path), self.disk_gb)
+
+    def disk_usage(self, path: Path) -> tuple[int, int, int]:
+        if self.usage is not None:
+            return self.usage
+        # A near-empty disk, so a test of another check never meets this one.
+        free = int(self.free_disk_gb(path) * 1e9)
+        return 10**15, 10**9, free
 
     def port_free(self, port: int) -> bool:
         return port not in self.busy_ports

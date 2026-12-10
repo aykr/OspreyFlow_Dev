@@ -30,6 +30,14 @@ MAX_MAP_COUNT = 262144
 #: The platforms the releases are built for (`.github/workflows/release.yml`).
 RELEASE_ARCHITECTURES = ("x86_64", "amd64")
 MIN_DISK_GB = 60.0
+#: OpenSearch's own defaults, `cluster.routing.allocation.disk.watermark.flood_stage` and `...high`
+#: (R228, item 6): the share of a disk in use at which it stops writing, and starts moving shards.
+#: **A copy of `harness/preflight/disk.py`'s two constants and its projection** (this package may
+#: not import the checkout's harness: ADR-114 decision 3); `tests/cli/test_doctor_disk_share.py`
+#: fails if they ever differ.
+OPENSEARCH_FLOOD_STAGE = 0.95
+OPENSEARCH_HIGH_WATERMARK = 0.90
+PROJECTED_GROWTH_BYTES = 20 * 1024**3
 #: The front proxy's, for the Lite address `http://ospreyflow.localhost` (ADR-114 Amendment 4): the
 #: only port a Lite deployment publishes to other machines.
 LITE_PORTS = (80,)
@@ -235,6 +243,7 @@ class Probes(Protocol):
     def docker_info(self) -> dict[str, object] | None: ...
     def compose_version(self) -> str | None: ...
     def free_disk_gb(self, path: Path) -> float: ...
+    def disk_usage(self, path: Path) -> tuple[int, int, int]: ...
     def port_free(self, port: int) -> bool: ...
     def ours(self, port: int) -> bool: ...
     def kube_context(self) -> str | None: ...
@@ -327,6 +336,13 @@ class SystemProbes:
         while not probe.exists() and probe != probe.parent:
             probe = probe.parent
         return shutil.disk_usage(probe).free / 1e9
+
+    def disk_usage(self, path: Path) -> tuple[int, int, int]:
+        probe = path
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        usage = shutil.disk_usage(probe)
+        return usage.total, usage.used, usage.free
 
     def port_free(self, port: int) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -523,7 +539,44 @@ def _docker_checks(probes: Probes, product: Path) -> list[Check]:
             "" if roomy else "Free up disk space, or move the checkout to a larger drive.",
         )
     )
+    total, used, _free = probes.disk_usage(product)
+    if (share := disk_share_check(total, used)) is not None:
+        checks.append(share)
     return checks
+
+
+def disk_share_check(total: int, used: int) -> Check | None:
+    """R228, item 6: the share of this computer's disk in use once the install's projected growth
+    is added, against OpenSearch's own watermarks: refused at the flood stage (it stops writing, and
+    the search index fails with a 403), a warning at the high one. The same verdict as the harness's
+    preflight (`harness/preflight/disk.py`), which reads the container runtime's own filesystem when
+    `ospreyflow install` applies; this reads the disk the checkout is on, so the answer comes before
+    anything is asked or built."""
+    after = used + PROJECTED_GROWTH_BYTES
+    share = after / total if total > 0 else 0.0
+    percent = f"{share * 100:.0f}%"
+
+    def to_free(limit: float) -> int:
+        return max(1, -(-(after - int(total * limit)) // 10**9))
+
+    if share >= OPENSEARCH_FLOOD_STAGE:
+        return Check(
+            "disk-share", False,
+            f"The disk would be {percent} full after the build; OpenSearch stops writing at "
+            f"{OPENSEARCH_FLOOD_STAGE * 100:.0f}%.",
+            f"Free about {to_free(OPENSEARCH_FLOOD_STAGE)} GB, then run the install again.",
+        )  # fmt: skip
+    if share >= OPENSEARCH_HIGH_WATERMARK:
+        return Check(
+            "disk-share", True,
+            f"The disk would be {percent} full after the build; OpenSearch starts moving shards "
+            f"away at {OPENSEARCH_HIGH_WATERMARK * 100:.0f}% and stops writing at "
+            f"{OPENSEARCH_FLOOD_STAGE * 100:.0f}%.",
+            f"Free about {to_free(OPENSEARCH_HIGH_WATERMARK)} GB to stay clear of the high "
+            "watermark. The install goes on.",
+            warn=True,
+        )  # fmt: skip
+    return None  # nothing to say: the doctor's passing lines stay as they were
 
 
 def _port_check(probes: Probes, port: int) -> Check:
@@ -610,9 +663,7 @@ def run_doctor(
     if joins_by_email and not any(c.name == "organisation-trust-email" for c in checks):
         checks.append(trust_email_check())
     return (
-        checks
-        + model_key_checks(model_states)
-        + submission_handlings_checks(submissions_waiting)
+        checks + model_key_checks(model_states) + submission_handlings_checks(submissions_waiting)
     )
 
 

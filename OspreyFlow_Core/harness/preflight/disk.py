@@ -25,9 +25,20 @@ import subprocess
 from pathlib import Path
 
 from harness.preflight.context import PreflightContext
-from harness.preflight.result import CheckResult, failed, passed, skipped
+from harness.preflight.result import CheckResult, failed, passed, skipped, warned
 
 NAME = "disk"
+
+#: OpenSearch's own defaults for how full a disk may be before it acts (R228, item 6; the owner's
+#: ruling of 10 December 2026), the settings `cluster.routing.allocation.disk.watermark.flood_stage`
+#: and `cluster.routing.allocation.disk.watermark.high`. At the flood stage OpenSearch makes every
+#: index on the disk read-only (`index_create_block_exception`, a 403, on the next write: run 3 r2's
+#: pack-walkthroughs failed so at the search index stage); at the high one it starts moving shards
+#: away. **The deployment does not override them**: `harness/render.py` gives OpenSearch only
+#: `discovery.type: single-node` (read on 10 December 2026), so the defaults are what runs. A
+#: deployment that sets either one in its own OpenSearch settings must change these two to match.
+OPENSEARCH_FLOOD_STAGE = 0.95
+OPENSEARCH_HIGH_WATERMARK = 0.90
 
 
 def _gib(value: int) -> str:
@@ -51,7 +62,7 @@ def check(context: PreflightContext) -> CheckResult:
     required = context.projected_staging_bytes
 
     try:
-        _total, _used, free = context.disk_probe(measured_at)
+        total, used, free = context.disk_probe(measured_at)
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         return skipped(
             NAME,
@@ -100,7 +111,7 @@ def check(context: PreflightContext) -> CheckResult:
         ingest_note,
     )
     if free >= required:
-        return passed(NAME, detail=detail)
+        return _by_share(total, used, required, detail)
 
     return failed(
         NAME,
@@ -119,3 +130,53 @@ def check(context: PreflightContext) -> CheckResult:
         ),
         detail=detail,
     )
+
+
+def _gb_to_free(used_after: int, total: int, limit: float) -> int:
+    """Whole gigabytes (10^9 bytes, rounded up) to take off `used_after` so the share in use is
+    below `limit`."""
+    over = used_after - int(total * limit)
+    return max(1, -(-over // 10**9))
+
+
+def _by_share(total: int, used: int, projected: int, detail: tuple[str, ...]) -> CheckResult:
+    """The share of the disk in use **after the projected growth**, against OpenSearch's watermarks.
+    The projection is the only growth the code projects (the staging volume's placeholder); the
+    images and the indexes an install adds are not projected anywhere, so they are not guessed here
+    (a gap named in `05_DEPLOYMENT.md` §2.1's note above)."""
+    if total <= 0:
+        return passed(NAME, detail=detail)
+    after = used + projected
+    share = after / total
+    percent = f"{share * 100:.0f}%"
+    shown = (*detail, f"share of the disk in use after the projected growth: {percent}")
+    if share >= OPENSEARCH_FLOOD_STAGE:
+        return failed(
+            NAME,
+            what_is_wrong=(
+                f"the disk would be {percent} full after the build; OpenSearch stops writing at "
+                f"{OPENSEARCH_FLOOD_STAGE * 100:.0f}% (its flood stage), and the search index "
+                "would fail with a 403 the first time it is written."
+            ),
+            what_to_do=(
+                f"Free about {_gb_to_free(after, total, OPENSEARCH_FLOOD_STAGE)} GB (on Docker "
+                "Desktop: Settings → Resources → Disk usage, or `docker system prune`), then run "
+                "the install again."
+            ),
+            detail=shown,
+        )
+    if share >= OPENSEARCH_HIGH_WATERMARK:
+        return warned(
+            NAME,
+            what_is_wrong=(
+                f"the disk would be {percent} full after the build; OpenSearch starts moving "
+                f"shards away at {OPENSEARCH_HIGH_WATERMARK * 100:.0f}% and stops writing at "
+                f"{OPENSEARCH_FLOOD_STAGE * 100:.0f}%, so the next large load could fail."
+            ),
+            what_to_do=(
+                f"Free about {_gb_to_free(after, total, OPENSEARCH_HIGH_WATERMARK)} GB to stay "
+                "clear of the high watermark. The install goes on."
+            ),
+            detail=shown,
+        )
+    return passed(NAME, detail=shown)

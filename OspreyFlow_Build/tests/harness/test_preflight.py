@@ -170,6 +170,117 @@ def test_disk_measures_the_nearest_existing_parent_of_an_uncreated_staging_root(
     assert str(tmp_path) in " ".join(result.detail)
 
 
+# --- (b.0) the share of the disk in use, after the projected growth (R228, item 6) ------------
+#
+# Run 3 r2's pack-walkthroughs failed with OpenSearch 403 `index_create_block_exception` at the
+# search index stage. The check above compares free BYTES with the projection; OpenSearch blocks on
+# the SHARE of the disk in use (`cluster.routing.allocation.disk.watermark.flood_stage`, 95% by
+# default; `...high`, 90%). Planted through the real call site: `shutil.disk_usage`'s own shape
+# (a named tuple of total, used, free), read by the check's own probe.
+#
+# The figures of run 3 r2 itself are not on record in the repository (the 403's text names the
+# index, not the disk), so the large-disk twin below is the shape it must have had — plenty of
+# free bytes in absolute terms, over 95% of a very large disk — not its measured numbers.
+
+from collections import namedtuple  # noqa: E402  (kept beside its only users)
+
+_USAGE = namedtuple("usage", ["total", "used", "free"])  # noqa: PYI024  shutil.disk_usage's own shape
+
+
+def _disk_at(
+    monkeypatch: pytest.MonkeyPatch,
+    context: PreflightContext,
+    tmp_path: Path,
+    *,
+    total: int,
+    share_after_growth: float,
+    projected: int = 20 * GIB,
+) -> None:
+    """A disk whose share in use, once the projected staging volume is added, is `share_after_growth`."""
+    used = round(total * share_after_growth) - projected
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: _USAGE(total, used, total - used))
+    context.disk_probe = shutil.disk_usage  # the real name, read after the plant, as the default probe's shape
+    context.config.components.storage.staging = str(tmp_path)
+    context.projected_staging_bytes = projected
+
+
+def test_a_disk_96_percent_full_after_the_build_is_refused_with_what_to_free(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _disk_at(monkeypatch, context, tmp_path, total=1000 * GIB, share_after_growth=0.96)
+    result = disk.check(context)
+
+    assert result.status is Status.FAIL
+    said = result.what_is_wrong + " " + result.what_to_do
+    assert "96%" in said and "95%" in said, said
+    assert "OpenSearch stops writing" in said
+    # 1 % of 1000 GiB is 10.7 GB: freed, the disk is back under the flood stage. Said in whole GB.
+    assert "Free about 11 GB" in said, said
+
+
+def test_a_disk_just_under_the_flood_stage_is_a_warning_not_a_refusal(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _disk_at(monkeypatch, context, tmp_path, total=1000 * GIB, share_after_growth=0.949)
+    result = disk.check(context)
+    assert result.status is Status.WARN
+    assert result.ok, "a warning never blocks the install"
+    assert "95%" in result.what_is_wrong + result.what_to_do
+
+
+def test_a_disk_91_percent_full_after_the_build_is_a_warning_with_what_to_free(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _disk_at(monkeypatch, context, tmp_path, total=1000 * GIB, share_after_growth=0.91)
+    result = disk.check(context)
+    assert result.status is Status.WARN
+    said = result.what_is_wrong + " " + result.what_to_do
+    assert "91%" in said and "90%" in said and "Free about" in said, said
+
+
+def test_a_disk_just_under_the_high_watermark_says_nothing(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _disk_at(monkeypatch, context, tmp_path, total=1000 * GIB, share_after_growth=0.899)
+    result = disk.check(context)
+    assert result.status is Status.PASS
+    assert result.what_is_wrong == ""
+
+
+def test_a_disk_80_percent_full_after_the_build_says_nothing(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _disk_at(monkeypatch, context, tmp_path, total=1000 * GIB, share_after_growth=0.80)
+    assert disk.check(context).status is Status.PASS
+
+
+def test_a_very_large_disk_over_95_percent_full_is_refused_though_its_free_bytes_are_plenty(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The twin the free-bytes check alone passes: 100 TiB at 96% leaves 4 TiB free, 200 times the
+    projection, and OpenSearch blocks writes all the same."""
+    total = 100 * 1024 * GIB
+    _disk_at(monkeypatch, context, tmp_path, total=total, share_after_growth=0.96)
+    free = total - (round(total * 0.96) - 20 * GIB)
+    assert free > 100 * context.projected_staging_bytes, "the old check would pass this one"
+    result = disk.check(context)
+    assert result.status is Status.FAIL
+    assert "96%" in result.what_is_wrong + result.what_to_do
+
+
+def test_the_projection_counts_towards_the_share(
+    context: PreflightContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """94% in use today and a 100 GiB projection on a 1000 GiB disk is 104%: the share is judged
+    after the growth, not before it."""
+    total = 1000 * GIB
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: _USAGE(total, 940 * GIB, 60 * GIB))
+    context.disk_probe = shutil.disk_usage
+    context.config.components.storage.staging = str(tmp_path)
+    context.projected_staging_bytes = 50 * GIB  # fits the 60 GiB free (the old check passes), 99% after
+    assert disk.check(context).status is Status.FAIL
+
+
 # --- (b.1) round 10 — verdicts on the container runtime, never the host --------
 
 
