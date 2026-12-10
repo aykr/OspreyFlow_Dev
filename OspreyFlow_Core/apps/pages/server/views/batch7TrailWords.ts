@@ -18,6 +18,16 @@ export const MOST_SUBJECTS = 2;
 /** The adapters' own cap on one sightings answer (`_MAX_SIGHTINGS`, both analytics adapters): an answer this long may be cut short. */
 export const SIGHTINGS_CAP = 5000;
 
+/** The most vehicles and people whose sightings are read to count them for the list (R231); past this, none is read. */
+export const MOST_TO_COUNT = 50;
+
+/** The most of those reads in flight at once. */
+export const COUNT_READS_AT_ONCE = 6;
+
+/** How long one of those reads may take before the list is said to be uncounted: a person is waiting for the page (the Conduit's own
+ * limit for a person's read, R222: 5 s). */
+export const COUNT_DEADLINE_MS = 5_000;
+
 /** "Seen together"'s tolerance (R33): whole minutes, 15 by default, 1 to 1440. */
 export const TOLERANCE = { default: 15, least: 1, most: 1440 } as const;
 
@@ -122,6 +132,12 @@ export const TRAIL_WORDS = {
   lede: "Play where a person or vehicle was seen, in time order, from camera and number-plate reads. Choose up to two from the vehicles and people on the case's graph, or send one here from the graph with “Play on the map”.",
   subjectsLegend: "Whom to play",
   subjectsHint: "Choose up to two.",
+  // R231: only those with sightings, each counted, up to MOST_TO_COUNT of them.
+  subjectsHintCounted: "Choose up to two. Only the vehicles and people with sightings are listed, each with how many.",
+  tooManyToCount: (n: number): string =>
+    `The case's graph has ${count(n, "vehicle or person", "vehicles and people")}. Sightings are counted only when there are ${MOST_TO_COUNT} or fewer, so all of them are listed, without counts, including any with no sightings.`,
+  noneWithSightings: "No vehicle or person on this case's graph has any sightings, so there is nobody to play.",
+  countsFailed: "The sightings could not be read just now, so every vehicle and person on the case's graph is listed, without counts. Try again in a few minutes.",
   // C-0154, Q3 (a): the case's own map, so its subjects are on the case's graph.
   noSubjects: "The case's graph has no vehicles or people, so there is nobody to play. Put a vehicle or a person on the graph to play their sightings.",
   fromLabel: "From (UTC)",
@@ -149,6 +165,7 @@ export const TRAIL_WORDS = {
   defaultSlice: "No slice was typed, so the trail shows the day of the first sighting.",
   counted: (name: string, n: number): string => `${name}: ${count(n, "sighting", "sightings")} in this slice`,
   countedInAll: (name: string, n: number): string => `${name}: ${count(n, "sighting", "sightings")} in all`,
+  countedInAllAtLeast: (name: string, n: number): string => `${name}: at least ${count(n, "sighting", "sightings")} in all`,
   mayBeMore: (name: string): string => `The service sends at most ${SIGHTINGS_CAP.toLocaleString("en-GB")} sightings at once, and sent that many for ${name}, so there may be more. Narrow the time slice to see them all.`,
   noneAtAll: "None of the people or vehicles you chose has a sighting.",
   noneInSlice: "There is no sighting in this slice. Change the slice to see more.",
@@ -192,6 +209,7 @@ export const TRAIL_WORDS = {
   // "Play on the map" from the graph (R32).
   playChosen: (name: string): string => `${name} is chosen, sent from the graph.`,
   playNotHere: "The person or vehicle sent from the graph is not one of this view's vehicles or people, so nobody is chosen. Choose from the list, or open another view.",
+  playNoSightings: (name: string): string => `${name}, sent from the graph, has no sightings, so there is nothing to play. Choose from the list.`,
 } as const;
 
 /** The words the trail's module reads from its part of the data block. */

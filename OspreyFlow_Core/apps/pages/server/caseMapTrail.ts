@@ -21,12 +21,15 @@
  *
  * The page filters nothing the Conduit sends and decides nothing about access (rules 3 and 4).
  */
-import { v1 } from "./conduit.js";
+import { ConduitDeadline, v1 } from "./conduit.js";
 import type { Reply } from "./conduit.js";
 import type { MapPartInput, MapPartOutput } from "./caseMapParts.js";
 import { readsOn } from "./views/analyticsGates.js";
 import {
+  COUNT_DEADLINE_MS,
+  COUNT_READS_AT_ONCE,
   MOST_SUBJECTS,
+  MOST_TO_COUNT,
   PATTERNS,
   SIGHTINGS_CAP,
   SPEEDS,
@@ -101,16 +104,53 @@ export function rightOf(reply: Reply): string | undefined {
   return isObject(detail) && detail["error"] === "right_required" && typeof detail["right"] === "string" && /^[a-z][a-z_]*$/.test(detail["right"]) ? detail["right"] : undefined;
 }
 
-/** One subject's sightings, in the window or in all. */
-async function sightingsOf(input: MapPartInput, id: string, window: { valid_from: string; valid_to: string } | undefined): Promise<Read> {
+/** One subject's sightings, in the window or in all. `deadline`: the read is the list's count (R231), bounded by its own deadline, and a
+ * Conduit that cannot be reached or does not answer in time is a problem said in words, not the page's failure. */
+async function sightingsOf(input: MapPartInput, id: string, window: { valid_from: string; valid_to: string } | undefined, deadline?: number): Promise<Read> {
   const filter = { investigation_scope: input.caseId, node_ids: [id], ...(window ? { window } : {}) };
-  const reply = await input.call({ method: "POST", path: v1("analytics", "sightings"), json: { filter } });
+  let reply: Reply;
+  try {
+    reply = await input.call({ method: "POST", path: v1("analytics", "sightings"), json: { filter }, ...(deadline === undefined ? {} : { deadline: AbortSignal.timeout(deadline) }) });
+  } catch (error) {
+    if (deadline !== undefined && error instanceof ConduitDeadline) return { problem: TRAIL_WORDS.countsFailed };
+    throw error;
+  }
   if (reply.status === 401) input.ended();
   if (reply.status === 404) return { notFound: true };
   const rows = reply.status === 200 ? readSightings(reply.json) : undefined;
   if (rows !== undefined) return { rows };
   const right = rightOf(reply);
-  return { problem: right === undefined ? TRAIL_WORDS.failed : TRAIL_WORDS.rightNeeded(rightName(right)) };
+  if (right !== undefined) return { problem: TRAIL_WORDS.rightNeeded(rightName(right)) };
+  return { problem: deadline === undefined ? TRAIL_WORDS.failed : TRAIL_WORDS.countsFailed };
+}
+
+/** `work` over `items`, at most `most` at a time, each answer in its item's place. */
+async function atMost<T, R>(items: readonly T[], most: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      out[i] = await work(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(most, items.length) }, worker));
+  return out;
+}
+
+/**
+ * The list's counts (R231): each subject's sightings over all time, one read a subject with no window, as the reader may see them (the
+ * Conduit leaves out what they may not: a subject whose every sighting is withheld answers as one with none, so the page cannot tell them
+ * apart and lists neither). Past `MOST_TO_COUNT` nothing is read; a read that fails or is not answered in time leaves the list uncounted.
+ */
+async function countsOf(input: MapPartInput, subjects: readonly Subject[]): Promise<{ rows: Map<string, Seen[]> } | { note: string } | { problem: string } | { notFound: true }> {
+  if (subjects.length > MOST_TO_COUNT) return { note: TRAIL_WORDS.tooManyToCount(subjects.length) };
+  const reads = await atMost(subjects, COUNT_READS_AT_ONCE, (s) => sightingsOf(input, s.id, undefined, COUNT_DEADLINE_MS));
+  if (reads.some((r) => "notFound" in r)) return { notFound: true };
+  const problem = reads.find((r): r is { problem: string } => "problem" in r);
+  if (problem !== undefined) return { problem: problem.problem };
+  return { rows: new Map(subjects.map((s, i) => [s.id, (reads[i] as { rows: Seen[] }).rows])) };
 }
 
 /** The page of pairs the page asks for at once (the route's default and the note's example). */
@@ -185,6 +225,28 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   const base = { caseId: input.caseId, keep: input.keep, words: TRAIL_WORDS };
   if (subjects.length === 0) return { view: { ...base, nobody: TRAIL_WORDS.noSubjects } };
 
+  // R231: the list holds only those with sightings, each counted, when the reads are on and there are few enough to read. Each keeps its
+  // index among all the candidates, so an address names the same subject whether the list was counted or not.
+  let counted: Map<string, Seen[]> | undefined;
+  let countNote: string | undefined;
+  let countProblem: string | undefined;
+  if (readsOn("trail")) {
+    const counts = await countsOf(input, subjects);
+    if ("notFound" in counts) return { notFound: true };
+    if ("rows" in counts) counted = counts.rows;
+    else if ("note" in counts) countNote = counts.note;
+    else countProblem = counts.problem;
+  }
+  const seenIn = (s: Subject): Seen[] => counted?.get(s.id) ?? [];
+  const listed = counted === undefined ? subjects : subjects.filter((s) => seenIn(s).length > 0);
+  if (listed.length === 0) return { view: { ...base, nobody: TRAIL_WORDS.noneWithSightings } };
+  const label = (s: Subject): string => {
+    if (counted === undefined) return s.name;
+    const n = seenIn(s).length;
+    return n >= SIGHTINGS_CAP ? TRAIL_WORDS.countedInAllAtLeast(s.name, n) : TRAIL_WORDS.countedInAll(s.name, n);
+  };
+  const isListed = (index: number): boolean => listed.some((s) => s.index === index);
+
   const q = input.query;
   const twice = SINGLE_FIELDS.some((name) => q[name] !== undefined && typeof q[name] !== "string");
   const field = (name: Single): string | undefined => (twice || typeof q[name] !== "string" ? undefined : (q[name] as string));
@@ -195,7 +257,7 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   const values: unknown[] = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
   let chosen: number[] = [];
   let subjectsError: string | undefined;
-  if (!values.every((v) => isIndex(v, subjects.length))) subjectsError = TRAIL_WORDS.notInList;
+  if (!values.every((v) => isIndex(v, subjects.length) && isListed(Number(v)))) subjectsError = TRAIL_WORDS.notInList;
   else {
     chosen = [...new Set((values as string[]).map(Number))].sort((a, b) => a - b);
     if (chosen.length > MOST_SUBJECTS) subjectsError = TRAIL_WORDS.tooMany(chosen.length);
@@ -206,8 +268,9 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   let played: string | undefined;
   if (raw === undefined && play !== undefined) {
     const found = subjects.find((s) => s.id === play);
-    if (found) chosen = [found.index];
-    played = found ? TRAIL_WORDS.playChosen(found.name) : TRAIL_WORDS.playNotHere;
+    // R231: one with no sightings the reader may see is said so, and nobody is chosen.
+    if (found && isListed(found.index)) chosen = [found.index];
+    played = found === undefined ? TRAIL_WORDS.playNotHere : isListed(found.index) ? TRAIL_WORDS.playChosen(found.name) : TRAIL_WORDS.playNoSightings(found.name);
   }
 
   // The slice: both ends typed, or neither (the day of the first sighting).
@@ -238,7 +301,10 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
 
   const view: Record<string, unknown> = {
     ...base,
-    items: subjects.map((s) => ({ value: String(s.index), text: s.name, checked: chosen.includes(s.index) })),
+    items: listed.map((s) => ({ value: String(s.index), text: label(s), checked: chosen.includes(s.index) })),
+    hint: counted === undefined ? TRAIL_WORDS.subjectsHint : TRAIL_WORDS.subjectsHintCounted,
+    countNote,
+    problem: countProblem,
     subjectsError,
     fromError,
     toError,
@@ -264,7 +330,9 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   if (slice === undefined) {
     let first: number | undefined;
     for (const s of playing) {
-      const read = await sightingsOf(input, s.id, undefined);
+      // The counts' own read of this subject, where the list was counted: never read twice in one render.
+      const known = counted?.get(s.id);
+      const read: Read = known !== undefined ? { rows: known } : await sightingsOf(input, s.id, undefined);
       if ("notFound" in read) return { notFound: true };
       if ("problem" in read) return { view: { ...view, problem: read.problem } };
       const t = read.rows[0]?.t;

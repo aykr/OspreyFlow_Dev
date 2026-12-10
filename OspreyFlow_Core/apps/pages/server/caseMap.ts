@@ -52,7 +52,7 @@ import { placeCheck } from "./caseMapProvenance.js";
 import { respondPart } from "./caseMapRespond.js";
 import { trailPart } from "./caseMapTrail.js";
 import type { HeatPart } from "./caseMapHeat.js";
-import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
@@ -251,7 +251,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     try {
       return await conduit(what);
     } catch (error) {
-      if (error instanceof ConduitUnreachable) throw new Unreadable();
+      // A call's own deadline (the trail's counts, R231) is the part's to say in words; any other is the page's failure.
+      if (error instanceof ConduitUnreachable && !(error instanceof ConduitDeadline)) throw new Unreadable();
       throw error;
     }
   };

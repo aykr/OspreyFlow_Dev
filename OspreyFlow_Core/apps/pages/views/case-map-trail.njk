@@ -24,7 +24,8 @@
 <form method="get" action="/cases/map" id="case-map-trail-form" novalidate>
 <input type="hidden" name="case" value="{{ t.caseId }}">
 {% for k in t.keep %}<input type="hidden" name="{{ k.name }}" value="{{ k.value }}">{% endfor %}
-{{ checkboxes({ name: "trail", id: "trail", legend: tw.subjectsLegend, hint: tw.subjectsHint, items: t.items, error: t.subjectsError or false }) }}
+{% if t.countNote %}<p id="case-map-trail-uncounted">{{ t.countNote }}</p>{% endif %}
+{{ checkboxes({ name: "trail", id: "trail", legend: tw.subjectsLegend, hint: t.hint, items: t.items, error: t.subjectsError or false }) }}
 {{ textField({ id: "trail-from", name: "trail_from", label: tw.fromLabel, hint: tw.sliceHint, value: t.from, error: t.fromError or false, width: "medium" }) }}
 {{ textField({ id: "trail-to", name: "trail_to", label: tw.toLabel, value: t.to, error: t.toError or false, width: "medium" }) }}
 {{ textField({ id: "trail-tolerance", name: "trail_tolerance", label: tw.toleranceLabel, hint: tw.toleranceHint, value: t.tolerance, error: t.toleranceError or false, numeric: true, width: "short" }) }}
