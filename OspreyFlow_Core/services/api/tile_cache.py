@@ -20,9 +20,11 @@ from datetime import UTC, datetime, timedelta
 import pyarrow.fs as pa_fs
 from services.ingest.staging import ObjectStorageConfig, filesystem
 
+from conduit_common.s3 import S3Profile
 
-def tile_cache_storage_config() -> ObjectStorageConfig:
-    return ObjectStorageConfig.named("MINIO_TILE_CACHE_BUCKET", "tile-cache")
+
+def tile_cache_storage_config(*, profile: S3Profile = "background") -> ObjectStorageConfig:
+    return ObjectStorageConfig.named("MINIO_TILE_CACHE_BUCKET", "tile-cache", profile=profile)
 
 
 def cache_key_for(provider_id: str, z: int, x: int, y: int) -> str:

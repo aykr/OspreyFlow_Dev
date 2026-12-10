@@ -218,7 +218,7 @@ class ObjectTileStore:
     def __init__(self) -> None:
         from .tile_cache import tile_cache_storage_config
 
-        self._storage = tile_cache_storage_config()
+        self._storage = tile_cache_storage_config(profile="background")  # the prefetch, a job
 
     def read(self, object_key: str, ttl_days: int) -> bytes | None:
         from .tile_cache import read_cached_tile

@@ -991,6 +991,7 @@ from .list_schedule import owner_refusal_words as list_owner_refusal_words
 from .load_checks import READ_ONLY, ChecksRefused, check_choice, checks_view, would_raise
 from .load_records import LedgerSink, may_see_counts, released_from_of, report_view
 from .mapconfig_loader import load_approved_servers, load_map_config, public_view
+from .media_store import open_media_store
 from .model_impact import flag_reason, impact_of, pack_types_of
 from .model_routing import (
     EngineRefused,
@@ -1423,7 +1424,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # WP-DS item 4 (ADR-140 Amendment 25): every case's read of events counts the datasets it
     # reads, a load's events being its dataset's (`event_scope.CaseDatasetEvents`).
     analytics = with_case_datasets(resources.analytics, datasets_store)
-    media = resources.media
+    # `conduit_common.s3`: a person's request reads and writes files in the `interactive` profile; a
+    # run started by a request (ingest, held rows released) keeps the run's own, `background`.
+    media = open_media_store(profile="interactive")
+    run_media = resources.media
     recogniser = resources.recogniser
     compute = resources.compute
     jobs = resources.jobs
@@ -1710,6 +1714,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.pipeline_recogniser_for = resources.recogniser_for
     app.state.online_geocode = resources.online_geocode
     app.state.media = media
+    app.state.run_media = run_media
     app.state.document_reader = DocumentReaderService(
         app.state.working_set, analytics, graph, extraction_candidates, investigations, media
     )
@@ -1775,7 +1780,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.studio_recipes = studio_recipes
     app.state.sources = source_store
     app.state.list_store = list_store
-    app.state.list_rows = ParquetListRows(ObjectStorageConfig.from_env())
+    # A run's and a schedule's list rows, and a person's (`conduit_common.s3`).
+    app.state.list_rows = ParquetListRows(ObjectStorageConfig.from_env(profile="background"))
+    app.state.person_list_rows = ParquetListRows(
+        ObjectStorageConfig.from_env(profile="interactive")
+    )
     app.state.target_models = target_model_store
     app.state.case_views = case_view_store
     app.state.run_orders = run_order_store
@@ -1817,8 +1826,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.handling_scheme = handling_scheme
     app.state.deployment_ceiling = deployment_ceiling
     app.state.yardstick = yardstick
-    app.state.site_image_storage = site_image_storage_config()
-    app.state.tile_cache_storage = tile_cache_storage_config()
+    # A person's requests (`conduit_common.s3`); the daily purge below has its own.
+    app.state.site_image_storage = site_image_storage_config(profile="interactive")
+    app.state.tile_cache_storage = tile_cache_storage_config(profile="interactive")
     app.state.analytics = analytics
     # `06_DECISIONS.md` ADR-029/Phase 7 Stage 3: Tier 2 only (built in `build_run_resources`) —
     # Tier 1 (`graphology`, a Node harness, conformance-only) and Tier 3 (Phase 8a's `cluster`
@@ -1921,7 +1931,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # claim, as the sweep above).
     async def _purge_day(day: date) -> site_purge_module.PurgeSaid:
         return await site_purge_module.purge_site_plans(
-            sites, app.state.site_image_storage, now=datetime.now(UTC)
+            sites, site_image_storage_config(profile="background"), now=datetime.now(UTC)
         )
 
     purge_task = asyncio.create_task(site_purge_module.run_daily_purge(valkey, _purge_day))
@@ -2191,8 +2201,9 @@ def get_list_store(request: Request) -> ListStore:
 
 
 def get_list_rows(request: Request) -> ListRows:
-    """Where a list's versions are kept: the object store; a test app gets the twin."""
-    rows = getattr(request.app.state, "list_rows", None)
+    """Where a list's versions are kept: the object store, as a person's request reads it
+    (`conduit_common.s3`'s `interactive`); a test app gets the twin."""
+    rows = _person_list_rows(request.app.state)
     if rows is None:
         rows = InMemoryListRows()
         request.app.state.list_rows = rows
@@ -2267,6 +2278,12 @@ async def _rules_on_list_refresh(state: Any, done: ListImport, owner: str) -> No
         logger.exception("the rules naming list %s could not be started", done.list_id)
 
 
+def _person_list_rows(state: Any) -> ListRows | None:
+    """A list's rows as a person's request reads them (`interactive`); a test app's own `list_rows`
+    where it sets no other."""
+    return getattr(state, "person_list_rows", None) or getattr(state, "list_rows", None)
+
+
 def _rule_lists_of(state: Any) -> rule_editor.RuleListReader:
     """ADR-146 decision 3 (L2.11): how a run reads the Studio list a sentence names, within the
     rule's own dataset, over the running Conduit's stores (each `None` where it has none)."""
@@ -2292,10 +2309,26 @@ RuleReachDep = Annotated[rule_editor.RuleReach, Depends(get_rule_reach)]
 
 
 def get_rule_lists(request: Request) -> rule_editor.RuleListReader:
-    return _rule_lists_of(request.app.state)
+    """A rule's named list as a person's request reads it, a rule's test (`interactive`)."""
+    state = request.app.state
+    return rule_editor.rule_list_reader(
+        datasets=state.datasets if getattr(state, "datasets", None) is not None
+        else InMemoryDatasetStore(),
+        models=getattr(state, "target_models", None),
+        lists=getattr(state, "list_store", None),
+        rows_kept=_person_list_rows(state),
+    )  # fmt: skip
 
 
 RuleListsDep = Annotated[rule_editor.RuleListReader, Depends(get_rule_lists)]
+
+
+def get_run_rule_lists(request: Request) -> rule_editor.RuleListReader:
+    """The same as a run started by a request reads it: ingest (`background`)."""
+    return _rule_lists_of(request.app.state)
+
+
+RunRuleListsDep = Annotated[rule_editor.RuleListReader, Depends(get_run_rule_lists)]
 
 
 def get_case_views(request: Request) -> CaseViewStore:
@@ -3038,10 +3071,21 @@ EntityPicturesDep = Annotated[EntityPictureService, Depends(get_entity_pictures)
 
 
 def get_media(request: Request) -> MediaStore:
+    """The media store as a person's request uses it (`conduit_common.s3`'s `interactive`)."""
     return request.app.state.media  # type: ignore[no-any-return]
 
 
 MediaDep = Annotated[MediaStore, Depends(get_media)]
+
+
+def get_run_media(request: Request) -> MediaStore:
+    """The media store as a run uses it, ingest started by a request too (`background`); a test
+    app with only `media` set gets that."""
+    state = request.app.state
+    return getattr(state, "run_media", None) or state.media  # type: ignore[no-any-return]
+
+
+RunMediaDep = Annotated[MediaStore, Depends(get_run_media)]
 
 
 def get_document_reader(request: Request) -> DocumentReaderService:
@@ -3129,11 +3173,18 @@ AnalyticsDep = Annotated[AnalyticsPort, Depends(get_analytics)]
 
 def get_staging_storage(request: Request) -> ObjectStorageConfig:
     """ADR-140 Amendment 12: where a staged run's Parquet, its sources' raw rows and a reference
-    list's rows are kept, the bucket the engine's own staging names."""
-    return ObjectStorageConfig.from_env()
+    list's rows are kept, the bucket the engine's own staging names; as a person's request reads it
+    (`conduit_common.s3`'s `interactive`)."""
+    return ObjectStorageConfig.from_env(profile="interactive")
+
+
+def get_run_staging_storage(request: Request) -> ObjectStorageConfig:
+    """The same bucket as a run started by a request reads and writes it: ingest (`background`)."""
+    return ObjectStorageConfig.from_env(profile="background")
 
 
 StagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_staging_storage)]
+RunStagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_run_staging_storage)]
 
 
 def get_dataset_types(request: Request) -> DatasetTypesGraph | None:
@@ -18845,7 +18896,7 @@ async def run_studio_recipe(
     graph: GraphDep,
     ontology: OntologyDep,
     analytics: AnalyticsDep,
-    media: MediaDep,
+    media: RunMediaDep,
     repo_root: RecipesRepoRootDep,
     audit: AuditDep,
     jobs: JobsDep,
@@ -18874,10 +18925,10 @@ async def run_studio_recipe(
     investigations: InvestigationsDep,
     influencers: OptionalStrengthInfluencersDep = None,
     models: TargetModelsDep = None,  # type: ignore[assignment]
-    staging_storage: StagingStorageDep = None,  # type: ignore[assignment]
+    staging_storage: RunStagingStorageDep = None,  # type: ignore[assignment]
     list_store: ListStoreDep = None,  # type: ignore[assignment]
     sources: SourcesDep = None,  # type: ignore[assignment]
-    rule_lists: RuleListsDep = None,  # type: ignore[assignment]
+    rule_lists: RunRuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
     dataset_types: DatasetTypesDep = None,
     run_quotas: RunQuotasDep = None,
@@ -21127,7 +21178,7 @@ async def preview_rule_sentence(
             return await rule_editor.list_entries(
                 dataset, list_id, subject, datasets=datasets, models=models,
                 lists=getattr(state, "list_store", None),
-                rows_kept=getattr(state, "list_rows", None),
+                rows_kept=_person_list_rows(state),
             )  # fmt: skip
 
     check_sentence(sentence, model)
@@ -21365,7 +21416,7 @@ async def _save_rule_draft(
         offered = await rule_editor.lists_of(
             dataset, datasets=datasets, models=models,
             lists=getattr(request.app.state, "list_store", None),
-            rows_kept=getattr(request.app.state, "list_rows", None),
+            rows_kept=_person_list_rows(request.app.state),
         )  # fmt: skip
         if relationship.list_id not in {o.id for o in offered if o.kind == "screening"}:
             raise rule_editor.ListNotOffered(relationship.list_id)
@@ -21895,7 +21946,7 @@ async def release_held_rows_route(
     graph: GraphDep,
     ontology: OntologyDep,
     analytics: AnalyticsDep,
-    media: MediaDep,
+    media: RunMediaDep,
     repo_root: RecipesRepoRootDep,
     audit: AuditDep,
     valkey: ValkeyDep,
@@ -21913,7 +21964,7 @@ async def release_held_rows_route(
     datasets: DatasetsDep,
     investigations: InvestigationsDep,
     influencers_store: OptionalStrengthInfluencersDep = None,
-    rule_lists: RuleListsDep = None,  # type: ignore[assignment]
+    rule_lists: RunRuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
 ) -> LoadReportView:
     """A reviewer releases named held rows of one load: they are loaded now, under a new load

@@ -314,7 +314,7 @@ async def run_staged_recipe(
     may_read: Callable[[StagedRef], bool] | None = None,
     **engine: Any,
 ) -> StagedLoad:
-    storage = storage or ObjectStorageConfig.from_env()
+    storage = storage or ObjectStorageConfig.from_env(profile="background")
     prepared = await prepare_staged_load(
         recipe,
         sources=sources,

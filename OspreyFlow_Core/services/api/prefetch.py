@@ -183,7 +183,7 @@ async def prefetch_all(
     """Every `prefetch_areas` entry of every provider that declares a
     cache — what an external cron/CronJob actually invokes via this
     module's own CLI entrypoint below."""
-    storage = tile_cache_storage_config()
+    storage = tile_cache_storage_config(profile="background")
     reports: list[PrefetchReport] = []
     for provider in config.providers:
         if provider.cache is None:

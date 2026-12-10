@@ -47,7 +47,8 @@ def store_from_env(*, allow_bucket_deletion: bool = False) -> fs.S3FileSystem:
         region=s3_region() or "us-east-1",
         allow_bucket_creation=True,
         allow_bucket_deletion=allow_bucket_deletion,
-        **s3_timeouts(),
+        # Backup and restore, run as a one-off: a job (`conduit_common.s3`).
+        **s3_timeouts("background"),
     )
 
 

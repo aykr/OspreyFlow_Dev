@@ -2944,7 +2944,7 @@ async def _seed_sites_into(
     """The case's site plans, through the sites store and the site-image bucket the Conduit uses,
     each addition audited as the route audits an upload."""
     store = await SiteStore.connect(PostgresConfig.from_env().dsn, scheme)
-    storage = site_image_storage_config()
+    storage = site_image_storage_config(profile="background")
 
     def write_image(object_key: str, data: bytes) -> None:
         write_site_image(data, storage=storage, object_key=object_key)

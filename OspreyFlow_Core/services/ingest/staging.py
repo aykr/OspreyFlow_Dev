@@ -42,7 +42,7 @@ import pyarrow as pa
 import pyarrow.fs as pa_fs
 import pyarrow.parquet as pq
 
-from conduit_common.s3 import s3_bucket, s3_keys, s3_region, s3_timeouts
+from conduit_common.s3 import S3Profile, s3_bucket, s3_keys, s3_region, s3_timeouts
 
 
 @dataclass(frozen=True)
@@ -54,16 +54,21 @@ class ObjectStorageConfig:
     bucket: str = "ospreyflow-staging"
     use_ssl: bool = False
     region: str | None = None
+    #: Who waits for a call (`conduit_common.s3`): a person's request, or a job.
+    profile: S3Profile = "background"
 
     @classmethod
-    def from_env(cls) -> ObjectStorageConfig:
+    def from_env(cls, *, profile: S3Profile = "background") -> ObjectStorageConfig:
         """CI and local `docker run` both read connection info from the
         environment — the same pattern `ArcadeDBConfig.from_env` uses."""
-        return cls.named("MINIO_BUCKET", "staging")
+        return cls.named("MINIO_BUCKET", "staging", profile=profile)
 
     @classmethod
-    def named(cls, variable: str, name: str) -> ObjectStorageConfig:
-        """The deployment's connection (`conduit_common.s3`) and one of its buckets."""
+    def named(
+        cls, variable: str, name: str, *, profile: S3Profile = "background"
+    ) -> ObjectStorageConfig:
+        """The deployment's connection (`conduit_common.s3`) and one of its buckets, for the use
+        named: `interactive` where a person's request waits, `background` for a job."""
         access_key, secret_key = s3_keys()
         return cls(
             endpoint=os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
@@ -72,6 +77,7 @@ class ObjectStorageConfig:
             bucket=s3_bucket(variable, name),
             use_ssl=os.environ.get("MINIO_USE_SSL", "false").lower() == "true",
             region=s3_region(),
+            profile=profile,
         )
 
 
@@ -86,7 +92,7 @@ def filesystem(config: ObjectStorageConfig) -> pa_fs.S3FileSystem:
         # per test database, here) — allowed so a fresh MinIO/test run
         # doesn't need a separate provisioning step.
         allow_bucket_creation=True,
-        **s3_timeouts(),
+        **s3_timeouts(config.profile),
     )
 
 

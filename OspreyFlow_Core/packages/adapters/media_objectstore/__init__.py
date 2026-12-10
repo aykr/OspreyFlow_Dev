@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import pyarrow.fs as pa_fs
 
-from conduit_common.s3 import s3_bucket, s3_keys, s3_region, s3_timeouts
+from conduit_common.s3 import S3Profile, s3_bucket, s3_keys, s3_region, s3_timeouts
 from ports.media import MediaNotFoundError
 
 #: The extension a reference carries for each content type the Studio and the reader handle.
@@ -64,10 +64,12 @@ class MediaStoreConfig:
     bucket: str = "ospreyflow-media"
     use_ssl: bool = False
     region: str | None = None
+    #: Who waits for a call (`conduit_common.s3`): a person's request, or a job.
+    profile: S3Profile = "background"
 
     @classmethod
-    def from_env(cls) -> MediaStoreConfig:
-        """Read as every S3 client reads its own (`conduit_common.s3`)."""
+    def from_env(cls, *, profile: S3Profile = "background") -> MediaStoreConfig:
+        """Read as every S3 client reads its own (`conduit_common.s3`), for the use named."""
         access_key, secret_key = s3_keys()
         return cls(
             endpoint=os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
@@ -76,6 +78,7 @@ class MediaStoreConfig:
             bucket=s3_bucket("MINIO_MEDIA_BUCKET", "media"),
             use_ssl=os.environ.get("MINIO_USE_SSL", "false").lower() == "true",
             region=s3_region(),
+            profile=profile,
         )
 
 
@@ -91,7 +94,7 @@ class ObjectStoreMediaStore:
             # As ingest staging does: the media bucket is made on first use, so a fresh deployment
             # needs no separate provisioning step.
             allow_bucket_creation=True,
-            **s3_timeouts(),
+            **s3_timeouts(config.profile),
         )
         self._bucket_ready = False
 

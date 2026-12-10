@@ -38,7 +38,7 @@ async def in_memory_media_store() -> AsyncIterator[InMemoryMediaStore]:
 @asynccontextmanager
 async def object_store_media_store() -> AsyncIterator[ObjectStoreMediaStore]:
     """A fresh bucket per test on the object store at `MINIO_ENDPOINT`."""
-    base = MediaStoreConfig.from_env()
+    base = MediaStoreConfig.from_env(profile="background")
     config = MediaStoreConfig(
         endpoint=base.endpoint,
         access_key=base.access_key,

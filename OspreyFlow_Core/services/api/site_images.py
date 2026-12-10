@@ -17,9 +17,11 @@ from __future__ import annotations
 import pyarrow.fs as pa_fs
 from services.ingest.staging import ObjectStorageConfig, filesystem
 
+from conduit_common.s3 import S3Profile
 
-def site_image_storage_config() -> ObjectStorageConfig:
-    return ObjectStorageConfig.named("MINIO_SITE_IMAGES_BUCKET", "site-images")
+
+def site_image_storage_config(*, profile: S3Profile = "background") -> ObjectStorageConfig:
+    return ObjectStorageConfig.named("MINIO_SITE_IMAGES_BUCKET", "site-images", profile=profile)
 
 
 def object_key_for(site_id: str) -> str:
