@@ -449,7 +449,7 @@ def test_a_round_trip_lands_the_same_pipeline_model_and_list(
 
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    monkeypatch.setattr(staging, "filesystem", lambda config: LocalStore(elsewhere))
+    monkeypatch.setattr(staging, "filesystem", lambda config, **_: LocalStore(elsewhere))
     second = _World.__new__(_World)
     second.recipes = _FakeStudioRecipes(None)
     second.models = _Models()
@@ -815,7 +815,7 @@ def test_the_run_order_travels_and_lands_as_a_new_version_among_the_imported_dra
 
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    monkeypatch.setattr(staging, "filesystem", lambda config: LocalStore(elsewhere))
+    monkeypatch.setattr(staging, "filesystem", lambda config, **_: LocalStore(elsewhere))
     second = _World.__new__(_World)
     second.recipes = _Many(
         _published(ingest, "own-1", "Mine"), _published(ingest, "own-2", "Also mine")

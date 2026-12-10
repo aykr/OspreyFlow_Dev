@@ -144,9 +144,10 @@ PROFILE_SITES = sorted([
     ("packages/adapters/media_objectstore/testing.py", "object_store_media_store", "from_env",
      "'background'"),
     # Passed on from the caller.
-    ("packages/adapters/media_objectstore/__init__.py", "__init__", "s3_timeouts",
-     "config.profile"),
-    ("services/ingest/staging.py", "filesystem", "s3_timeouts", "config.profile"),
+    # Each client of the media store and of staging, for a read (the caller's profile) or a write
+    # (`for_writing` of it, R228: `test_s3_write_profile.py` holds which uses write).
+    ("packages/adapters/media_objectstore/__init__.py", "_client", "s3_timeouts", "profile"),
+    ("services/ingest/staging.py", "filesystem", "s3_timeouts", "profile"),
     ("services/ingest/staging.py", "from_env", "named", "profile"),
     ("services/api/site_images.py", "site_image_storage_config", "named", "profile"),
     ("services/api/tile_cache.py", "tile_cache_storage_config", "named", "profile"),
