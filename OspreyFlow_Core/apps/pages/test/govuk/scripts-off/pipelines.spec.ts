@@ -30,7 +30,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
         "a: Home",
         // The Load data place (HM2, named by its task since H1).
         "a: Load data",
-        "input: ", "button: Search",
+        "a: Search", "input: ", "button: Search",
         "a: Your account", "button: Sign out",
         // Since slice IS4d the pipeline links to its definition, first. Its link to the workspace's Studio went with D5.
         "a: Definition",

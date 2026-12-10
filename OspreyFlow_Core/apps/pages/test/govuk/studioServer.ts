@@ -69,7 +69,7 @@ export const FRAME_TAB_ORDER = [
   "a: Load data",
   // The frame's search of your cases, in the service navigation row before the account (FE1, R96): `helpServer.ts`'s `tabOrder` names
   // a field by its aria-label or text, so none.
-  "input: ", "button: Search",
+  "a: Search", "input: ", "button: Search",
   "a: Your account",
   "button: Sign out", "a: Load data",
   // The strip (FE9), first in the main landmark.

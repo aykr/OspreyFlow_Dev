@@ -20,7 +20,7 @@ export const PASS = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0eXBlIjoiZ3Vlc3QiLCJ
 
 /** The frame's stops, before the page's own: the skip link, the reader's place (HM2), sign-out and the account link (SI1). */
 // The frame (FRAME_SKETCH_v3): the Generic header's home link, the place, the account, then the context bar's Search (no case page).
-const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "input: ", "button: Search", "a: Your account", "button: Sign out"];
+const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Analyse networks", "a: AI Ask AI about this case"];
 /** the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts'): Dashboards current, the tabs the reader holds the rights of (Reports, the canvas list, for investigate: FC12; Figures; Published). */
 const TREE_STOPS = reportTabStops(DASHBOARDS_CASE, "dashboards", ["canvas", "published"]);
 /** The list from a case: the tree, each dashboard, the way back. */
