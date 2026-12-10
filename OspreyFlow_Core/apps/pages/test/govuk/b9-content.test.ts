@@ -84,7 +84,7 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
       const page = await openPage(address, { recording: REC });
       expect(page.status, address).toBe(200);
       // The Hotlists part reads the person's hotlists alone, then the frame's two reads.
-      expect(page.calls, address).toEqual(["GET /v1/investigations/case-b9/hotlists", "GET /v1/me/rights", "GET /v1/handling-scheme"]);
+      expect(page.calls, address).toEqual(["GET /v1/investigations/case-b9/hotlists", "GET /v1/me/rights", "GET /v1/investigations", "GET /v1/handling-scheme"]);
       const shape = within(page.html, (doc) => {
         const form = doc.querySelector("main form:has(#identifier)");
         return {
@@ -266,7 +266,7 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
   it("B9C8: Several items: the rules over several items, drawn in the query builder and saved here as a rule, and nothing of hotlists", async () => {
     const page = await openPage(SEVERAL, { recording: REC });
     expect(page.status).toBe(200);
-    expect(page.calls).toEqual(["GET /v1/investigations/case-b9/monitors", "GET /v1/investigations/case-b9/patterns", "GET /v1/me/rights", "GET /v1/handling-scheme"]);
+    expect(page.calls).toEqual(["GET /v1/investigations/case-b9/monitors", "GET /v1/investigations/case-b9/patterns", "GET /v1/me/rights", "GET /v1/investigations", "GET /v1/handling-scheme"]);
     const shape = within(page.html, (doc) => ({
       h1: clean(doc.querySelector("main h1")?.textContent),
       lede: clean(doc.querySelector("main h1 ~ p")?.textContent),
@@ -401,6 +401,7 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
       "GET /v1/investigations/case-b9/monitors",
       "GET /v1/investigations/case-b9/patterns",
       "GET /v1/me/rights",
+      "GET /v1/investigations",
       "GET /v1/handling-scheme",
     ]);
     for (const id of ["pat-b9-1", "mon-b9-1", "hl-b9-2", "rule-b9-visits"]) expect(page.text).not.toContain(id);

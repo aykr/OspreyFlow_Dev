@@ -64,6 +64,26 @@
 .app-nav-search__label { font-size: 1rem; line-height: 1.25; }
 .app-nav-search__input { width: 14rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
 .app-nav-search .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
+/* R223 (P2): the Search in the service row. A narrow window (under GOV.UK's desktop width, 48.0625em) has a plain Search link in the row's
+   place and no box, which is shown on the search page and the cases' list (`.app-nav-search--here`); from there up the box is in the row
+   and the link is gone. From 64em (1024px) the row does not wrap, so the header is the black band and one row, and the box is 11rem, its
+   label for a screen reader alone until 80em, where the room is. A hidden form or link is out of the keyboard's reach, so exactly one
+   of the two is a stop at a width. */
+.app-nav-search-link { display: inline-block; padding: 12px 0 8px; line-height: 24px; font-size: 1rem; }
+@media (max-width: 48.0525em) {
+  .app-nav-search:not(.app-nav-search--here) { display: none; }
+}
+@media (min-width: 48.0625em) {
+  .app-nav-search-link { display: none; }
+}
+@media (min-width: 64em) {
+  .app-nav-end { flex-wrap: nowrap; }
+  .app-nav-search { flex-wrap: nowrap; }
+  .app-nav-search__input { width: 11rem; }
+}
+@media (min-width: 64em) and (max-width: 79.9375em) {
+  .app-nav-search__label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* FE1 (R96): the marking strip and the service navigation pinned at the window's top. The strip (29px) sticks at 0; the banner (the
    black Generic header, 40px, then the navigation) sticks 11px above the top, so the black header goes under the strip and the
    navigation sits directly beneath it. A field reached by Tab scrolls clear of both (WCAG 2.2 2.4.11). */
@@ -111,9 +131,14 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 @media (min-width: 40.0625em) {
   .app-frame-bar, .app-service-navigation > .govuk-width-container, .app-width-container--full { margin-left: 30px; margin-right: 30px; }
 }
-:where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
-:where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
-:where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+/* P1 (the owner's R223): the heading scale is keyed on the kind of page. Ordinary pages: h1 36px, h2 24px, h3 19px (GOV.UK's heading-l, -m
+   and -s), and at 390 GOV.UK's own smaller steps for them, 27, 18 and 16px. A case's five view pages (`main.app-main--view`, set by the
+   frame) give the working area the room: h1 27px, h2 19px, and at 390 27 and 16px. */
+:where(main) :where(h1) { font-weight: 700; font-size: 1.6875rem; line-height: 1.1111111111; margin: 0 0 30px; }
+:where(main) :where(h2) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+:where(main) :where(h3) { font-weight: 700; font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
+main.app-main--view :where(h1) { font-size: 1.6875rem; line-height: 1.1111111111; margin-bottom: 20px; }
+main.app-main--view :where(h2) { font-size: 1rem; line-height: 1.25; }
 :where(main) :where(p, ul, ol, dl) { font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
 :where(main) :where(ul, ol) { padding-left: 20px; }
 /* A plain link's colours outrank the design files' own `a` rule (the Default tree's brass, 3:1 on white: ruling R18), so these carry
@@ -123,9 +148,11 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 :where(main) a:hover { color: var(--govuk-link-hover-colour, #0f385c); }
 :where(main) a:focus { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
 @media (min-width: 40.0625em) {
-  :where(main) :where(h1) { font-size: 3rem; line-height: 1.0416666667; margin-bottom: 50px; }
-  :where(main) :where(h2) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 20px; }
-  :where(main) :where(h3) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(h1) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 40px; }
+  :where(main) :where(h2) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(h3) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
+  main.app-main--view :where(h1) { margin-bottom: 30px; }
+  main.app-main--view :where(h2) { font-size: 1.1875rem; line-height: 1.3157894737; }
   :where(main) :where(p, ul, ol, dl) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
 }
 .app-empty { margin-top: 20px; }
@@ -151,6 +178,11 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* F07 (the visual sweep, R205): with nothing selected the Inspector takes only the height of what it says, so Metrics, Query builder
    and Analyse move up under it, rather than an equal share of the side column. */
 .govuk-template .panel-frames__slot[data-panel-slot="inspector"]:has([data-inspector-empty]) { flex: 0 0 auto; }
+/* 0.7.5 P5 (the owner's 7c): the column's one Arrange control stands first in its row of controls; open, its moves (each panel's Move up
+   and Move down, worded in full) take a line of their own and wrap, so the row never runs past the column at 1024 or 390. */
+.govuk-template .panel-frames__controls { flex-wrap: wrap; }
+.govuk-template .panel-frames__arrange > summary { white-space: nowrap; }
+.govuk-template .panel-frames__moves { flex-wrap: wrap; justify-content: flex-start; padding-top: var(--sp-4); }
 /* F15 (the visual sweep, R205): a matrix column's heading stays on one line ("Links in view" was stacked a word to a line and cut at
    the region's edge at 390); the table scrolls sideways in its region (`#live-matrix`) instead. At phone width the region adds no
    indent of its own inside the fold, so the table has the fold's whole width. Both are phone-width rules: at desktop widths the
@@ -162,9 +194,9 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. Drawn
    as a div elsewhere (`case-tabs.njk`, the case's own page), it is no heading and keeps the look it had before F05. */
 .app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
-h1.app-case-header__name { font-size: 2rem; line-height: 1.09375; }
+h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 @media (min-width: 40.0625em) {
-  h1.app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
+  h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 }
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
 .app-case-links { flex-basis: 100%; }
@@ -267,3 +299,35 @@ h1.app-case-header__name { font-size: 2rem; line-height: 1.09375; }
 .live-graph__panel-facts .govuk-summary-list__row:has(> dd:empty) { display: none; }
 .inspector__marking .govuk-tag { padding: 0 var(--sp-4); }
 .inspector__lead .govuk-button { margin: 0; }
+/* P4 (the owner's 7b and R225): the empty graph's most connected as the prototype's compact list, and the zoom controls in a strip of their
+   own. These rules sit here, in the pack, and outrank the design file's (`graphPage.css`) by the template's class, whatever the order.
+   The zoom is a row along the canvas's bottom edge, `--zoom-reserve` high; the empty list, the legend and the selection bar all stop
+   above that strip, so a zoom control never covers content, at any width. The list is drawn by the server before the canvas region (it is
+   there with scripts off) as an ordinary block; the module takes it into the stage (`liveEmptyState.ts`), where it lies at the canvas's
+   top left, one line to a row, capped to the canvas above the strip and scrolling on its own, so it never runs past the canvas. */
+.govuk-template .live-graph__stage { --zoom-reserve: 3.25rem; }
+.govuk-template .live-graph__zoom { left: var(--sp-8); bottom: var(--sp-8); max-width: calc(100% - 2 * var(--sp-8)); flex-direction: row; flex-wrap: nowrap; }
+.govuk-template .live-graph__zoom button { white-space: nowrap; }
+.govuk-template .live-graph__legend { max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); }
+.govuk-template .live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend { max-height: calc(100% - 3 * var(--sp-16) - var(--selection-height, 3rem) - var(--zoom-reserve)); }
+.govuk-template .live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend:is([data-position="bottom-right"], [data-position="bottom-left"]) { bottom: calc(2 * var(--sp-16) + var(--selection-height, 3rem) + var(--zoom-reserve)); }
+.govuk-template .live-graph__legend[data-position="bottom-right"], .govuk-template .live-graph__legend[data-position="bottom-left"] { bottom: calc(var(--sp-16) + var(--zoom-reserve)); }
+.govuk-template .live-graph__selection { bottom: calc(var(--sp-8) + var(--zoom-reserve)); }
+.govuk-template .live-graph__empty {
+  position: static; left: auto; top: auto; z-index: auto; transform: none; box-sizing: border-box; width: auto; max-width: 32rem; margin: 0 0 var(--sp-8);
+  padding: var(--sp-8) var(--sp-12); text-align: left; background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
+}
+.govuk-template .live-graph__stage > .live-graph__empty {
+  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(28rem, calc(100% - 2 * var(--sp-16))); margin: 0;
+  max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); overflow-y: auto;
+}
+/* While the list is shown the canvas is tall enough to hold a few rows, whatever the window. */
+.govuk-template .live-graph__stage:has(> .live-graph__empty:not([hidden])) { min-height: 22rem; }
+.govuk-template .live-graph__stage:has(> .live-graph__empty:not([hidden])) .live-graph__legend { display: none; }
+.govuk-template .live-graph__empty p { margin: 0 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.govuk-template .live-graph__empty h2 { margin: var(--sp-8) 0 var(--sp-4); }
+.govuk-template .live-graph__empty ol { margin: 0 0 var(--sp-4); padding: 0; list-style: none; }
+.govuk-template .live-graph__empty li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); margin: 0; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+.govuk-template .live-graph__empty li [data-part="item"] { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.govuk-template .live-graph__empty li form { flex: none; margin: 0; }
+.govuk-template .live-graph__empty li button { margin: 0; width: auto; padding: var(--sp-2) var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); white-space: nowrap; }

@@ -19,7 +19,7 @@ import { checkPage } from "../kit/pageRules.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { OpenedPage, Recording } from "../kit/page.js";
 import { follow } from "../kit/scriptsOff.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 
 afterEach(closeAll);
 
@@ -56,7 +56,7 @@ describe("the Dashboards page lists the dashboards the person may open (scripts 
     expect(page.html).toMatch(/<nav class="app-sub-tabs" aria-label="Reports">[\s\S]*<strong aria-current="page">Dashboards<\/strong>[\s\S]*<\/nav>/);
     expect(all).toContainEqual({ text: "Figures", href: "/reports?case=c-harbour" });
     // The list, then the person's rights for the places; then the frame's two reads. No pass is asked for a list.
-    expect(page.calls).toEqual([LIST, RIGHTS, ...FRAME_READS]);
+    expect(page.calls).toEqual([LIST, RIGHTS, ...CASE_FRAME_READS]);
   });
 
   it("RD2: without a case it still lists them, with no Reports places (each place needs a case) and no case in any address", async () => {
@@ -185,7 +185,7 @@ describe("one dashboard chosen: drawn by the page's script, said in words with s
     expect(page.text).toContain("This dashboard is drawn by a script, and your browser is not running scripts on this page.");
     expect(links(page)).toContainEqual({ text: "See this case's figures, drawn without a script", href: "/reports?case=c-harbour" });
     // The route was asked once, for the frame's address; its pass and the dashboard's own id never reach the page.
-    expect(page.calls).toEqual([LIST, RIGHTS, "POST /v1/reports/dashboards/harbour-weekly/guest-token", ...FRAME_READS]);
+    expect(page.calls).toEqual([LIST, RIGHTS, "POST /v1/reports/dashboards/harbour-weekly/guest-token", ...CASE_FRAME_READS]);
     const pass = (recording("reports-dashboards-two").answers.find((a) => a.request === PASS)?.body as { token: string }).token;
     expect(pass.split(".")).toHaveLength(3);
     expect(page.html).not.toContain(pass);

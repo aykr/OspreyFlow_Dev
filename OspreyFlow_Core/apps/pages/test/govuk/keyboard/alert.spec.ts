@@ -46,7 +46,9 @@ test.describe("an alert's own page with scripts", () => {
       // Batch 9: then Rules and alerts' tree, beside the alert, for its case, no leaf current; then (R52) Show on the graph, before Claim.
       const tree = treeStops("case-wing", null);
       // R109: the alert's case chosen, so the tree begins with a plain Change case.
-      expect(order.slice(0, 11 + tree.length)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Change case", ...tree, "a: Show on the graph", "button: Claim"]);
+      // R223 (P2): the frame's plain Search link (both it and the box are stops in this world, which draws no pack stylesheet), then the
+      // context bar's place and the case bar's Ask AI, the alert's case flowing through.
+      expect(order.slice(0, 14 + tree.length)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Rules and alerts", "a: AI Ask AI about this case", "a: Change case", ...tree, "a: Show on the graph", "button: Claim"]);
       expect(order).toContain("button: Close the alert");
       // The tail's length follows the footer's (S3 added its third link).
       expect(order.slice(-(3 + FOOTER_TAB_STOPS.length))).toEqual(["a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS]);

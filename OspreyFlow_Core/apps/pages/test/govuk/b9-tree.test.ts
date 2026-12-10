@@ -26,7 +26,7 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 import { opensLeaf } from "../support/placeTree.js";
 import { checkPage } from "../kit/pageRules.js";
 import { testClock } from "../support/clock.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -352,7 +352,7 @@ describe("batch 9, part T: Screening lists is a view of its own", () => {
   it("B9T16: the view reads the screening lists alone, never the case's rules", async () => {
     const page = await openPage(`/rules?case=${B4}&part=screening`, { recording: "b4-queue-one-alert" });
     expect(page.status).toBe(200);
-    expect(page.calls).toEqual(["GET /v1/screening-lists", ...FRAME_READS]);
+    expect(page.calls).toEqual(["GET /v1/screening-lists", ...CASE_FRAME_READS]);
     expect(page.text).toContain("No screening list is subscribed yet.");
     await checkPage(page);
   });

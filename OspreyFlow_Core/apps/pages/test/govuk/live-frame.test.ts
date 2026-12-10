@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { SIDE_PANEL_IDS, normaliseSidePanelOrder } from "@ospreyflow/glass-shared";
 import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -54,6 +54,8 @@ const MODULES = { "modules/graph/live-graph.page.ts": "live-graph.page-ABCD1234.
 const CASES: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
 const conduits: CasesConduit[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
 async function world(): Promise<{ app: Express; conduit: CasesConduit; cookie: string }> {
@@ -89,7 +91,9 @@ function slotsIn(html: string): { id: string; title: string; body: string }[] {
 }
 // FC2 (R96): the Analyse panel stands in Find connections' slot, and says its own words: its tabs, and (this fixture's members read
 // answering no items) that nothing is on the graph to analyse.
-const NAMES = ["Inspector", "Metrics", "Query builder", "Analyse"];
+// 0.7.5 P5 (the owner's 7c, R223): two panels, Inspector and Analyse, which holds Query and Metrics as its tabs.
+const NAMES = ["Inspector", "Analyse"];
+const PANEL_IDS = ["inspector", "connections"];
 const INSPECTOR = {
   inspector: "Select an item or a link on the graph to see it here.",
   connections: "How are these connected? Query Metrics Nothing is on this case's graph yet, so there is nothing to analyse.",
@@ -99,7 +103,7 @@ const INSPECTOR = {
 function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
   const found: string[] = [];
   const slots = slotsIn(html);
-  if (JSON.stringify(slots.map((s) => s.id)) !== JSON.stringify(SIDE_PANEL_IDS)) found.push(`the slots are ${JSON.stringify(slots.map((s) => s.id))}`);
+  if (JSON.stringify(slots.map((s) => s.id)) !== JSON.stringify(PANEL_IDS)) found.push(`the slots are ${JSON.stringify(slots.map((s) => s.id))}`);
   slots.forEach((slot, i) => {
     if (slot.title !== NAMES[i]) found.push(`slot ${slot.id} is named ${slot.title}`);
     const want = filled[slot.id] ?? LIVE_PANEL_WORDS.empty;
@@ -123,7 +127,7 @@ function markupProblems(html: string): string[] {
 }
 
 describe("the panel frame on the live graph (scenario GW)", () => {
-  it("GW137: the side column holds the four panels in their order, each named and each empty in words; the live graph in the main area", async () => {
+  it("GW137: the side column holds the two panels in their order, each named and each empty in words; the live graph in the main area", async () => {
     const w = await world();
     const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
     expect(res.status).toBe(200);
@@ -131,7 +135,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     expect(LIVE_PANEL_WORDS.empty).toBe("Nothing to show here yet.");
   });
 
-  it("GW138: with scripts off the four panels are open with no control, and the sentence and its way to the case's map are unchanged", async () => {
+  it("GW138: with scripts off the two panels are open with no control, and the sentence and its way to the case's map are unchanged", async () => {
     const w = await world();
     const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
     expect(markupProblems(res.text)).toEqual([]);
@@ -157,8 +161,70 @@ describe("the panel frame on the live graph (scenario GW)", () => {
   it("GW141: the side column is its own scroll box on this page, and each panel's body is too", async () => {
     const w = await world();
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
-    expect([...mainOf(html).matchAll(/class="panel-frames__body panel-frames__scroll"/g)]).toHaveLength(4);
+    expect([...mainOf(html).matchAll(/class="panel-frames__body panel-frames__scroll"/g)]).toHaveLength(2);
     expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side column"/);
+  });
+
+  it("P5a: one Arrange control for the column, worded on the column itself; no panel's header carries its own", async () => {
+    const w = await world();
+    const html = mainOf((await request(w.app).get(PATH).set("Cookie", w.cookie)).text);
+    expect(html).toMatch(/<div class="panel-frames__side"[^>]*data-label-arrange="Arrange the column" data-name-arrange="Arrange the column"/);
+    expect([...html.matchAll(/data-label-arrange=/g)]).toHaveLength(1);
+    // Each panel's header still names its own two moves, which the one Arrange control offers.
+    expect([...html.matchAll(/data-name-up="Move up the (?:inspector|analyse)"/g)]).toHaveLength(2);
+  });
+
+  it("P5b: Metrics and Query are the Analyse panel's tabs, not panels of their own; the Inspector says what to do with nothing selected", async () => {
+    const w = await world();
+    const html = mainOf((await request(w.app).get(PATH).set("Cookie", w.cookie)).text);
+    expect(html).not.toMatch(/data-panel-slot="(?:metrics|query-builder)"/);
+    const analyse = /data-panel-slot="connections"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    expect(analyse).toContain(">Query</a>");
+    expect(analyse).toContain(">Metrics</a>");
+    expect(html).toContain("Select an item or a link on the graph to see it here.");
+  });
+
+  it("P5c: the module on the page's own markup makes one Arrange control; Move up and Move down act on the two drawn panels, however the store's four are ordered", async () => {
+    const w = await world();
+    const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+    const dom = new JSDOM(`<!doctype html><body>${mainOf(html)}</body>`, { url: "https://pages.example.org/cases/graph" });
+    const win = dom.window as unknown as Window & typeof globalThis;
+    for (const name of ["window", "document", "navigator", "Node", "Element", "HTMLElement", "SVGElement", "KeyboardEvent", "MouseEvent", "Event", "localStorage", "getComputedStyle", "requestAnimationFrame"]) {
+      vi.stubGlobal(name, name === "window" ? win : (win as unknown as Record<string, unknown>)[name]);
+    }
+    // The store's own order, read from this browser's storage, has the two panels not drawn between the two that are: a move of one
+    // beside the other would swap with a panel not drawn, and change nothing seen.
+    win.localStorage.setItem("ospreyflow.side-panel-order", JSON.stringify(["inspector", "metrics", "query-builder", "connections"]));
+    vi.resetModules();
+    await import("../../modules/panel-frame.js");
+    const doc = win.document;
+    const order = (): string[] => [...doc.querySelectorAll("[data-panel-slot]")].map((el) => el.getAttribute("data-panel-slot") ?? "");
+    const summaries = [...doc.querySelectorAll('[data-panel-frame="side"] > [data-panel-controls] summary')].map((el) => el.textContent);
+    expect(summaries).toEqual(["Arrange the column"]);
+    expect(doc.querySelector('[data-panel-controls="side"] > details.panel-frames__arrange')).not.toBeNull();
+    expect(doc.querySelectorAll("[data-panel-header] details, [data-panel-header] summary")).toHaveLength(0);
+    const move = (name: string): HTMLButtonElement => {
+      const found = [...doc.querySelectorAll<HTMLButtonElement>("details.panel-frames__arrange button")].find((b) => b.textContent === name);
+      if (!found) throw new Error(`no ${name}`);
+      return found;
+    };
+    expect([...doc.querySelectorAll("details.panel-frames__arrange button")].map((b) => b.textContent)).toEqual([
+      "Move up the inspector", "Move down the inspector", "Move up the analyse", "Move down the analyse",
+    ]);
+    expect(move("Move up the inspector").getAttribute("aria-disabled")).toBe("true");
+    expect(move("Move down the analyse").getAttribute("aria-disabled")).toBe("true");
+    expect(move("Move up the analyse").getAttribute("aria-disabled")).toBe("false");
+    move("Move up the analyse").click();
+    expect(order()).toEqual(["connections", "inspector"]);
+    expect(move("Move up the analyse").getAttribute("aria-disabled")).toBe("true");
+    expect(move("Move down the inspector").getAttribute("aria-disabled")).toBe("true");
+    move("Move down the analyse").click();
+    expect(order()).toEqual(["inspector", "connections"]);
+    // A press at an end does nothing seen, and the next press the other way still moves at once.
+    move("Move down the analyse").click();
+    expect(order()).toEqual(["inspector", "connections"]);
+    move("Move up the analyse").click();
+    expect(order()).toEqual(["connections", "inspector"]);
   });
 
   it("GW142: the panel frame's module is on the page, with the graph's", async () => {
@@ -201,7 +267,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
     expect(frameProblems(html, INSPECTOR)).toEqual([]);
     expect(markupProblems(html)).toEqual([]);
-    expect(frameProblems(html.replace(/<section class="panel-frames__slot" data-panel-slot="metrics"[\s\S]*?<\/section>/, ""))).not.toEqual([]);
+    expect(frameProblems(html.replace(/<section class="panel-frames__slot" data-panel-slot="connections"[\s\S]*?<\/section>/, ""))).not.toEqual([]);
     expect(frameProblems(html.replace("Nothing to show here yet.", "Metrics will be here."))).not.toEqual([]);
     expect(markupProblems(html.replace('data-panel-body="inspector">', 'data-panel-body="inspector"><button>Hide</button>'))).not.toEqual([]);
     expect(markupProblems(html.replace('<div class="panel-frames__canvas">', '<div class="panel-frames__canvas" style="height: 400px">'))).not.toEqual([]);

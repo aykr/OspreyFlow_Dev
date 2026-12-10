@@ -202,7 +202,8 @@ describe("the frame, with the stylesheet the build writes", () => {
   it.each([1280, 1440])("FL3 (R132): at %ipx the graph page's side column is at the smaller size, 16px, headings 16 to 19px; the page's body text 19px", async (width) => {
     const page = await openPage(GRAPH, { recording: "graph", app: { frame: FRAME } });
     const look = await lookOf(page.html, css, width);
-    expect(look.side.length).toBeGreaterThan(5);
+    // P5: two panels, not four, so the column has fewer measured parts (four now, seven before): still more than its two headings and a button.
+    expect(look.side.length).toBeGreaterThan(3);
     expect(sideTypeProblems(look)).toEqual([]);
   }, 60_000);
 

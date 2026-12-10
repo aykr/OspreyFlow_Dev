@@ -37,7 +37,7 @@ export function withoutCaseBar(served: string): string {
 }
 
 /** The frame's Search in the service navigation row (FE1, R96: `views/nav-search.njk`), the frame's as the context bar is. */
-const NAV_SEARCH = /<form class="app-nav-search" data-frame-search[\s\S]*?<\/form>\s*/;
+const NAV_SEARCH = /(?:<a class="app-nav-search-link"[^>]*>[^<]*<\/a>\s*)?<form class="app-nav-search(?: app-nav-search--here)?" data-frame-search[\s\S]*?<\/form>\s*/;
 
 /** The context bar's first stop on a case's page: "Where you are"'s parent crumb, the place, a link to its first page (FRAME_SKETCH_v3). */
 export const CRUMB_STOP = "a: Analyse networks";

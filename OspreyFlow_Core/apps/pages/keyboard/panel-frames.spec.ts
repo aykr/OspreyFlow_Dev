@@ -216,8 +216,8 @@ const slot = (page: Page, id: string) => page.locator(`[data-panel-slot="${id}"]
 const body = (page: Page, id: string) => page.locator(`[data-panel-body="${id}"]`);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const sash = (page: Page, name: string) => page.getByRole("separator", { name, exact: true });
-/** A panel's *Arrange* menu: a native `details`, so its summary is the control. */
-const arrange = (page: Page, lower: string) => page.locator(`summary[aria-label="Arrange the ${lower}"]`);
+/** The column's one *Arrange* menu (0.7.5 P5): a native `details`, so its summary is the control; it holds every panel's moves. */
+const arrange = (page: Page) => page.locator("summary", { hasText: "Arrange the column" });
 
 const slotOrder = (page: Page) => page.locator("[data-panel-slot]").evaluateAll((els) => els.map((el) => el.getAttribute("data-panel-slot")));
 
@@ -411,7 +411,7 @@ for (const tree of TREES) {
       await open(page, tree);
       expect(await slotOrder(page)).toEqual(DEFAULT_ORDER);
       await expect(button(page, "Move up the metrics")).toHaveCount(0); // in the menu, which is shut
-      await press(page, arrange(page, "metrics"));
+      await press(page, arrange(page));
       await expect(button(page, "Move up the metrics")).toBeVisible();
       await press(page, button(page, "Move up the metrics"));
       await expect.poll(() => slotOrder(page)).toEqual(["metrics", "inspector", "query-builder", "connections"]);
@@ -447,11 +447,14 @@ for (const tree of TREES) {
       await expect.poll(() => slotOrder(page)).toEqual(["inspector", "query-builder", "metrics", "connections"]);
       await expect(name).toBeFocused();
       await expect(button(page, "Move up the query builder")).toHaveCount(0);
-      // The header's other control moves it too: the keys belong to the header.
-      await tabTo(page, arrange(page, "query builder"));
+      // The Arrange control is the column's, not a header's: the keys belong to a header, so Alt+Down on it moves nothing.
+      await tabTo(page, arrange(page));
+      await page.keyboard.press("Alt+ArrowDown");
+      expect(await slotOrder(page)).toEqual(["inspector", "query-builder", "metrics", "connections"]);
+      await tabTo(page, name);
       await page.keyboard.press("Alt+ArrowDown");
       await expect.poll(() => slotOrder(page)).toEqual(DEFAULT_ORDER);
-      await expect(arrange(page, "query builder")).toBeFocused();
+      await expect(name).toBeFocused();
       await page.keyboard.press("Alt+ArrowDown");
       await expect.poll(() => slotOrder(page)).toEqual(["inspector", "metrics", "connections", "query-builder"]);
       expect(await stored(page, ORDER_KEY)).toEqual(["inspector", "metrics", "connections", "query-builder"]);

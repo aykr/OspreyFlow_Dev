@@ -242,11 +242,11 @@ describe("the header's names", () => {
     // The Generic header's home link says Home (FRAME_SKETCH_v3, layer 2: with no organisation and no service named, it still has words),
     // never the product's name; the service navigation names nothing.
     // The service navigation's end holds the frame's Search of your cases (FE1, R96): its words are no name either.
-    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replace("Search", "").trim()).toBe("Home");
+    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replaceAll("Search", "").trim()).toBe("Home");
     expect(titleOf(html)).toBe("Help");
     // Planted: the product's name as the fallback, as before 0.7.5.
     const planted = plantedFrame((t) => t.replace("serviceName: frame.headerName", 'serviceName: frame.headerName or "OspreyFlow"'));
-    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replace("Search", "").trim()).toBe("Home OspreyFlow");
+    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replaceAll("Search", "").trim()).toBe("Home OspreyFlow");
   });
 
   it("FR1 end to end: the four settings, read by config.ts from the environment, reach the page through start.ts", async () => {
@@ -422,7 +422,7 @@ describe("the frame on every page", () => {
     const all = stops(html);
     // FRAME_SKETCH_v3: the Generic header's one link, the organisation's name, to Home; the service navigation, the service's name first
     // (to Home), then at its end the frame's Search (FE1, R96; Help is in no case: the box of Search your cases, and Search), Your account and Sign out.
-    expect(all.slice(0, 7)).toEqual(["a: Skip to main content", "a: A department", "a: Test service", "input: ", "button: Search", "a: Your account", "button: Sign out"]);
+    expect(all.slice(0, 8)).toEqual(["a: Skip to main content", "a: A department", "a: Test service", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out"]);
     expect(all.slice(-3)).toEqual(["a: Accessibility statement", "a: Cookies", "a: About this service"]);
     // The 404 page, which every refused read answers with, ends the same way.
     const app = appWith(NAMED);

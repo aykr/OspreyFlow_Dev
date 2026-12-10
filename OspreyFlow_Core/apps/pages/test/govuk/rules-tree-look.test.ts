@@ -77,13 +77,14 @@ describe("Where you are on a page of the tree (hold review S2; the final prototy
   const crumb = (d: Document): string => words(d.querySelector(".app-context-bar__where"));
   it("RT6: a tree page's crumb names the place, a link to its first page, then the page's own leaf; a page that is no leaf names the place alone", async () => {
     const queue = doc((await openPage("/alert-queue?case=case-b4", { recording: "b4-queue-one-alert" })).html);
-    expect(crumb(queue)).toBe("Where you are: Rules and alerts › Open alerts");
+    expect(crumb(queue)).toBe("Where you are: Rules and alerts › Harbour inquiry › Open alerts");
     expect(queue.querySelector(".app-context-bar__where a")?.getAttribute("href")).toBe("/alert-queue");
     const rules = doc((await openPage("/rules?case=case-b9", { recording: "b9-rules" })).html);
-    expect(crumb(rules)).toBe("Where you are: Rules and alerts › All alert rules");
+    expect(crumb(rules)).toBe("Where you are: Rules and alerts › Perimeter inquiry › All alert rules");
     // An alert is no leaf of the tree: the place alone, not a link.
     const alert = doc((await openPage("/alerts?alert=alert-b9-s1", { recording: "b9-alert" })).html);
-    expect(crumb(alert)).toBe("Where you are: Rules and alerts");
+    // R223 (P2): the case an alert is in flows through (`frameCase`), so the crumb names it.
+    expect(crumb(alert)).toBe("Where you are: Rules and alerts › Perimeter inquiry");
   });
 });
 

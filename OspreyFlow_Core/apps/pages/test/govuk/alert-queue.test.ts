@@ -745,10 +745,11 @@ describe("the alert queue page (the govuk tree)", () => {
     // became the tree: `b9-tree.test.ts`).
     const places = treeStops(WING, "alerts-open", PAGES_REPORTS);
     // R109 (ADR-146 Amendment 8): with a case chosen, the tree's plain Change case comes first, and the queue ends without All cases.
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Change case", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Closed alerts", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    // R223 (P2): the plain Search link, and Ask AI (the case is chosen) in the context bar.
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "a: Home", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: AI Ask AI about this case", "a: Change case", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "a: Home", "a: Search", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Closed alerts", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const placeHrefs = treeLinks(WING, "alerts-open", PAGES_REPORTS).map((l) => l.href.replace(/&/g, "&amp;"));
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", "/", undefined, undefined, "/account", undefined, "/alert-queue", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/", ...FOOTER_HREFS]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", "/", `/cases/search?case=${WING}`, undefined, undefined, "/account", undefined, `/cases/ask?case=${WING}`, "/alert-queue", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {

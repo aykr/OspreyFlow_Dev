@@ -3,8 +3,12 @@
 // (`panelFrameStore.ts`); the clicks, the keys and the data attributes are `attachPanelFrame`'s. What is left, and is here:
 //
 //   the controls      the server writes none (with scripts off a page has no control), so they are made here, from the
-//                     markup's words and the tree's classes, before the attach draws on them. *Arrange* is a native
-//                     `details`, which opens and closes with no listener of ours.
+//                     markup's words and the tree's classes, before the attach draws on them. *Arrange the column* is one
+//                     native `details` at the column's top (0.7.5 P5, the owner's 7c), which opens and closes with no listener
+//                     of ours and holds each panel's *Move up* and *Move down*.
+//   the panels drawn  a page may draw fewer than the four panels the workspace orders (the live graph draws two). The store's
+//                     order is of all four, so a move of the one beside a panel not drawn would change nothing seen: the panels
+//                     not drawn are kept last in the order, so the drawn ones are always each other's neighbours.
 //   what is shown     which of Hide, Show, Full width and Normal width, which of the timeline's two, and which sashes.
 //                     When the control that was just pressed goes, focus goes to the one that undoes it: after the column's
 //                     *Hide* that is *Show*, or *Details* where the closed column is not drawn.
@@ -20,6 +24,7 @@ import {
   attachPanelFrame,
   containInnerScroll,
   createPanelFrameStore,
+  SIDE_PANEL_IDS,
   setFrameSize,
   shownSize,
   type PanelFrameRoot,
@@ -90,7 +95,7 @@ function chevron(): SVGElement {
   return mark;
 }
 
-/** One panel's header: its name folds it, *Arrange* holds *Move up* and *Move down*, and its sash stands below it. */
+/** One panel's header: its name folds it, and its sash stands below it. Its moves are the column's one *Arrange* control's. */
 function addPanelControls(root: Element, slot: HTMLElement): void {
   const id = slot.getAttribute("data-panel-slot") ?? "";
   const header = find(slot, ":scope > [data-panel-header]");
@@ -106,21 +111,56 @@ function addPanelControls(root: Element, slot: HTMLElement): void {
     fold.prepend(chevron());
     title.replaceChildren(fold);
   }
-  const label = header.getAttribute("data-label-arrange") ?? "";
+  slot.append(sash(header, "panel-height", "horizontal", { "data-panel": id }));
+}
+
+/**
+ * The column's one *Arrange* control (0.7.5 P5): a native `details` whose summary is the control, holding every panel's *Move up* and
+ * *Move down*, each worded by its panel's header (`data-name-up`, `data-name-down`), which a button shows in full because the menu
+ * holds more than one panel's.
+ */
+function arrangeMenu(root: Element, side: HTMLElement): HTMLElement {
+  const label = side.getAttribute("data-label-arrange") ?? "";
   const menu = element("details", { class: "panel-frames__arrange" });
   const summary = element(
     "summary",
-    { class: root.getAttribute("data-button-class") ?? "", "aria-label": header.getAttribute("data-name-arrange") ?? label },
+    { class: root.getAttribute("data-button-class") ?? "", ...(side.getAttribute("data-name-arrange") === label ? {} : { "aria-label": side.getAttribute("data-name-arrange") ?? label }) },
     label,
   );
   const moves = element("div", { class: "panel-frames__moves" });
-  moves.append(
-    button(root, header, "up", { "data-action": "move-side-panel-up", "data-panel": id }),
-    button(root, header, "down", { "data-action": "move-side-panel-down", "data-panel": id }),
-  );
+  for (const slot of slotsOf(side)) {
+    const id = slot.getAttribute("data-panel-slot") ?? "";
+    const header = find(slot, ":scope > [data-panel-header]");
+    if (!header) continue;
+    for (const [key, action] of [["up", "move-side-panel-up"], ["down", "move-side-panel-down"]] as const) {
+      const name = header.getAttribute(`data-name-${key}`) ?? header.getAttribute(`data-label-${key}`) ?? "";
+      moves.append(element("button", { type: "button", class: root.getAttribute("data-button-class") ?? "", "data-action": action, "data-panel": id }, name));
+    }
+  }
   menu.append(summary, moves);
-  header.append(menu);
-  slot.append(sash(header, "panel-height", "horizontal", { "data-panel": id }));
+  return menu;
+}
+
+/** The panels this page draws, as the store names them. */
+function drawnIds(side: Element): SidePanelId[] {
+  return slotsOf(side).map((slot) => slot.getAttribute("data-panel-slot") as SidePanelId);
+}
+
+/** Keeps the panels this page does not draw last in the store's order, so the drawn panels are each other's neighbours. */
+function keepUndrawnLast(side: Element, store: ReturnType<typeof createPanelFrameStore>, busy: { on: boolean }): void {
+  if (busy.on) return;
+  const drawn = drawnIds(side);
+  if (drawn.length === 0 || drawn.length === SIDE_PANEL_IDS.length) return;
+  busy.on = true;
+  try {
+    for (const id of SIDE_PANEL_IDS) {
+      if (drawn.includes(id)) continue;
+      const last = store.getState().order.at(-1);
+      if (last !== undefined && last !== id) store.actions.dropSidePanelOn(id, last);
+    }
+  } finally {
+    busy.on = false;
+  }
 }
 
 function addControls(root: Element): void {
@@ -128,6 +168,7 @@ function addControls(root: Element): void {
   if (side) {
     const controls = find(side, '[data-panel-controls="side"]');
     controls?.append(
+      arrangeMenu(root, side),
       // ADR-082 Amendment 1: Narrow, where the frame names it (`data-label-narrow`), a toggle beside Hide.
       ...(side.hasAttribute("data-label-narrow") ? [button(root, side, "narrow", { "data-action": "toggle-narrow", "aria-pressed": "false" })] : []),
       button(root, side, "full", { "data-action": "open-side-panel-full-width" }),
@@ -198,6 +239,12 @@ function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): voi
     setFrameSize(slot, "panel-height", height);
     if (height === null) slot.removeAttribute("data-panel-height");
     else slot.setAttribute("data-panel-height", String(height));
+  }
+  // The moves of the drawn panels: the first cannot go up, the last cannot go down (the attach's own reading is of all four panels).
+  for (const [index, slot] of slots.entries()) {
+    const id = slot.getAttribute("data-panel-slot");
+    side.querySelector(`[data-action="move-side-panel-up"][data-panel="${id}"]`)?.setAttribute("aria-disabled", String(index === 0));
+    side.querySelector(`[data-action="move-side-panel-down"][data-panel="${id}"]`)?.setAttribute("aria-disabled", String(index === slots.length - 1));
   }
   // Measured once every size is in place.
   for (const slot of slots) measure(slot, state);
@@ -276,9 +323,16 @@ function mount(): void {
   const store = createPanelFrameStore();
   for (const root of Array.from(roots)) {
     addControls(root);
+    const busy = { on: false };
+    const sideNow = find(root, SIDE);
+    if (sideNow) keepUndrawnLast(sideNow, store, busy);
     attachPanelFrame(root as unknown as PanelFrameRoot, store);
-    // After the attach's own listener, so each draw here is on the attributes and the order it has just written.
-    store.subscribe((state) => draw(root, state));
+    // After the attach's own listener, so each draw here is on the attributes and the order it has just written. A move that swapped a
+    // drawn panel with one not drawn (Alt+Arrow on a header) is put right first, so the next draw is of the drawn panels' order alone.
+    store.subscribe(() => {
+      if (sideNow) keepUndrawnLast(sideNow, store, busy);
+      if (!busy.on) draw(root, store.getState());
+    });
     draw(root, store.getState());
     openAsked(root, store);
     containInnerScroll(root);

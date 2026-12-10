@@ -709,9 +709,9 @@ describe("the People list (the govuk tree)", () => {
     // The 6 December prototype: Invite people, then the Filter (the name, the unit, the role, the status, and Show), then the table.
     // This world's people hold no unit, so there is no Unit filter; the roles are a select (eight choices), the status four radios
     // (REQ-006: fewer than seven choices are radios).
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "", "Search", "Your account", "Sign out", "Admin", "Admin", "Invite people", "", "", "", "", "", "", "Show", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
-    expect(stops.map((s) => s.tag).slice(10, 17)).toEqual(["input", "select", "input", "input", "input", "input", "button"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", undefined, undefined, "/account", undefined, "/admin", "/admin", "/admin?section=people&amp;invite=1", ...Array(7).fill(undefined), ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Search", "", "Search", "Your account", "Sign out", "Admin", "Admin", "Invite people", "", "", "", "", "", "", "Show", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.tag).slice(11, 18)).toEqual(["input", "select", "input", "input", "input", "input", "button"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/cases", undefined, undefined, "/account", undefined, "/admin", "/admin", "/admin?section=people&amp;invite=1", ...Array(7).fill(undefined), ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

@@ -13,12 +13,18 @@
 {% from "ui/barSearch.njk" import barSearch %}
 {#- R109 (B6, CASE-FLOW): on a Rules and alerts page with a case chosen, the frame hands `frameCaseSearch` (`server/places.ts`), the same
     case search with no case bar. R121: a case bar whose search is not offered (`searchOffered` false) falls through to the reader's cases. -#}
+{#- R223 (P2): at 1024 and wider the box and its label are in the service row; in a narrow window the row holds a plain "Search" link to the
+    search page (`a.app-nav-search-link`, an ordinary link that works with scripts off) and the box is shown there, on the search page
+    (`searchHere`) and on the cases' list (`frameSearchHere`), whose form is `.app-nav-search--here`, drawn at every width. The pack's
+    `plain.css` shows one or the other by the window's width. -#}
 {% set searchCase = caseBar if (caseBar and caseBar.caseId and caseBar.searchOffered !== false) else frameCaseSearch %}
-{% if searchCase and searchCase.caseId %}{% set navError = form.errors["case-bar-q"] if (searchCase.searchHere and form and form.errors) else none %}<form class="app-nav-search" data-frame-search data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ searchCase.words.landmark }}">
+{% if searchCase and searchCase.caseId %}{% set navError = form.errors["case-bar-q"] if (searchCase.searchHere and form and form.errors) else none %}{% if not searchCase.searchHere %}<a class="app-nav-search-link" href="/cases/search?case={{ searchCase.caseId | urlencode }}">Search</a>
+{% endif %}<form class="app-nav-search{% if searchCase.searchHere %} app-nav-search--here{% endif %}" data-frame-search data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ searchCase.words.landmark }}">
 <input type="hidden" name="case" value="{{ searchCase.caseId }}">
 {{ barSearch({ id: "case-bar-q", name: "q", label: searchCase.words.label, hint: searchCase.words.hint, value: searchCase.q, button: searchCase.words.search, place: "nav", error: navError }) }}
 </form>
-{% else %}<form class="app-nav-search" data-frame-search method="get" action="/cases" role="search" aria-label="Your cases">
+{% else %}{% if not frameSearchHere %}<a class="app-nav-search-link" href="/cases">Search</a>
+{% endif %}<form class="app-nav-search{% if frameSearchHere %} app-nav-search--here{% endif %}" data-frame-search method="get" action="/cases" role="search" aria-label="Your cases">
 {{ barSearch({ id: "context-bar-q", name: "q", label: "Search your cases", value: contextQ, button: "Search", place: "nav" }) }}
 </form>
 {% endif %}

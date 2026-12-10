@@ -13,7 +13,9 @@
  * - **A read that fails** (the Conduit unreachable, an answer that is not the route's, a 401, the session not renewable) draws no
  *   places and no banner and says nothing: the page is what it was before this part, and a 401 is the page's own to answer.
  * - **Where you are** (0.7.5 group 4: FRAME_SKETCH_v3's context bar, which replaced the notification banner) is the page's place,
- *   linked to its first page, then the case's name where the page is a case's (its query names `case`): from the page's own view
+ *   linked to its first page, then the case's name where the page is a case's (a page at or under `/cases` whose query names `case`,
+ *   or one of the pages outside it that `caseBar.ts`'s `carriesTheCase` lists with a case chosen, `chosenCaseOf`: the page's own
+ *   `frameCase` first, an alert's, else the address's `case`; R223 P2): from the page's own view
  *   (`view.name` on About this case and the graph, the case it already read), else the name the page's render hands over (`caseName`)
  *   from a read it made of its own, the case or the case list; else the frame reads the person's own case list once (`GET
  *   /v1/investigations`, no filter), or reuses the page's own read of it in the same request (`requestReads.ts`), and takes the name from it (the owner's answer of 5 December 2026, 12:21, S2 (ii), which replaces
@@ -35,6 +37,7 @@ import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
 import { sectionsFor, treeFor } from "./navSections.js";
+import { carriesTheCase } from "./caseBar.js";
 import { caseTabsForRights } from "./caseTabs.js";
 import type { CaseTabs } from "./caseTabs.js";
 import type { ForwardSettings } from "./config.js";
@@ -61,6 +64,8 @@ const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/watches", "rules"],
   // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55).
   ["/reports", "glass"],
+  // Connection strength is a case's tool, under Analyse networks like Reports (R223 P2; it named the page, not the case, before).
+  ["/connection-strength", "glass"],
   ["/admin", "admin"],
 ];
 
@@ -124,14 +129,17 @@ export function placeLinks(
   }));
 }
 
+const plainCase = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+
 /**
- * The case chosen on this request (R109): the one its address names (a plain value, the pages' own check of a case id), else the one the
- * page's render says it is in (`res.locals.frameCase`: an alert's page, whose address names the alert and not its case). `null` for none.
+ * The case chosen on this request (R109): the one the page's render says it is in (`res.locals.frameCase`: an alert's page, whose address
+ * names the alert, and whose case is the alert's own, read as the person), else the one its address names (a plain value, the pages' own
+ * check of a case id). The page's own wins (the P2 review): an alert of case A opened with `&case=B` is A's, so B is never named on it.
+ * `null` for none.
  */
 export function chosenCaseOf(query: Record<string, unknown>, locals: Record<string, unknown>): string | null {
-  const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
-  if (plain(query["case"])) return query["case"];
-  return plain(locals["frameCase"]) ? locals["frameCase"] : null;
+  if (plainCase(locals["frameCase"])) return locals["frameCase"];
+  return plainCase(query["case"]) ? query["case"] : null;
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
@@ -156,7 +164,7 @@ export function whereFor(
   const isCase = v?.kind === "case" || v?.kind === "live";
   const fromView = isCase && typeof v?.name === "string" && v.name !== "" ? v.name : null;
   // Else the name the page's render hands over (`caseName`), from a read the page made of its own (the case, or the case list).
-  const caseName = current === "glass" && inCase ? (fromView ?? (caseNameTold !== null && caseNameTold !== "" ? caseNameTold : null)) : null;
+  const caseName = (current === "glass" || current === "rules") && inCase ? (fromView ?? (caseNameTold !== null && caseNameTold !== "" ? caseNameTold : null)) : null;
   return { place: { name: PLACE_NAME[current], href: PLACE_PAGES[current].find((path) => served.has(path)) ?? null }, inCase, caseName };
 }
 
@@ -209,16 +217,19 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       }
       const forward = settings.forward;
       const current = placeOfPath(req.path);
-      const caseQuery = req.query["case"];
+      // The case the crumb names: the page's own (`frameCase`) where it set one, else the address's (as `chosenCaseOf`).
+      const caseQuery = plainCase(res.locals["frameCase"]) ? res.locals["frameCase"] : req.query["case"];
       const chosen = chosenCaseOf(req.query as Record<string, unknown>, res.locals);
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
+      // R223 P2: so are Reports, Connection strength and Rules and alerts' pages when a case is chosen (`caseBar.ts`'s `carriesTheCase`).
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
+      const carried = carriesTheCase(req.path) && chosen !== null;
       const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown; whereHere?: unknown };
       const where = whereFor(
         current,
         settings.served,
         told.view,
-        casePath && typeof caseQuery === "string" && caseQuery !== "",
+        (casePath && typeof caseQuery === "string" && caseQuery !== "") || carried,
         typeof told.caseName === "string" ? told.caseName : null,
         typeof told.datasetName === "string" ? told.datasetName : null,
       );
@@ -235,11 +246,12 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           }
           // The case's name, the last crumb on every case's page (S2 (ii)), where neither the page's view nor its render named it: from
           // the person's own case list, read only once the rights are (the crumb is drawn only then). Its own failure names nothing.
-          if (rights !== null && where.inCase && where.caseName === null && where.place !== null && typeof caseQuery === "string") {
+          const caseAsked = typeof caseQuery === "string" ? caseQuery : carried ? chosen : null;
+          if (rights !== null && where.inCase && where.caseName === null && where.place !== null && caseAsked !== null) {
             try {
               // The page's own read of the list where it made one in this request (`requestReads.ts`), else one read here.
               const list = caseListRead() ?? (await conduit({ path: v1("investigations") }));
-              const name = list.status === 200 ? caseNameIn(list.json, caseQuery) : null;
+              const name = list.status === 200 ? caseNameIn(list.json, caseAsked) : null;
               if (name !== null) named = { ...where, caseName: name };
             } catch {
               named = where;
@@ -272,13 +284,15 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // R121: Ask and the case's search ask investigate; a reader known not to hold it is offered neither (the navigation then searches
         // their cases). Rights unread: both stay, and each page says.
         const lacksInvestigate = rights !== null && !rights.has("investigate");
-        if (bar?.tabs !== undefined) (opts as { caseBar: object }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights), ...(lacksInvestigate ? { askOffered: false, searchOffered: false } : {}) };
+        if (bar !== undefined) (opts as { caseBar: object }).caseBar = { ...bar, ...(bar.tabs === undefined ? {} : { tabs: caseTabsForRights(bar.tabs, rights) }), ...(lacksInvestigate ? { askOffered: false, searchOffered: false } : {}) };
         // R109: on a Rules and alerts page with a case chosen, the navigation's search is the case's own (`views/nav-search.njk`), as on the
         // case's own pages, where the case bar holds it. It reads nothing: the case is the page's. By R121's same check, a reader whose
         // rights are known to lack investigate (a Reports viewer) keeps "Search your cases" (CFU10); with the rights unread it is the
         // case's own, as before, and the route answers for itself.
         const search = chosen !== null && current === "rules" && !lacksInvestigate ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
-        render(view, places === undefined ? { ...(opts as object), ...width, ...search } : { ...(opts as object), ...width, ...search, framePlaces: places }, cb);
+        // R223 P2: on the cases' list the frame's search box is the page's own, shown at every width (`views/nav-search.njk`).
+        const here = req.path === "/cases" && chosen === null ? { frameSearchHere: true } : {};
+        render(view, places === undefined ? { ...(opts as object), ...width, ...search, ...here } : { ...(opts as object), ...width, ...search, ...here, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();
