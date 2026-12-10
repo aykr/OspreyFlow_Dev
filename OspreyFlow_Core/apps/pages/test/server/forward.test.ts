@@ -1553,6 +1553,24 @@ describe("when the Conduit cannot answer", () => {
     expect(slow.body).toHaveLength(4096);
   });
 
+  it("an upload that keeps moving for much longer than the whole limit is not cut (R228 B: the limit is 90 s of silence, not 90 s of call)", async () => {
+    const { fake, pages, person } = await started({ OSPREY_PAGES_UPSTREAM_TIMEOUT_SECONDS: "1" });
+    // Eight pieces 400 ms apart: 3.2 s in all, more than three times the 1 s limit, and never silent for more than 400 ms.
+    const c = open(pages.port, {
+      method: "POST",
+      path: `${RAW_ROUTES[3].path}?name=moving.bin`,
+      headers: pages.browser(person, { "Content-Type": "application/octet-stream" }, true),
+    });
+    for (let i = 0; i < 8; i += 1) {
+      await c.write(Buffer.alloc(1024, i));
+      await sleep(400);
+    }
+    c.end();
+    const res = await c.reply;
+    expect(res.status).toBe(201);
+    expect(fake.last.received).toBe(8192);
+  });
+
   it("Node's own server timeouts are set so that they cannot cut a long upload or a long read short", async () => {
     const { pages } = await started();
     const server = pages.running.server;
@@ -1641,7 +1659,7 @@ describe("the token, the cookie and the session id are in no response, no header
 });
 
 describe("the settings, and the service that refuses to start in words", () => {
-  it("the defaults: 32 MiB for a body, 512 MiB for an upload, an hour for the Conduit", () => {
+  it("the defaults: 32 MiB for a body, 512 MiB for an upload, 90 seconds of silence from the Conduit (R228 B: it was an hour)", () => {
     const config = loadConfig({
       [SECRET_NAME]: TEST_SESSION_SECRET,
       OSPREY_PAGES_CONDUIT_URL: "http://api:8000",
@@ -1651,7 +1669,7 @@ describe("the settings, and the service that refuses to start in words", () => {
       conduitUrl: "http://api:8000",
       bodyMaxBytes: 32 * 1024 * 1024,
       uploadMaxBytes: 512 * 1024 * 1024,
-      upstreamTimeoutSeconds: 3600,
+      upstreamTimeoutSeconds: 90,
     });
   });
 

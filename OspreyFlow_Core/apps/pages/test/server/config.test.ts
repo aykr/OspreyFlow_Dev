@@ -20,6 +20,14 @@ describe("loadConfig", () => {
     expect(config.valkey.port).toBe(6379);
   });
 
+  it("the forwarder's silence limit is 90 seconds unless OSPREY_PAGES_UPSTREAM_TIMEOUT_SECONDS says otherwise (R228 B: it was 3,600)", () => {
+    // The owner's ruling of 10 December 2026: a Conduit that is silent for an hour is a hang, not slowness. The time is the silence, not the
+    // whole call (`forward.test.ts` "a long slow body is not cut"), so 90 s cuts no upload or read that is still moving.
+    const base = { OSPREY_PAGES_SESSION_SECRET: SECRET, OSPREY_PAGES_CONDUIT_URL: "http://conduit:8000", OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.example" };
+    expect(loadConfig(base).forward?.upstreamTimeoutSeconds).toBe(90);
+    expect(loadConfig({ ...base, OSPREY_PAGES_UPSTREAM_TIMEOUT_SECONDS: "7" }).forward?.upstreamTimeoutSeconds).toBe(7);
+  });
+
   it("takes the database number from OSPREY_PAGES_VALKEY_DB", () => {
     expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: SECRET, OSPREY_PAGES_VALKEY_DB: "4" }).valkey.db).toBe(4);
   });

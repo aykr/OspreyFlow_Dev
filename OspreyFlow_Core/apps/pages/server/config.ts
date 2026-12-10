@@ -215,7 +215,15 @@ function conduitAddress(env: NodeJS.ProcessEnv): URL | undefined {
 
 const DEFAULT_BODY_MAX_BYTES = 32 * 1024 * 1024;
 const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1024 * 1024;
-const DEFAULT_UPSTREAM_TIMEOUT_SECONDS = 3600;
+/**
+ * How long a Conduit may be silent before the forwarder ends the call with the worded 504 (`OSPREY_PAGES_UPSTREAM_TIMEOUT_SECONDS`): 90 seconds
+ * (the owner's ruling R228, 10 December 2026; it was 3,600). It is an idle limit, not a limit on the whole call (`forward.ts` arms it as a socket
+ * timeout, so each piece of an upload or of a reply starts it again), so a slow upload or a long read that keeps moving is never cut. No route
+ * the forwarder serves is reasoned to need more than 90 s of silence: the long calls (an upload's tail, a model's answer) either stay quiet for
+ * less, or return 202 and are read again. **This is door A only** (`forward.ts`, the browser's own `/v1` calls). The pages' server-rendered
+ * calls to the Conduit (`conduit.ts`, door B) have their own clocks and are 0.7.6's.
+ */
+const DEFAULT_UPSTREAM_TIMEOUT_SECONDS = 90;
 /** A timer's longest delay is 2^31 - 1 milliseconds; a day is well inside it. */
 const MAX_UPSTREAM_TIMEOUT_SECONDS = 24 * 60 * 60;
 
