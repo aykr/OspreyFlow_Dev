@@ -39,6 +39,7 @@ import { casePartLinks } from "../../server/views/casePartsWords.js";
 import { PAGES } from "../../server/pageList.js";
 import { caseView } from "../../server/views/casesWords.js";
 import { CENSUS, REQUIRED } from "../../server/views/exploreWords.js";
+import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
@@ -680,7 +681,12 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       const refused = await getAs(w, pageOf(CASE));
       expect(refusalProblems(refused, unknown)).toEqual([]);
       expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
-      expect(refusalProblems({ status: 404, text: refused.text.replace("could not be found", "is not yours") }, unknown)).not.toEqual([]);
+      // The planted words are the service's own 404 words, taken from the one place they are written, so a change to them cannot leave this plant
+      // changing nothing (rule 15): the plant must change the page, or the check below has been shown red by nothing.
+      expect(refused.text).toContain(NOT_FOUND.message);
+      const planted = refused.text.replace(NOT_FOUND.message, "This is not yours.");
+      expect(planted).not.toBe(refused.text);
+      expect(refusalProblems({ status: 404, text: planted }, unknown)).not.toEqual([]);
       const failed = await world({ answers: { counts: { status: 500, body: {} } } });
       const res = await getAs(failed, pageOf(CASE));
       expect(failedProblems(res.text)).toEqual([]);
