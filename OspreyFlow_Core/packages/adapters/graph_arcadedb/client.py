@@ -36,6 +36,7 @@ import asyncio
 import logging
 import os
 import time
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -62,6 +63,26 @@ class ArcadeDBError(Exception):
         self.status_code = status_code
         self.exception_class = exception_class
 
+
+class CommitNotApplied(ArcadeDBError):
+    """The server answered a commit as applied, and the transaction's own marker is not stored, so
+    nothing of it was committed (rule 2; owner ruling R245). Before 26.11.1, ArcadeDB answers 204 to
+    a `/commit` naming a session it had already expired (ArcadeDB issue #10164), the answer of a
+    real commit, although nothing was committed. Never retried: the caller records nothing."""
+
+
+class SessionLost(ArcadeDBError):
+    """The transaction's session was lost after its last real call: its keep-alive failed (twice,
+    or once with the server saying the session is gone), or it was abandoned. Raised by the next
+    command or commit on it, which is never sent (owner ruling R245)."""
+
+
+#: The document type each transaction's commit marker is written to (owner ruling R245): one row
+#: per transaction, inserted as the transaction's first command, read back outside the session after
+#: the commit and then deleted. Made by the client itself, once per database, before its first
+#: transaction (`CREATE ... IF NOT EXISTS`), so a store whose schema was applied before it existed
+#: has it too.
+COMMIT_MARKER_TYPE = "TxCommit"
 
 _COMMIT_MAX_ATTEMPTS = 3
 _COMMIT_BACKOFF_BASE_SECONDS = 0.2
@@ -117,8 +138,19 @@ class ArcadeDBConfig:
 
 #: ADR-127 Amendment 20: ArcadeDB 26.10.1 expires an HTTP transaction session left idle for 5 to 10
 #: seconds (404 "Remote transaction session not found or expired"). An open transaction is sent a
-#: no-op read whenever this many seconds have passed since its last call.
-KEEPALIVE_SECONDS = 3.0
+#: no-op read whenever this many seconds have passed since its last call. One second, not the three
+#: Amendment 20 first chose (owner ruling R245): with three, a loop held for two seconds beyond the
+#: interval (a garbage-collection pass, a synchronous step, a busy machine) left the session past
+#: the 5 s floor, which is how R5 lost its transaction on `sweep`. With one, the loop may lag about
+#: four seconds, a retry included (`KEEPALIVE_RETRY_SECONDS`), before the floor is reached. The cost
+#: is one `SELECT 1` a second for a transaction that is idle; one in use sends none, since a real
+#: call resets the clock.
+KEEPALIVE_SECONDS = 1.0
+
+#: A keep-alive that fails for a reason that may pass (a 5xx, a timeout, a dropped connection) is
+#: tried once more after this long before the session is declared lost. A 404 is not retried: the
+#: server has said the session is gone.
+KEEPALIVE_RETRY_SECONDS = 0.5
 
 #: ADR-127 Amendment 21: a session no real call has used for this long is no longer kept alive (a
 #: transaction the code abandoned, such as a cancelled request's), and ArcadeDB expires it as
@@ -179,6 +211,13 @@ class ArcadeDBClient:
         # failure) and on rollback so this never grows across a session's
         # lifetime.
         self._tx_log: dict[str, list[tuple[str, str, dict[str, Any] | None]]] = {}
+        #: Each open transaction's commit marker (owner ruling R245), by session id.
+        self._markers: dict[str, str] = {}
+        #: Sessions lost after their last real call, and why: the next command or commit on one
+        #: raises `SessionLost` instead of being sent.
+        self._lost: dict[str, str] = {}
+        #: Whether `COMMIT_MARKER_TYPE` is known to exist in this client's database.
+        self._marker_type_made = False
 
     @property
     def database(self) -> str:
@@ -188,6 +227,8 @@ class ArcadeDBClient:
         sessions = list(self._sessions.values())
         tasks = [t.task for t in sessions if t.task is not None]
         self._sessions.clear()
+        self._markers.clear()
+        self._lost.clear()
         for session in sessions:
             self._cancel_task(session)
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -262,6 +303,7 @@ class ArcadeDBClient:
     # --- server / database lifecycle ------------------------------------
 
     async def create_database_if_absent(self) -> None:
+        self._marker_type_made = False
         databases = await self._server_command("list databases")
         if self._config.database not in databases:
             await self._server_command(f"create database {self._config.database}")
@@ -276,6 +318,8 @@ class ArcadeDBClient:
         return cast("list[str]", await self._server_command("list databases"))
 
     async def drop_database_named(self, name: str) -> None:
+        if name == self._config.database:
+            self._marker_type_made = False
         databases = await self._server_command("list databases")
         if name in databases:
             await self._server_command(f"drop database {name}")
@@ -288,6 +332,28 @@ class ArcadeDBClient:
     # --- transactions ------------------------------------------------------
 
     async def begin_transaction(self) -> str:
+        """A new transaction, its commit marker written as its first command (owner ruling R245):
+        the commit reads it back outside the session, and a commit whose marker is not stored
+        raises `CommitNotApplied`. The marker is among the commands a retried commit replays."""
+        if not self._marker_type_made:
+            await self.command("sql", f"CREATE DOCUMENT TYPE {COMMIT_MARKER_TYPE} IF NOT EXISTS")
+            self._marker_type_made = True
+        session_id = await self._begin_session()
+        marker = uuid.uuid4().hex
+        try:
+            await self.command(
+                "sql",
+                f"INSERT INTO {COMMIT_MARKER_TYPE} SET marker = :marker",
+                params={"marker": marker},
+                session_id=session_id,
+            )
+        except BaseException:
+            self._discard_session(session_id)
+            raise
+        self._markers[session_id] = marker
+        return session_id
+
+    async def _begin_session(self) -> str:
         resp = await self._post(f"/api/v1/begin/{self._config.database}")
         self._raise_for_error(resp)
         session_id = resp.headers.get("arcadedb-session-id")
@@ -307,13 +373,43 @@ class ArcadeDBClient:
         if session is not None:
             self._cancel_task(session)
 
+    def _forget(self, session_id: str) -> None:
+        """Everything kept for a transaction that has ended: its commit or rollback was sent, or a
+        lost one was refused."""
+        self._discard_session(session_id)
+        self._markers.pop(session_id, None)
+        self._lost.pop(session_id, None)
+
+    def _session_lost(self, session_id: str, why: str) -> None:
+        """Marks the session lost, and says so: the next command or commit on it raises."""
+        self._lost[session_id] = why
+        _log.error(
+            "arcadedb: session %s was lost after its last call (%s); its next command or commit "
+            "will raise rather than be sent",
+            session_id,
+            why,
+        )
+
+    def _refuse_if_lost(self, session_id: str) -> None:
+        why = self._lost.get(session_id)
+        if why is not None:
+            raise SessionLost(
+                f"the transaction's session {session_id} was lost after its last call ({why}); "
+                "nothing of it was committed"
+            )
+
     async def _keep_alive(self, session_id: str, session: _Session) -> None:
         """Sends the session a no-op read whenever `_keepalive_seconds` have passed since its last
         call (ADR-127 Amendment 20), under the session's lock, so never beside a real call. Not
-        recorded among the commands a failed commit replays. It stops, saying nothing, when one
-        fails (the transaction's next real call reports the expiry, as it would without a
-        keep-alive); and, with a warning, once no real call has used the session for
-        `_max_keepalive_idle` (Amendment 21), when ArcadeDB expires it as before."""
+        recorded among the commands a failed commit replays. A failure that may pass is tried once
+        more after `KEEPALIVE_RETRY_SECONDS`; a second failure, a 404 (the server has said the
+        session is gone) or any other error marks the session lost, with an error logged, and the
+        transaction's next command or commit raises `SessionLost` instead of being sent (owner
+        ruling R245: before, the keep-alive stopped saying nothing, and a commit that was the first
+        call after the gap was answered 204 by 26.10.1 with nothing committed). Once no real call
+        has used the session for `_max_keepalive_idle` (Amendment 21) it stops with a warning,
+        ArcadeDB expires the session, and its marker is forgotten, so a later commit of it is
+        refused as one this client holds no transaction for."""
         assert self._keepalive_seconds is not None
         interval = self._keepalive_seconds
         try:
@@ -328,29 +424,53 @@ class ArcadeDBClient:
                         now - session.opened,
                     )
                     # Nothing is held for the life of the process: ArcadeDB expires the session,
-                    # so a later commit of it is refused (404, not retried) and has nothing to
-                    # replay.
+                    # and a later commit of it, having no marker, is refused here (`SessionLost`).
                     self._discard_session(session_id)
+                    self._markers.pop(session_id, None)
                     return
                 idle = now - max(session.last_real, session.last_alive)
                 if idle < interval:
                     await asyncio.sleep(interval - idle)
                     continue
-                async with session.lock:
-                    if self._sessions.get(session_id) is not session:
-                        return
-                    if time.monotonic() - max(session.last_real, session.last_alive) < interval:
-                        continue
-                    resp = await self._send(
-                        f"/api/v1/command/{self._config.database}",
-                        json={"language": "sql", "command": "SELECT 1", "limit": -1},
-                        headers={"arcadedb-session-id": session_id},
-                    )
-                    if resp.status_code >= 400:
-                        return
-                    session.last_alive = time.monotonic()
-        except Exception:  # noqa: BLE001 - a keep-alive that fails ends quietly (docstring)
-            return
+                failure: str | None = None
+                for attempt in (1, 2):
+                    if attempt == 2:
+                        await asyncio.sleep(KEEPALIVE_RETRY_SECONDS)
+                    async with session.lock:
+                        if self._sessions.get(session_id) is not session:
+                            return
+                        if attempt == 1 and (
+                            time.monotonic() - max(session.last_real, session.last_alive) < interval
+                        ):
+                            break
+                        failure = await self._ping(session_id)
+                        if failure is None:
+                            session.last_alive = time.monotonic()
+                            break
+                        if failure.startswith("404"):
+                            break  # gone: not retried
+                if failure is not None and self._sessions.get(session_id) is session:
+                    self._discard_session(session_id)
+                    self._markers.pop(session_id, None)
+                    self._session_lost(session_id, f"keep-alive failed: {failure}")
+                    return
+        except Exception as exc:  # noqa: BLE001 - recorded as the session lost, never raised here
+            if self._sessions.get(session_id) is session:
+                self._discard_session(session_id)
+                self._markers.pop(session_id, None)
+                self._session_lost(session_id, f"keep-alive failed: {type(exc).__name__}")
+
+    async def _ping(self, session_id: str) -> str | None:
+        """One keep-alive: `None` if the server answered it, else what went wrong."""
+        try:
+            resp = await self._send(
+                f"/api/v1/command/{self._config.database}",
+                json={"language": "sql", "command": "SELECT 1", "limit": -1},
+                headers={"arcadedb-session-id": session_id},
+            )
+        except httpx.HTTPError as exc:
+            return type(exc).__name__
+        return None if resp.status_code < 400 else f"{resp.status_code} from the server"
 
     async def _commit_once(self, session_id: str) -> None:
         resp = await self._post(
@@ -368,7 +488,25 @@ class ArcadeDBClient:
         every command this client sent under the failed one, in the same
         order, then commits that — rather than retrying the dead commit
         call itself, which would just fail the same way again. A
-        non-retryable failure, or the last attempt, is raised as-is."""
+        non-retryable failure, or the last attempt, is raised as-is.
+
+        Owner ruling R245: a session marked lost is refused (`SessionLost`) and nothing is sent;
+        and a commit the server answered as applied is proved: the transaction's marker is read
+        back outside the session, and if it is not stored, `CommitNotApplied` is raised."""
+        if session_id in self._lost:
+            try:
+                self._refuse_if_lost(session_id)
+            finally:
+                self._forget(session_id)
+        marker = self._markers.pop(session_id, None)
+        if marker is None:
+            # Not a transaction this client began, or one abandoned (Amendment 21): its commit
+            # could not be proved, so it is not sent.
+            self._forget(session_id)
+            raise SessionLost(
+                f"no open transaction is held for session {session_id} (never begun here, already "
+                "ended, or abandoned); nothing was sent"
+            )
         current = session_id
         pending_replay: list[tuple[str, str, dict[str, Any] | None]] | None = None
         for attempt in range(1, _COMMIT_MAX_ATTEMPTS + 1):
@@ -379,7 +517,7 @@ class ArcadeDBClient:
                     # retried exactly like a failed commit itself — a
                     # replayed command failing is no less a sign of a
                     # transient conflict than the commit that triggered it.
-                    current = await self.begin_transaction()
+                    current = await self._begin_session()
                     try:
                         for language, command, params in pending_replay:
                             await self.command(language, command, params=params, session_id=current)
@@ -395,7 +533,7 @@ class ArcadeDBClient:
                     pending_replay = None
                 await self._commit_once(current)
                 self._tx_log.pop(current, None)
-                return
+                break
             except ArcadeDBError as exc:
                 non_retryable = (
                     exc.status_code is None
@@ -434,8 +572,44 @@ class ArcadeDBClient:
 
             await asyncio.sleep(_COMMIT_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)))
             pending_replay = self._tx_log.pop(current, [])
+        # Outside the retry: a failed read-back is not a failed commit, and must never replay one
+        # that applied.
+        await self._prove_applied(current, marker)
+
+    async def _prove_applied(self, session_id: str, marker: str) -> None:
+        """Reads the transaction's marker back outside the session; deletes it once found."""
+        rows = await self.command(
+            "sql",
+            f"SELECT count(*) AS n FROM {COMMIT_MARKER_TYPE} WHERE marker = :marker",
+            params={"marker": marker},
+        )
+        if not rows or int(rows[0].get("n") or 0) == 0:
+            _log.error(
+                "arcadedb: the server answered the commit of session %s as applied, and its "
+                "marker is not stored: nothing of the transaction was committed",
+                session_id,
+            )
+            raise CommitNotApplied(
+                f"the server answered the commit of session {session_id} as applied, and the "
+                "transaction's marker is not stored: nothing of it was committed"
+            )
+        try:
+            await self.command(
+                "sql",
+                f"DELETE FROM {COMMIT_MARKER_TYPE} WHERE marker = :marker",
+                params={"marker": marker},
+            )
+        except (ArcadeDBError, httpx.HTTPError) as exc:
+            # The commit is proved; a marker left behind costs one row and is not an error.
+            _log.warning(
+                "arcadedb: the commit marker of session %s was not deleted (%s)",
+                session_id,
+                type(exc).__name__,
+            )
 
     async def rollback_transaction(self, session_id: str) -> None:
+        self._markers.pop(session_id, None)
+        self._lost.pop(session_id, None)
         try:
             resp = await self._post(
                 f"/api/v1/rollback/{self._config.database}",
@@ -479,6 +653,8 @@ class ArcadeDBClient:
         # Every row (`-1`): left out, the server stops at 20,000 and says so only in `truncated`, so
         # a larger read came back cut as if whole (rule 2, measured on 26.10.1). The port's reads
         # bound themselves: the working set's caps are counted first, and bulk reads page.
+        if session_id is not None:
+            self._refuse_if_lost(session_id)
         body: dict[str, Any] = {"language": language, "command": command, "limit": -1}
         if params:
             body["params"] = dict(params)

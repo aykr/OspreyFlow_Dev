@@ -2920,36 +2920,43 @@ async def run_recipe(
     await _count_hidden_merges(state)
     # A held row, by a rule or by a "use it only" miss, wrote nothing, so it keeps no key.
     not_written = skip_row_indices | {u.row_index for u in state.unmatched}
-    report = LoadReport(
-        load_id=load_id,
-        recipe_id=recipe.id,
-        recipe_version=recipe.version,
-        rows_read=rows_read,
-        rows_deduplicated=rows_deduplicated,
-        rows_already_loaded=resolved.rows_already_loaded,
-        row_key_fingerprint=recipe_fingerprint(recipe),
-        # The groups this load wrote: not a held row (`skip_row_indices`), not a rejected one, not
-        # one already loaded; each key once.
-        kept_row_keys=list(
-            dict.fromkeys(
-                r.row_key
-                for r in loaded_rows
-                if r.row_key is not None and r.row_index not in not_written
-            )
-        ),
-        kept_row_elements=_kept_row_elements(state, loaded_rows, not_written),
-        nodes_created=state.nodes_created,
-        nodes_referenced=state.nodes_referenced,
-        edges_created=state.edges_created,
-        rejections=[*rejections, *state.content_rejections],
-        created_node_ids=state.created_node_ids,
-        referenced_node_ids=state.referenced_node_ids,
-        touched_edge_ids=state.touched_edge_ids,
-        created_edge_ids=state.created_edge_ids,
-        merged_edge_ids=state.merged_edge_ids,
-        merged_node_ids=state.merged_node_ids,
-        markings=distinct_markings(resolved.markings, state.markings.values()),
-        held_by_item=_held_by_item(state.unmatched),
-        unmatched=state.unmatched,
-    )
+
+    def build_report() -> LoadReport:
+        return LoadReport(
+            load_id=load_id,
+            recipe_id=recipe.id,
+            recipe_version=recipe.version,
+            rows_read=rows_read,
+            rows_deduplicated=rows_deduplicated,
+            rows_already_loaded=resolved.rows_already_loaded,
+            row_key_fingerprint=recipe_fingerprint(recipe),
+            # The groups this load wrote: not a held row (`skip_row_indices`), not a rejected one,
+            # not one already loaded; each key once.
+            kept_row_keys=list(
+                dict.fromkeys(
+                    r.row_key
+                    for r in loaded_rows
+                    if r.row_key is not None and r.row_index not in not_written
+                )
+            ),
+            kept_row_elements=_kept_row_elements(state, loaded_rows, not_written),
+            nodes_created=state.nodes_created,
+            nodes_referenced=state.nodes_referenced,
+            edges_created=state.edges_created,
+            rejections=[*rejections, *state.content_rejections],
+            created_node_ids=state.created_node_ids,
+            referenced_node_ids=state.referenced_node_ids,
+            touched_edge_ids=state.touched_edge_ids,
+            created_edge_ids=state.created_edge_ids,
+            merged_edge_ids=state.merged_edge_ids,
+            merged_node_ids=state.merged_node_ids,
+            markings=distinct_markings(resolved.markings, state.markings.values()),
+            held_by_item=_held_by_item(state.unmatched),
+            unmatched=state.unmatched,
+        )
+
+    # Owner ruling R245: built off the loop. Over a large file the kept keys and their row elements
+    # (`_kept_row_elements`, about 100,000 models for R5) hold the loop for seconds, after the last
+    # write and before the commit, where only the keep-alive holds the transaction's session open.
+    report = await asyncio.to_thread(build_report)
     return report, events

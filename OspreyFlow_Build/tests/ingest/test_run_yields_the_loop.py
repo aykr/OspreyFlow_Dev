@@ -17,6 +17,10 @@ every 100 ms) and holds the longest stall to two seconds.
   row, in `kept_among` and again in the resolve step). Plant: compute `_sorted_keys` on the loop
   again (the resolve step's own computation is held off the loop by the resolve case's plant).
 
+- `test_the_report_after_the_row_loop_is_built_off_the_loop`: the report built after the last write
+  and before the commit (`_kept_row_elements`, made 3 s; about 100,000 models for R5), where only
+  the keep-alive holds the session open (owner ruling R245; R5 lost its transaction on `sweep`).
+  Plant: build it on the loop again.
 - `test_the_published_runs_file_read_runs_off_the_loop`: `run_published_recipe` reading and parsing
   the whole source file (made 3 s). Plant: read it on the loop again.
 
@@ -139,6 +143,15 @@ async def test_the_row_keys_are_computed_off_the_loop(monkeypatch: pytest.Monkey
     # where the keys are first computed over every row.
     monitor = await _monitored_load(_keyed(), Sink(KeyStore(), "case-1"))
     assert spent["seconds"] >= 4.0, "the synthetic work was done"
+    assert monitor.longest <= LIMIT, monitor.report()
+
+
+async def test_the_report_after_the_row_loop_is_built_off_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spent = _slowed(monkeypatch, "_kept_row_elements", 3.0)
+    monitor = await _monitored_load(_recipe())
+    assert spent["seconds"] >= 3.0, "the synthetic work was done"
     assert monitor.longest <= LIMIT, monitor.report()
 
 
