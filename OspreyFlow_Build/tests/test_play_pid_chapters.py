@@ -17,6 +17,7 @@ the tests look for in everything the module says.
 
 What each mistake would do, and the case that catches it (rule 12):
 - a token exchange without `subject_token`, or one that prints the secret: `test_the_exchange_*`;
+- the wrong case or dataset taken, where a name is held twice: `test_a_name_held_twice_*`;
 - a case whose packs lack NIEM played regardless, or "fixed" by the refused PATCH:
 `test_a_case_without_niem_*`;
 - chapter 9 out of order, or an alert more or fewer: `test_chapter_nine_*`,
@@ -50,6 +51,7 @@ from demo_fixtures import pid_chapter12, pid_files, pid_monitoring
 SECRET = "s3cr3t-NEVER-PRINT-4f1a"
 NUMBER = "+447700900640"
 CASE = "case-1"
+CASE_NAME = "Fenwick Moor throw-overs"
 DATASET = "dataset-1"
 RECIPES = {
     "comms": "recipe-comms",
@@ -95,6 +97,12 @@ class Plan:
     queue_not_empty: bool = False
     hotlist_exists: bool = False
     polls_before_run: int = 2
+    other_cases: list[dict[str, str]] = field(
+        default_factory=list
+    )  # more cases the persona may list
+    other_datasets: list[dict[str, str]] = field(
+        default_factory=list
+    )  # more datasets the case reads
 
 
 @dataclass
@@ -164,7 +172,14 @@ class World:
         if route == f"/v1/investigations/{CASE}":
             if method == "PATCH":
                 return 409, {"detail": {"error": "packs_from_the_model"}}
-            return 200, {"id": CASE, "domains": self.plan.domains, "dataset_ids": [DATASET]}
+            return 200, {"id": CASE, "name": CASE_NAME, "domains": self.plan.domains}
+        if route == "/v1/investigations":
+            return 200, [{"id": CASE, "name": CASE_NAME}, *self.plan.other_cases]
+        if route == f"/v1/investigations/{CASE}/datasets":
+            return 200, [
+                {"id": DATASET, "name": "Prison Intelligence Dataset"},
+                *self.plan.other_datasets,
+            ]
         if route == f"/v1/investigations/{CASE}/hotlists":
             if who == "engineer":
                 return 403, {"detail": {"error": "right_required", "right": "keep_watches"}}
@@ -334,6 +349,30 @@ def test_the_settings_are_read_from_the_environment_and_a_missing_one_is_named_w
     assert "OIDC_TOKEN_EXCHANGE_CLIENT_SECRET" in str(stopped.value) and SECRET not in str(
         stopped.value
     )
+
+
+# --- finding the case ----------------------------------------------------------------------------
+
+
+def test_the_case_and_its_dataset_are_found_by_the_name_the_seed_gives_the_case() -> None:
+    world = World()
+    assert play.find_case(session(world), CASE_NAME) == (CASE, DATASET)
+    assert all(persona == "admin" for persona, _, _ in world.log), "listed as the case's Author"
+
+
+def test_a_name_held_twice_or_a_case_with_two_datasets_stops_rather_than_guesses() -> None:
+    twice = World(Plan(other_cases=[{"id": "case-2", "name": CASE_NAME.upper()}]))
+    with pytest.raises(play.Stop) as stopped:
+        play.find_case(session(twice), CASE_NAME)
+    assert "2 cases" in str(stopped.value)
+    two = World(Plan(other_datasets=[{"id": "dataset-2", "name": "Another"}]))
+    with pytest.raises(play.Stop) as stopped:
+        play.find_case(session(two), CASE_NAME)
+    assert "2 datasets" in str(stopped.value)
+    none = World()
+    with pytest.raises(play.Stop) as stopped:
+        play.find_case(session(none), "No such case")
+    assert "no case named" in str(stopped.value)
 
 
 # --- before chapter 9 -----------------------------------------------------------------------------

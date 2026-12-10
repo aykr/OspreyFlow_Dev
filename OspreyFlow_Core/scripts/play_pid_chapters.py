@@ -60,7 +60,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
@@ -288,6 +288,32 @@ def _number_of(*texts: str) -> str:
             digits = re.sub(r"\D", "", found.group())
             return "44" + digits[1:] if digits.startswith("0") else digits
     return ""
+
+
+#: The demo case's name, as the seed gives it (`seed_internal`'s `prison-intelligence` entry).
+CASE_NAME = "Fenwick Moor throw-overs"
+
+
+def find_case(session: Session, name: str) -> tuple[str, str]:
+    """The case of that name and the one dataset it reads, as its Author lists them. Two cases of a
+    name, or two datasets, stop the run: a hotlist and a rule cannot be taken back, so it never
+    guesses."""
+    cases = [
+        c
+        for c in session.call("admin", "GET", "/v1/investigations")
+        if c["name"].casefold() == name.casefold()
+    ]
+    if not cases:
+        raise Stop(f"the Author's case list holds no case named {name!r}")
+    if len(cases) > 1:
+        raise Stop(f"{len(cases)} cases are named {name!r}: name one by --case and --dataset")
+    case_id = str(cases[0]["id"])
+    datasets = session.call("admin", "GET", f"/v1/investigations/{case_id}/datasets")
+    if len(datasets) != 1:
+        raise Stop(
+            f"the case reads {len(datasets)} datasets, not one: name its dataset by --dataset"
+        )
+    return case_id, str(datasets[0]["id"])
 
 
 def read_queue(session: Session, persona: str, case_id: str) -> list[QueueRow]:
@@ -547,8 +573,9 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(prog="play_pid_chapters", description=__doc__.split("\n\n")[0])
     parser.add_argument("--api-url", required=True)
-    parser.add_argument("--case", required=True)
-    parser.add_argument("--dataset", required=True)
+    parser.add_argument("--case", help="the case id; default: found by --case-name")
+    parser.add_argument("--dataset", help="the dataset id; default: the one the case reads")
+    parser.add_argument("--case-name", default=CASE_NAME)
     parser.add_argument(
         "--chapter",
         action="append",
@@ -565,8 +592,13 @@ def main(
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
     try:
         settings = Settings.from_environment(
-            environ, api_url=args.api_url, case_id=args.case, dataset_id=args.dataset
+            environ, api_url=args.api_url, case_id=args.case or "", dataset_id=args.dataset or ""
         )
+        if not (args.case and args.dataset):
+            found = find_case(Session(http, settings), args.case_name)
+            settings = replace(
+                settings, case_id=args.case or found[0], dataset_id=args.dataset or found[1]
+            )
         from scripts import seed_pid  # the seed's own release, with its own guard
         from services.api.ingest_sources import ingest_root
 
