@@ -305,3 +305,23 @@ def test_an_unknown_region_is_refused_by_name_and_nothing_fetched(
         fetching.fetch_sources("atlantis", tmp_path / "tiles", sources=sources, regions=regions,
                                say=lambda _: None)  # fmt: skip
     assert server.asked == []
+
+
+def test_the_fetch_runs_as_the_command_line_runs_it_with_no_test_path() -> None:
+    """`ospreyflow map build` runs `<checkout>/.venv/bin/python -m scripts.fetch_map_sources` from
+    the checkout (`cli/ospreyflow/main.py`), with none of pytest's `pythonpath`. The fetch must
+    import there: found in the first live fetch (10 December), where it died importing `schemas`
+    through the build script, while every case above passed with pytest's path."""
+    import os
+    import subprocess
+    import sys
+
+    core = Path(fetching.__file__).resolve().parents[1]
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    ran = subprocess.run([sys.executable, "-I", "-c",
+                          "import runpy, sys; sys.path.insert(0, '.'); sys.argv = "
+                          "['fetch_map_sources', '--help']; "
+                          "runpy.run_module('scripts.fetch_map_sources', run_name='__main__')"],
+                         cwd=core, env=env, capture_output=True, text=True, timeout=60)  # fmt: skip
+    assert ran.returncode == 0, ran.stderr[-600:]
+    assert "--tiles-root" in ran.stdout
