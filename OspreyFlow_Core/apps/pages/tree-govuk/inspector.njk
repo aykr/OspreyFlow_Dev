@@ -28,20 +28,8 @@
 {% endif %}<p><button type="submit" class="govuk-button">{{ form.submit }}</button>{% if form.cancel %} <a class="govuk-link" href="{{ form.cancel.href }}">{{ form.cancel.words }}</a>{% endif %}</p>
 </form>
 {%- endmacro -%}
-{#- FC4 (C-2135): `lead.provenance`, where given, is the item's Provenance page, a link styled as a secondary button, as the module's. -#}
-{%- macro inspector(view, words, csrfToken, lead) -%}
-{#- F07: `data-inspector-empty` while nothing is selected, so the side column gives the Inspector only the height of what it says. -#}
-<div class="inspector" id="inspector" data-inspector{% if not view %} data-inspector-empty{% endif %}>
-{% if view %}
-<p class="govuk-body inspector__heading" id="inspector-heading">{{ view.heading }}</p>
-{% if view.marking %}<p class="inspector__marking"><strong class="govuk-tag govuk-tag--grey">{{ view.marking }}</strong></p>
-{% endif %}{% if lead and lead.provenance %}<p class="inspector__lead"><a class="govuk-button govuk-button--secondary" href="{{ lead.provenance }}" data-inspector-lead="provenance">{{ words.provenance }}</a></p>
-{% endif %}{#- PV-GRAPH item 5: the row of links under the heading (with scripts on, the module's Expand and Provenance come first). -#}
-{% if view.jumps %}<ul class="govuk-list inspector__jumps">{% for jump in view.jumps %}<li><a class="govuk-link" href="{{ jump.href }}" aria-label="{{ jump.name }}" data-inspector-jump="{{ jump.kind }}">{{ jump.words }}</a></li>{% endfor %}</ul>
-{% endif %}{% for part in view.parts %}
-<details class="govuk-details inspector__part" data-part="{{ part.id }}" open>
-<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ part.title }}</span></summary>
-<div class="govuk-details__text">
+{#- One part's words, facts, items, groups, actions and forms: the body of an always-open part and of a fold alike. -#}
+{%- macro partBody(part, csrfToken) -%}
 {% for line in part.says %}<p class="govuk-body inspector__says">{{ line }}</p>
 {% endfor %}{% if part.facts.length %}<dl class="govuk-summary-list inspector__facts">
 {% for fact in part.facts %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ fact.term }}</dt><dd class="govuk-summary-list__value">{{ fact.value }}</dd></div>
@@ -55,9 +43,34 @@
 </div>
 {% endfor %}{{ inspectorActions(part.actions) }}
 {% for form in part.forms %}{{ inspectorForm(form, csrfToken) }}
-{% endfor %}</div>
-</details>
 {% endfor %}
+{%- endmacro -%}
+{#- FC4 (C-2135): `lead.provenance`, where given, is the item's Provenance page, a link styled as a secondary button, as the module's. -#}
+{%- macro inspector(view, words, csrfToken, lead) -%}
+{#- F07: `data-inspector-empty` while nothing is selected, so the side column gives the Inspector only the height of what it says. -#}
+<div class="inspector" id="inspector" data-inspector{% if not view %} data-inspector-empty{% endif %}>
+{% if view %}
+<div class="inspector__title"><p class="govuk-body inspector__heading" id="inspector-heading">{{ view.heading }}</p>
+{% if view.marking %}<p class="inspector__marking"><strong class="govuk-tag govuk-tag--grey">{{ view.marking }}</strong></p>
+{% endif %}</div>
+{#- N3 (0.7.5): Details and Links in this case are always open, a plain list and a sub-heading over a list; then Expand and Provenance, the
+    row of links separated by middle dots, and last every other part, a fold closed at first (open only where it holds a form). -#}
+{% for part in view.parts %}{% if part.id == "details" or part.id == "links" %}
+<div class="inspector__part inspector__part--open" data-part="{{ part.id }}">
+<h3 class="govuk-heading-s inspector__part-title{% if part.id == "details" %} inspector__part-title--quiet{% endif %}">{{ part.title }}</h3>
+{{ partBody(part, csrfToken) }}
+</div>
+{% endif %}{% endfor %}
+{% if lead and lead.provenance %}<p class="inspector__lead"><a class="govuk-button govuk-button--secondary" href="{{ lead.provenance }}" data-inspector-lead="provenance">{{ words.provenance }}</a></p>
+{% endif %}{#- PV-GRAPH item 5: the row of links under the lead (with scripts on, the module's Expand and Provenance come first). -#}
+{% if view.jumps %}<ul class="govuk-list inspector__jumps">{% for jump in view.jumps %}<li><a class="govuk-link" href="{{ jump.href }}" aria-label="{{ jump.name }}" data-inspector-jump="{{ jump.kind }}">{{ jump.words }}</a></li>{% endfor %}</ul>
+{% endif %}{% for part in view.parts %}{% if part.id != "details" and part.id != "links" %}
+<details class="govuk-details inspector__part" data-part="{{ part.id }}"{% if part.forms.length %} open{% endif %}>
+<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ part.title }}</span></summary>
+<div class="govuk-details__text">
+{{ partBody(part, csrfToken) }}</div>
+</details>
+{% endif %}{% endfor %}
 {% else %}
 <p class="govuk-body inspector__heading" id="inspector-heading">{{ words.nothing }}</p>
 {% endif %}

@@ -42,7 +42,7 @@ const at = async (page: Page): Promise<number> => Date.parse((await canvasOf(pag
 const shown = (page: Page): Promise<string | null> => canvasOf(page).getAttribute("data-playback-shown");
 
 // The case's own count over time, as the histogram route answers it: three dated events in March (the timeline's summary reads it), or
-// none. The sweep's F02 (9 December 2026): the summary said "Timeline: 1,074 dated events" while playback said the case had none.
+// none. The sweep's F02 (9 December 2026): the summary said "Timeline · 1,074 dated events" while playback said the case had none.
 const DAY_MS = 86_400_000;
 const dayBucket = (day: number, count: number) => ({ start: new Date(Date.UTC(2026, 2, day)).toISOString(), end: new Date(Date.UTC(2026, 2, day) + DAY_MS).toISOString(), weekday: null, hour: null, label: null, count });
 const weekBuckets = (count: number) => Array.from({ length: 168 }, (_, i) => ({ start: null, end: null, weekday: Math.floor(i / 24), hour: i % 24, label: null, count: i === 32 ? count : 0 }));
@@ -163,7 +163,7 @@ test.describe("playback on the live graph", () => {
   test("GW124: a case with no dated events says so and offers no playback", run(
     async (page) => {
       // The case's own count says none, so the summary and playback say the same.
-      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: no dated events");
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline · no dated events");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
       await expect(page.locator("#live-graph-playback-none")).toHaveText("This case has no dated events, so there is nothing to play.");
       await expect(page.locator("#live-graph-playback")).toBeHidden();
@@ -174,7 +174,7 @@ test.describe("playback on the live graph", () => {
   // F02: the sentence beside the strip reads the case's own count, as its summary does: a case with dated events never says it has none.
   test("GW170: a case with dated events and nothing on its graph says the graph is empty, not that the case has no dated events", run(
     async (page, server) => {
-      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline · 3 dated events, 2 to 10 March 2026");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
       await expect.poll(() => server.writes.filter((w) => w.path === "/v1/analytics/first-seen").length).toBe(1);
       await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing is on the graph yet, so there is nothing to play.");
@@ -186,7 +186,7 @@ test.describe("playback on the live graph", () => {
 
   test("GW171: a case with dated events whose drawn items are all undated says so of the graph, not of the case", run(
     async (page) => {
-      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline: 3 dated events, 2 to 10 March 2026");
+      await expect(page.locator("#graph-timeline-fold > summary")).toHaveText("Timeline · 3 dated events, 2 to 10 March 2026");
       await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
       await expect(page.locator("#live-graph-playback-none")).toHaveText("Nothing on the graph has a dated event, so there is nothing to play.");
     },

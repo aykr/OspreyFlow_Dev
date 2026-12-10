@@ -113,7 +113,7 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     };
     const undated = await openMatched(GRAPH, none);
     const fold = docOf(undated.html).querySelector("#graph-timeline-fold");
-    expect(words(fold?.querySelector("summary"))).toBe("Timeline: no dated events");
+    expect(words(fold?.querySelector("summary"))).toBe("Timeline · no dated events");
     expect(fold?.hasAttribute("open")).toBe(false);
   });
 

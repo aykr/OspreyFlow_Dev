@@ -158,7 +158,15 @@ const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/
 const MARKED = /<div class="inspector" id="inspector" data-inspector data-inspector-empty>([\s\S]*?)<\/section>/;
 const UNMARKED = /<div class="inspector" id="inspector" data-inspector>([\s\S]*?)<\/section>/;
 const boxOf = (html: string, empty = false): string => (empty ? MARKED : UNMARKED).exec(html)?.[1] ?? "";
-const partOf = (html: string, id: string): string => new RegExp(`<details class="govuk-details inspector__part" data-part="${id}" open>([\\s\\S]*?)</details>`).exec(boxOf(html))?.[1] ?? "";
+/** A part as the server drew it: Details and Links in this case an always-open section (N3), every other part a fold, closed at first and open
+ * only where it holds a form. */
+const partOf = (html: string, id: string): string => {
+  const box = boxOf(html);
+  const fold = new RegExp(`<details class="govuk-details inspector__part" data-part="${id}"[^>]*>([\\s\\S]*?)</details>`).exec(box);
+  if (fold) return fold[1] as string;
+  const open = new RegExp(`<div class="inspector__part inspector__part--open" data-part="${id}"[^>]*>([\\s\\S]*?)</div>\\s*(?=<(?:div class="inspector__part|p class="inspector__lead|ul class="govuk-list inspector__jumps|details class)|\\s*$)`).exec(box);
+  return open?.[1] ?? "";
+};
 const text = (html: string): string => unescape(textOf(html)).replace(/\s+/g, " ").trim();
 const hrefsOf = (html: string): string[] => [...html.matchAll(/href="([^"]*)"/g)].map((m) => unescape(m[1] as string));
 const itemsOf = (html: string): number => (html.match(/<li>/g) ?? []).length;
