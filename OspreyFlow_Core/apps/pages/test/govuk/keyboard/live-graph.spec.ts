@@ -788,10 +788,16 @@ test("LL2: the legend's value-icon line reached by Tab, folded and opened by Ent
       await live(page, base);
       const fold = page.getByRole("button", { name: "Legend", exact: true });
       await tabTo(page, fold);
+      // N7 (R249): the value icons are behind a closed disclosure, which the legend's fold hides with the rest.
+      const disclosure = page.locator("#live-graph-legend-icons-details");
       const icons = page.getByRole("list", { name: "Icons by value" });
-      await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
+      await expect(disclosure).toBeVisible();
+      expect(await disclosure.getAttribute("open")).toBeNull();
       await page.keyboard.press("Enter");
-      await expect(icons).toBeHidden();
+      await expect(disclosure).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(disclosure).toBeVisible();
+      await tabTo(page, disclosure.locator("summary"));
       await page.keyboard.press("Enter");
       await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
       await tabTo(page, canvasOf(page));

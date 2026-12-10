@@ -146,6 +146,24 @@
 .live-graph__legend h2 button { font-weight: 700; }
 .live-graph__legend button[aria-pressed="false"] { color: var(--text-secondary); text-decoration: line-through; }
 .live-graph__legend button[data-action="legend-move"] { margin-top: var(--sp-8); text-decoration: underline; color: var(--brass); }
+/* N7 (R249; the prototype's legend): an item type's name in its channel's colour (a token) beside its mark, a link kind as a line sample, its
+   words and its count, and the value icons behind a closed disclosure. */
+.live-graph__legend-items li[data-channel="ochre"] { color: var(--ch-ochre); }
+.live-graph__legend-items li[data-channel="rose"] { color: var(--ch-rose); }
+.live-graph__legend-items li[data-channel="plum"] { color: var(--ch-plum); }
+.live-graph__legend-items li[data-channel="violet"] { color: var(--ch-violet); }
+.live-graph__legend-items li[data-channel="indigo"] { color: var(--ch-indigo); }
+.live-graph__legend-items li[data-channel="azure"] { color: var(--ch-azure); }
+.live-graph__legend-items li[data-channel="cyan"] { color: var(--ch-cyan); }
+.live-graph__legend-items li[data-channel="jade"] { color: var(--ch-jade); }
+.live-graph__legend-items li[data-channel="moss"] { color: var(--ch-moss); }
+.live-graph__legend-items li[data-channel="none"] { color: var(--text-secondary); }
+/* The state's words for a screen reader, clipped without an overflow (a printed legend holds nothing behind a scroll: GP4). */
+.live-graph__state { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
+.live-graph__line { flex: none; align-self: center; display: inline-block; width: 1.25rem; height: 0; border-top: 2px solid var(--text-secondary); }
+.live-graph__legend-types li { justify-content: flex-start; }
+.live-graph__legend-types li > .live-graph__legend-count { margin-left: auto; }
+.live-graph__legend-icons-details > summary { cursor: pointer; font-weight: 700; }
 .live-graph__labels { margin: 0 0 var(--sp-8); padding: var(--sp-12); background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); }
 /* The bar takes its own width (the review's M1: an absolute box at left 50% shrank to half the stage, and its last action ran past it),
    never wider than the canvas, its actions wrapping inside it. */

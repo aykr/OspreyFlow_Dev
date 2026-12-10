@@ -33,6 +33,7 @@ import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiF
 import { drawingUri, thumbnailOf } from "./liveThumbnail.js";
 import { attachResolution, opensLinkMenu } from "./liveResolutionUi.js";
 import type { GraphHandle } from "./index.js";
+import { linkTypeName } from "@ospreyflow/glass-shared";
 import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, useChosenLabels } from "./liveActions.js";
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
@@ -111,6 +112,9 @@ const EXTENT_MOST = 2000;
  * one with a picture, as the prototype draws them, large enough to see and to take with the pointer. A larger graph keeps Sigma's
  * thinning and `NODE_SIZE`, which the frame budget is measured with. */
 const SMALL_GRAPH_MOST = 200;
+/** N7: a link's weight in pixels, the prototype's 1.4, and 2.4 for the links of an item chosen. */
+const LINK_WEIGHT = 1.4;
+const LINK_WEIGHT_CHOSEN = 2.4;
 /** Labels per cell of Sigma's label grid that no small graph reaches: every label is drawn. */
 const ALL_LABELS = 10_000;
 function setCanvasHeight(element: HTMLElement, pixels: number): void {
@@ -512,6 +516,37 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ the selection, the panel, the region
   /** FE5: the search's choice as it arrived (the focus and the selection) and its words, until either changes. */
   let arrival: { state: string; says: string } | undefined;
+  /** N7 (R249; the prototype's lines): every link at 1.4 in the secondary ink, the chosen items' links at 2.4 in the primary ink and each
+   * saying its kind in words, no other link with a word. Both inks are tokens. Only on a graph a page draws whole; a larger one keeps Sigma's
+   * own thin lines, which the frame budget is measured with. The canvas says what was drawn (`data-link-weights`, `-colours`, `-lit`, `-labelled`). */
+  const styleLinks = (h: GraphHandle, chosen: ReadonlySet<string>): void => {
+    if (h.graph.order > SMALL_GRAPH_MOST) return;
+    const style = getComputedStyle(canvas);
+    const quiet = style.getPropertyValue("--text-secondary").trim();
+    const heavy = style.getPropertyValue("--text-primary").trim();
+    const weights = new Set<number>();
+    const colours = new Set<string>();
+    let lit = 0;
+    let labelled = 0;
+    h.graph.forEachEdge((id, a, source, target) => {
+      const on = chosen.has(source) || chosen.has(target);
+      const size = on ? LINK_WEIGHT_CHOSEN : LINK_WEIGHT;
+      const colour = on ? heavy : quiet;
+      const type = typeOfEdge(id);
+      const label = on && type !== undefined ? linkTypeName(type, []) : "";
+      if (a["size"] !== size) h.graph.setEdgeAttribute(id, "size", size);
+      if (colour !== "" && a["color"] !== colour) h.graph.setEdgeAttribute(id, "color", colour);
+      if ((a["label"] ?? "") !== label) h.graph.setEdgeAttribute(id, "label", label);
+      weights.add(size);
+      if (colour !== "") colours.add(colour);
+      if (on) lit += 1;
+      if (label !== "") labelled += 1;
+    });
+    canvas.setAttribute("data-link-weights", [...weights].sort((x, y) => x - y).join(","));
+    canvas.setAttribute("data-link-colours", [quiet, heavy].filter((c) => colours.has(c)).join(","));
+    canvas.setAttribute("data-links-lit", String(lit));
+    canvas.setAttribute("data-links-labelled", String(labelled));
+  };
   const show = (): void => {
     const g = graph();
     // An item taken out by any reader's change leaves the selection (GG2g2).
@@ -528,6 +563,7 @@ function start(): void {
         if ((a["halo"] === true) !== ringed) handle?.graph.setNodeAttribute(id, "halo", ringed);
       });
       canvas.setAttribute("data-halo", chosen !== null && handle.graph.hasNode(chosen) ? "1" : "0");
+      styleLinks(handle, new Set(now));
       handle.renderer.refresh();
     }
     const node = focused !== null && g?.hasNode(focused) ? g.getNodeAttribute(focused, "data") : undefined;
@@ -1371,7 +1407,12 @@ function start(): void {
     legendList.replaceChildren();
     for (const row of legend.types) {
       const li = el("li");
-      const button = el("button", `${row.label} (${row.shown ? LIVE_ACTION_WORDS.shown : LIVE_ACTION_WORDS.leftOut})`);
+      // N7 (R249): the row reads as the prototype's: a line sample, the kind's words, its count. The state is said to a screen reader (and by
+      // the button's pressed state), not written for a sighted one: a left-out kind is crossed through.
+      const button = el("button", row.label);
+      const state = el("span", ` (${row.shown ? LIVE_ACTION_WORDS.shown : LIVE_ACTION_WORDS.leftOut})`);
+      state.className = "live-graph__state";
+      button.append(state);
       button.type = "button";
       button.className = "govuk-button govuk-button--secondary";
       button.setAttribute("aria-pressed", String(row.shown));
@@ -1382,7 +1423,10 @@ function start(): void {
         legendList.querySelectorAll("button")[legend.types.findIndex((t) => t.type === row.type)]?.focus();
       });
       // G4 GRAPH (d, row 7): how many of its links are on the graph, beside its switch.
-      li.append(button, " ", el("span", String(row.count)));
+      const line = el("span");
+      line.className = "live-graph__line";
+      line.setAttribute("aria-hidden", "true");
+      li.append(line, button, " ", el("span", String(row.count)));
       li.lastElementChild?.setAttribute("class", "live-graph__legend-count");
       legendList.append(li);
     }
@@ -1405,6 +1449,8 @@ function start(): void {
           const li = el("li", type);
           // The owner's look at 17:08, item 2: the type's own mark (its channel's colour and its shape) before its name, as the canvas draws it.
           const look = lookOf(type, entityTypes as readonly { name: string; channel?: unknown; shape?: unknown }[]);
+          // N7 (R249): and the name in the same colour, as the prototype's legend writes it (`graphPage.css`: the channel's token).
+          li.setAttribute("data-channel", look.channel ?? "none");
           const key = el("span");
           key.className = "live-graph__key";
           key.setAttribute("aria-hidden", "true");
@@ -1420,9 +1466,9 @@ function start(): void {
   };
   // The legend's value icons (GG2h2; ADR-128 decision 4): one line for each value now shown, its icon and what it means.
   const iconsList = byId("live-graph-legend-icons");
-  const iconsHeading = byId("live-graph-legend-icons-heading");
+  const iconsDetails = byId("live-graph-legend-icons-details");
   const drawLegendIcons = (): void => {
-    if (!iconsList || !iconsHeading) return;
+    if (!iconsList || !iconsDetails) return;
     const g = graph();
     const lines = g ? legendIconsOf(g.mapNodes((_id, a) => a.data), entityTypes, ownIcons) : [];
     const ink = getComputedStyle(canvas).getPropertyValue("--text-primary").trim();
@@ -1442,8 +1488,7 @@ function start(): void {
         return li;
       }),
     );
-    iconsList.hidden = legend.folded || lines.length === 0;
-    iconsHeading.hidden = iconsList.hidden;
+    iconsDetails.hidden = legend.folded || lines.length === 0;
     canvas.setAttribute("data-value-icons", String(lines.length));
   };
   legendBox?.querySelector('button[data-action="legend-fold"]')?.addEventListener("click", () => {
