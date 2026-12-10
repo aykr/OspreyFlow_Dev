@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 from services.api.studio_publish import load_with_rules
 
-from adapters.graph_arcadedb.client import CommitNotApplied, SessionLost
+from adapters.graph_arcadedb.client import CommitNotApplied, CommitUnconfirmed, SessionLost
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from tests.ingest.recipe_test_support import (
     MergingGraph,
@@ -46,8 +46,12 @@ class _UnappliedCommit(MergingGraph):
 
 @pytest.mark.parametrize(
     "error",
-    [CommitNotApplied("marker not stored"), SessionLost("keep-alive failed: 404")],
-    ids=["not-applied", "session-lost"],
+    [
+        CommitNotApplied("marker not stored"),
+        CommitUnconfirmed("outcome unknown"),
+        SessionLost("keep-alive failed: 404"),
+    ],
+    ids=["not-applied", "unconfirmed", "session-lost"],
 )
 async def test_a_commit_that_did_not_apply_raises_and_records_nothing(
     error: Exception,

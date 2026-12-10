@@ -71,6 +71,14 @@ class CommitNotApplied(ArcadeDBError):
     real commit, although nothing was committed. Never retried: the caller records nothing."""
 
 
+class CommitUnconfirmed(ArcadeDBError):
+    """The server answered the commit as applied, and the read-back of its marker failed on every
+    attempt (a 5xx, a timeout or a dropped connection), so whether the commit applied is UNKNOWN.
+    The load is not recorded, and its data may be stored: an operator runs
+    `scripts/audit_lost_writes.py`. Never reported as success, and the commit is never replayed
+    (owner ruling R245)."""
+
+
 class SessionLost(ArcadeDBError):
     """The transaction's session was lost after its last real call: its keep-alive failed (twice,
     or once with the server saying the session is gone), or it was abandoned. Raised by the next
@@ -86,6 +94,10 @@ COMMIT_MARKER_TYPE = "TxCommit"
 
 _COMMIT_MAX_ATTEMPTS = 3
 _COMMIT_BACKOFF_BASE_SECONDS = 0.2
+#: The commit marker's read-back (owner ruling R245): attempts, and the wait before the second
+#: (doubling for each later one). A read is idempotent, so it alone is retried; a commit never is.
+_READBACK_MAX_ATTEMPTS = 3
+_READBACK_BACKOFF_BASE_SECONDS = 0.25
 
 # Retry policy for a failed COMMIT — deliberately not the same denylist
 # `schema.py` uses for DDL. There, `ConcurrentModificationException` on a
@@ -179,6 +191,10 @@ _EVENTUAL = {"X-ArcadeDB-Read-Consistency": "eventual"}
 
 class ResultTruncatedError(Exception):
     """The server cut a result short (`CLAUDE.md` rule 2): refused rather than returned."""
+
+
+async def _sleep_before_read_retry(seconds: float) -> None:
+    await asyncio.sleep(seconds)
 
 
 class ArcadeDBClient:
@@ -576,13 +592,52 @@ class ArcadeDBClient:
         # that applied.
         await self._prove_applied(current, marker)
 
+    async def _read_marker(self, session_id: str, marker: str) -> list[dict[str, Any]]:
+        """The marker's read-back, retried only when it fails transiently (a 5xx, a timeout, a
+        dropped connection): the read is idempotent, and the commit is never sent again. A read
+        that succeeds is definitive whatever it holds, and is never retried; a failure that is not
+        transient (a 4xx) is raised as it is. Every attempt transient: `CommitUnconfirmed`."""
+        last: Exception | None = None
+        for attempt in range(1, _READBACK_MAX_ATTEMPTS + 1):
+            try:
+                return await self.command(
+                    "sql",
+                    f"SELECT count(*) AS n FROM {COMMIT_MARKER_TYPE} WHERE marker = :marker",
+                    params={"marker": marker},
+                )
+            except ArcadeDBError as exc:
+                if exc.status_code is None or exc.status_code < 500:
+                    raise
+                last = exc
+            except httpx.TransportError as exc:
+                last = exc
+            _log.warning(
+                "arcadedb: the read-back of the commit marker of session %s failed (%s); "
+                "attempt %d of %d",
+                session_id,
+                type(last).__name__,
+                attempt,
+                _READBACK_MAX_ATTEMPTS,
+            )
+            if attempt < _READBACK_MAX_ATTEMPTS:
+                await _sleep_before_read_retry(
+                    _READBACK_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1))
+                )
+        _log.error(
+            "arcadedb: the commit of session %s was answered as applied and its marker could not "
+            "be read back: its outcome is UNKNOWN",
+            session_id,
+        )
+        raise CommitUnconfirmed(
+            f"the commit of session {session_id} was answered as applied, but its marker could "
+            f"not be read back after {_READBACK_MAX_ATTEMPTS} attempts ({type(last).__name__}): "
+            "whether it applied is unknown, the load is not recorded, and its data may be "
+            "stored; run scripts/audit_lost_writes.py"
+        ) from last
+
     async def _prove_applied(self, session_id: str, marker: str) -> None:
         """Reads the transaction's marker back outside the session; deletes it once found."""
-        rows = await self.command(
-            "sql",
-            f"SELECT count(*) AS n FROM {COMMIT_MARKER_TYPE} WHERE marker = :marker",
-            params={"marker": marker},
-        )
+        rows = await self._read_marker(session_id, marker)
         if not rows or int(rows[0].get("n") or 0) == 0:
             _log.error(
                 "arcadedb: the server answered the commit of session %s as applied, and its "
