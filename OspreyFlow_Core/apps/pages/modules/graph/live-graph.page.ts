@@ -19,6 +19,7 @@
 // is drawn, and the first brought into view, as the workspace does (`liveAnswer.ts`).
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
+import { adoptEmptyState } from "./liveEmptyState.js";
 import { checkedIn, choiceControl } from "./choice.js";
 import { PICTURE_ACCEPT, bindEntityThumbnail, checkPictureFile, chosenLabelFrom, entityPictureFor, glyphImageUri, glyphMarkup, litSet, loadEntityPictures, onEntityPicturesChange, screenMarking } from "@ospreyflow/glass-shared";
 import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
@@ -2079,6 +2080,8 @@ function start(): void {
   };
   // The review's S5: while the graph holds nothing, the canvas says how to start, and the legend, with nothing to list, is not shown.
   const emptyWords = byId("live-graph-empty");
+  // P4 (R223 7b): with scripts, the list is taken into the stage, the canvas's own box (`liveEmptyState.ts`).
+  adoptEmptyState(emptyWords, byId("live-graph-stage"));
   const showEmpty = (empty: boolean): void => {
     if (emptyWords) emptyWords.hidden = !empty;
     if (legendBox) legendBox.hidden = empty;

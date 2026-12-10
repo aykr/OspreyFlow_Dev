@@ -294,3 +294,35 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 .live-graph__panel-facts .govuk-summary-list__row:has(> dd:empty) { display: none; }
 .inspector__marking .govuk-tag { padding: 0 var(--sp-4); }
 .inspector__lead .govuk-button { margin: 0; }
+/* P4 (the owner's 7b and R225): the empty graph's most connected as the prototype's compact list, and the zoom controls in a strip of their
+   own. These rules sit here, in the pack, and outrank the design file's (`graphPage.css`) by the template's class, whatever the order.
+   The zoom is a row along the canvas's bottom edge, `--zoom-reserve` high; the empty list, the legend and the selection bar all stop
+   above that strip, so a zoom control never covers content, at any width. The list is drawn by the server before the canvas region (it is
+   there with scripts off) as an ordinary block; the module takes it into the stage (`liveEmptyState.ts`), where it lies at the canvas's
+   top left, one line to a row, capped to the canvas above the strip and scrolling on its own, so it never runs past the canvas. */
+.govuk-template .live-graph__stage { --zoom-reserve: 3.25rem; }
+.govuk-template .live-graph__zoom { left: var(--sp-8); bottom: var(--sp-8); max-width: calc(100% - 2 * var(--sp-8)); flex-direction: row; flex-wrap: nowrap; }
+.govuk-template .live-graph__zoom button { white-space: nowrap; }
+.govuk-template .live-graph__legend { max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); }
+.govuk-template .live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend { max-height: calc(100% - 3 * var(--sp-16) - var(--selection-height, 3rem) - var(--zoom-reserve)); }
+.govuk-template .live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend:is([data-position="bottom-right"], [data-position="bottom-left"]) { bottom: calc(2 * var(--sp-16) + var(--selection-height, 3rem) + var(--zoom-reserve)); }
+.govuk-template .live-graph__legend[data-position="bottom-right"], .govuk-template .live-graph__legend[data-position="bottom-left"] { bottom: calc(var(--sp-16) + var(--zoom-reserve)); }
+.govuk-template .live-graph__selection { bottom: calc(var(--sp-8) + var(--zoom-reserve)); }
+.govuk-template .live-graph__empty {
+  position: static; left: auto; top: auto; z-index: auto; transform: none; box-sizing: border-box; width: auto; max-width: 32rem; margin: 0 0 var(--sp-8);
+  padding: var(--sp-8) var(--sp-12); text-align: left; background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
+}
+.govuk-template .live-graph__stage > .live-graph__empty {
+  position: absolute; z-index: 5; left: var(--sp-16); top: var(--sp-16); width: min(28rem, calc(100% - 2 * var(--sp-16))); margin: 0;
+  max-height: calc(100% - 2 * var(--sp-16) - var(--zoom-reserve)); overflow-y: auto;
+}
+/* While the list is shown the canvas is tall enough to hold a few rows, whatever the window. */
+.govuk-template .live-graph__stage:has(> .live-graph__empty:not([hidden])) { min-height: 22rem; }
+.govuk-template .live-graph__stage:has(> .live-graph__empty:not([hidden])) .live-graph__legend { display: none; }
+.govuk-template .live-graph__empty p { margin: 0 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.govuk-template .live-graph__empty h2 { margin: var(--sp-8) 0 var(--sp-4); }
+.govuk-template .live-graph__empty ol { margin: 0 0 var(--sp-4); padding: 0; list-style: none; }
+.govuk-template .live-graph__empty li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); margin: 0; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+.govuk-template .live-graph__empty li [data-part="item"] { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.govuk-template .live-graph__empty li form { flex: none; margin: 0; }
+.govuk-template .live-graph__empty li button { margin: 0; width: auto; padding: var(--sp-2) var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); white-space: nowrap; }
