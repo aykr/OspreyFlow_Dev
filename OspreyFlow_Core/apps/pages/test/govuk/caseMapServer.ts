@@ -41,6 +41,15 @@ const UNPLACED: Item[] = [
   { id: "k-order-2", type: "Order", properties: { name: "Order 2043" }, marking: "OFFICIAL" },
   { id: "k-district", type: "Location", properties: { name: "Delivery district" }, marking: "OFFICIAL" },
 ];
+/**
+ * One sighting each for the two drivers, at the ring's centre (P8; the owner's ruling R231): the trail lists only the vehicles and people
+ * with sightings, so without these the panel would offer no trail form, and the specs that walk the page by Tab would lose its fields.
+ * A spec that gives its own `sightings` replaces these.
+ */
+const DRIVERS_SEEN: Record<string, { occurred_at: string; lat: number; lon: number }[]> = {
+  "k-person-1": [{ occurred_at: "2026-03-08T07:31:00Z", lat: CENTRE.lat, lon: CENTRE.lng }],
+  "k-person-2": [{ occurred_at: "2026-03-08T08:05:00Z", lat: CENTRE.lat, lon: CENTRE.lng }],
+};
 const GEOMETRIES: Geometry[] = DEPOTS.map((_, i) => ({
   geometry_ref: `k-g-${i}`,
   lat: CENTRE.lat + 0.006 * Math.sin((i / 12) * 2 * Math.PI),
@@ -121,6 +130,7 @@ export async function withCaseMap(assets: Assets, run: (server: CaseMapServer) =
     geometries: GEOMETRIES,
     providers: [{ id: PROVIDER, archive: readFileSync(ARCHIVE_FILE) }],
     defaultProvider: PROVIDER,
+    sightings: DRIVERS_SEEN,
     ...over,
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };

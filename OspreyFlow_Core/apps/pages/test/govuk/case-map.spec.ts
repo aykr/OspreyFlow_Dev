@@ -79,6 +79,9 @@ test.describe("the case map with scripts", () => {
         "GET /v1/me/rights",
         "GET /v1/investigations/k-depots/map/gazetteers",
         "GET /v1/investigations/k-depots/datasets",
+        // P8 (R231): the trail counts each of the graph's two people's sightings, one read each with no window.
+        "POST /v1/analytics/sightings",
+        "POST /v1/analytics/sightings",
         // The frame's own reads as the page is drawn (the 0.7.5 foundation's frame), with the person's own case list for the case's
         // name in Where you are (S2 (ii), the owner's answer of 12:21; as DR3 counts it).
         "GET /v1/me/rights",
