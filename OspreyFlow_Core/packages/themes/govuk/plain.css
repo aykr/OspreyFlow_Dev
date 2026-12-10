@@ -307,7 +307,10 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 /* The Admin index's cards, three to a row as the 6 December prototype has them (one on a narrow screen); the lede spaced from the first group. */
 .app-admin-lede { margin: 0 0 30px; }
 .app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 30px; }
-.app-card { border: 1px solid #b1b4b6; padding: 15px 20px; }
+/* 0.7.5 N5 (R241; compare REPORT 14): a card is a 4px top rule, its title, and a grey strip for the summary: no box. */
+.govuk-template .app-card { border: 0; border-top: 4px solid var(--text-primary); padding: 0; }
+.govuk-template .app-card__title { padding: var(--sp-8) 0; }
+.govuk-template .app-card__line { padding: var(--sp-8) var(--sp-16); background: var(--surface-band); }
 @media (max-width: 40.0525em) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
 .app-card__title { margin: 0 0 8px; }
 .app-card__line { margin: 0; color: #505a5f; }
