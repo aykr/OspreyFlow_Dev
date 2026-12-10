@@ -93,7 +93,10 @@ test.describe("what is lit on the live graph", () => {
     await expect(selected(page)).toHaveText("1 selected");
     await pressSelectLit(page);
     await expect(selected(page)).toHaveText("3 selected");
+    // 0.7.5 N2: Undo is in the selection bar's More, a native disclosure opened by Enter on its summary.
     const undo = page.locator("#live-graph-selection").getByRole("button", { name: "Undo select what is lit" });
+    await page.locator("#live-graph-selection summary", { hasText: "More" }).focus();
+    await page.keyboard.press("Enter");
     await undo.focus();
     await page.keyboard.press("Enter");
     await expect(selected(page)).toHaveText("1 selected");

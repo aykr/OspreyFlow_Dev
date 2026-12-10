@@ -117,10 +117,14 @@ test.describe("the live graph's selection", () => {
   test("GW66: with two selected the menu is the selection's: headed 2 selected, its actions the bar's, in the bar's words and order", run(async (page) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    const barSays = await bar(page).getByRole("button").allInnerTexts();
+    // 0.7.5 N2: How are these connected? is in the bar's More; Clear reads "Clear (Esc)". The bar's buttons, More open, are the menu's items.
+    await bar(page).locator("summary", { hasText: "More" }).click();
+    const barSays = (await bar(page).getByRole("button").allInnerTexts()).map((t) => t.replace(" (Esc)", ""));
     // FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (this reader holds it).
     // FC1 (R96, C-0154): no Save as a view; Remove from the case, the prototype's words.
     expect(barSays).toEqual(["Show links", "How are these connected?", "Remove from the case", "Clear"]);
+    await page.keyboard.press("Escape");
+    await canvasOf(page).focus();
     await page.keyboard.press("\\");
     await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
     expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
@@ -190,7 +194,8 @@ test.describe("the live graph's selection", () => {
   test("GW72: a Viewer is offered no Expand, no Show links and no Remove from the case, only what changes nothing", run(async (page) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual(["How are these connected?", "Clear"]);
+    await bar(page).locator("summary", { hasText: "More" }).click();
+    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual(["How are these connected?", "Clear (Esc)"]);
   }, "viewer"));
 
   test("GW73: the selection's ten ids are offered on the page, each proved by keys alone in the keyboard folder, none left in the not-offered list", () => {

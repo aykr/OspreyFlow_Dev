@@ -48,19 +48,20 @@ test("AT1: at 1440 the Analyse tabs are a row of tabs, links, the current one ma
   );
 });
 
-test("AT2: at 1440 the column's Arrange control is drawn, visible, at the column's top, above the first panel", async ({ page }) => {
+test("AT2: at 1440 the column's Arrange control is drawn, visible, at the column's top, on the first panel's heading", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await withLive(
     assets,
     async (server) => {
       await openLive(page, server.base, `${LIVE_PATH}&analyse=connected`);
-      const arrange = page.locator("summary", { hasText: "Arrange the column" });
+      const arrange = page.locator("summary[aria-label='Arrange the column']");
       await expect(arrange).toBeVisible();
       const where = await page.evaluate(() => {
         const side = document.querySelector("[data-panel-frame='side']")?.getBoundingClientRect();
-        const summary = Array.from(document.querySelectorAll("summary")).find((s) => (s.textContent ?? "").includes("Arrange the column"))?.getBoundingClientRect();
-        const first = document.querySelector("[data-panel-slot]")?.getBoundingClientRect();
-        return side && summary && first ? { fromTop: Math.round(summary.top - side.top), above: summary.bottom <= first.top + 1, inside: summary.left >= side.left && summary.right <= side.right } : null;
+        const summary = Array.from(document.querySelectorAll("summary")).find((s) => s.getAttribute("aria-label") === "Arrange the column")?.getBoundingClientRect();
+        // 0.7.5 N1: Arrange is a small link on the first panel's heading, so it stands within that panel's top, not above it.
+        const first = document.querySelector("[data-panel-slot] > [data-panel-header]")?.getBoundingClientRect();
+        return side && summary && first ? { fromTop: Math.round(summary.top - side.top), above: summary.top >= first.top - 1 && summary.bottom <= first.bottom + 1, inside: summary.left >= side.left && summary.right <= side.right } : null;
       });
       expect(where?.fromTop ?? 999).toBeLessThan(60);
       expect(where?.above).toBe(true);

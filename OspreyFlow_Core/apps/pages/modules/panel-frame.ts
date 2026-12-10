@@ -20,6 +20,7 @@
 //
 // A page with no `[data-panel-frame]` gets nothing: no store is made, so this browser's storage is not even read, and the
 // module may be loaded on every page of a family. It reads and writes this browser's storage only and makes no request.
+import { focusUndo, makeSideColumnBar } from "./side-column-bar.js";
 import {
   attachPanelFrame,
   containInnerScroll,
@@ -48,8 +49,6 @@ const COUNTERPART: Record<string, string> = {
 };
 
 const find = (within: Element, selector: string): HTMLElement | null => within.querySelector<HTMLElement>(selector);
-/** Whether the page draws a control now. One in a box the stylesheet does not draw takes no focus. */
-const drawn = (control: HTMLElement | null): boolean => (control?.getClientRects().length ?? 0) > 0;
 const slotsOf = (side: Element): HTMLElement[] => Array.from(side.querySelectorAll<HTMLElement>(":scope > [data-panel-slot]"));
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, attributes: Record<string, string>, text = ""): HTMLElementTagNameMap[K] {
@@ -167,16 +166,29 @@ function addControls(root: Element): void {
   const side = find(root, SIDE);
   if (side) {
     const controls = find(side, '[data-panel-controls="side"]');
-    controls?.append(
-      arrangeMenu(root, side),
-      // ADR-082 Amendment 1: Narrow, where the frame names it (`data-label-narrow`), a toggle beside Hide.
-      ...(side.hasAttribute("data-label-narrow") ? [button(root, side, "narrow", { "data-action": "toggle-narrow", "aria-pressed": "false" })] : []),
-      button(root, side, "full", { "data-action": "open-side-panel-full-width" }),
-      button(root, side, "normal", { "data-action": "return-side-panel-to-normal-width" }),
-      button(root, side, "hide", { "data-action": "hide-side-panel", "aria-expanded": "true" }),
-      button(root, side, "show", { "data-action": "show-side-panel", "aria-expanded": "false" }),
-    );
+    // 0.7.5 N2: one row, made by the code the case map's side column shares (`side-column-bar.ts`): the column's title, the width as one
+    // segmented control, then Hide; Show stands apart, where the column was. ADR-082 Amendment 1: Narrow, where the frame names it
+    // (`data-label-narrow`), a toggle beside Full width.
+    const word = (key: string): { label: string; name: string } => {
+      const label = side.getAttribute(`data-label-${key}`) ?? "";
+      return { label, name: side.getAttribute(`data-name-${key}`) ?? label };
+    };
+    const made = makeSideColumnBar({
+      title: side.getAttribute("data-label-title") ?? "",
+      segmentsName: side.getAttribute("data-name-width") ?? "",
+      buttonClass: root.getAttribute("data-button-class") ?? "",
+      segments: [
+        ...(side.hasAttribute("data-label-narrow") ? [{ action: "toggle-narrow", toggle: true, ...word("narrow") }] : []),
+        { action: "open-side-panel-full-width", ...word("full") },
+        { action: "return-side-panel-to-normal-width", ...word("normal") },
+      ],
+      hide: { action: "hide-side-panel", ...word("hide") },
+      show: { action: "show-side-panel", ...word("show") },
+    });
+    controls?.append(made.bar, made.show);
     for (const slot of slotsOf(side)) addPanelControls(root, slot);
+    // 0.7.5 N1: Arrange is a small link on the first panel's heading (drawSide keeps it on whichever panel is first).
+    side.append(arrangeMenu(root, side));
     // On the column's left edge, and before its buttons in the tab order.
     side.prepend(sash(side, "side-width", "vertical"));
   }
@@ -210,6 +222,19 @@ function measure(slot: HTMLElement, state: PanelFrameState): void {
   if (now !== undefined) handle.setAttribute("aria-valuenow", String(Math.round(now)));
 }
 
+/**
+ * 0.7.5 N1: the column's one Arrange stands on the first panel's heading, at its right, wherever the moves put that panel. A move made
+ * from inside it carries the focus with it: the control that was pressed is focused again once the details has been set in its new place.
+ */
+function placeArrange(side: HTMLElement): void {
+  const menu = find(side, ":scope > .panel-frames__arrange") ?? find(side, ".panel-frames__arrange");
+  const header = find(side, ":scope > [data-panel-slot] > [data-panel-header]");
+  if (!menu || !header || menu.parentElement === header) return;
+  const held = document.activeElement as HTMLElement | null;
+  header.append(menu);
+  if (held && menu.contains(held)) held.focus();
+}
+
 function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): void {
   const mode = state.sideMode;
   shows(side, "open-side-panel-full-width", mode === "normal");
@@ -217,6 +242,9 @@ function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): voi
   shows(side, "return-side-panel-to-normal-width", mode === "full");
   shows(side, "hide-side-panel", mode !== "collapsed");
   shows(side, "show-side-panel", mode === "collapsed");
+  // The row goes with the column: closed, the strip holds Show alone.
+  const row = find(side, ".side-column-bar");
+  if (row) row.hidden = mode === "collapsed";
   const edge = find(side, ':scope > [data-sash="side-width"]');
   if (edge) edge.hidden = mode !== "normal";
   // At the full width the column lies over the whole work area: what is under it takes no focus (WCAG 2.4.11).
@@ -240,6 +268,7 @@ function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): voi
     if (height === null) slot.removeAttribute("data-panel-height");
     else slot.setAttribute("data-panel-height", String(height));
   }
+  placeArrange(side);
   // The moves of the drawn panels: the first cannot go up, the last cannot go down (the attach's own reading is of all four panels).
   for (const [index, slot] of slots.entries()) {
     const id = slot.getAttribute("data-panel-slot");
@@ -266,9 +295,8 @@ function draw(root: HTMLElement, state: PanelFrameState): void {
   if (focused && focused.hidden && root.contains(focused)) {
     const other = COUNTERPART[focused.getAttribute("data-action") ?? ""];
     if (other) {
-      const next = find(root, `[data-action="${other}"]`);
       // Below 1200px a closed column on a page with *Details* is not drawn, nor its *Show*: *Details* undoes *Hide* there.
-      (drawn(next) ? next : find(root, '[data-action="toggle-details"]'))?.focus();
+      focusUndo(focused, find(root, `[data-action="${other}"]`), find(root, '[data-action="toggle-details"]'));
     }
   }
 }

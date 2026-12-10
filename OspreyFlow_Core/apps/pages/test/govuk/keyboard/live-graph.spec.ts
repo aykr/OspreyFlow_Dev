@@ -100,7 +100,8 @@ test.describe("the live graph's canvas by keyboard", () => {
     await onCanvas(page, base);
     await page.keyboard.press("Tab");
     // The next stop: the selection bar's first action (GG2g1), since focusing the canvas selects its first item.
-    await expect(page.locator("#live-graph-selection").getByRole("button").first()).toBeFocused();
+    // 0.7.5 N2: Expand, where offered, else Provenance, a link: the first of the bar's buttons, links and More.
+    await expect(page.locator("#live-graph-selection").locator("button, a, summary").first()).toBeFocused();
     registerCovered("CANVAS_ACTIONS", "tab-leaves-the-canvas");
   }));
 
@@ -477,7 +478,12 @@ test.describe("the live graph's selection by keyboard", () => {
     await tabTo(page, canvasOf(page));
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Space");
-    const barSays = await page.locator("#live-graph-selection").getByRole("button").allInnerTexts();
+    // 0.7.5 N2: the bar's More holds some of the actions, opened by Enter on its summary; Clear reads "Clear (Esc)" there.
+    await page.locator("#live-graph-selection summary", { hasText: "More" }).focus();
+    await page.keyboard.press("Enter");
+    const barSays = (await page.locator("#live-graph-selection").getByRole("button").allInnerTexts()).map((t) => t.replace(" (Esc)", ""));
+    await page.keyboard.press("Escape");
+    await canvasOf(page).focus();
     await page.keyboard.press("\\");
     await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
     expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
@@ -844,6 +850,9 @@ test("LT2: Undo select what is lit from the bar by Tab and Enter", litRun(async 
   await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
   await page.keyboard.press("Enter");
   await expect(litSelected(page)).toHaveText("2 selected");
+  // 0.7.5 N2: Undo is in the bar's More: Tab to its summary, Enter opens it, Tab to Undo, Enter.
+  await tabTo(page, page.locator("#live-graph-selection summary", { hasText: "More" }));
+  await page.keyboard.press("Enter");
   await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Undo select what is lit" }));
   await page.keyboard.press("Enter");
   await expect(litSelected(page)).toHaveText("1 selected");

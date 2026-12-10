@@ -115,6 +115,9 @@ test.describe("the Analyse panel by keyboard", () => {
         await page.keyboard.press("Control+Shift+ArrowRight");
         await page.keyboard.press("Space");
         await expect(canvas).toHaveAttribute("data-selected", "2");
+        // 0.7.5 N2: in the selection bar's More, a native disclosure opened by Enter on its summary.
+        await bar.locator("summary", { hasText: "More" }).focus();
+        await page.keyboard.press("Enter");
         await bar.getByRole("button", { name: "How are these connected?" }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/[?&]analyse=connected(&|$|#)/);
