@@ -1240,7 +1240,13 @@ PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks   choose the 
   their every read of it is. The alert writer fails safe: a rule private by its column raises its alerts
   for its owner alone whatever its sentence's scope (`sentence_alert_fields`; a rule live before S1 may
   hold a case sentence), so the store's word for a private rule and its alerts' audience agree for
-  every rule and draft shape (`test_private_rule_shapes.py`).
+  every rule and draft shape (`test_private_rule_shapes.py`). Alerts a private rule raised as the case's
+  before that (Report 1843) are moved to its owner at every start of the Conduit
+  (`AlertStore.move_private_rule_alerts_to_owner`), as the writer now writes them, so no other member's
+  queue or the alert's own address gives them (404 `alert_not_found`, as for one that does not exist);
+  each rule's move is audited once, by the rule's id and the alerts' ids alone, by the platform and so
+  shown in no unit's audit, and a start that finds none writes nothing
+  (`test_private_rule_old_alerts.py`).
 
 **Screening lists as managed sources (ADR-133 stage (c)).** A list is subscribed through a connector,
 a Knowledge Adapter with golden files (`packages/knowledge_adapters/screening_lists.py`: OFAC SDN, OFSI
