@@ -53,6 +53,15 @@ describe("the case's own navigation (FE2)", () => {
     expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
   });
 
+  it("CT6 (P1, R223): a view's page draws main as `app-main--view`, the heading scale's kind (`plain.css`); the case's other pages do not", async () => {
+    const kind = async (path: string, rec: string): Promise<string> => doc((await openPage(path, { recording: rec })).html).querySelector("main")?.getAttribute("class") ?? "";
+    for (const [path, rec] of [["/cases/graph?case=c-harbour", "graph"], ["/cases/map?case=c-quay&graph=now", "batch8-case-map"], ["/cases/timeline?case=c-quay", "timeline-days"], ["/cases/boards?case=c-quay", "batch8-boards"]] as const) {
+      expect(await kind(path, rec), path).toContain("app-main--view");
+    }
+    // A refusal draws no navigation, so no view: the ordinary scale.
+    expect(await kind("/cases/timeline?case=c-quay", "timeline-gone"), "a refusal").not.toContain("app-main--view");
+  });
+
   it("CT3: This case: Where to start, Analyse, Reports, Dossiers, Case settings, then More tools, folded; Reports before Dossiers; each served and each the reader's rights open (R54; Dossiers ask investigate, R100)", async () => {
     // The timeline's reader holds investigate alone: no Reports, whose page asks read_reports.
     const own = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);

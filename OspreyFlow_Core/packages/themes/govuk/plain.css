@@ -111,9 +111,14 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 @media (min-width: 40.0625em) {
   .app-frame-bar, .app-service-navigation > .govuk-width-container, .app-width-container--full { margin-left: 30px; margin-right: 30px; }
 }
-:where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
-:where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
-:where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+/* P1 (the owner's R223): the heading scale is keyed on the kind of page. Ordinary pages: h1 36px, h2 24px, h3 19px (GOV.UK's heading-l, -m
+   and -s), and at 390 GOV.UK's own smaller steps for them, 27, 18 and 16px. A case's five view pages (`main.app-main--view`, set by the
+   frame) give the working area the room: h1 27px, h2 19px, and at 390 27 and 16px. */
+:where(main) :where(h1) { font-weight: 700; font-size: 1.6875rem; line-height: 1.1111111111; margin: 0 0 30px; }
+:where(main) :where(h2) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+:where(main) :where(h3) { font-weight: 700; font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
+main.app-main--view :where(h1) { font-size: 1.6875rem; line-height: 1.1111111111; margin-bottom: 20px; }
+main.app-main--view :where(h2) { font-size: 1rem; line-height: 1.25; }
 :where(main) :where(p, ul, ol, dl) { font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
 :where(main) :where(ul, ol) { padding-left: 20px; }
 /* A plain link's colours outrank the design files' own `a` rule (the Default tree's brass, 3:1 on white: ruling R18), so these carry
@@ -123,9 +128,11 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 :where(main) a:hover { color: var(--govuk-link-hover-colour, #0f385c); }
 :where(main) a:focus { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
 @media (min-width: 40.0625em) {
-  :where(main) :where(h1) { font-size: 3rem; line-height: 1.0416666667; margin-bottom: 50px; }
-  :where(main) :where(h2) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 20px; }
-  :where(main) :where(h3) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(h1) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 40px; }
+  :where(main) :where(h2) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(h3) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
+  main.app-main--view :where(h1) { margin-bottom: 30px; }
+  main.app-main--view :where(h2) { font-size: 1.1875rem; line-height: 1.3157894737; }
   :where(main) :where(p, ul, ol, dl) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
 }
 .app-empty { margin-top: 20px; }
@@ -162,9 +169,9 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* F05 (the visual sweep, R205): the case's name is the page's h1 on a view's own page, so it takes the h1 scale above every h2. Drawn
    as a div elsewhere (`case-tabs.njk`, the case's own page), it is no heading and keeps the look it had before F05. */
 .app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
-h1.app-case-header__name { font-size: 2rem; line-height: 1.09375; }
+h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 @media (min-width: 40.0625em) {
-  h1.app-case-header__name { font-size: 3rem; line-height: 1.0416666667; }
+  h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 }
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
 .app-case-links { flex-basis: 100%; }

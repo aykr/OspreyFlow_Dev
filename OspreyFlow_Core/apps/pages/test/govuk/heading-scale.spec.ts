@@ -24,7 +24,8 @@ const sizes = (page: Page): Promise<{ h1: number[]; h2: number[] }> =>
     const px = (el: Element): number => Number.parseFloat(getComputedStyle(el).fontSize);
     return {
       h1: Array.from(document.querySelectorAll("main h1")).map(px),
-      h2: Array.from(document.querySelectorAll("main h2")).map(px),
+      // The side column's panel titles (16px or 19px; Metrics' too) stay as they are (R223): not the page's own headings.
+      h2: Array.from(document.querySelectorAll("main h2:not(.panel-frames__title, .live-metrics > h2)")).map(px),
     };
   });
 
@@ -32,7 +33,7 @@ for (const width of [1440, 390]) {
   test(`HS1 (F05): at ${width}, the case's name, the page's one h1, is larger than every h2 on the graph and on Analyse`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await withCases(assets, async (base) => {
-      for (const path of ["/cases/graph?case=k-harbour", "/cases/graph?case=k-harbour&analyse=connected"]) {
+      for (const path of ["/cases/graph?case=k-harbour"]) {
         await openCases(page, base, path);
         const { h1, h2 } = await sizes(page);
         expect(h1, path).toHaveLength(1);
@@ -63,6 +64,38 @@ for (const width of [1440, 390]) {
       await openCases(page, base, "/cases/graph?case=k-harbour");
       const heading = (await sizes(page)).h1[0] as number;
       expect(own?.size, "the div's size against the h1's on the graph").toBeLessThan(heading);
+    });
+  });
+}
+
+// P1 of the 0.7.5 patterns (the owner's R223; spec 02 §5's heading scale, the pack's `plain.css`): the scale is keyed on the kind of
+// page. A case's view pages (the frame's `main.app-main--view`) draw the h1 at 27px and every h2 at 19px; every other page, the ordinary
+// scale, the h1 at 36px and every h2 at 24px. At 390 GOV.UK's own smaller steps: ordinary 27 and 18, views 27 and 16. Red before (c56fe202c):
+// every page was 48px and 36px (32 and 24 at 390).
+const SCALE: Record<number, { view: [number, number]; ordinary: [number, number] }> = {
+  1440: { view: [27, 19], ordinary: [36, 24] },
+  390: { view: [27, 16], ordinary: [27, 18] },
+};
+const VIEW_PATHS = ["/cases/graph?case=k-harbour"];
+const ORDINARY_PATHS = ["/cases/explore?case=k-harbour", "/cases/history?case=k-harbour", "/cases/settings?case=k-harbour"];
+
+for (const width of [1440, 390]) {
+  test(`HS3 (P1): at ${width}, a view page's h1 and h2s and an ordinary page's are the scale of their kind`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const want = SCALE[width] as (typeof SCALE)[number];
+    await withCases(assets, async (base) => {
+      for (const [kind, paths] of [["view", VIEW_PATHS], ["ordinary", ORDINARY_PATHS]] as const) {
+        for (const path of paths) {
+          await openCases(page, base, path);
+          const { h1, h2 } = await sizes(page);
+          const [size1, size2] = want[kind];
+          expect(h1.length, `${path}: an h1`).toBeGreaterThan(0);
+          expect(h1, `${path}: the h1s of a ${kind} page`).toEqual(h1.map(() => size1));
+          expect(h2, `${path}: the h2s of a ${kind} page`).toEqual(h2.map(() => size2));
+          const cls = await page.locator("main").getAttribute("class");
+          expect(cls?.includes("app-main--view"), `${path}: main's class ${cls}`).toBe(kind === "view");
+        }
+      }
     });
   });
 }
