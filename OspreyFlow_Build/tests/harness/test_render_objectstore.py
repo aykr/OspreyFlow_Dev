@@ -67,3 +67,16 @@ def test_the_services_that_use_it_are_told_where_it_is() -> None:
     lines = object_store_lines("ospreyflow", "s3cret").splitlines()
     assert "MINIO_ENDPOINT=objectstore:8333" in lines
     assert "MINIO_ACCESS_KEY=ospreyflow" in lines and "MINIO_SECRET_KEY=s3cret" in lines
+
+
+def test_its_readiness_check_stays_fast(tmp_path: Path) -> None:
+    """Item 1 of the 0.7.5 UX phase gave every S3 client 30 s a request and five tries
+    (`conduit_common.s3.s3_timeouts`). The owner's condition: a readiness or health check stays
+    fast. The object store's only one is this health check (translated to a cluster's readiness
+    probe by `harness/cluster.py`), a plain HTTP probe that uses no S3 client, answered in 5 s or
+    counted a failure. The Conduit's `/healthz` touches no store, and Admin's System screen does not
+    ask the object store."""
+    check = _compose(tmp_path)["services"]["objectstore"]["healthcheck"]
+    assert check["test"][:2] == ["CMD", "wget"]
+    timeout = check["timeout"]
+    assert timeout.endswith("s") and int(timeout[:-1]) <= 5, timeout

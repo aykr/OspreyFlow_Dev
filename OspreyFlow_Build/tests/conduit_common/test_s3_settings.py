@@ -75,3 +75,16 @@ def test_bucket_names_take_the_deployments_prefix(monkeypatch: pytest.MonkeyPatc
     assert tile_cache_storage_config().bucket == "osprey-small-1a2b-tile-cache"
     monkeypatch.delenv("MINIO_BUCKET_PREFIX")
     assert MediaStoreConfig.from_env().bucket == "ospreyflow-media"
+
+
+def test_every_client_waits_out_a_quiet_store() -> None:
+    """Item 1 of the 0.7.5 UX phase: with the SDK's own limits a call gave up after 3 s with no byte
+    back, three times over, so an object store quiet for about 10 s on a loaded machine stopped a
+    whole install (the prison-intelligence pack, picture 667 of 1,633). Every client waits 30 s for
+    an answer and 10 s for a connection (`conduit_common.s3.s3_timeouts`). How many times a call is
+    tried pyarrow does not report back, so the media store's live suite holds that, by dropping the
+    connection four times (`tests/conformance/media_store/test_suite.py`)."""
+    for name, client in _every_client().items():
+        settings = _settings(client)
+        assert settings["request_timeout"] >= 30, name
+        assert settings["connect_timeout"] >= 10, name
