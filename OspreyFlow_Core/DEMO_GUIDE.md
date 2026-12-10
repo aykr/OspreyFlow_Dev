@@ -916,10 +916,10 @@ the report viewer and the admin (the case's Author).
    Author level, and the demo analyst is an Editor), *Monitoring → Rules*, on the case's dataset: write
    "Calls to a number on a seized handset" as a sentence (an Endpoint whose endpoint kind is msisdn, within
    2 steps of a Device; high; this case; the case team; after each load commits), **Show the drawn
-   pattern**, **Preview on the last 90 days**, then save it as a draft and **Test** it (over the last 30
-   days). A second person makes it live: the demo analyst, who did not write it, opens the rule and
-   presses **Make live**, which goes live at once (ADR-146 Amendments 6 and 9; the writer is never the one
-   who makes it live). The older sentence form deploys only a rule just for its author and refuses one for
+   pattern**, **Preview on the last 90 days**, then **Save as a draft** and **Test over the last 30 days**.
+   A second person deploys it: the demo analyst, who did not write it, opens the rule's draft and presses
+   **Deploy the rule**, which puts it live at once (ADR-146 Amendments 6 and 9; the writer is never the one
+   who deploys it). The older sentence form deploys only a rule just for its author and refuses one for
    the case. Only after step 3: made live before the bookings load, it would also flag the coordinator's
    number.
 5. Engineer: the *Intelligence reports* pipeline's **Load rules** lists the rule, and its **Test** says
