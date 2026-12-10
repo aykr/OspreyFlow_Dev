@@ -79,7 +79,8 @@ describe("the case's own navigation (FE2)", () => {
     expect(links(d)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
       ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
-      ["Reports", "/reports?case=c-quay"],
+      // P7 (R223): Reports opens on its list, the canvas, not on Alert monitoring (`/reports`, Figures), for one who holds investigate too.
+      ["Reports", "/reports/canvas?case=c-quay"],
       ["Dossiers", "/cases/dossiers?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
@@ -90,6 +91,8 @@ describe("the case's own navigation (FE2)", () => {
     const none = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_reports"] } } : a)) };
     const bare = doc((await openPage("/cases/timeline?case=c-quay", { recording: none })).html);
     expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);
+    // P7: a reader with read_reports and no investigate cannot open the canvas (its route asks investigate): their Reports stays the figures page.
+    expect(links(bare)[0]).toEqual(["Reports", "/reports?case=c-quay"]);
     const bareMore = Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
     for (const text of ["Query builder", "Find connections", "Find paths", "Add items from a list"]) expect(bareMore).not.toContain(text);
     // C3's Submitted data tab asks investigate, as its list route does: hidden from this reader, with every other view (rule 12;

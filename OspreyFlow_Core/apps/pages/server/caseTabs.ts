@@ -22,6 +22,10 @@ export interface CaseLink {
   href: string;
   /** A right the page's own read asks: a reader without it is not offered the link (R54: nothing offered leads to Page not found). */
   needs?: string;
+  /** P7: a second right the link needs as well (Reports' canvas asks investigate as well as read_reports). */
+  alsoNeeds?: string;
+  /** P7: a right whose holder is offered another link instead (a holder of investigate is sent to the canvas, not to the figures). */
+  unless?: string;
   /** Where the reader is, within the page (FC2's Analyse on `&analyse=…`; the review of FC2, S6): still a link, said `aria-current`. */
   current?: boolean;
 }
@@ -86,7 +90,10 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
     // S6: marked where the reader is when the graph's address asks for the panel (`&analyse=…`).
     ...(served.has("/cases/graph") ? [{ text: "Analyse", href: `/cases/graph${q}&analyse=connected#analyse`, needs: "investigate", ...(analysing && path === "/cases/graph" ? { current: true } : {}) }] : []),
     // R100: Reports before Dossiers. The case's Dossiers (FS2) are read with investigate (R100), so offered only to its holder (R54).
-    ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports" }] : []),
+    // P7 (R223): Reports opens on its list, the report canvas, for a holder of investigate (its route asks it); a reader of published reports
+    // alone keeps the figures page, which is what they could open before.
+    ...(served.has("/reports/canvas") ? [{ text: "Reports", href: `/reports/canvas${q}`, needs: "read_reports", alsoNeeds: "investigate" }] : []),
+    ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports", ...(served.has("/reports/canvas") ? { unless: "investigate" } : {}) }] : []),
     ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}`, needs: "investigate" }] : []),
     ...(served.has("/cases") ? [{ text: "Case settings", href: `/cases${q}&settings=1`, needs: "investigate" }] : []),
   ];
@@ -109,7 +116,8 @@ export function withMoreTools(tabs: CaseTabs, tools: readonly { text: string; hr
 
 /** The navigation for a reader with `rights` (`null`: unread): a link whose page asks a right they do not hold is left out (R54). */
 export function caseTabsForRights(tabs: CaseTabs, rights: ReadonlySet<string> | null): CaseTabs {
-  const offered = (l: CaseLink): boolean => l.needs === undefined || rights?.has(l.needs) === true;
+  const offered = (l: CaseLink): boolean =>
+    (l.needs === undefined || rights?.has(l.needs) === true) && (l.alsoNeeds === undefined || rights?.has(l.alsoNeeds) === true) && (l.unless === undefined || rights?.has(l.unless) !== true);
   // R121: a view is left out only for a reader known not to hold its right; with rights unread, the views stay and each page says.
   const view = (v: CaseTab): boolean => v.current || v.needs === undefined || rights === null || rights.has(v.needs);
   return { views: tabs.views.filter(view), links: tabs.links.filter(offered), more: tabs.more.filter(offered) };
