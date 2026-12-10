@@ -13646,7 +13646,10 @@ async def create_site(
     if page is None and len(data) <= MAX_PLAN_BYTES:
         pages = await asyncio.to_thread(plan_pages, data)  # PlanRefused: its handler
         if pages is not None and len(pages) > 1:
-            write_site_image(data, storage=storage, object_key=held_plan_key_for(site_id))
+            # R226: every store call here is synchronous, so off the event loop.
+            await asyncio.to_thread(
+                write_site_image, data, storage=storage, object_key=held_plan_key_for(site_id)
+            )
             try:
                 waiting = await sites.create(
                     principal,
@@ -13661,7 +13664,9 @@ async def create_site(
                 )
             except BaseException:
                 # The page list's review, S1: no site, so no held PDF left in the bucket.
-                delete_site_image(storage=storage, object_key=held_plan_key_for(site_id))
+                await asyncio.to_thread(
+                    delete_site_image, storage=storage, object_key=held_plan_key_for(site_id)
+                )
                 raise
             await audit.record(
                 principal=principal,
@@ -13672,7 +13677,9 @@ async def create_site(
             )
             return SiteCreated(**waiting.model_dump())
     plan = await asyncio.to_thread(read_plan, data, page=page or 1)  # PlanRefused: its handler
-    write_site_image(plan.image, storage=storage, object_key=object_key_for(site_id))
+    await asyncio.to_thread(
+        write_site_image, plan.image, storage=storage, object_key=object_key_for(site_id)
+    )
     site = await sites.create(
         principal,
         investigation_id=investigation.id,
@@ -15090,7 +15097,7 @@ async def read_dataset_reference_lists(
     `edit_pipelines` reads no pipeline at all: Used by is withheld (`None`), never empty."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
-    kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
+    kept = {r.id: r for r in await asyncio.to_thread(rows_kept.kept, dataset_id) if r.id in named}
     created = {r.id: r for r in await created_lists(lists, dataset_id)}
     pipelines = (
         pipelines_of(await studio_recipes.list_all(principal), dataset_id)
@@ -15102,7 +15109,9 @@ async def read_dataset_reference_lists(
         if list_id not in kept and list_id not in created:
             continue
         name = kept[list_id].name if list_id in kept else created[list_id].name
-        summary = rows_kept.summary(kept[list_id]) if list_id in kept else None
+        summary = (
+            await asyncio.to_thread(rows_kept.summary, kept[list_id]) if list_id in kept else None
+        )
         found.append(
             DatasetOwnListView(
                 id=list_id,
@@ -15153,7 +15162,8 @@ async def create_dataset_reference_list(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"error": "list_refused", "detail": "a list needs a name and a key column"},
         )
-    if any(r.name.casefold() == name.casefold() for r in rows_kept.kept(dataset_id)):
+    kept = await asyncio.to_thread(rows_kept.kept, dataset_id)  # R226: off the event loop
+    if any(r.name.casefold() == name.casefold() for r in kept):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"error": "list_refused", "detail": already_named(name)},

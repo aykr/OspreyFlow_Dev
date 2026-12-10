@@ -216,7 +216,9 @@ async def run_verify(
                 draft, draft.pipeline, load_id="test", limit=DEFAULT_SAMPLE_SIZE + 1,
                 declared=staging.declared,
             )  # fmt: skip
-            lists = lists_for_run(
+            # R226: a Lookup's lists are read from the store, off the event loop.
+            lists = await asyncio.to_thread(
+                lists_for_run,
                 steps,
                 staging.references,
                 dataset_id=draft.dataset_id or "",

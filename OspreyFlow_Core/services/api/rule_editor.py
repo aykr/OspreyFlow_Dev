@@ -22,6 +22,7 @@ second person when any member does.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
 
@@ -132,7 +133,8 @@ async def own_lists(
     each at the highest version kept."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
-    return [r for r in rows_kept.kept(dataset_id) if r.id in named]
+    # R226: a store call, off the event loop.
+    return [r for r in await asyncio.to_thread(rows_kept.kept, dataset_id) if r.id in named]
 
 
 async def lists_of(
@@ -247,7 +249,8 @@ async def list_entries(
         )
         for ref in readable.values():
             if ref.id == list_id and ref.name not in clashes:
-                return entries_of_rows(ref, rows_kept.read(ref) or [], entity_type)
+                rows = await asyncio.to_thread(rows_kept.read, ref)  # R226: off the event loop
+                return entries_of_rows(ref, rows or [], entity_type)
     raise ListNotOffered(list_id)
 
 

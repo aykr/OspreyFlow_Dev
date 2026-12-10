@@ -169,15 +169,18 @@ def test_a_screening_list_s_refresh_reads_and_writes_its_rows_off_the_loop(
     calls: Recorder,
 ) -> None:
     calls.rows(monkeypatch, world.rows)
-    _imported(world)  # its first version: the versions kept, then its rows written
+    list_id = _imported(world)  # its first version: the versions kept, then its rows written
     calls.held_off_the_loop("kept", "write")
-    list_id = _imported(world, "Second list")
     calls.on_loop.clear()
     calls.off_loop.clear()
+    # Its rows changed since: the rows before are read too, then the new version written.
+    from services.api import list_connector
+
+    monkeypatch.setattr(list_connector, "rows_digest", lambda rows: "changed since")
     again = world.client.post(f"/v1/studio/screening-lists/{list_id}/refresh",
                               headers=_as("engineer"))  # fmt: skip
-    assert again.status_code == 200, again.text
-    calls.held_off_the_loop("kept", "read")  # the rows before, to compare with
+    assert again.status_code == 200 and again.json()["outcome"] == "updated", again.text
+    calls.held_off_the_loop("kept", "read", "write")
 
 
 # --- a rule's lists ------------------------------------------------------------------------------
@@ -210,7 +213,7 @@ async def test_a_rule_s_lists_and_their_entries_are_read_off_the_loop(
         dataset, "rl-est", "Establishment", datasets=datasets, models=_Models(),  # type: ignore[arg-type]
         lists=InMemoryListStore(), rows_kept=rows,
     )  # fmt: skip
-    assert entries
+    assert entries == []  # an Establishment's list holds no entry of that type; read all the same
     calls.held_off_the_loop("kept", "read")
 
 
