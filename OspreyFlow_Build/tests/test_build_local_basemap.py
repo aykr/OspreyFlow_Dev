@@ -21,6 +21,7 @@ import pytest
 import yaml
 from scripts.build_local_basemap import (
     GEOFABRIK_REGIONS,
+    PLANETILER_SOURCES,
     UNREACHABLE_DATABASE,
     NotAnOsmExtractError,
     PlanetilerNotAvailableError,
@@ -33,6 +34,16 @@ from scripts.build_local_basemap import (
     set_tiles_root,
 )
 from services.api.mapconfig_loader import load_map_config
+
+
+def _sources(tmp_path: Path) -> Path:
+    """planetiler's three sources, as the host's fetch leaves them (item 1b): stand-ins, since
+    planetiler itself is faked here."""
+    folder = tmp_path / "sources"
+    folder.mkdir(exist_ok=True)
+    for spec in PLANETILER_SOURCES.values():
+        (folder / spec["file"]).write_bytes(b"stand-in")
+    return folder
 
 #: **The real first bytes of a real Geofabrik extract**, copied from the head of
 #: `europe/united-kingdom/england/rutland-latest.osm.pbf` on 26 September 2026: a 4-byte
@@ -131,6 +142,7 @@ def test_run_planetiler_refuses_to_silently_skip_a_missing_jar(tmp_path: Path) -
             tmp_path / "extract.osm.pbf",
             tmp_path / "out.pmtiles",
             jar_path=tmp_path / "does-not-exist.jar",
+            sources_dir=_sources(tmp_path),
         )
 
 
@@ -164,19 +176,26 @@ def test_run_planetiler_invokes_java_with_the_expected_arguments(tmp_path: Path)
         assert check is True
         return subprocess.CompletedProcess(argv, 0)
 
-    run_planetiler(osm_path, output_path, jar_path=jar_path, subprocess_run=fake_run)
+    sources = _sources(tmp_path)
+    run_planetiler(osm_path, output_path, jar_path=jar_path, sources_dir=sources,
+                   subprocess_run=fake_run)  # fmt: skip
 
+    # Item 1b (10 December 2026): `--download` and `--download_dir` are gone. The Conduit never
+    # downloads; each source is a file the host fetched and checked, named by planetiler's own
+    # `--<name>_path` argument (read from v0.10.2's classes).
     assert captured == [
         ["java", "-version"],
         [
             "java", "-Xmx2g", "-jar", str(jar_path),
             f"--osm-path={osm_path}", f"--output={output_path}",
-            "--download", f"--download_dir={tmp_path / 'sources'}", "--force",
+            f"--lake_centerlines_path={sources / 'lake_centerline.shp.zip'}",
+            f"--natural_earth_path={sources / 'natural_earth_vector.sqlite.zip'}",
+            f"--water_polygons_path={sources / 'water-polygons-split-3857.zip'}",
+            "--force",
         ]
     ]
-    # The download directory is pinned *under the output directory*, never left to planetiler's
-    # own relative default — the half of this fix that a flag-name check alone would not catch.
-    assert f"--download_dir={tmp_path / 'sources'}" in captured[1]
+    # Nothing in the command lets planetiler reach the network (item 1b).
+    assert not [a for a in captured[1] if a.startswith("--download")]
 
 
 # --- register_local_provider ---------------------------------------------------
@@ -343,7 +362,8 @@ def test_run_planetiler_says_when_it_was_given_a_map_extract_instead_of_the_jar(
     extract.write_bytes(b"pbf")
 
     with pytest.raises(PlanetilerNotAvailableError, match=r"not a \.jar"):
-        run_planetiler(extract, tmp_path / "out.pmtiles", jar_path=extract)
+        run_planetiler(extract, tmp_path / "out.pmtiles", jar_path=extract,
+                       sources_dir=_sources(tmp_path))  # fmt: skip
 
 
 def test_a_missing_java_is_explained_not_dumped_as_a_traceback(tmp_path: Path) -> None:
@@ -363,6 +383,7 @@ def test_a_missing_java_is_explained_not_dumped_as_a_traceback(tmp_path: Path) -
             tmp_path / "e.osm.pbf",
             tmp_path / "o.pmtiles",
             jar_path=jar_path,
+            sources_dir=_sources(tmp_path),
             subprocess_run=no_java,
         )
     assert calls == [["java", "-version"]]
@@ -431,7 +452,8 @@ def test_a_tiles_only_build_never_needs_the_database(tmp_path: Path) -> None:
     out = tmp_path / "basemap"
     config_path = tmp_path / "osprey.yaml"
 
-    def fake_planetiler(osm: Path, target: Path, *, jar_path: Path) -> Path:
+    def fake_planetiler(osm: Path, target: Path, *, jar_path: Path, sources_dir: Path) -> Path:
+        assert sources_dir == out / "sources"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"pmtiles")
         return target
@@ -443,6 +465,7 @@ def test_a_tiles_only_build_never_needs_the_database(tmp_path: Path) -> None:
         osprey_config_path=config_path,
         existing_extract=extract,
         planetiler_runner=fake_planetiler,
+        source_fetcher=lambda folder: folder,
         progress=lambda _line: None,
     )
 

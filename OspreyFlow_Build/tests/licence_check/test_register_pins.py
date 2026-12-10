@@ -139,9 +139,26 @@ def test_the_planetiler_pin_in_the_code_is_the_registers() -> None:
     pin = basemap.PLANETILER_PIN
     assert _pin("planetiler", "map-data") == f"{pin['version']} sha256:{pin['sha256']}"
     for key, entry in basemap.PLANETILER_SOURCES.items():
-        assert _pin(f"planetiler:{key}", "map-data") == f"sha256:{entry['sha256']}"
         assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
         assert entry["url"].startswith("https://")
+        registered = _pin(f"planetiler:{key}", "map-data")
+        if entry["check"] == "sha256":  # M10, M11: the fetch refuses any other file
+            assert registered == f"sha256:{entry['sha256']}"
+            continue
+        # M12 (item 1b, the conductor's 15:27 answer): no fixed hash, checked by its shape and size
+        # band, which the register's pin says in the code's own numbers. Until the owner applies
+        # the register diff (`2026-12-10_1539_izi-item1b-licence-register.owner-diff`) the pin is
+        # still the hash read on 21 November 2026; that arm goes when it lands.
+        assert entry["check"] == "shape", key
+        from scripts.fetch_map_sources import WATER_POLYGONS_BYTES, WATER_POLYGONS_MEMBERS
+
+        if registered.startswith("sha256:"):
+            assert registered == f"sha256:{entry['sha256']}"
+            continue
+        low, high = WATER_POLYGONS_BYTES
+        assert "No fixed hash" in registered
+        assert f"{low // 1024**2} MB" in registered and f"{high // 1024**3} GB" in registered
+        assert all(m.rsplit(".", 1)[0] in registered for m in WATER_POLYGONS_MEMBERS)
 
 
 def test_a_jar_is_the_pinned_release_only_if_it_hashes_to_the_pin(
@@ -166,6 +183,10 @@ def test_a_jar_that_is_not_the_pinned_release_is_warned_about_and_the_build_goes
     jar = tmp_path / "planetiler.jar"
     jar.write_bytes(b"another release")
     ran: list[list[str]] = []
+    sources = tmp_path / "sources"  # as the host's fetch leaves them (item 1b)
+    sources.mkdir()
+    for spec in basemap.PLANETILER_SOURCES.values():
+        (sources / spec["file"]).write_bytes(b"stand-in")
 
     def fake_run(command: list[str], **_: object) -> object:
         ran.append(command)
@@ -176,9 +197,10 @@ def test_a_jar_that_is_not_the_pinned_release_is_warned_about_and_the_build_goes
             tmp_path / "x.osm.pbf",
             tmp_path / "out" / "x.pmtiles",
             jar_path=jar,
+            sources_dir=sources,
             subprocess_run=fake_run,
         )  # type: ignore[arg-type]
-    assert any("--download" in command for command in ran), (
+    assert any(str(jar) in command for command in ran), (
         "a different jar still runs: it is warned about, not refused"
     )
 
@@ -193,5 +215,6 @@ def test_a_jar_that_is_not_the_pinned_release_is_warned_about_and_the_build_goes
             tmp_path / "x.osm.pbf",
             tmp_path / "out" / "x.pmtiles",
             jar_path=jar,
+            sources_dir=sources,
             subprocess_run=fake_run,
         )  # type: ignore[arg-type]

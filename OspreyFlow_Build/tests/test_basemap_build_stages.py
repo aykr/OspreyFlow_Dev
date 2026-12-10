@@ -59,13 +59,18 @@ class _Seen:
     def __init__(self) -> None:
         self.steps: list[str] = []
 
-    def downloader(self, region: str, dest: Path) -> Path:
-        self.steps.append("download")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        build_synthetic_osm_pbf(dest, places=PLACES)
-        return dest
+    def host_fetch(self, tiles: Path, region: str = "rutland") -> None:
+        """What `ospreyflow map build` leaves in the tiles folder before the Conduit is asked
+        (item 1b): the extract and planetiler's sources. Not a step of the Conduit's."""
+        sources = tiles / script.SOURCES_FOLDER
+        extract = script.extract_in(sources, region)
+        extract.parent.mkdir(parents=True, exist_ok=True)
+        build_synthetic_osm_pbf(extract, places=PLACES)
+        for spec in script.PLANETILER_SOURCES.values():
+            (sources / spec["file"]).write_bytes(b"stand-in")
 
-    def planetiler(self, extract: Path, output: Path, *, jar_path: Path) -> Path:
+    def planetiler(self, extract: Path, output: Path, *, jar_path: Path, sources_dir: Path) -> Path:
+        assert extract.parent.parent == sources_dir  # read where the host put it
         self.steps.append("planetiler")
         output.write_bytes(b"PMTiles\x03 synthetic")
         return output
@@ -79,9 +84,11 @@ class _Seen:
 
 
 async def _build(admin: MapAdmin, seen: _Seen, stage: str | None) -> tuple[str, int, int, int]:
+    if stage != "places":
+        seen.host_fetch(admin.tiles_root)
     return await build_basemap(
         admin, by="cli:owner", region="rutland", load_places=seen.load_places, settle=seen.settle,
-        downloader=seen.downloader, planetiler_runner=seen.planetiler, tiles_root=admin.tiles_root,
+        planetiler_runner=seen.planetiler, tiles_root=admin.tiles_root,
         stage=stage, progress=lambda _line: None,
     )  # fmt: skip
 
@@ -91,7 +98,7 @@ async def test_the_tiles_stage_builds_the_tiles_and_saves_the_settlements_and_re
 ) -> None:
     admin, seen = _admin(tmp_path), _Seen()
     await _build(admin, seen, "tiles")
-    assert seen.steps == ["download", "planetiler"]
+    assert seen.steps == ["planetiler"]  # no download: the host fetched the extract
     built = admin.tiles_root / "built"
     assert (built / "rutland.pmtiles").is_file()
     saved = json.loads((built / "extracts" / "rutland.places.json").read_text(encoding="utf-8"))
@@ -127,7 +134,7 @@ async def test_the_places_stage_is_refused_in_words_without_the_tiles_stage_s_fi
 async def test_without_a_stage_the_build_is_the_whole_of_it(tmp_path: Path) -> None:
     admin, seen = _admin(tmp_path), _Seen()
     await _build(admin, seen, None)
-    assert seen.steps == ["download", "planetiler", "load rutland.osm.pbf", "settle"]
+    assert seen.steps == ["planetiler", "load rutland.osm.pbf", "settle"]
     assert admin.provider("osm-local-rutland").source == "file:///data/tiles/built/rutland.pmtiles"
 
 
@@ -231,13 +238,13 @@ async def test_the_bare_tiles_stage_runs_end_to_end_from_the_command_line(
     monkeypatch.setattr(map_admin, "open_admin", refused)
     monkeypatch.setattr(map_admin, "_analytics_if_free", refused)
     monkeypatch.setattr(map_places, "check_unit_from_env", refused)
-    monkeypatch.setattr(script, "download_extract", seen.downloader)
+    seen.host_fetch(tiles)
     monkeypatch.setattr(script, "run_planetiler", seen.planetiler)
     monkeypatch.setattr(map_admin.shutil, "which", lambda _name: "/usr/bin/java")
     monkeypatch.setattr(map_admin, "TILES_CONTAINER_PATH", str(tiles))
     code = await map_admin._main(["build", "rutland", "--by", "cli:x", "--unit", "u", "--stage", "tiles"])
     assert code == 0, capsys.readouterr().err
-    assert seen.steps == ["download", "planetiler"]
+    assert seen.steps == ["planetiler"]
     saved = json.loads((tiles / "built" / "extracts" / "rutland.places.json").read_text(encoding="utf-8"))
     assert [row["name"] for row in saved] == ["Cranford"]
     assert "Built rutland.pmtiles" in capsys.readouterr().out
@@ -248,7 +255,8 @@ async def test_the_bare_tiles_stage_refused_from_the_command_line_exits_1_in_wor
 ) -> None:
     """No jar in the tiles folder: `_main` says so on stderr and exits 1, before any download."""
     seen = _Seen()
-    monkeypatch.setattr(script, "download_extract", seen.downloader)
+    seen.host_fetch(tmp_path / "tiles")
+    monkeypatch.setattr(script, "run_planetiler", seen.planetiler)
     monkeypatch.setattr(map_admin.shutil, "which", lambda _name: "/usr/bin/java")
     monkeypatch.setattr(map_admin, "TILES_CONTAINER_PATH", str(tmp_path / "tiles"))
     code = await map_admin._main(["build", "rutland", "--by", "cli:x", "--unit", "u", "--stage", "tiles"])
@@ -262,7 +270,7 @@ async def test_the_bare_tiles_stage_says_in_words_when_the_builder_is_missing(tm
     with pytest.raises(MapAdminRefused) as refused:
         await build_basemap(
             None, by="cli:x", region="rutland", load_places=seen.load_places,
-            downloader=seen.downloader, planetiler_runner=seen.planetiler,
+            planetiler_runner=seen.planetiler,
             tiles_root=tmp_path / "tiles", stage="tiles", progress=lambda _line: None,
         )  # fmt: skip
     # Java may or may not be on this machine's path; either way the words are the builder's own.

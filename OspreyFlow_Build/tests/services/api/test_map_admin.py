@@ -359,16 +359,19 @@ async def test_a_build_on_a_small_synthetic_region_registers_a_tier_1_provider(
     (w.tiles_root / PLANETILER_JAR).parent.mkdir()
     (w.tiles_root / PLANETILER_JAR).write_bytes(b"PK synthetic jar")  # placed, as the CLI does
     progress: list[str] = []
-    asked: list[str] = []
+    # Fetched on the host by `ospreyflow map build` before the Conduit is asked (item 1b).
+    from scripts.build_local_basemap import PLANETILER_SOURCES, SOURCES_FOLDER, extract_in
 
-    def downloader(region: str, dest: Path) -> Path:
-        asked.append(region)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(b"\x00\x00\x00\x0d\x0a\x09OSMHeader synthetic")
-        return dest
+    sources = w.tiles_root / SOURCES_FOLDER
+    fetched = extract_in(sources, "rutland")
+    fetched.parent.mkdir(parents=True)
+    fetched.write_bytes(b"\x00\x00\x00\x0d\x0a\x09OSMHeader synthetic")
+    for spec in PLANETILER_SOURCES.values():
+        (sources / spec["file"]).write_bytes(b"stand-in")
 
-    def planetiler(extract: Path, output: Path, *, jar_path: Path) -> Path:
-        assert jar_path == w.tiles_root / PLANETILER_JAR and extract.is_file()
+    def planetiler(extract: Path, output: Path, *, jar_path: Path, sources_dir: Path) -> Path:
+        assert jar_path == w.tiles_root / PLANETILER_JAR and extract == fetched
+        assert sources_dir == sources
         output.write_bytes(b"PMTiles\x03 synthetic")
         return output
 
@@ -377,12 +380,10 @@ async def test_a_build_on_a_small_synthetic_region_registers_a_tier_1_provider(
 
     name, created, referenced, rejected = await build_basemap(
         w.admin, by="admin-1", region="rutland", load_places=load_places, progress=progress.append,
-        downloader=downloader, planetiler_runner=planetiler, tiles_root=w.tiles_root,
+        planetiler_runner=planetiler, tiles_root=w.tiles_root,
     )  # fmt: skip
 
-    assert (name, created, referenced, rejected) == ("rutland.pmtiles", 3, 1, 0) and asked == [
-        "rutland"
-    ]
+    assert (name, created, referenced, rejected) == ("rutland.pmtiles", 3, 1, 0)
     provider = w.admin.provider("osm-local-rutland")
     assert provider.source == "file:///data/tiles/built/rutland.pmtiles" and tier_of(provider) == 1
     assert provider.licence.client_scope == "open" and provider.credential is None
@@ -402,9 +403,9 @@ async def test_a_build_with_no_java_or_no_jar_is_refused_before_anything_is_down
     w = World(tmp_path)
     asked: list[str] = []
 
-    def downloader(region: str, dest: Path) -> Path:
-        asked.append(region)
-        return dest
+    def planetiler(*_args: object, **_kwargs: object) -> Path:
+        asked.append("planetiler")
+        raise AssertionError("planetiler ran")
 
     async def load_places(extract: Path) -> tuple[int, int, int]:
         return (0, 0, 0)
@@ -412,11 +413,11 @@ async def test_a_build_with_no_java_or_no_jar_is_refused_before_anything_is_down
     w.admin._java = lambda _name: None  # noqa: SLF001 - this image's Java, absent
     with pytest.raises(MapAdminRefused, match="Java is not installed in the Conduit"):
         await build_basemap(w.admin, by="a", region="rutland", load_places=load_places,
-                            downloader=downloader, tiles_root=w.tiles_root)  # fmt: skip
+                            planetiler_runner=planetiler, tiles_root=w.tiles_root)  # fmt: skip
     w.admin._java = lambda _name: "/usr/bin/java"  # noqa: SLF001 - Java, but no jar placed
     with pytest.raises(MapAdminRefused, match="planetiler"):
         await build_basemap(w.admin, by="a", region="rutland", load_places=load_places,
-                            downloader=downloader, tiles_root=w.tiles_root)  # fmt: skip
+                            planetiler_runner=planetiler, tiles_root=w.tiles_root)  # fmt: skip
     assert asked == []
 
 
@@ -431,9 +432,9 @@ async def test_on_a_cloud_platform_the_build_says_there_is_no_basemap_route_yet(
     w = World(tmp_path)
     asked: list[str] = []
 
-    def downloader(region: str, dest: Path) -> Path:
-        asked.append(region)
-        return dest
+    def planetiler(*_args: object, **_kwargs: object) -> Path:
+        asked.append("planetiler")
+        raise AssertionError("planetiler ran")
 
     async def load_places(extract: Path) -> tuple[int, int, int]:
         return (0, 0, 0)
@@ -447,7 +448,7 @@ async def test_on_a_cloud_platform_the_build_says_there_is_no_basemap_route_yet(
         assert route not in state.builder_state, route
     with pytest.raises(MapAdminRefused, match="the basemap cannot be built here"):
         await build_basemap(w.admin, by="a", region="rutland", load_places=load_places,
-                            downloader=downloader, tiles_root=w.tiles_root)  # fmt: skip
+                            planetiler_runner=planetiler, tiles_root=w.tiles_root)  # fmt: skip
     assert asked == []
 
 

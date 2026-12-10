@@ -61,7 +61,7 @@ def test_the_install_records_the_unit_map_build_defaults_to(
     rig.install_deployment()
     rig.runner.calls.clear()
     assert rig("map", "build", "rutland") == 0
-    argv = rig.runner.calls[0].argv
+    argv = rig.runner.with_word("services.api.map_admin")[0].argv  # after the host's fetch
     assert argv[argv.index("--unit") + 1] == unit
 
 
@@ -70,7 +70,7 @@ def test_an_explicit_unit_wins_over_the_recorded_one(rig: Rig, tmp_path: Path) -
     rig.install_deployment()
     rig.runner.calls.clear()
     assert rig("map", "build", "rutland", "--unit", "hmp-hollywood") == 0
-    argv = rig.runner.calls[0].argv
+    argv = rig.runner.with_word("services.api.map_admin")[0].argv  # after the host's fetch
     assert argv[argv.index("--unit") + 1] == "hmp-hollywood"
 
 

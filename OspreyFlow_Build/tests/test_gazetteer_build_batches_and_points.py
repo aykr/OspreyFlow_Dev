@@ -120,11 +120,15 @@ def test_planetiler_is_given_its_heap_explicitly(tmp_path: Path) -> None:
         captured.append(argv)
         return subprocess.CompletedProcess(argv, 0)
 
+    sources = tmp_path / "sources"
+    sources.mkdir()
+    for spec in script.PLANETILER_SOURCES.values():
+        (sources / spec["file"]).write_bytes(b"stand-in")
     script.run_planetiler(tmp_path / "x.osm.pbf", tmp_path / "x.pmtiles", jar_path=jar,
-                          subprocess_run=run)  # fmt: skip
+                          sources_dir=sources, subprocess_run=run)  # fmt: skip
     assert captured[1][:3] == ["java", f"-Xmx{script.PLANETILER_HEAP}", "-jar"]
     script.run_planetiler(tmp_path / "x.osm.pbf", tmp_path / "x.pmtiles", jar_path=jar,
-                          subprocess_run=run, heap="3g")  # fmt: skip
+                          sources_dir=sources, subprocess_run=run, heap="3g")  # fmt: skip
     assert captured[3][:3] == ["java", "-Xmx3g", "-jar"]
 
 
