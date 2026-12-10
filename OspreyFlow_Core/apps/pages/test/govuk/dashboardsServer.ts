@@ -2,6 +2,7 @@
 // over the kit's recorded Conduit (`../kit/page.ts`), answering from `test/recorded/reports-dashboards-two.json` and Home's recording
 // (the way back), and the tab orders the two specs walk. The dashboards' own address is never reached: each spec answers it in the
 // browser with a stand-in page (`STAND_IN`), so no request leaves the machine.
+import { withHomeReads } from "../support/homeReads.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { reportTabStops } from "../support/placeTree.js";
 import { generateSecret } from "../support/secret.js";
@@ -44,7 +45,7 @@ window.addEventListener("message", function (event) {
 function recordingForSpecs(): Recording {
   const answers = [...recording("reports-dashboards-two").answers];
   for (const answer of recording("home").answers) if (!answers.some((a) => a.request === answer.request)) answers.push(answer);
-  return { about: "The Dashboards page's specs: its own recording, then Home's for the way back.", answers };
+  return { about: "The Dashboards page's specs: its own recording, then Home's for the way back.", answers: withHomeReads(answers) };
 }
 
 export async function withDashboards(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {

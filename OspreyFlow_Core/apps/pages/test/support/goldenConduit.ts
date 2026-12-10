@@ -225,6 +225,13 @@ const moves = (method: string, path: string): boolean => method !== "GET" && !PU
  */
 export type Beside = (method: string, path: string, reader: string) => { status: number; body: unknown } | undefined;
 
+/**
+ * The case list the frame reads to name the case in Where you are (R223 P2: Connection strength now draws the case bar), for a world whose
+ * goldens hold no list: the one case, in the route's list shape (`id`, `name`). Asked only where no golden answers, so a golden's own wins.
+ */
+export const caseListBeside = (id: string, name: string): Beside => (method, path) =>
+  method === "GET" && path === "/v1/investigations" ? { status: 200, body: [{ id, name }] } : undefined;
+
 /** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
 export async function goldenConduit(
   routeIds: string | readonly string[],
