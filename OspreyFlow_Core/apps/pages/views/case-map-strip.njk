@@ -1,0 +1,31 @@
+{#- The date strip (0.7.5 item 8, F04c; the binding prototype `…_mapsidecolumn.html`'s `.dstrip`): under the map and its side column, never over
+    the trail's player or the camera's buttons, which lie inside the map. The case's events by day as bars, the dates chosen marked, the
+    From and To boxes, and Clear. The dates are the graph's own (`from` and `to`), so the form is a plain GET back to the map: with scripts
+    off the strip is whole (the bars, the words, the form), only the mouse's drag across the bars is not there. The words are
+    `server/views/caseMapStripWords.ts`'s; the read is `server/caseMapStrip.ts`'s. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/textField.njk" import textField %}
+{% set st = view.strip %}
+{% set sw = stripWords %}
+<section class="case-map-strip" id="case-map-strip" aria-labelledby="case-map-strip-heading">
+<div class="case-map-strip__row">
+<h2 id="case-map-strip-heading">{{ sw.heading }}</h2>
+{% if st.says %}<span data-strip-says>{{ st.says }}</span>{% endif %}
+<span data-strip-shown>{{ sw.shown }} <strong>{{ st.shown }}</strong></span>
+{% if st.from %}<a href="{{ st.clearHref }}" data-strip-clear>{{ sw.clear }}</a>{% endif %}
+</div>
+{% if st.problem %}<p data-strip-problem>{{ st.problem }}</p>{% endif %}
+{% if st.bars %}
+<svg class="case-map-strip__bars" id="case-map-strip-bars" viewBox="0 0 {{ st.bars.length * 6 }} 40" preserveAspectRatio="none" role="img" aria-label="{{ sw.barsLabel }}" data-drag="{{ sw.drag }}">
+{% for b in st.bars %}<rect data-day="{{ b.day }}" x="{{ loop.index0 * 6 }}" y="{{ 40 - b.height }}" width="5" height="{{ b.height }}"{% if b.on %} data-on{% endif %}><title>{{ sw.bar(b.day, b.count) }}</title></rect>
+{% endfor %}</svg>
+<p class="case-map-strip__note" data-strip-note>{{ sw.chosen if st.from else sw.noDates }}</p>
+{% endif %}
+<form method="get" action="/cases/map" class="case-map-strip__form" id="case-map-strip-form" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+{% for k in view.keep %}{% if k.name != "from" and k.name != "to" %}<input type="hidden" name="{{ k.name }}" value="{{ k.value }}">{% endif %}{% endfor %}
+{{ textField({ id: "case-map-strip-from", name: "from", label: sw.from, hint: sw.hint, value: st.from, width: "short" }) }}
+{{ textField({ id: "case-map-strip-to", name: "to", label: sw.to, hint: sw.hint, value: st.to, width: "short" }) }}
+{{ button({ text: sw.button, kind: "secondary" }) }}
+</form>
+</section>

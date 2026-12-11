@@ -116,6 +116,9 @@ export interface CaseMapConduitOptions {
   caseName?: string;
   /** Replace one route's answer: by `GET /v1/ontology`-style key. */
   answers?: Record<string, { status: number; body: unknown }>;
+  /** F04c: the case's events by day as `POST /v1/analytics/histogram` answers a `fixed_interval` ask for the date strip, as `[day, count]`: the
+   * route's body (a bucket a day, the day's start and its end, no weekday or hour). Not given: the fixture answers as it did before. */
+  eventsByDay?: [string, number][];
   /** Each subject's sightings, by item id, for the trail (0.7.5 batch 7, piece 5); none when not given. */
   sightings?: Record<string, { occurred_at: string; lat: number; lon: number }[]>;
   /** FC4 (C-2135, C-2237b): each item's provenance, by item id, as `GET …/nodes/{node}/provenance` answers it; an item not given is the
@@ -300,6 +303,11 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
         if (typeof who === "string") return unauthorised();
         if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        if (path === "/v1/analytics/histogram" && options.eventsByDay !== undefined && (JSON.parse(body || "{}") as { bucketing?: unknown }).bucketing === "fixed_interval") {
+          const stamp = (at: number): string => new Date(at).toISOString().replace(".000Z", "Z");
+          const buckets = options.eventsByDay.map(([when, count]) => ({ start: stamp(Date.parse(`${when}T00:00:00Z`)), end: stamp(Date.parse(`${when}T00:00:00Z`) + 86_400_000), weekday: null, hour: null, label: null, count }));
+          return send(res, 200, { bucketing: "fixed_interval", buckets, total: buckets.reduce((sum, b) => sum + b.count, 0) });
+        }
         return canned ? send(res, canned.status, canned.body) : send(res, 501, { detail: "not modelled" });
       }
       // The trail's reads (0.7.5 batch 7, piece 5), each in the real route's order. `POST /v1/analytics/sightings` (`sightings_route`):

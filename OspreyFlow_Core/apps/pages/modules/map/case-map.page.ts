@@ -36,6 +36,7 @@ import { BOUNDARY_SOURCE_ID, boundaryStyle } from "./boundaryLayer.js";
 import { CLUSTERS_LAYER, LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_LAYER, caseLayers, groupedPlaces, iconId, iconParts } from "./caseMapLayers.js";
 import type { CaseMapContext, CaseMapData, CaseMapPart } from "./caseMapContext.js";
 import { mountMapSideColumn } from "./map-side-column.js";
+import { mountMapStrip } from "./caseMapStrip.js";
 import { wireDraw } from "./caseMapDraw.js";
 import { wireRespond } from "./caseMapRespond.js";
 import { wireTrail } from "./caseMapTrail.js";
@@ -362,6 +363,8 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
 }
 
 async function start(): Promise<void> {
+  // F04c: the date strip's drag across its bars, whether or not a map can be drawn.
+  mountMapStrip();
   const data = pageData();
   const region = document.getElementById("case-map");
   const container = document.getElementById("map");

@@ -37,6 +37,12 @@ const MAP = "/cases/map?case=k-depots&graph=now";
  * list, so a heat read added or dropped, or the trail's count read added or dropped, still turns them red.
  */
 const TRAIL_COUNT_READ = "POST /v1/analytics/sightings";
+/**
+ * F04c (0.7.5 item 8, `server/caseMapStrip.ts`): the date strip under the map is a part of the same page and reads the case's events by
+ * day once on every load, `POST /v1/analytics/histogram` with `bucketing: "fixed_interval"`, after the trail's counts. It is not a heat
+ * read (the heat layer's own are the geobins and the one categorical histogram); HM0 and HM1 name it so the list stays exact.
+ */
+const STRIP_READ = "POST /v1/analytics/histogram";
 const NODE_IDS = ["k-depot-0", "k-depot-1", "k-depot-10", "k-depot-11", "k-depot-2", "k-depot-3", "k-depot-4", "k-depot-5", "k-depot-6", "k-depot-7", "k-depot-8", "k-depot-9", "k-order-1", "k-person-1"];
 
 const doc = (html: string): Document => new JSDOM(html).window.document;
@@ -64,6 +70,7 @@ describe("since A1: the heat layer and hotspot cells are read by default (slice 
       "POST /v1/analytics/geobins",
       "POST /v1/analytics/histogram",
       TRAIL_COUNT_READ,
+      STRIP_READ,
     ]);
     expect(mainText(page.html)).not.toContain(MAP_HEAT_WORDS.notYet);
   }, 30_000);
@@ -82,12 +89,14 @@ describe("after A1: the heat layer and hotspot cells (slice M3)", () => {
       const asked = await openPage(MAP, { recording: rec, app: { forward } });
       expect(asked.status).toBe(200);
       const posts = captured.seen.filter((s) => s.request.startsWith("POST /v1/analytics/"));
-      expect(posts.map((p) => p.request)).toEqual(["POST /v1/analytics/geometries", "POST /v1/analytics/geobins", "POST /v1/analytics/histogram", TRAIL_COUNT_READ]);
+      expect(posts.map((p) => p.request)).toEqual(["POST /v1/analytics/geometries", "POST /v1/analytics/geobins", "POST /v1/analytics/histogram", TRAIL_COUNT_READ, STRIP_READ]);
       expect(new Set(captured.seen.map((s) => s.bearer)).size).toBe(1);
       expect(posts[1]?.body).toEqual({ filter: { investigation_scope: "k-depots", node_ids: NODE_IDS }, precision: MAP_HEAT.precision });
       expect(posts[2]?.body).toEqual({ filter: { investigation_scope: "k-depots", node_ids: NODE_IDS }, bucketing: "categorical", field: "target_id" });
       // The trail's count (R231): one subject, over all time (no window), scoped to the case; it is not a heat read.
       expect(posts[3]?.body).toEqual({ filter: { investigation_scope: "k-depots", node_ids: ["k-person-1"] } });
+      // F04c: the strip's read is the case's events by day, the case alone and no window.
+      expect(posts[4]?.body).toEqual({ filter: { investigation_scope: "k-depots" }, bucketing: "fixed_interval", interval_seconds: 86_400 });
     } finally {
       await captured.close();
     }

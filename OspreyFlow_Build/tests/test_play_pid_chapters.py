@@ -103,6 +103,7 @@ class Plan:
     extra_alert_on_bookings: bool = False  # as if the rule were already deployed
     queue_not_empty: bool = False
     would_raise: Any = 2  # what *Test* answers (30 days); anything but a number is a bad answer
+    test_refused: bool = False  # Test answers 409 could_not_test (the Conduit's own time limit)
     rule_exists: bool = False  # a rule of the committed name is already in the case
     hotlist_exists: bool = False
     polls_before_run: int = 2
@@ -250,6 +251,8 @@ class World:
         ):
             if who != "admin":
                 return 403, {"detail": {"error": "author_required"}}
+            if self.plan.test_refused:
+                return 409, {"detail": {"error": "could_not_test"}}
             self.rule["tested"] = True
             self.rule["tested_by"] = who
             self.rule["would_raise"] = self.plan.would_raise
@@ -1089,19 +1092,38 @@ def test_continuing_from_an_untested_draft_tests_it_then_deploys_and_never_draft
     ]
 
 
-def test_continuing_from_a_tested_draft_reads_the_test_first_and_does_not_test_again() -> None:
+def test_continuing_from_a_tested_draft_tests_it_again_and_reports_its_own_answer() -> None:
+    """An earlier day's count is not today's Test: it is run again, and the report says the new answer."""
     world = _after_the_bookings()
     _with_a_draft(world, tested=True, count=3)
     chapters = _continues(world)
     chapters.continue_chapter_nine_from_draft()
     assert _the_posts(world) == [
+        ("admin", "rules/rule-1/test"),
         ("analyst", "rules/rule-1/make-live"),
         ("engineer", "recipe-contacts/schedule/resume"),
     ]
-    assert chapters.would_raise == 3
-    assert any(e[1] == "GET" and e[2].endswith("/rules/rule-1/draft") for e in world.log), (
-        "the draft's test state is read first"
+    assert chapters.would_raise == 2, "Test's own answer today, not the stored 3"
+    assert any(e[1] == "GET" and e[2].endswith("/rules/rule-1/draft") for e in world.log)
+    lines = chapters.report()
+    assert any("Test said the rule would raise 2 alert(s)" in line for line in lines)
+    assert any("4b the case's Author tests the rule" in line and " s" in line for line in lines), (
+        "Test's own time is reported"
     )
+
+
+def test_continuing_when_test_is_refused_stops_without_deploying_and_names_the_earlier_test() -> None:
+    world = _after_the_bookings()
+    _with_a_draft(world, tested=True, count=3)
+    world.plan.test_refused = True
+    chapters = _continues(world)
+    with pytest.raises(play.Stop) as stopped:
+        chapters.continue_chapter_nine_from_draft()
+    said = str(stopped.value)
+    assert "could_not_test" in said
+    assert "the draft's Test of 2026-12-10T20:00:00Z said 3" in said
+    assert not world.rule_deployed and world.rule["status"] == "draft"
+    assert chapters.would_raise is None, "an earlier count is never reported as Test's answer"
 
 
 def test_continuing_from_a_draft_tested_by_someone_else_tests_it_again_for_a_count_it_may_read() -> (

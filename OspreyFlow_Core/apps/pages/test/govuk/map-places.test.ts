@@ -261,6 +261,8 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
       "GET /v1/me/rights",
       `GET /v1/investigations/${CASE}/map/gazetteers`,
       `GET /v1/investigations/${CASE}/datasets`,
+      // F04c: the date strip's read of the case's events by day, after the page's other reads.
+      "POST /v1/analytics/histogram",
       ...CASE_FRAME_READS,
     ]);
   });

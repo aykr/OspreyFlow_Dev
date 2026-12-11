@@ -552,28 +552,33 @@ class Chapters:
         rule_id = str(draft.get("id") or "")
         if not rule_id:
             raise Stop("the rule editor saved a draft but named no rule id: nothing was deployed")
-        self._test_and_deploy(rule_id, tested=None)
+        self._test_and_deploy(rule_id)
 
     def _rules(self) -> str:
         return f"/v1/investigations/{self._case()}/rules"
 
-    def _test_and_deploy(self, rule_id: str, *, tested: int | None) -> None:
-        """Test (unless the draft was already tested and its count is readable: `tested`), then the
-        analyst's Deploy the rule, then the read-back."""
+    def _test_and_deploy(self, rule_id: str, *, earlier: str | None = None) -> None:
+        """Test, then the analyst's Deploy the rule, then the read-back. `earlier` words a draft's
+        stored Test (from an earlier day): it is never reported as this run's answer, and is only
+        named if Test is refused now, when nothing is deployed."""
         s = self.session
         rules = self._rules()
-        if tested is None:
+        try:
             answer = self._timed(
                 "4b the case's Author tests the rule over the last 30 days",
                 lambda: s.call(RULE_WRITER, "POST", f"{rules}/{rule_id}/test"),
             )
-            would = answer.get("would_raise")
-            if isinstance(would, bool) or not isinstance(would, int):
-                raise Stop(
-                    f"Test answered would_raise {would!r}, not a number: the rule is a saved "
-                    "draft and was not deployed"
-                )
-            tested = would
+        except Stop as refused:
+            if earlier is None:
+                raise
+            raise Stop(f"{refused}; {earlier}; the rule was not deployed") from refused
+        would = answer.get("would_raise")
+        if isinstance(would, bool) or not isinstance(would, int):
+            raise Stop(
+                f"Test answered would_raise {would!r}, not a number: the rule is a saved "
+                "draft and was not deployed"
+            )
+        tested = would
         self.would_raise = tested
         self._timed(
             "4c an analyst who did not write it deploys the rule",
@@ -669,8 +674,9 @@ class Chapters:
     def continue_chapter_nine_from_draft(self) -> None:
         """Chapter 9 from a saved draft on, after a stop at *Test* or at *Deploy the rule*: the
         case holds the rule as a draft the admin wrote (not live, not retired), and nothing else
-        differs from the state a stop at the rule leaves. The draft's test is read before
-        anything is tested again; a draft is never saved again or retired here."""
+        differs from the state a stop at the rule leaves. The draft's stored test is read, then Test
+        is run again (today's answer and time are the ones reported); a draft is never saved again
+        or retired here."""
         s = self.session
         self._check_the_state_before_the_rule()
         named = [
@@ -693,8 +699,12 @@ class Chapters:
                 "read as a draft: nothing was changed"
             )
         count = draft.get("would_raise") if draft.get("tested_at") else None
-        readable = count if isinstance(count, int) and not isinstance(count, bool) else None
-        self._test_and_deploy(rule_id, tested=readable)
+        earlier = None
+        if draft.get("tested_at"):
+            readable = isinstance(count, int) and not isinstance(count, bool)
+            said = str(count) if readable else "a count it may not read"
+            earlier = f"the draft's Test of {draft['tested_at']} said {said}"
+        self._test_and_deploy(rule_id, earlier=earlier)
         self._finish_chapter_nine()
         self._snapshot("after the continue")
 

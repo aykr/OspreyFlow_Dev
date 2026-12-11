@@ -101,7 +101,10 @@ describe("the case map with dates chosen", () => {
   it("MD5: the windowed read is sent as the person; the places' caption and rows follow the dates; the module is told which are lit", async () => {
     const page = await openPage(`${MAP}&from=2026-03-08&to=2026-03-21`, { recording: mapWorld() });
     expect(page.status).toBe(200);
-    const windowed = page.conduit.sent.filter((s) => s.request === "POST /v1/analytics/histogram").map((s) => JSON.parse(s.body) as { filter: { window?: unknown } });
+    // The hotspot read and its windowed twin; the date strip's own read of the events by day (F04c) is not one of them (`map-strip.test.ts`).
+    const hotspots = (sent: { request: string; body: string }[]): { filter: { window?: unknown } }[] =>
+      sent.filter((s) => s.request === "POST /v1/analytics/histogram").map((s) => JSON.parse(s.body) as { bucketing: string; filter: { window?: unknown } }).filter((b) => b.bucketing === "categorical");
+    const windowed = hotspots(page.conduit.sent);
     expect(windowed.map((b) => b.filter.window ?? null)).toEqual([null, { valid_from: "2026-03-08T00:00:00Z", valid_to: "2026-03-22T00:00:00Z" }]);
     const table = doc(page.html).querySelector("#case-map-places table");
     expect(words(table?.querySelector("caption"))).toBe("4 of 12 places have events in these dates; the others are dimmed. The graph uses the same dates.");
@@ -115,11 +118,11 @@ describe("the case map with dates chosen", () => {
     expect(dates.lit).toHaveLength(4);
     // Without dates, no windowed read and no column; a refused window is said and dims nothing.
     const whole = await openPage(MAP, { recording: mapWorld() });
-    expect(whole.conduit.sent.filter((s) => s.request === "POST /v1/analytics/histogram")).toHaveLength(1);
+    expect(hotspots(whole.conduit.sent)).toHaveLength(1);
     expect(pageData(whole.html)["dates"]).toBeUndefined();
     const reversed = await openPage(`${MAP}&from=2026-03-21&to=2026-03-08`, { recording: mapWorld() });
     expect(reversed.status).toBe(200);
-    expect(reversed.conduit.sent.filter((s) => s.request === "POST /v1/analytics/histogram")).toHaveLength(1);
+    expect(hotspots(reversed.conduit.sent)).toHaveLength(1);
     expect(words(doc(reversed.html).querySelector("main"))).toContain("The window ends before it starts.");
     // The trail's clock is its own: its fields light nothing.
     const trail = await openPage(`${MAP}&trail_from=2026-03-08T00:00&trail_to=2026-03-21T00:00`, { recording: mapWorld() });
