@@ -22,6 +22,7 @@ import asyncio
 from collections.abc import Awaitable
 from typing import Literal
 
+import httpx
 from starlette.requests import Request
 
 #: R254: the longest Test or preview runs before it is refused in words. Under the demo script's
@@ -63,7 +64,9 @@ async def client_left(request: Request) -> None:
 
 async def bounded[T](work: Awaitable[T], *, action: Action, request: Request) -> T:
     """`work`'s answer, unless the time limit passes first (`RuleRunTooLong`) or the client leaves
-    (`ClientLeft`); either way the work is cancelled, and waited for, before this returns."""
+    (`ClientLeft`); either way the work is cancelled, and waited for, before this returns. A read
+    the store does not answer within its client's own timeout (ArcadeDB's 30 s, one chunk) is the
+    same refusal as the limit: the run could not finish in the time allowed."""
     task = asyncio.ensure_future(work)
     watch = asyncio.ensure_future(client_left(request))
     try:
@@ -71,7 +74,10 @@ async def bounded[T](work: Awaitable[T], *, action: Action, request: Request) ->
             {task, watch}, timeout=TIME_LIMIT_SECONDS, return_when=asyncio.FIRST_COMPLETED
         )
         if task in done:
-            return task.result()
+            try:
+                return task.result()
+            except httpx.TimeoutException as slow:
+                raise RuleRunTooLong(action) from slow
         if watch in done:
             raise ClientLeft
         raise RuleRunTooLong(action)

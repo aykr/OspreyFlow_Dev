@@ -388,6 +388,32 @@ def test_a_preview_past_its_time_limit_is_refused_in_words_and_its_reads_stop(
     assert "rule_previewed" not in world["audit"].actions
 
 
+class _StoreTimesOut(_Graph):
+    """`_Graph` whose `reaching` fails as the ArcadeDB client does when one chunk outruns its read
+    timeout (30 s; measured live, R254: a 500-number chunk beside three hubs)."""
+
+    async def reaching(self, *args: Any) -> Any:
+        import httpx
+
+        raise httpx.ReadTimeout("timed out")
+
+
+def test_a_store_that_times_out_is_refused_could_not_preview_not_a_server_error(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: a chunk the store does not answer within its client's timeout is the same "could not
+    preview in the time allowed" as the overall limit, typed and in words. Red before: a 500."""
+    from tests.services.api.test_rule_sentences import _numbers_and_handsets
+
+    source = _numbers_and_handsets(8)
+    app.dependency_overrides[get_graph] = lambda: _StoreTimesOut(list(source.nodes.values()), source.edges)
+    response = _as(VIEWER).post(f"{BASE}/preview", json=_P1_BODY)
+    assert response.status_code == 409, (response.status_code, response.text[:200])
+    assert response.json()["error"] == "could_not_preview"
+    assert response.json()["message"].startswith("Could not preview")
+    assert "rule_previewed" not in world["audit"].actions
+
+
 async def _post_and_leave(path: str, body: dict[str, Any], *, leave_after: float) -> list[dict[str, Any]]:
     """The route called as uvicorn calls it, by a client that goes away after `leave_after`
     seconds: its body, then `http.disconnect`. What the route sent is returned."""
