@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { generateExpansion, generateFixture } from "@ospreyflow/glass-shared";
 
-import { mountGraph, READY_ATTRIBUTE, READY_MARK, READY_VALUE } from "../../modules/graph/index.js";
+import { DASHED_BELOW_LINKS, mountGraph, READY_ATTRIBUTE, READY_MARK, READY_VALUE, STROKES, strokeOf } from "../../modules/graph/index.js";
 
 /** What happened, in order: each draw with the size of the graph drawn, each half of the readiness signal, and the options
  * each renderer was made with. */
@@ -30,7 +30,7 @@ const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[],
 // The picture layer's two imports (slice GG2h1): Sigma's rendering pieces and `@sigma/node-image` reach for WebGL as they load, so
 // each is a stand-in that only names what it would make; the module draws with them only when a page asks for pictures (`images`).
 // The live graph draws its types' shapes (the 17:08 graph item 2, `d66b304bc`): the module imports each of them.
-vi.mock("sigma/rendering", () => ({ sdfCircle: () => "circle", sdfSquare: () => "square", sdfDiamond: () => "diamond", sdfTriangle: () => "triangle", layerFill: () => "fill" }));
+vi.mock("sigma/rendering", () => ({ sdfCircle: () => "circle", sdfSquare: () => "square", sdfDiamond: () => "diamond", sdfTriangle: () => "triangle", layerFill: () => "fill", layerDashed: (options: unknown) => ({ dashed: options }) }));
 vi.mock("@sigma/node-image", () => ({ layerImage: (options: unknown) => ({ image: options }) }));
 
 vi.mock("sigma", async () => {
@@ -124,6 +124,49 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** R259: the dashed layer reads each link's own dash and gap; a link with none is solid (the layer's default is one dash too long to end). */
+const DASHED_LAYER = { dashSize: { attribute: "dashSize", default: 100_000 }, gapSize: { attribute: "gapSize", default: 4 } };
+
+describe("R259: the stroke each link is drawn with, by how it is known (spec 02, Provenance is stroke)", () => {
+  it("is solid for asserted, dashed 8 on and 4 off for inferred, dotted 3 on and 4 off for unresolved, in screen pixels", () => {
+    expect(strokeOf("asserted").gapSize).toBe(4);
+    expect(strokeOf("asserted").dashSize, "solid: a dash too long to end, since a gap of 0 is read as the default").toBeGreaterThanOrEqual(100_000);
+    expect(strokeOf("inferred")).toEqual({ dashSize: 8, gapSize: 4 });
+    expect(strokeOf("unresolved")).toEqual({ dashSize: 3, gapSize: 4 });
+  });
+
+  it("is asserted's for a state the stream does not send, or does not know, and never inherits from the object's own keys", () => {
+    for (const state of [undefined, "", "unknown", "toString", "__proto__", "constructor"]) expect(strokeOf(state), String(state)).toEqual(STROKES.asserted);
+  });
+
+  it("is written on each drawn link from its own state, at mount and in an expansion", async () => {
+    const nodes = [{ id: "a", type: "Person" }, { id: "b", type: "Person" }, { id: "c", type: "Person" }, { id: "d", type: "Person" }];
+    const edges = [
+      { id: "e-asserted", source: "a", target: "b", state: "asserted" },
+      { id: "e-inferred", source: "a", target: "c", state: "inferred" },
+      { id: "e-unresolved", source: "b", target: "c", state: "unresolved" },
+      { id: "e-none", source: "b", target: "d" },
+    ];
+    const { graph, expand } = mountGraph(container(), { nodes, edges });
+    const stroke = (id: string): { dashSize: unknown; gapSize: unknown } => ({ dashSize: graph.getEdgeAttribute(id, "dashSize"), gapSize: graph.getEdgeAttribute(id, "gapSize") });
+    expect(stroke("e-asserted")).toEqual(STROKES.asserted);
+    expect(stroke("e-inferred")).toEqual({ dashSize: 8, gapSize: 4 });
+    expect(stroke("e-unresolved")).toEqual({ dashSize: 3, gapSize: 4 });
+    expect(stroke("e-none"), "a link whose state is not sent").toEqual(STROKES.asserted);
+    void expand({ nodes: [{ id: "e", type: "Person" }], edges: [{ id: "x-inferred", source: "a", target: "e", state: "inferred" }, { id: "x-plain", source: "b", target: "e" }] });
+    expect(stroke("x-inferred"), "an expansion's inferred link").toEqual({ dashSize: 8, gapSize: 4 });
+    expect(stroke("x-plain")).toEqual(STROKES.asserted);
+  });
+
+  it("is drawn by the dashed layer below 10,000 links, and above that by Sigma's plain layer (every link one pixel, spec 02)", () => {
+    mountGraph(container(), generateFixture(100, DASHED_BELOW_LINKS - 1));
+    mountGraph(container(), generateFixture(100, DASHED_BELOW_LINKS));
+    const [below, above] = seen.options as { primitives?: unknown }[];
+    expect(below?.primitives).toEqual({ edges: { layers: [{ dashed: DASHED_LAYER }] } });
+    expect(above?.primitives).toBeUndefined();
+  });
+});
+
 describe("the budget page's Sigma settings", () => {
   it("are the workspace canvas's five that change the drawing work, given where Sigma 4 reads them", () => {
     mountGraph(container(), generateFixture(100, 200));
@@ -138,6 +181,7 @@ describe("the budget page's Sigma settings", () => {
           enableEdgeEvents: true,
           labelRenderedSizeThreshold: 0,
         },
+        primitives: { edges: { layers: [{ dashed: DASHED_LAYER }] } },
       },
     ]);
   });
@@ -160,6 +204,7 @@ describe("the budget page's Sigma settings", () => {
       {
         settings: { hideEdgesOnMove: true, renderLabels: true, renderEdgeLabels: true, enableEdgeEvents: true, labelRenderedSizeThreshold: 0 },
         primitives: {
+          edges: { layers: [{ dashed: DASHED_LAYER }] },
           nodes: {
             shapes: options[0]?.primitives.nodes.shapes,
             variables: { image: { type: "string", default: "" } },
