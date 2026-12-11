@@ -32,8 +32,8 @@
     },
     {
       "path": "keycloak-theme/osprey/login/resources/css/osprey.css",
-      "sha256": "0884b5202b997afd5db8bc829318093ab4f85c3f0687150e29839f2a5dc53b36",
-      "size": 10508
+      "sha256": "5b75875a767b4471fd7defceeceb87cb175c9a53d30fdb775894a14b0f86f870",
+      "size": 10483
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/osprey-sign-in.js",

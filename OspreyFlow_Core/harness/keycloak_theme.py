@@ -164,10 +164,8 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   color: var(--text-primary);
   font-family: var(--ui);
 }
-/* N9 (R242, R246): the page is a plain column, not a centred card. It starts at the top of the
-   page's own
-   width (GOV.UK's 960px container, its gutters), and the form is a 640px column inside it,
-      left-aligned. */
+/* N9 (R242, R246): the page is a plain column, not a centred card. It starts at the top of the page's own
+   width (GOV.UK's 960px container, its gutters), and the form is a 640px column inside it, left-aligned. */
 .pf-v5-c-login {
   display: block;
   min-height: 0;
@@ -278,8 +276,7 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
 .pf-v5-c-input-group .pf-v5-c-form-control:not(:last-child) {
   border-radius: var(--r-control) 0 0 var(--r-control);
 }
-/* The action colour is a token (N9): the brass under the OspreyFlow brand,
-   GOV.UK's green under GOV.UK's. */
+/* The action colour is a token (N9): the brass under the OspreyFlow brand, GOV.UK's green under GOV.UK's. */
 .pf-v5-c-button.pf-m-primary {
   background: var(--action);
   border: 1px solid var(--action);
@@ -343,8 +340,7 @@ a:hover { color: var(--brass-hover); }
   margin: 0 0 var(--sp-16); color: var(--text-tertiary);
   font: 400 var(--fs-13) / var(--lh-13) var(--ui);
 }
-/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute; so does an
-   alert's `display: flex` (the refusal
+/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute; so does an alert's `display: flex` (the refusal
    the card's script lifts into its error summary, N9, leaves the alert in place, hidden). */
 #kc-form-login[hidden] { display: none !important; }
 .pf-v5-c-alert[hidden], #input-error[hidden] { display: none !important; }
@@ -354,19 +350,15 @@ a:hover { color: var(--brass-hover); }
 }
 /* N9: "I can't sign in", under Continue. A link, in the page's link colour, underlined. */
 .osprey-cant-sign-in { margin: var(--sp-16) 0 0; font: 400 var(--fs-13) / var(--lh-13) var(--ui); }
-.osprey-cant-sign-in a { border-bottom: 0; text-decoration: underline; text-underline-offset:
-  0.15em; }
-/* N9: the error summary, at the top of the card: a bordered box in the error colour that the
-   script focuses. */
+.osprey-cant-sign-in a { border-bottom: 0; text-decoration: underline; text-underline-offset: 0.15em; }
+/* N9: the error summary, at the top of the card: a bordered box in the error colour that the script focuses. */
 .osprey-error-summary {
   box-sizing: border-box; margin: 0 0 var(--sp-24); padding: var(--sp-16) var(--sp-20);
   border: 5px solid var(--error); color: var(--text-primary);
 }
-/* PatternFly gives the first child of the card 48px above it (`.pf-v5-c-login__main >
-   :first-child`), a band above the summary's heading
+/* PatternFly gives the first child of the card 48px above it (`.pf-v5-c-login__main > :first-child`), a band above the summary's heading
    (measured on a real server, N9's live proof): the box has the padding it declares. */
-.pf-v5-c-login__main > .osprey-error-summary.osprey-error-summary:first-child {
-  padding-block-start: var(--sp-16); }
+.pf-v5-c-login__main > .osprey-error-summary.osprey-error-summary:first-child { padding-block-start: var(--sp-16); }
 .osprey-error-summary:focus { outline: var(--focus-width) solid var(--focus); outline-offset: 0; }
 .osprey-error-summary h2 {
   margin: 0 0 var(--sp-12); color: var(--text-primary);
@@ -388,7 +380,7 @@ a:hover { color: var(--brass-hover); }
   position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-"""
+"""  # noqa: E501 (the rendered CSS keeps each comment and declaration on one line)
 
 
 def read_tokens(repo_root: Path = REPO_ROOT) -> str:
