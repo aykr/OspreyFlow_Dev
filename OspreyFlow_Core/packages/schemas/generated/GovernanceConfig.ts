@@ -37,6 +37,10 @@ export type TrustEmail = boolean;
  */
 export type Marking = string | null;
 /**
+ * Default: 8 (unset). How long one sign-in to the pages lasts, in whole hours, 8 to 12 (R261; ADR-152 decision 4, ADR-050 Amendment 4). 8 is today's: an idle limit of an hour and an absolute limit of eight hours, nothing written to the identity provider. Above 8, the absolute limit is that many hours, the idle limit rises to the same so a break does not sign anyone out, and the identity provider's own session is given the same length (`ospreyflow repair-sign-in` brings a running deployment's realm to it).
+ */
+export type SessionHours = number | null;
+/**
  * Default: config/real_data_exceptions.yaml. A path to the gitignored list, never its contents.
  */
 export type RealDataExceptions = string;
@@ -62,6 +66,7 @@ export interface GovernanceConfig {
    */
   organisation_provider?: OrganisationProvider | null;
   marking?: Marking;
+  session_hours?: SessionHours;
   real_data_exceptions?: RealDataExceptions;
 }
 /**

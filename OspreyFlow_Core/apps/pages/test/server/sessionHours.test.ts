@@ -9,7 +9,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../server/config.js";
 import {
   ABSOLUTE_SECONDS,
+  DEFAULT_SESSION_HOURS,
   IDLE_SECONDS,
+  MAX_SESSION_HOURS,
   absoluteSeconds,
   configureSessionHours,
   idleSeconds,
@@ -70,5 +72,18 @@ describe("the session's limits follow the setting", () => {
   it("without the setting, the TTL is still the idle hour", () => {
     const now = 1_000_000_000_000;
     expect(ttlSeconds(record(now, now + 10 * HOUR * 1000), now)).toBe(HOUR);
+  });
+});
+
+describe("the two bounds agree", () => {
+  it("config.ts's range is sessionPolicy's range", () => {
+    expect(() => configureSessionHours(DEFAULT_SESSION_HOURS - 1)).toThrow();
+    expect(() => configureSessionHours(MAX_SESSION_HOURS + 1)).toThrow();
+    configureSessionHours(MAX_SESSION_HOURS);
+    configureSessionHours(DEFAULT_SESSION_HOURS);
+    const base = { OSPREY_PAGES_SESSION_SECRET: SECRET };
+    expect(() => loadConfig({ ...base, OSPREY_PAGES_SESSION_HOURS: String(DEFAULT_SESSION_HOURS - 1) })).toThrow();
+    expect(() => loadConfig({ ...base, OSPREY_PAGES_SESSION_HOURS: String(MAX_SESSION_HOURS + 1) })).toThrow();
+    expect(loadConfig({ ...base, OSPREY_PAGES_SESSION_HOURS: String(MAX_SESSION_HOURS) }).sessionHours).toBe(MAX_SESSION_HOURS);
   });
 });

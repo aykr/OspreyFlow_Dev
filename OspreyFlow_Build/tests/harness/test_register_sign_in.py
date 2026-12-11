@@ -809,6 +809,25 @@ def test_registration_writes_the_sign_in_rules_into_a_realm_kept_from_before(
     assert any("sign-in rules" in line for line in lines)
 
 
+def test_registration_writes_the_session_lifetimes_into_an_existing_realm(
+    keycloak: FakeKeycloak, tmp_path: Path
+) -> None:
+    """R261 (`governance.session_hours`): the realm outlives a restart, so a realm imported before the setting gets its
+    SSO lifetimes only from registration; at the default, nothing is written and nothing is said."""
+    lines = _register(_env(tmp_path))
+    assert "ssoSessionMaxLifespan" not in keycloak.realm and "ssoSessionIdleTimeout" not in keycloak.realm
+    assert not any("session lifetimes" in line for line in lines)
+    raw = _config().model_dump(mode="json")
+    raw["governance"]["session_hours"] = 12
+    config = OspreyConfig.model_validate(raw)
+    lines = register_sign_in.register(issuer=ISSUER, realm="osprey", env_path=_env(tmp_path), config=config)
+    assert keycloak.realm["ssoSessionMaxLifespan"] == 12 * 3600
+    assert keycloak.realm["ssoSessionIdleTimeout"] == 12 * 3600
+    assert any("session lifetimes: set to 12 hours" in line for line in lines)
+    again = register_sign_in.register(issuer=ISSUER, realm="osprey", env_path=_env(tmp_path), config=config)
+    assert any("already 12 hours" in line for line in again)
+
+
 def test_a_cloud_deployments_identity_is_configured_without_demo_accounts(
     keycloak: FakeKeycloak,
 ) -> None:

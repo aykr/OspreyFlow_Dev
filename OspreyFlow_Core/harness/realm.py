@@ -477,6 +477,20 @@ def sign_in_rules(config: OspreyConfig) -> dict[str, Any]:
     }
 
 
+def session_lifetime_rules(config: OspreyConfig) -> dict[str, Any]:
+    """The identity provider's own session lifetimes, from `governance.session_hours` (R261): the
+    maximum and the idle limit of an SSO session, in seconds, so Keycloak's session lasts as long as
+    the page service's (`apps/pages/server/sessionPolicy.ts`: no TTL may pass the provider's own
+    session, and the provider's must not end first). **Empty at the default, 8**: nothing is
+    written and Keycloak's own defaults stand, as they did before this setting (the realm document
+    and every existing deployment are unchanged). A realm already imported is brought to it by
+    `keycloak_admin.ensure_realm_session_lifetimes`, since an import runs once."""
+    hours = config.governance.session_hours or 8
+    if hours == 8:
+        return {}
+    return {"ssoSessionMaxLifespan": hours * 3600, "ssoSessionIdleTimeout": hours * 3600}
+
+
 #: ADR-114 Amendment 33 decision 4 and the owner's answer 6: what a person arriving through the
 #: organisation's identity provider is given, once, at their first sign-in — a clearance and a unit
 #: no handling scheme knows, so they see nothing (an unrecognised clearance is default-deny,
@@ -803,6 +817,7 @@ def render_realm(
         "loginTheme": LOGIN_THEME_NAME,
         "enabled": True,
         **sign_in_rules(config),
+        **session_lifetime_rules(config),
         "clients": [
             {
                 "clientId": CONDUIT_CLIENT_ID,

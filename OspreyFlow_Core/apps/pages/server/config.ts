@@ -6,8 +6,6 @@
 
 import { inspect } from "node:util";
 
-import { DEFAULT_SESSION_HOURS, MAX_SESSION_HOURS } from "./sessionPolicy.js";
-
 const REDACTED = "[redacted]";
 
 /**
@@ -161,6 +159,11 @@ export interface Config {
   /** The deployment's session length in hours (`OSPREY_PAGES_SESSION_HOURS`, 8 to 12); absent: the built-in policy. */
   sessionHours?: number;
 }
+
+// Held here, not imported from `sessionPolicy.ts`: this module imports nothing of the service's own (the renderers' tests start it
+// directly under Node). `sessionPolicy.ts`'s `configureSessionHours` refuses the same range, and `sessionHours.test.ts` holds the two together.
+const DEFAULT_SESSION_HOURS = 8;
+const MAX_SESSION_HOURS = 12;
 
 function sessionHoursSetting(env: NodeJS.ProcessEnv): number | undefined {
   const raw = env["OSPREY_PAGES_SESSION_HOURS"];

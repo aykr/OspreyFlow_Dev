@@ -215,6 +215,30 @@ def ensure_realm_sign_in_rules(
     )
 
 
+def ensure_realm_session_lifetimes(
+    *, issuer: str, realm: str, token: str, rules: dict[str, Any]
+) -> str:
+    """The realm's SSO session lifetimes (R261, `governance.session_hours`), written each
+    registration to a realm imported before the setting: an import runs once, so the file alone
+    never reaches it. `rules` is empty at the default and then nothing is read or written, so a
+    deployment that does not set it is left exactly as it is. Names the two lifetimes in hours, no
+    secret."""
+    if not rules:
+        return "session lifetimes: left as they are"
+    status, current = _call(f"{issuer}/admin/realms/{realm}", token=token)
+    if status != 200 or not isinstance(current, dict):
+        raise RealmConfigurationFailed(f"reading the realm was refused: {status}")
+    hours = rules["ssoSessionMaxLifespan"] // 3600
+    if all(current.get(key) == value for key, value in rules.items()):
+        return f"session lifetimes: already {hours} hours"
+    status, _body = _call(
+        f"{issuer}/admin/realms/{realm}", token=token, data={**current, **rules}, method="PUT"
+    )
+    if status not in (200, 204):
+        raise RealmConfigurationFailed(f"setting the realm's session lifetimes was refused: {status}")
+    return f"session lifetimes: set to {hours} hours (the sign-in lasts, idle or in all)"
+
+
 def ensure_unmanaged_attributes(*, issuer: str, realm: str, token: str) -> None:
     """Switch on custom user attributes. The policy lives in the realm's user profile, which is not
     part of `RealmRepresentation` and so cannot travel in the realm import. Without it Keycloak

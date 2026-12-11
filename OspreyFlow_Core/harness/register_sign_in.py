@@ -45,6 +45,7 @@ from harness.realm import (
     pages_client,
     realm_display_name,
     render_realm,
+    session_lifetime_rules,
     sign_in_rules,
     superset_client,
 )
@@ -217,6 +218,13 @@ def ensure_identity(
             issuer=issuer, realm=realm, token=token, rules=sign_in_rules(config)
         )
     )
+    lifetimes = session_lifetime_rules(config)
+    if lifetimes:  # R261: at the default nothing is read, written or said
+        lines.append(
+            keycloak_admin.ensure_realm_session_lifetimes(
+                issuer=issuer, realm=realm, token=token, rules=lifetimes
+            )
+        )
     if config.mail is not None:
         # ADR-114 Amendment 5: invitations and resets by email. Written each time — Keycloak never
         # gives the password back to compare with.
