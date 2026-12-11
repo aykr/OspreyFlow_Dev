@@ -84,7 +84,7 @@ if (data !== undefined && container !== null && said !== null) {
   const classOf = new Map(data.items.map((item) => [item.id, item.class]));
   const handle = mountGraph(
     container,
-    { nodes: data.items.map((item) => ({ id: item.id, type: item.class })), edges: data.links.map((link) => ({ id: link.id, source: link.from, target: link.to })) },
+    { nodes: data.items.map((item) => ({ id: item.id, type: item.class })), edges: data.links.map((link) => ({ id: link.id, source: link.from, target: link.to, state: link.inferred ? "inferred" : "asserted" })) },
     { channels: CHANNELS, place: (id) => place.get(id), labelOf: (id) => data.items.find((item) => item.id === id)?.label },
   );
   const muted = getComputedStyle(container).getPropertyValue("--text-secondary").trim();

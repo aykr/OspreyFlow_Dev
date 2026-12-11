@@ -54,6 +54,7 @@ async function open(page: Page, width: number, body: () => Promise<void>, snapsh
   );
 }
 const token = (page: Page, name: string): Promise<string> => page.evaluate((n) => getComputedStyle(document.getElementById("graph") as HTMLElement).getPropertyValue(n).trim(), name);
+const rgbOf = (hex: string): string => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 const rgb = (hex: string): string => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 
 test("GD1 at 1440: the legend names each type in its own colour, and each link kind has a line sample, its words and its count, with no '(shown)' written", async ({ page }) => {
@@ -79,6 +80,57 @@ test("GD1 at 1440: the legend names each type in its own colour, and each link k
     // The state is still said to a screen reader, and by the button's pressed state.
     await expect(page.getByRole("button", { name: /Associate of.*shown/ })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+// R259 (spec 02, "Provenance is stroke"): the legend says how a link is known, each state as it is drawn, in the words the Inspector and the Matrix use.
+const stated = (state: string, edge: ReturnType<typeof edgeOf>) => ({ ...edge, provenance: { ...edge.provenance, state } });
+const STROKE_SNAPSHOT = {
+  ...SNAPSHOT,
+  edges: SNAPSHOT.edges.map((e, i) => (i === 1 ? stated("inferred", e) : i === 2 ? stated("unresolved", e) : e)),
+};
+const ASSERTED_ONLY = { ...SNAPSHOT, edges: SNAPSHOT.edges.slice(0, 3) };
+
+test("GD1b at 1440: the legend lists how a link is known with a solid, a dashed and a dotted sample and the Inspector's own words, and only the states on the graph", async ({ page }) => {
+  await open(page, 1440, async () => {
+    const box = page.locator("#live-graph-legend-strokes");
+    await expect(box).toBeVisible();
+    await expect(box.getByRole("heading", { name: "How a link is known" })).toBeVisible();
+    const rows = box.locator("li");
+    await expect(rows).toHaveText(["Recorded", "Inferred by a model, not yet confirmed", "Not yet matched"]);
+    const ink = await token(page, "--text-secondary");
+    const sample = async (state: string): Promise<{ image: string; colour: string; width: number; height: number }> =>
+      rows.locator(`.live-graph__line--${state}`).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { image: style.backgroundImage, colour: style.backgroundImage, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height };
+      });
+    const asserted = await sample("asserted");
+    const inferred = await sample("inferred");
+    const unresolved = await sample("unresolved");
+    expect(asserted.image, "solid: no repeat").not.toContain("repeating");
+    // Dashed 8 on and 4 off, dotted 3 on and 4 off, in pixels as the canvas draws them; no colour of their own, the links' ink.
+    expect(inferred.image, "dashed 8 on, 4 off").toMatch(/repeating-linear-gradient/);
+    expect(inferred.image).toMatch(/8px/);
+    expect(inferred.image).toMatch(/12px/);
+    expect(unresolved.image, "dotted 3 on, 4 off").toMatch(/repeating-linear-gradient/);
+    expect(unresolved.image).toMatch(/3px/);
+    expect(unresolved.image).toMatch(/7px/);
+    for (const one of [asserted, inferred, unresolved]) {
+      expect(one.height, "a line, not a block").toBeLessThanOrEqual(2.5);
+      expect(one.width, "long enough to show a dash and a dot").toBeGreaterThanOrEqual(24);
+      expect(one.colour).toContain(rgbOf(ink));
+    }
+    // The samples are for the eye alone; the words carry the meaning.
+    await expect(rows.locator(".live-graph__line").first()).toHaveAttribute("aria-hidden", "true");
+  }, STROKE_SNAPSHOT);
+});
+
+test("GD1c at 1440: a state with no link on the graph is not listed, and a graph of recorded links lists Recorded alone", async ({ page }) => {
+  await open(page, 1440, async () => {
+    const box = page.locator("#live-graph-legend-strokes");
+    await expect(box).toBeVisible();
+    await expect(box.locator("li")).toHaveText(["Recorded"]);
+    await expect(box.locator("li")).toHaveCount(1);
+  }, ASSERTED_ONLY);
 });
 
 test("GD2 at 1440: 'Icons by value' is behind a closed disclosure, and the legend is no wider than the prototype's 200 pixels plus its padding", async ({ page }) => {

@@ -176,6 +176,12 @@
 .live-graph__state { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 .live-graph__line { flex: none; align-self: center; display: inline-block; width: 1.25rem; height: 0; border-top: 2px solid var(--text-secondary); }
 .live-graph__legend-types li { justify-content: flex-start; }
+/* R259: the stroke samples, in screen pixels as the canvas draws them: solid, dashed 8 on and 4 off, dotted 3 on and 4 off. The ink is the links' own. */
+.live-graph__legend-strokes:not([hidden]) { padding-top: var(--sp-4); margin-top: var(--sp-4); border-top: 1px solid var(--border-subtle); }
+.live-graph__legend-strokes li { justify-content: flex-start; }
+.live-graph__line--asserted, .live-graph__line--inferred, .live-graph__line--unresolved { width: 2rem; height: 2px; border-top: 0; background-image: linear-gradient(to right, var(--text-secondary), var(--text-secondary)); }
+.live-graph__line--inferred { background-image: repeating-linear-gradient(to right, var(--text-secondary) 0 8px, transparent 8px 12px); }
+.live-graph__line--unresolved { background-image: repeating-linear-gradient(to right, var(--text-secondary) 0 3px, transparent 3px 7px); }
 .live-graph__legend-types li > .live-graph__legend-count { margin-left: auto; }
 .live-graph__legend-icons-details > summary { cursor: pointer; font-weight: 700; }
 .live-graph__labels { margin: 0 0 var(--sp-8); padding: var(--sp-12); background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); }

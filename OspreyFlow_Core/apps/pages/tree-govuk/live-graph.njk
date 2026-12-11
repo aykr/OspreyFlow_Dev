@@ -155,6 +155,11 @@
 <div class="live-graph__legend-body">
 <ul class="live-graph__legend-items" id="live-graph-legend-items" aria-label="{{ words.legendItems }}"></ul>
 <ul class="live-graph__legend-types" id="live-graph-legend-types" aria-label="{{ words.legendLinks }}"></ul>
+{#- R259 (spec 02, Provenance is stroke): how a link is known, each as it is drawn (solid, dashed, dotted); the module lists only the states on the graph. -#}
+<div class="live-graph__legend-strokes" id="live-graph-legend-strokes" hidden>
+<h3 id="live-graph-legend-strokes-heading">{{ words.legendStrokes }}</h3>
+<ul id="live-graph-legend-strokes-list" aria-labelledby="live-graph-legend-strokes-heading"></ul>
+</div>
 {#- N7 (R249): the value icons behind a closed disclosure, shown by the module only while some value has one. -#}
 <details class="live-graph__legend-icons-details" id="live-graph-legend-icons-details" hidden><summary id="live-graph-legend-icons-heading">{{ words.legendIcons }}</summary>
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading"></ul></details>

@@ -18,7 +18,7 @@
 import { layerImage } from "@sigma/node-image";
 import Graph from "graphology";
 import Sigma, { DEFAULT_STYLES } from "sigma";
-import { layerFill, sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from "sigma/rendering";
+import { layerDashed, layerFill, sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from "sigma/rendering";
 
 /** What the module draws: the shape of the shared package's `Node` and `Edge`, narrowed to what drawing reads. */
 export interface DrawnNode {
@@ -29,6 +29,9 @@ export interface DrawnEdge {
   id: string;
   source: string;
   target: string;
+  /** How the link is known (`edge.provenance.state`): drawn solid, dashed or dotted (R259, spec 02 "Provenance is stroke"). A state not
+   * sent, or one this module does not know, is drawn as asserted. */
+  state?: string | undefined;
 }
 export interface WorkingSetData {
   nodes: readonly DrawnNode[];
@@ -50,6 +53,30 @@ export interface GraphOptions {
   /** The owner's look of 6 December 2026, 17:08, item 2: draws each node's `shape` attribute (circle, square, diamond, triangle) and a
    * halo, in the colour given, around a node whose `halo` attribute is true (the item chosen). With `images` only. */
   halo?: string;
+}
+
+/** R259 (spec 02, "Provenance is stroke"): how each way a link is known is drawn, in screen pixels at every zoom (Sigma 4's `layerDashed` in
+ * its pixel mode). Asserted is solid: Sigma reads a dash or a gap of 0 as "use the layer's default", so a solid link is one dash too long
+ * to end, with a gap that never shows. Inferred is dashed, 8 on and 4 off; unresolved is dotted, 3 on and 4 off. */
+export const SOLID_DASH_PX = 100_000;
+export const STROKES = {
+  asserted: { dashSize: SOLID_DASH_PX, gapSize: 4 },
+  inferred: { dashSize: 8, gapSize: 4 },
+  unresolved: { dashSize: 3, gapSize: 4 },
+} as const;
+export type LinkState = keyof typeof STROKES;
+/** The dash and the gap a link is drawn with, from the state it came with; asserted for a state not sent or not known. */
+export function strokeOf(state?: string): { dashSize: number; gapSize: number } {
+  return Object.prototype.hasOwnProperty.call(STROKES, state ?? "") ? STROKES[state as LinkState] : STROKES.asserted;
+}
+/** Above this many links the workspace draws one pixel per link (spec 02, "Provenance is stroke"; ADR-119), so no stroke is drawn: the
+ * plain edge layer draws every link, as the budget was measured. */
+export const DASHED_BELOW_LINKS = 10_000;
+
+/** The edge primitives with a dashed layer, which takes each link's dash and gap from its own `dashSize` and `gapSize`. Sigma reads a layer's
+ * per-link attribute only when it is declared as a variable. */
+function strokePrimitives() {
+  return { edges: { variables: { dashSize: { type: "number" as const, default: SOLID_DASH_PX }, gapSize: { type: "number" as const, default: 4 } }, layers: [layerDashed({ dashSize: { attribute: "dashSize", default: SOLID_DASH_PX }, gapSize: { attribute: "gapSize", default: 4 }, align: 0 })] } };
 }
 
 /** The size a node is drawn at when it holds a picture: large enough that the picture can be seen. */
@@ -196,7 +223,7 @@ function addTo(graph: Graph, data: WorkingSetData, colourOf: (type: string) => s
   }
   for (const edge of data.edges) {
     if (graph.hasEdge(edge.id) || !graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
-    graph.addEdgeWithKey(edge.id, edge.source, edge.target, { size: 0.5, ...(edgeColour ? { color: edgeColour } : {}) });
+    graph.addEdgeWithKey(edge.id, edge.source, edge.target, { size: 0.5, ...strokeOf(edge.state), strokeDash: strokeOf(edge.state).dashSize, strokeGap: strokeOf(edge.state).gapSize, ...(edgeColour ? { color: edgeColour } : {}) });
   }
 }
 
@@ -235,9 +262,32 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
     labelRenderedSizeThreshold: 0,
     ...options.settings,
   };
-  const renderer = options.images
-    ? new Sigma(graph, container, { settings, primitives: imagePrimitives(), ...(options.halo ? { styles: lookStyles(options.halo) } : {}) })
-    : new Sigma(graph, container, { settings });
+  // R259: the dashed layer draws every link's stroke, below DASHED_BELOW_LINKS links.
+  const dashed = data.edges.length < DASHED_BELOW_LINKS;
+  const primitives = { ...(options.images ? imagePrimitives() : {}), ...(dashed ? strokePrimitives() : {}) };
+  const renderer = new Sigma(graph, container, {
+    settings,
+    ...(Object.keys(primitives).length > 0 ? { primitives } : {}),
+    ...(options.images && options.halo ? { styles: lookStyles(options.halo) } : {}),
+  });
+
+  // Sigma's pixel-mode dash is in the layer's own units: it grows with the zoom (the square root of it, as a link's thickness does) and with
+  // the graph's extent on the screen (`itemSizesReference: "positions"`), and Sigma draws it at `scaleSize(1) / 2` screen pixels for each
+  // unit given. R259 wants the same 8 and 4 screen pixels whatever the zoom, the layout or the window, so each link's dash and gap are given
+  // again in those units whenever that scale changes (a drawn frame that finds it changed sets them, and the next finds it still).
+  const keepStrokesInPixels = (): void => {
+    if (!dashed) return;
+    const k = 2 / renderer.scaleSize(1);
+    const differs = (now: unknown, want: number): boolean => typeof now !== "number" || Math.abs(now - want) > want * 1e-3;
+    graph.forEachEdge((id: string, attributes: Record<string, unknown>) => {
+      const dash = ((attributes["strokeDash"] as number | undefined) ?? SOLID_DASH_PX) * k;
+      const gap = ((attributes["strokeGap"] as number | undefined) ?? 4) * k;
+      if (differs(attributes["dashSize"], dash)) graph.setEdgeAttribute(id, "dashSize", dash);
+      if (differs(attributes["gapSize"], gap)) graph.setEdgeAttribute(id, "gapSize", gap);
+    });
+  };
+  keepStrokesInPixels();
+  if (dashed) renderer.on("afterRender", keepStrokesInPixels);
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {
@@ -263,6 +313,7 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
         });
       });
       addTo(graph, more, colourOf, token(container, "--border"), options);
+      keepStrokesInPixels();
       renderer.scheduleRender();
       await drawn;
       return performance.now() - started;
