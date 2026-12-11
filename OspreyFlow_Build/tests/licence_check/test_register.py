@@ -11,7 +11,7 @@ fallthrough that refuses for another reason does not pass it.
 (its `*.py`), `services/` and `apps/` and `deploy/` (one `rglob` for `Dockerfile*`, `node_modules` and
 `.venv` left out), `providers/` (`*.yaml`); and these named files: `osprey.yaml`,
 `packages/schemas/deployment.py`, `packages/design/fonts.json`, `apps/workspace/package.json`,
-`scripts/build_local_basemap.py`, `scripts/fetch_basemap_glyphs.py`, `services/ner/models.sha256`,
+`scripts/build_local_basemap.py`, `scripts/map_sources.py`, `scripts/fetch_basemap_glyphs.py`, `services/ner/models.sha256`,
 `services/laurium/requirements.txt`, `packages/adapters/recognise_spacy/adapter.py`,
 `packages/adapters/recognise_transformers/adapter.py`. Under `OspreyFlow_Build`: `spec/` by name
 (`LICENCE_REGISTER.yaml`) only.
@@ -267,7 +267,8 @@ def test_a_new_provider_file_is_flagged(
 def test_a_new_region_in_the_basemap_build_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
-    key = "scripts/build_local_basemap.py"
+    # The regions' table is in `scripts/map_sources.py` (the host's fetch imports it; the basemap build re-exports it).
+    key = "scripts/map_sources.py"
     text = sources[key]
     sources[key] = text.replace(
         '    "texas": "https://download.geofabrik.de/north-america/us/texas-latest.osm.pbf",',

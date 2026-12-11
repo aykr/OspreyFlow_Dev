@@ -254,6 +254,7 @@ NAMED_FILES = (
     "packages/design/fonts.json",
     "apps/pages/package.json",
     "scripts/build_local_basemap.py",
+    "scripts/map_sources.py",
     "scripts/fetch_basemap_glyphs.py",
     "services/ner/models.sha256",
     "services/laurium/requirements.txt",
@@ -530,17 +531,21 @@ def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     for path, text in sources.items():
         if path.startswith("providers/") and path.endswith(".yaml"):
             found.append((Path(path).stem, declared(yaml.safe_load(text)), path))
+    # The regions' and the sources' tables live in `scripts/map_sources.py` (a standard-library module the
+    # host's fetch imports; commit 6bed475cc), which `build_local_basemap.py` re-exports; the planetiler
+    # release pin is still the build's own. Each is read from the file that defines it.
     basemap = "scripts/build_local_basemap.py"
-    tree = ast.parse(sources[basemap])
-    for region, url in _dict_of_strings(tree, "GEOFABRIK_REGIONS").items():
-        found.append((f"osm-local-{region}", url, basemap))
-    constants = _module_constants(tree)
+    tables = "scripts/map_sources.py"
+    for region, url in _dict_of_strings(ast.parse(sources[tables]), "GEOFABRIK_REGIONS").items():
+        found.append((f"osm-local-{region}", url, tables))
+    constants = _module_constants(ast.parse(sources[basemap]))
     if "PLANETILER_PIN" in constants:
         pinned = ast.literal_eval(constants["PLANETILER_PIN"])
         found.append(("planetiler", f"{pinned['version']} sha256:{pinned['sha256']}", basemap))
-    if "PLANETILER_SOURCES" in constants:
-        for key, entry in ast.literal_eval(constants["PLANETILER_SOURCES"]).items():
-            found.append((f"planetiler:{key}", f"sha256:{entry['sha256']}", basemap))
+    table_constants = _module_constants(ast.parse(sources[tables]))
+    if "PLANETILER_SOURCES" in table_constants:
+        for key, entry in ast.literal_eval(table_constants["PLANETILER_SOURCES"]).items():
+            found.append((f"planetiler:{key}", f"sha256:{entry['sha256']}", tables))
     return found
 
 
