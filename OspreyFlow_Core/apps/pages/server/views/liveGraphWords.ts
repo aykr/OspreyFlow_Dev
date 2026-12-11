@@ -91,7 +91,8 @@ export const LIVE_WORDS = {
   // R201: the same sentence, its Where to start a link to the page rather than its name alone.
   emptyBefore: "Nothing is on this case's graph yet. Choose ",
   emptyLink: "Where to start",
-  emptyAfter: ", search this case, or Find connections to put items on it.",
+  // P3 (R225; the approved render, its guess 6): Find connections is under the toolbar's Tools now.
+  emptyAfter: ", search this case, or use Tools to find connections.",
   legendItems: "Item types on the graph",
   legendLinks: "Link types on the graph",
   // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
