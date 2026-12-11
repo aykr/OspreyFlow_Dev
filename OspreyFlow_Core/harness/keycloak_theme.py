@@ -354,6 +354,9 @@ a:hover { color: var(--brass-hover); }
   box-sizing: border-box; margin: 0 0 var(--sp-24); padding: var(--sp-16) var(--sp-20);
   border: 5px solid var(--error); color: var(--text-primary);
 }
+/* PatternFly gives the first child of the card 48px above it (`.pf-v5-c-login__main > :first-child`), a band above the summary's heading
+   (measured on a real server, N9's live proof): the box has the padding it declares. */
+.pf-v5-c-login__main > .osprey-error-summary.osprey-error-summary:first-child { padding-block-start: var(--sp-16); }
 .osprey-error-summary:focus { outline: var(--focus-width) solid var(--focus); outline-offset: 0; }
 .osprey-error-summary h2 {
   margin: 0 0 var(--sp-12); color: var(--text-primary);
@@ -438,8 +441,12 @@ _GOVUK_RULES = """
   border: 2px solid var(--text-primary);
 }
 [data-brand="govuk"] .pf-v5-c-form-control { display: block; box-sizing: border-box; width: 100%; max-width: 460px; height: 40px; }
-[data-brand="govuk"] .pf-v5-c-input-group { display: block; width: 100%; max-width: 460px; border: 0; padding: 0; }
+/* N9 live proof: the password's box and its show button are one row, the button at the field's end (as the prototype's field is one box, not two stacked),
+   with or without an error; the error icon Keycloak puts after the input is not drawn, since the summary, the red border and the words say it. */
+[data-brand="govuk"] .pf-v5-c-input-group { display: flex; align-items: stretch; width: 100%; max-width: 460px; border: 0; padding: 0; }
+[data-brand="govuk"] .pf-v5-c-input-group .pf-v5-c-input-group__item.pf-m-fill { flex: 1 1 auto; min-width: 0; }
 [data-brand="govuk"] .pf-v5-c-input-group .pf-v5-c-form-control { max-width: none; }
+[data-brand="govuk"] .pf-v5-c-form-control__utilities { display: none; }
 [data-brand="govuk"] .pf-v5-c-form-control input {
   box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 var(--sp-8); border: 0; outline: 0; background: transparent; font-family: var(--ui); letter-spacing: 0;
 }

@@ -172,7 +172,7 @@ test("the reset page checks the address or username, and its button says what it
   assert.equal(window.document.querySelector("#kc-reset-password-form [type=submit]").textContent, "Send reset link");
   const result = submit(window, { username: "" });
   assert.equal(result.sent, false);
-  assert.equal(result.error("username"), "Enter your sign-in name");
+  assert.equal(result.error("username"), "Enter your sign-in name or email address.");
   assert.equal(submit(window, { username: "j.okafor" }).sent, true);
 });
 
@@ -264,6 +264,30 @@ test("N9: the identity provider's own refusal is lifted into the same summary, l
   assert.equal(w.document.getElementById("password").getAttribute("aria-invalid"), "true");
   assert.equal(w.document.activeElement, summaryOf(w));
   assert.equal(w.document.title, "Error: Prison Intelligence");
+});
+
+// Measured on a real Keycloak 26.0 (N9's live proof, 11 December 2026): the refusal is not an alert but the password field's own helper text,
+// `#input-error-password`, with the password's box marked `pf-m-error`. A fixture that drew it as an alert, as the first two tests above do, let
+// the theme's lift find nothing on the real page for as long as it was the only shape under test (CLAUDE.md rule 15, second worked example).
+test("N9: the refusal Keycloak 26.0 really draws (the password's helper text) is lifted into the summary, and its own copy is hidden", () => {
+  const said = "That sign-in name and password do not match an account. Check for typos, or ask your administrator to reset your sign-in.";
+  const real = `<div class="pf-v5-c-form__helper-text" aria-live="polite"><div class="pf-v5-c-helper-text"><div class="pf-v5-c-helper-text__item pf-m-error" id="input-error-password"><span class="pf-v5-c-helper-text__item-text pf-m-error kc-feedback-text">${said}</span></div></div></div>`;
+  const w = page(LOGIN.replace("__FORGOT__", FORGOT).replace("</form>", `${real}</form>`));
+  assert.deepEqual(summaryLinks(w), [[said, "#username"]]);
+  assert.equal(w.document.getElementById("input-error-password").closest(".pf-v5-c-form__helper-text").hidden, true);
+  assert.equal(w.document.getElementById("username").getAttribute("aria-invalid"), "true");
+  assert.equal(w.document.getElementById("password").getAttribute("aria-invalid"), "true");
+  assert.equal(w.document.title, "Error: Prison Intelligence");
+});
+
+test("R263: the reset form names both a sign-in name and an email address when empty; the sign-in form names only the name", () => {
+  const reset = page(RESET);
+  const sent = submit(reset, { username: "" });
+  assert.equal(sent.sent, false);
+  assert.deepEqual(summaryLinks(reset), [["Enter your sign-in name or email address.", "#username"]]);
+  const signIn = page(LOGIN.replace("__FORGOT__", FORGOT));
+  submit(signIn, { username: "", password: "x" });
+  assert.deepEqual(summaryLinks(signIn)[0], ["Enter your sign-in name", "#username"]);
 });
 
 test("N9: a page with nothing wrong has no summary and an untouched title", () => {
