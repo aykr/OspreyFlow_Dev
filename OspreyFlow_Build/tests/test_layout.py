@@ -89,6 +89,8 @@ def test_no_product_folder_is_left_at_the_root() -> None:
         ".claude",
         "CLAUDE.md",
         ".trivyignore",
+        # graphify reads its ignore file from the root, where the graph is built (CLAUDE.md, "graphify").
+        ".graphifyignore",
     }
     allowed = stayed | {"OspreyFlow_Core", "OspreyFlow_Build", "OspreyFlow_Data"}
     untracked_or_machine = {".venv", "data", "Icon\r", ".DS_Store", ".playwright-mcp"}
