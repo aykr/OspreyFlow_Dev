@@ -38,7 +38,6 @@
 main[data-page="where-to-start"] :where(h1) { font-size: 1.6875rem; line-height: 1.1111111111; }
 main[data-page="load-data"] :where(h2) { font-size: 1rem; line-height: 1.25; }
 @media (min-width: 40.0625em) {
-  main[data-page="timeline"] :where(h1) { font-size: 2.25rem; line-height: 1.1111111111; }
   main[data-page="case-settings"] :where(h2), main[data-page="dossiers"] :where(h2) { font-size: 1.6875rem; line-height: 1.1111111111; }
   /* Dossiers: the first heading (What this case is for) stays at 24; Dossiers and Saved results are 27. */
   main[data-page="dossiers"] :where(h2:first-of-type) { font-size: 1.5rem; line-height: 1.25; }

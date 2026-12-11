@@ -33,14 +33,14 @@ interface Row {
   h1At390?: number;
 }
 
-// Prototype values (1440) drawn here: Where to start's h1 27; Timeline's h1 36 (27 at 390); Case settings' h2s 27; Dossiers' 24, 27, 27; Load
+// Prototype values (1440) drawn here: Where to start's h1 27; Timeline's h1 27 (R223 P1, a view page: C-3430 withdrew 36); Case settings' h2s 27; Dossiers' 24, 27, 27; Load
 // data's section labels 16. HELD, not drawn (the frame's C4 allows only 16px or a GOV.UK heading size, `test/kit/frameChecks.ts`; FX1 fails
 // for each): the prototype's 17px panel titles, 22px sections (Where to start, the board) and Rules and alerts' 30px h1: their rows below
 // keep today's sizes, so the day C4 allows them the row is the one to change. (Submitted data and Reports: their h1 already says the
 // page, so the prototype's h2 of the same words is not drawn: the report canvas's RC1 asserts that, P7.)
 const ROWS: Row[] = [
   { key: "where-to-start", kind: "ordinary", h1: 27, h2: [24, 24, 24] },
-  { key: "timeline", kind: "view", h1: 36, h2: [19, 19, 19], h1At390: 27 },
+  { key: "timeline", kind: "view", h1: 27, h2: [19, 19, 19] },
   { key: "rules", kind: "ordinary", h1: 36, h2: [], h1At390: 27 },
   { key: "case-settings", kind: "ordinary", h1: 36, h2: [27, 27, 27] },
   { key: "dossiers", kind: "ordinary", h1: 36, h2: [24, 27, 27] },
