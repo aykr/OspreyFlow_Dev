@@ -63,8 +63,10 @@ import { caseNameOf } from "./views/liveGraphWords.js";
 import { caseGraphHref } from "./views/casesWords.js";
 import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
-import { windowOf } from "./views/timelineWords.js";
+import { MAP_STRIP_WORDS } from "./views/caseMapStripWords.js";
+import { dateWords, windowOf } from "./views/timelineWords.js";
 import { datesPart, dimmedLinks } from "./caseMapDates.js";
+import { stripPart } from "./caseMapStrip.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readMembers } from "./views/savedViewWords.js";
@@ -150,7 +152,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, foldWords: CASE_MAP_FOLD_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, foldWords: CASE_MAP_FOLD_WORDS, datesWords: MAP_DATES_WORDS, stripWords: MAP_STRIP_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
 }
 
 /** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */
@@ -374,6 +376,16 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       throw new Ended();
     });
     if (dates !== undefined) partData["dates"] = { from: dates.from, to: dates.to, lit: dates.lit, dimmedLinks: dimmedLinks(drawnBoundary.drawn, dates.lit) };
+    // F04c (0.7.5 item 8): the date strip under the map, the case's events by day; its read never takes the map away.
+    const strip = {
+      ...(await stripPart(call, caseId, datesWindow, () => {
+        throw new Ended();
+      })),
+      from: datesWindow?.from ?? "",
+      to: datesWindow?.to ?? "",
+      shown: datesWindow ? MAP_STRIP_WORDS.range(dateWords(datesWindow.from), dateWords(datesWindow.to)) : MAP_STRIP_WORDS.allDates,
+      clearHref: graphMapHref(caseId),
+    };
     // R68: on the graph's map, every item on the graph now, placed or not, by its name (never its id).
     const items = { caption: GRAPH_MAP_WORDS.itemsCaption(opened.nodes.length), rows: opened.nodes.map((n) => ({ name: n.label, type: n.type, onMap: indexOf.has(n.id) ? GRAPH_MAP_WORDS.onMap : GRAPH_MAP_WORDS.notOnMap })) };
     const view = {
@@ -387,6 +399,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
       dates: dates === undefined ? undefined : { ...dates, rows: drawnBoundary.places.map((_, i) => dates.lit.includes(i)) },
       datesRefused,
+      strip,
       graphWords: GRAPH_MAP_WORDS,
       items,
       noPlaces,

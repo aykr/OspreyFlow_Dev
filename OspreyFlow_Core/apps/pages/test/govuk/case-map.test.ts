@@ -383,8 +383,9 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(calls(w.conduit).slice(0, 5)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/working-set/members`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
     // 0.7.5 batch 6: the heat layer's bins and the hotspot cells' histogram, read with the places since A1 (S3; lane a1).
     expect(calls(w.conduit).slice(5, 7)).toEqual(["POST /v1/analytics/geobins", "POST /v1/analytics/histogram"]);
-    // P8 (R231): the trail counts the sightings of each of the graph's two vehicles and people, one read each with no window.
-    expect(calls(w.conduit).slice(7)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, "POST /v1/analytics/sightings", "POST /v1/analytics/sightings", ...CASE_FRAME_READS]);
+    // P8 (R231): the trail counts the sightings of each of the graph's two vehicles and people, one read each with no window. F04c: then the
+    // date strip's one read of the case's events by day.
+    expect(calls(w.conduit).slice(7)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, "POST /v1/analytics/sightings", "POST /v1/analytics/sightings", "POST /v1/analytics/histogram", ...CASE_FRAME_READS]);
     const asked = (JSON.parse(w.conduit.calls[4]?.body ?? "{}") as { geometry_refs: string[] }).geometry_refs;
     expect([...asked].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `g-${i + 1}`).sort());
     expect(new Set(asked).size).toBe(asked.length);

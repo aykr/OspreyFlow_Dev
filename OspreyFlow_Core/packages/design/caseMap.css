@@ -119,3 +119,21 @@
    an underline as well as by `aria-current` (colour is never the only signal). */
 .app-graph-map-switch__list { display: flex; gap: var(--sp-24); list-style: none; margin: 0 0 var(--sp-24); padding: 0; }
 .app-graph-map-switch__list a[aria-current="page"] { font-weight: 700; text-decoration-thickness: 3px; }
+
+/* F04c (0.7.5 item 8; the binding prototype `…_mapsidecolumn.html`'s `.dstrip`): the date strip under the map and its side column. It is the
+   next block in the page's flow after the layout, so it can never lie over the trail's player or the camera's buttons, which are inside
+   the map, with the side column open, narrow or hidden. It takes the layout's own width while the map is drawn. The bars are a plain SVG,
+   a bar a day; the days in the dates chosen are the blue ones, and the words above say the same (colour is never the only signal). */
+.case-map-strip { margin: 0 0 var(--sp-24); padding: var(--sp-8) 0 var(--sp-12); border-top: 2px solid var(--border-strong); }
+.case-map-layout:has(> .case-map:not([hidden]) > .case-map__map:not([hidden])) + .case-map-strip {
+  width: calc(100vw - 2 * var(--sp-24));
+  margin-inline: calc(50% - 50vw + var(--sp-24));
+}
+.case-map-strip__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-8) var(--sp-16); }
+.case-map-strip__row h2 { margin: 0; font-size: var(--fs-19); }
+.case-map-strip__bars { display: block; width: 100%; height: 2.5rem; margin-top: var(--sp-8); border-bottom: 1px solid var(--border-strong); cursor: crosshair; touch-action: none; user-select: none; }
+.case-map-strip__bars rect { fill: var(--border-strong); }
+.case-map-strip__bars rect[data-on] { fill: var(--ch-azure); }
+.case-map-strip__note, .case-map-strip [data-strip-problem] { margin: var(--sp-8) 0 0; color: var(--text-secondary); }
+.case-map-strip__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-8) var(--sp-16); margin-top: var(--sp-8); }
+.case-map-strip__form .govuk-form-group, .case-map-strip__form .govuk-button { margin: 0; }
