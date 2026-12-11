@@ -29,6 +29,8 @@ window.OSPREY_SIGN_IN = {"serviceName": null, "accountHelp": null, "helpHref": "
   /* GOV.UK's pattern for an error: no full stop, says what to do. */
   var SAY = {
     emptyIdentifier: "Enter your sign-in name",
+    // The reset form takes either, so its own empty-field message names both (the conductor's ruling R263, 11 December 2026).
+    emptyResetIdentifier: "Enter your sign-in name or email address.",
     badAddress: "Enter your sign-in name in the correct format, like name@organisation.gov.uk",
     badUsername: "Your sign-in name can only use letters, numbers, dots, hyphens and underscores, with no spaces",
     emptyPassword: "Enter your password",
@@ -67,6 +69,10 @@ window.OSPREY_SIGN_IN = {"serviceName": null, "accountHelp": null, "helpHref": "
     if (!v) return SAY.emptyIdentifier;
     if (v.indexOf("@") !== -1) return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? null : SAY.badAddress;
     return /^[A-Za-z0-9._-]{2,64}$/.test(v) ? null : SAY.badUsername;
+  }
+
+  function resetIdentifierProblem(value) {
+    return value.trim() ? identifierProblem(value) : SAY.emptyResetIdentifier;
   }
 
   /* The page's title with "Error: " in front while an error summary is shown (GOV.UK's pattern), never twice. */
@@ -258,6 +264,14 @@ window.OSPREY_SIGN_IN = {"serviceName": null, "accountHelp": null, "helpHref": "
     }
     if (!text && note) text = note.textContent.replace(/\s+/g, " ").trim();
     if (note) note.hidden = true;
+    // Keycloak 26.0 draws a refused sign-in as the password field's own helper text (`#input-error-password`, found on a real server by
+    // N9's live proof), not as an alert: lifted the same way, and its helper block hidden so the words are said once.
+    var helper = form.querySelector("#input-error-password");
+    if (helper) {
+      if (!text) text = helper.textContent.replace(/\s+/g, " ").trim();
+      var block = helper.closest(".pf-v5-c-form__helper-text") || helper;
+      block.hidden = true;
+    }
     if (!text) return;
     var fields = form.querySelectorAll("#username, #password");
     for (var f = 0; f < fields.length; f++) fields[f].setAttribute("aria-invalid", "true");
@@ -315,7 +329,7 @@ window.OSPREY_SIGN_IN = {"serviceName": null, "accountHelp": null, "helpHref": "
         info.classList.add("osprey-lead");
         reset.parentNode.insertBefore(info, reset);
       }
-      guard(reset, [{ id: "username", problem: identifierProblem }]);
+      guard(reset, [{ id: "username", problem: resetIdentifierProblem }]);
       describeFields(reset);
       liftRefusal(reset);
       var submit = reset.querySelector("[type=submit]");
