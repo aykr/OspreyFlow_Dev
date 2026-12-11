@@ -1,4 +1,4 @@
-// F10 (R208) by keyboard alone, with scripts on (`CLAUDE.md` rule 13): the case row's Analyse opens the side column's Analyse panel,
+// F10 (R208) by keyboard alone, with scripts on (`CLAUDE.md` rule 13): the graph toolbar's Tools, then Analyse, opens the side column's Analyse panel,
 // unfolded (after the reader folded it) and in view, with focus on its heading. The walk is `../analyseLandingWalk.ts`'s.
 import { test } from "@playwright/test";
 

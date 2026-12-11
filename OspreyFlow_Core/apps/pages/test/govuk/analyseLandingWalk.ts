@@ -2,8 +2,7 @@
  * F10 (the owner's R208: a bug, not 0.7.6; "Analyse looks the same as Graph"): the graph opened at its Analyse address
  * (`&analyse=…#analyse`, as the case row's Analyse, Ask's Try and the search page's connect all link) opens the side column's Analyse
  * panel, unfolded and in view, with focus on its heading (scripts on); with scripts off the `#analyse` anchor lands on the panel, which is
- * open. By keyboard alone (`CLAUDE.md` rule 13), against GR1a's keyboard world (`casesServer.ts`): from the graph, Tab to the case row's
- * *Analyse* and Enter. With scripts, the Analyse panel is folded on the graph's plain address, so the landing must unfold it.
+ * open. By keyboard alone (`CLAUDE.md` rule 13), against GR1a's keyboard world (`casesServer.ts`): from the graph, Tab to the toolbar's *Tools*, Enter, then to *Analyse* and Enter (P3: it left the case row). With scripts, the Analyse panel is folded on the graph's plain address, so the landing must unfold it.
  */
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -89,6 +88,12 @@ export async function walkToAnalyse(page: Page, assets: Assets, scripts: boolean
       // On the graph's plain address the Analyse panel is folded (its heading's own control says so): the landing must open it.
       await expect(page.locator("#panel-connections-title button")).toHaveAttribute("aria-expanded", "false");
     }
+    // P3 (R223, R225; the approved render, `p3_render/graph_tools_open_1440.png`, and spec 02's toolbar row): Analyse is under the graph
+    // toolbar's one menu, Tools, no longer in the case row. The prototype of 6 December (`INVENTORY.md` line 120) drew it as a button in
+    // that row; the owner's approved render replaced it. By keyboard: Tab to Tools, Enter opens it, Tab to Analyse, Enter.
+    await tabTo(page, "summary: Tools");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".live-graph__toolbar details")).toHaveAttribute("open", "");
     await tabTo(page, "a: Analyse");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected#analyse$`));

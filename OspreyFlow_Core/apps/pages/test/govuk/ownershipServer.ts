@@ -52,6 +52,12 @@ export async function withOwnership(assets: Assets, run: (base: string) => Promi
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
     });
+    // The graph's module asks its own reads (`/v1/me/rights`, `/v1/ontology`) after the page is drawn; a test that ends while one is in
+    // flight closes the fixtures under it, and the broken socket is an `error` with no listener, which Node throws as the test's own
+    // failure (OK3's `read ECONNRESET`, reds at `15b05a145`, the same three times alone). The front drops the answer instead.
+    upstream.on("error", () => res.destroy());
+    res.on("error", () => upstream.destroy());
+    req.on("error", () => upstream.destroy());
     req.pipe(upstream);
   });
   await new Promise<void>((resolve) => front.listen(0, "127.0.0.1", resolve));
