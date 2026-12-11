@@ -518,6 +518,22 @@ def _fonts(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     return found
 
 
+#: What the code pins for a map source it checks by its shape and size (`"check": "shape"`, M12: republished upstream every
+#: few days, so no hash is fixed) and what the register's pin for it says first. The register's pin is prose, the code's is
+#: this word: `_as_the_code_pins` reads the one as the other, so a register row that fixes a hash, or a code that does,
+#: is still a pin that differs.
+SHAPE_CHECKED_PIN = "no fixed hash: checked by its shape and size"
+NO_FIXED_HASH = "No fixed hash"
+
+
+def _as_the_code_pins(row: dict[str, Any]) -> str:
+    """The register row's pin, as the code would say it: a map-data row whose pin opens "No fixed hash" is the shape-checked one."""
+    pin = str(row.get("pin"))
+    if row.get("kind") == "map-data" and pin.startswith(NO_FIXED_HASH):
+        return SHAPE_CHECKED_PIN
+    return pin
+
+
 def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     found: list[tuple[str, str, str]] = []
 
@@ -545,7 +561,8 @@ def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     table_constants = _module_constants(ast.parse(sources[tables]))
     if "PLANETILER_SOURCES" in table_constants:
         for key, entry in ast.literal_eval(table_constants["PLANETILER_SOURCES"]).items():
-            found.append((f"planetiler:{key}", f"sha256:{entry['sha256']}", tables))
+            pin = SHAPE_CHECKED_PIN if entry.get("check") == "shape" else f"sha256:{entry['sha256']}"
+            found.append((f"planetiler:{key}", pin, tables))
     return found
 
 
@@ -675,7 +692,7 @@ def _row_violations(
             out.append(f"{label}: named_in {named_in!r} is not a file")
     if row.get("kind") == "package":
         out += _package_violations(row, label, listed, core)
-    key = (str(row.get("kind")), str(row.get("name")), str(row.get("pin")))
+    key = (str(row.get("kind")), str(row.get("name")), _as_the_code_pins(row))
     for file in sorted((code_files or {}).get(key, set()) - set(listed)):
         out.append(f"{label}: named_in leaves out {file!r}, which names it in the code")
     return out
@@ -735,7 +752,7 @@ def find_register_violations(
                 out.append(f"{kind} {name!r} (named in {files}) is not in the register")
             continue
         code_pins = sorted({i.pin for i in items})
-        register_pins = sorted({str(r.get("pin")) for r in listed})
+        register_pins = sorted({_as_the_code_pins(r) for r in listed})
         loose_code = [p for p in code_pins if p not in register_pins]
         loose_register = [p for p in register_pins if p not in code_pins]
         for code_pin, register_pin in zip(loose_code, loose_register, strict=False):

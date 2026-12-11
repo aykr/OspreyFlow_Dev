@@ -281,6 +281,22 @@ def test_a_new_region_in_the_basemap_build_is_flagged(
     assert any("osm-local-iceland" in v and "not in the register" in v for v in found), found
 
 
+def test_a_shape_checked_source_whose_register_row_fixes_a_hash_is_a_pin_that_differs(
+    reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
+) -> None:
+    """M12 is checked by its shape and size, not a hash (the code's `"check": "shape"`), and its register pin says
+    "No fixed hash". A row that fixes one, or a code that does, is a pin that differs. Skipped, not passed, when the
+    register in hand still carries the hash (before the item-1b register diff lands)."""
+    row = next(r for r in rows if r.get("name") == "planetiler:water_polygons")
+    if not str(row["pin"]).startswith("No fixed hash"):
+        pytest.skip("the register in hand still fixes M12's hash: the item 1b register diff is not applied")
+    assert not any("water_polygons" in v for v in _violations(reg, rows, sources))
+    fixed = copy.deepcopy(rows)  # the fixture's rows are shared: never mutate them
+    next(r for r in fixed if r.get("name") == "planetiler:water_polygons")["pin"] = "sha256:" + "0" * 64
+    found = _violations(reg, fixed, sources)
+    assert any("planetiler:water_polygons" in v and "pin differs" in v for v in found), found
+
+
 def test_a_changed_image_digest_is_a_pin_that_differs(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
