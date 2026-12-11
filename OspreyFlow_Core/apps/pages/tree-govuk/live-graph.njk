@@ -23,7 +23,7 @@
 {% block content %}
 {% if view.kind == "live" %}
 {#- FC2 (the final prototype's `graph` screen): no title row, heading or sentence of the graph's own under the case's name, and no row of
-    jumps: the graph's tools are in the case's row's More tools (`caseBar.moreTools`, `server/caseTabs.ts`'s `withMoreTools`). What a
+    jumps: the graph's tools are under its toolbar's one menu, Tools (P3, R225). What a
     reader without the right to investigate is not offered is said here, above the toolbar. The graph's own heading stays, for a screen
     reader alone: the page's h2 under the case's name (FE1, the owner's ruling (b)), or its one h1 where the case's name could not be read
     (REQ-010). -#}
@@ -51,19 +51,27 @@
 </div>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button>
-{#- The owner's look of 6 December 2026, 17:08, item 4: the toolbar one row at 1280, the less-used tools folded under More (a native
-    disclosure laid over the canvas, moving nothing); the module closes it once a tool in it is chosen, or on Escape, the focus back on
-    More. Each tool keeps its own markup and its own conditions for being shown. -#}
-<details class="live-graph__more" id="live-graph-more"><summary class="govuk-button govuk-button--secondary">{{ words.toolbarMore }}</summary>
-<div class="live-graph__more-items" role="group" aria-label="{{ words.toolbarMoreGroup }}">
+</div>
+{#- P3 (the owner's R225: one graph toolbar menu, not More and Tools side by side): Tools, the toolbar's last control, a native disclosure
+    laid over the canvas, moving nothing. It holds the canvas's less-used controls (the owner's look of 6 December 2026, 17:08, item 4:
+    today's More), in a group the module shows, since they need the canvas; and the graph's own pages (`liveGraph.ts`'s `graphTools`),
+    plain links, there with scripts off, so it stands outside the toolbar's script-only part. The module closes it once a control in it
+    acts, or on Escape, the focus back on Tools; each control keeps its own markup and its own conditions for being shown. Drawn hidden
+    when it holds no page the reader is offered, until the module shows its controls. -#}
+<details class="live-graph__more" id="live-graph-more"{% if not view.tools.length %} hidden{% endif %}><summary class="govuk-button govuk-button--secondary">{{ words.toolbarMore }}</summary>
+<div class="live-graph__more-panel">
+<div class="live-graph__more-items" id="live-graph-more-canvas" role="group" aria-label="{{ words.toolbarMoreGroup }}" hidden>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
 </div>
-</details>
+{% if view.tools.length %}<ul class="live-graph__more-links" aria-label="{{ words.toolbarPages }}">
+{% for tool in view.tools %}<li><a href="{{ tool.href }}"{% if tool.current %} aria-current="true"{% endif %}>{{ tool.text }}</a></li>
+{% endfor %}</ul>{% endif %}
 </div>
+</details>
 </div>
 {#- The Preview's graph gaps (the owner's prints, 6 December 2026, item 3; the final prototype has no help text on the page): what
     Draw your graph does, the three jumps to the graph's main controls (REQ-033: still above the canvas) and the keyboard's help, behind

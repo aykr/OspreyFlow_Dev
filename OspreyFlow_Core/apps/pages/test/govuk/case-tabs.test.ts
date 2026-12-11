@@ -1,6 +1,6 @@
 /**
  * The case's own navigation on every case page (FE2; R100; the final prototype's case pages, `graph`, `board`, `timeline`, `submitted`):
- * the case's name, then **Views of this case** as tabs (Graph, Map, Timeline, Board, Submitted data), the page's own current, and **This
+ * the case's name, then (P3, R225: one row, **This case**) the views as tabs (Graph, Map, Timeline, Board, Submitted data), the page's own current, and **This
  * case** as a row of links (Where to start, Reports, Dossiers, Case settings, More tools), Reports before Dossiers. Each link only where the
  * tree serves its page (a link to a path nothing serves would be a dead link): Submitted data and Dossiers' list come with FC11 and FS2.
  * Which test fails (rule 12):
@@ -20,15 +20,20 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 afterEach(closeAll);
 
 const doc = (html: string): Document => new JSDOM(html).window.document;
+const VIEW_NAMES = ["Graph", "Map", "Timeline", "Board", "Submitted data"];
 const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const tabs = (d: Document): [string, string | null, boolean][] =>
-  Array.from(d.querySelectorAll("main nav[aria-label='Views of this case'] li")).map((li) => [
+  // P3 (R225): the one row, This case; its views' tabs are the five views (Reports, Dossiers and Case follow them, `case-nav-p3.test.ts`).
+  Array.from(d.querySelectorAll("main nav[aria-label='This case'] > ul > li")).filter((li) => VIEW_NAMES.includes(words(li))).map((li) => [
     words(li),
     li.querySelector("a")?.getAttribute("href") ?? null,
     li.querySelector("[aria-current='page']") !== null,
   ]);
 const links = (d: Document): [string, string | null][] =>
-  Array.from(d.querySelectorAll("main nav[aria-label='This case'] > ul > li > a, main nav[aria-label='This case'] > ul > li > details > summary")).map((a) => [words(a), a.getAttribute("href")]);
+  // P3 (R225): the row's items after the views: Reports and Dossiers (tabs), then Case's summary, then Case's own pages.
+  Array.from(d.querySelectorAll("main nav[aria-label='This case'] > ul > li > a, main nav[aria-label='This case'] > ul > li > details > summary, main nav[aria-label='This case'] details a"))
+    .filter((a) => !VIEW_NAMES.includes(words(a)))
+    .map((a) => [words(a), a.getAttribute("href")]);
 
 describe("the case's own navigation (FE2)", () => {
   it("CT1: the timeline: the case's name, then the views' tabs in the prototype's order, Timeline current and said, not linked", async () => {
@@ -62,55 +67,44 @@ describe("the case's own navigation (FE2)", () => {
     expect(await kind("/cases/timeline?case=c-quay", "timeline-gone"), "a refusal").not.toContain("app-main--view");
   });
 
-  it("CT3: This case: Where to start, Analyse, Reports, Dossiers, Case settings, then More tools, folded; Reports before Dossiers; each served and each the reader's rights open (R54; Dossiers ask investigate, R100)", async () => {
+  it("CT3 (P3, R225): Reports and Dossiers, then Case with the case's own pages; Reports before Dossiers; each served and each the reader's rights open (R54; Dossiers ask investigate, R100)", async () => {
     // The timeline's reader holds investigate alone: no Reports, whose page asks read_reports.
     const own = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
     expect(links(own)).toEqual([
-      ["Where to start", "/cases/explore?case=c-quay#starters"],
-      // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, to a holder of the right to investigate.
-      ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
       ["Dossiers", "/cases/dossiers?case=c-quay"],
+      ["Case", null],
+      ["Where to start", "/cases/explore?case=c-quay#starters"],
+      ["Case history", "/cases/history?case=c-quay"],
+      ["Assessment", "/cases/assessment?case=c-quay"],
+      ["Site plans", "/cases/sites?case=c-quay"],
+      ["Add items from a list", "/cases/graph/add?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
-      ["More tools", null],
     ]);
     const rec = recording("timeline-days");
     const reports = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["investigate", "read_reports"] } } : a)) };
     const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: reports })).html);
-    expect(links(d)).toEqual([
-      ["Where to start", "/cases/explore?case=c-quay#starters"],
-      ["Analyse", "/cases/graph?case=c-quay&analyse=connected#analyse"],
-      // P7 (R223): Reports opens on its list, the canvas, not on Alert monitoring (`/reports`, Figures), for one who holds investigate too.
-      ["Reports", "/reports/canvas?case=c-quay"],
-      ["Dossiers", "/cases/dossiers?case=c-quay"],
-      ["Case settings", "/cases?case=c-quay&settings=1"],
-      ["More tools", null],
-    ]);
-    // Without investigate, the pages that ask it are not offered: Where to start, Analyse, Dossiers (whose drafts are read with
-    // investigate, R100), Case settings, Explore, Query builder, the history, and Find connections, Find paths and Add items from a
-    // list (the graph's own tools ask it: B8O12).
+    // P7 (R223): Reports opens on its list, the canvas, not on Alert monitoring (`/reports`, Figures), for one who holds investigate too.
+    expect(links(d).slice(0, 2)).toEqual([["Reports", "/reports/canvas?case=c-quay"], ["Dossiers", "/cases/dossiers?case=c-quay"]]);
+    // Without investigate, the pages that ask it are not offered: Dossiers, and under Case all but Site plans.
     const none = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_reports"] } } : a)) };
     const bare = doc((await openPage("/cases/timeline?case=c-quay", { recording: none })).html);
-    expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);
+    expect(links(bare).map(([text]) => text)).toEqual(["Reports", "Case", "Site plans"]);
     // P7: a reader with read_reports and no investigate cannot open the canvas (its route asks investigate): their Reports stays the figures page.
     expect(links(bare)[0]).toEqual(["Reports", "/reports?case=c-quay"]);
-    const bareMore = Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
-    for (const text of ["Query builder", "Find connections", "Find paths", "Add items from a list"]) expect(bareMore).not.toContain(text);
     // C3's Submitted data tab asks investigate, as its list route does: hidden from this reader, with every other view (rule 12;
     // the second review's S2). Planted: drawn for everyone, as it was at the merge, the sweep found seven pages leading to Page not found.
     const bareTabs = tabs(bare).map(([text]) => text);
     expect(bareTabs).not.toContain("Submitted data");
     expect(tabs(d).map(([text]) => text)).toContain("Submitted data");
-    const more = Array.from(d.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
-    expect(more).toEqual(expect.arrayContaining(["Explore the case's data", "Query builder", "Find connections", "Find paths", "Site plans", "The case's history"]));
   });
 
   it("CT4: no case navigation on a page that is no case's (Home, the case list), nor on a refusal", async () => {
     for (const [path, rec] of [["/", "home"], ["/cases", "batch8-cases-list"]] as const) {
-      expect(doc((await openPage(path, { recording: rec })).html).querySelector("nav[aria-label='Views of this case']"), path).toBeNull();
+      expect(doc((await openPage(path, { recording: rec })).html).querySelector("main nav[aria-label='This case']"), path).toBeNull();
     }
     const refused = await openPage("/cases/timeline?case=c-quay", { recording: "timeline-gone" });
     expect(refused.status).toBe(404);
-    expect(doc(refused.html).querySelector("nav[aria-label='Views of this case']")).toBeNull();
+    expect(doc(refused.html).querySelector("main nav[aria-label='This case']")).toBeNull();
   });
 
   it("CT5: the dates chosen go with the Graph and Map tabs, and only two plain days do (G4 GRAPH e, D)", () => {

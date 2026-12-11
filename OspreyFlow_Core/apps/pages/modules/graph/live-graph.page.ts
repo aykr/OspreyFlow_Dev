@@ -191,7 +191,7 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
-  // The owner's look at 17:08, item 4: More, the toolbar's less-used tools. A tool chosen there acts and More closes, the focus back on
+  // The owner's look at 17:08, item 4, and P3 (R225): Tools (once More), the toolbar's one menu. A tool chosen there acts and More closes, the focus back on
   // More unless the tool moved it (a dialog it opened); Escape inside it, or a press outside it, closes it the same way.
   const more = document.querySelector<HTMLDetailsElement>("details.live-graph__more");
   const moreSummary = more?.querySelector<HTMLElement>("summary") ?? null;
@@ -214,10 +214,14 @@ function start(): void {
   });
   // The B1 items 1-4 review, S4: More is drawn only while it holds a tool the reader is offered; each tool keeps its own conditions,
   // set by `hidden` wherever the module decides them, so More follows them as they change.
+  // P3 (R225): More is now Tools, the toolbar's one menu: its canvas controls' group, hidden with scripts off, is shown here, and the
+  // graph's pages (plain links, the server's) are offered with or without a script, so Tools stays while it holds either.
   const moreItems = more?.querySelector<HTMLElement>(".live-graph__more-items") ?? null;
+  if (moreItems) moreItems.hidden = false;
+  const morePages = more?.querySelectorAll(".live-graph__more-links a").length ?? 0;
   const syncMore = (): void => {
     if (!more || !moreItems) return;
-    const offered = Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
+    const offered = morePages > 0 || Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
     if (!offered) closeMore(false);
     more.hidden = !offered;
   };

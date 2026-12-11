@@ -50,7 +50,7 @@ const UNPLACED = ["Night driver", "Order 2042"];
  * page the person is on said and not linked (`href` null, `current` "page"). */
 function switchOf(html: string): { label: string; links: { text: string; href: string | null; current: string | null }[] } | undefined {
   const d = doc(html);
-  const nav = d.querySelector("main nav[aria-label='Views of this case']");
+  const nav = d.querySelector("main nav[aria-label='This case']");
   if (!nav) return undefined;
   return {
     label: nav.getAttribute("aria-label") ?? "",
@@ -161,7 +161,7 @@ describe("the Graph | Map switch (R68)", () => {
   it("GM5: the case's views' tabs are the switch (FE2): on the map, Graph a link and Map the page; a view's map is not a page (C-0154); the case bar kept", async () => {
     const now = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
     expect(switchOf(now.html)).toEqual({
-      label: "Views of this case",
+      label: "This case",
       links: [
         { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
         { text: "Map", href: null, current: "page" },
@@ -177,7 +177,7 @@ describe("the Graph | Map switch (R68)", () => {
     const graph = await openPage("/cases/graph?case=c-harbour", { recording: both });
     expect(graph.status).toBe(200);
     expect(switchOf(graph.html)).toEqual({
-      label: "Views of this case",
+      label: "This case",
       links: [
         { text: "Graph", href: null, current: "page" },
         { text: "Map", href: "/cases/map?case=c-harbour&graph=now", current: null },

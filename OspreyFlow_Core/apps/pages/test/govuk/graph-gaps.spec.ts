@@ -241,9 +241,10 @@ for (const width of [1280, 1440]) {
           }
           expect(tops.size, shown.join(", ")).toBe(1);
           expect(right(await box(page, ".live-graph__toolbar summary"))).toBeLessThanOrEqual((await box(page, '[data-panel-frame="side"]')).x);
-          // Under More, folded: Grid, Show links among the view and Clear the graph (an Editor's), never on the row.
+          // Under Tools (P3, R225: the toolbar's one menu, once More), folded: Grid, Show links among the view and Clear the graph (an
+          // Editor's), never on the row.
           const more = bar.locator("details.live-graph__more");
-          await expect(more.locator("summary")).toHaveText("More");
+          await expect(more.locator("summary")).toHaveText("Tools");
           for (const name of ["Grid", "Show links among the view", "Clear the graph"]) {
             await expect(more.getByRole("button", { name, exact: true }), name).toBeHidden();
           }
@@ -283,23 +284,22 @@ for (const width of [1280, 1440]) {
       );
     });
 
-    test(`GP12: More is drawn only while it holds a tool the reader is offered (${width})`, async ({ page }) => {
+    test(`GP12: Tools is drawn only while it holds a control or a page the reader is offered (${width})`, async ({ page }) => {
       await withLive(
         assets,
         async (server) => {
           await openLive(page, server.base);
           await expect(page.locator(READY)).toHaveCount(1);
           const more = page.locator(".live-graph__toolbar details.live-graph__more");
-          // A Viewer is offered Grid alone of More's tools (Clear the graph, Show links and Export are an Editor's or need a right).
+          // A Viewer is offered Grid alone of the canvas's controls (Clear the graph, Show links and Export are an Editor's or need a right).
           await expect(more).toBeVisible();
           await more.locator("summary").click();
           const offered = await more.locator(".live-graph__more-items > button").evaluateAll((tools) => tools.filter((t) => !(t as HTMLElement).hidden).map((t) => t.textContent));
           expect(offered).toEqual(["Grid"]);
-          // Each tool keeps its own conditions; when none is left to offer (Grid taken away as the module takes a tool away, by `hidden`),
-          // More goes with them, and comes back with the first tool offered again.
+          // P3 (R225): Tools also holds the graph's pages, so with this reader's investigate it stays while Grid is taken away.
           const grid = more.locator('button[data-action="grid"]');
           await grid.evaluate((el) => ((el as HTMLElement).hidden = true));
-          await expect(more).toBeHidden();
+          await expect(more).toBeVisible();
           await grid.evaluate((el) => ((el as HTMLElement).hidden = false));
           await expect(more).toBeVisible();
         },

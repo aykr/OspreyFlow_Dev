@@ -32,7 +32,7 @@ const ITEMS: ItemRow[] = [
 ];
 const SNAPSHOT = { seq: 1, op: "snapshot", withheld: false, nodes: ITEMS.map(([id, type, p]) => nodeOf(id, type, p)), edges: [edgeOf("ad", "a", "d")] };
 // The switch is the case's views' tabs since FE2 (the frame's `views/case-tabs.njk`).
-const nav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Views of this case" });
+const nav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "This case" });
 
 test("GO1: Graph -> Map -> Graph by the switch's plain links, the graph's items listed on the map", async ({ page }) => {
   await withLive(

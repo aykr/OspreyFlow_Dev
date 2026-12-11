@@ -19,28 +19,23 @@ export const LIVE_WORDS = {
   // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
   // tooltip) says what it does.
   graphTools: "Graph tools",
-  toolbarMore: "More",
-  toolbarMoreGroup: "More graph tools",
+  // P3 (R225): the toolbar's one menu: the canvas's less-used controls and the graph's pages.
+  toolbarMore: "Tools",
+  toolbarMoreGroup: "On this graph",
+  toolbarPages: "The graph's pages",
   drawGraph: "Draw your graph",
   drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
   // The Preview's graph gaps, item 3: the disclosure that holds the hint, the jumps and the keyboard's help.
   howToUse: "How to use the graph",
+  // P3 (R225): the graph's pages under the toolbar's Tools, in the render's words.
   tools: {
-    whereToStart: "Where to start: the most connected items and starter questions",
-    patterns: "Build a query, with measures and cross-filter (query builder)",
-    explore: "Explore the case",
-    connections: "Find connections between two items",
-    paths: "Find paths between two items",
-    add: "Add many items to the graph by their identifiers",
+    analyse: "Analyse",
+    patterns: "Query builder",
+    connections: "Find connections",
+    paths: "Find paths",
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
-    history: "History and restore",
   },
-  // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
-  // the rest are under More tools.
-  // FC1 (R96, C-0154 Q1): three on the title row's line; wave2f screen 2's fourth, Saved views, is gone.
-  toolsShort: ["Where to start", "Find connections", "Find paths"],
-  moreTools: "More tools",
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
   toolsNeedRight:

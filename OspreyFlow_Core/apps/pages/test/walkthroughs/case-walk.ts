@@ -22,7 +22,7 @@ async function openCase(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-async function view(page: Page, nav: "Views of this case" | "This case" | "Places", link: string): Promise<void> {
+async function view(page: Page, nav: "This case" | "Places", link: string): Promise<void> {
   const a = page.getByRole("navigation", { name: nav }).getByRole("link", { name: link, exact: true });
   const href = await a.getAttribute("href");
   expect(href, `${nav} has no link "${link}"`).not.toBeNull();
@@ -45,7 +45,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
 
     test.fail("F03 'Where you are' carries no stray punctuation", async ({ page }) => {
       await openCase(page, name);
-      await view(page, "Views of this case", "Map");
+      await view(page, "This case", "Map");
       const where = page.getByRole("region", { name: "Where you are" });
       await expect(where).not.toContainText("› ,");
       await expect(where.getByText(/^\s*,\s*$/)).toHaveCount(0);
@@ -89,7 +89,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
 
     test.fail("F05 a page's title is its largest heading (Graph, Timeline, Board)", async ({ page }) => {
       await openCase(page, name);
-      for (const [nav, link] of [[null, null], ["Views of this case", "Timeline"], ["Views of this case", "Board"]] as const) {
+      for (const [nav, link] of [[null, null], ["This case", "Timeline"], ["This case", "Board"]] as const) {
         if (nav) await view(page, nav, link);
         const size = async (loc: ReturnType<Page["locator"]>): Promise<number> =>
           parseFloat(await loc.first().evaluate((e) => getComputedStyle(e).fontSize));
@@ -101,7 +101,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
 
     test("Map: the basemap not built is said in words, with the table kept (MP26)", async ({ page }) => {
       await openCase(page, name);
-      await view(page, "Views of this case", "Map");
+      await view(page, "This case", "Map");
       const built = await page.locator("[data-map-state]").getAttribute("data-map-state");
       if (built === "not-built") {
         await expect(page.getByText("The map's basemap has not been built")).toBeVisible();
@@ -114,13 +114,13 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
     test("Graph to Map by its link is ready within its budget (the sweep's B4; R208)", async ({ page }) => {
       test.setTimeout(GRAPH_TO_MAP_BUDGET_MS + 60_000);
       await openCase(page, name);
-      const map = page.getByRole("navigation", { name: "Views of this case" }).getByRole("link", { name: "Map", exact: true });
+      const map = page.getByRole("navigation", { name: "This case" }).getByRole("link", { name: "Map", exact: true });
       await withinBudget("Graph to Map", GRAPH_TO_MAP_BUDGET_MS, () => map.click(), page.locator("[data-map-state]"));
     });
 
     test("Timeline: its window, kinds of event and events over time", async ({ page }) => {
       await openCase(page, name);
-      await view(page, "Views of this case", "Timeline");
+      await view(page, "This case", "Timeline");
       await expect(page.getByRole("heading", { level: 2, name: "The case's timeline" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
       await expect(page.getByLabel("From")).toBeVisible();
@@ -130,7 +130,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
 
     test("Board: the case's boards and making one", async ({ page }) => {
       await openCase(page, name);
-      await view(page, "Views of this case", "Board");
+      await view(page, "This case", "Board");
       await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case" })).toBeVisible();
       await expect(page.getByLabel("Board name")).toBeVisible();
       await expect(page.getByRole("button", { name: "Make the board" })).toBeVisible();
@@ -169,7 +169,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
       await openCase(page, name);
       const caseUrl = page.url();
       for (const [nav, link] of [
-        ["Views of this case", "Timeline"], ["Views of this case", "Board"], ["This case", "Where to start"],
+        ["This case", "Timeline"], ["This case", "Board"], ["This case", "Where to start"],
         ["This case", "Reports"], ["This case", "Case settings"], ["Places", "Rules and alerts"], ["Places", "Load data"],
       ] as const) {
         await page.goto(caseUrl);
@@ -185,7 +185,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
           await openCase(page, name);
           const caseUrl = page.url();
           for (const [nav, link] of [
-            [null, null], ["Views of this case", "Map"], ["Views of this case", "Timeline"], ["Places", "Load data"],
+            [null, null], ["This case", "Map"], ["This case", "Timeline"], ["Places", "Load data"],
           ] as const) {
             await page.goto(caseUrl);
             if (nav) await view(page, nav, link);

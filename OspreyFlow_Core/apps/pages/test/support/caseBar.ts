@@ -75,25 +75,21 @@ export const CASE_BAR_STOPS_LEVEL_ALONE = [CRUMB_STOP, "a: AI Ask AI about this 
 export const CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE = CASE_BAR_STOPS_LEVEL_ALONE;
 
 /**
- * The case's own navigation's stops (FE2: the frame's, at the top of a case page's main landmark, after the case bar's): the views' tabs
- * but the page's own (`current`, said and not linked), then This case's links the reader's rights open (Where to start, Dossiers and
- * Case settings ask investigate, Reports read_reports: R54, R100), then More tools' summary.
+ * The case's own navigation's stops (FE2; P3, R225: one row, the frame's, at the top of a case page's main landmark, after the case bar's):
+ * the views' tabs but the page's own (`current`, said and not linked), then Reports and Dossiers as tabs where the reader's rights open them
+ * (Reports read_reports, Dossiers investigate: R54, R100), then Case's summary, closed (its pages are not stops until it is opened). Case
+ * is drawn while it holds a page the reader may open: Site plans asks no right, so always where the sites' page is served.
  */
 export function caseNavStops(current: "Graph" | "Map" | "Timeline" | "Board" | null, rights: { investigate?: boolean; reports?: boolean; analyse?: boolean; submitted?: boolean } = {}): string[] {
-  // `analyse`: FC2's Analyse (`caseTabs.ts`, `needs: "investigate"`), drawn wherever the graph is served to a reader whose rights are
-  // read and hold investigate: so, as Where to start, with investigate unless a page's app serves no graph.
+  // `analyse` is kept for the callers' shapes: Analyse left the row for the graph toolbar's Tools (P3).
   const { investigate = true, reports = false } = rights;
-  const analyse = rights.analyse ?? investigate;
   return [
     ...["Graph", "Map", "Timeline", "Board"].filter((v) => v !== current).map((v) => `a: ${v}`),
     // C3: the case's Submitted data tab, after the views, offered with `investigate` as its list route asks; a fixture whose reader
     // holds it and whose tree serves the page passes `submitted: true`.
     ...(rights.submitted === true ? ["a: Submitted data"] : []),
-    ...(investigate ? ["a: Where to start"] : []),
-    ...(analyse ? ["a: Analyse"] : []),
     ...(reports ? ["a: Reports"] : []),
     ...(investigate ? ["a: Dossiers"] : []),
-    ...(investigate ? ["a: Case settings"] : []),
-    "summary: More tools",
+    "summary: Case",
   ];
 }

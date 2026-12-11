@@ -33,9 +33,16 @@ const withRights = (...held: string[]): Recording => {
   const base = recording("graph");
   return { ...base, answers: base.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: held } } : a)) };
 };
-/** The case's graph pages: since FC2 (the final prototype's one row), the case's row of links, This case, and its More tools, drawn by
- * the frame above the page's own content; the graph has no list of its own. */
-const toolsOf = (html: string): Element | null => new JSDOM(html).window.document.querySelector("nav[aria-label='This case']");
+/** The case's graph pages: since P3 (R225), the case's row, This case, with its Case disclosure (drawn by the frame above the page's own
+ * content), and the graph toolbar's one menu, Tools; both outside the canvas. */
+const toolsOf = (html: string): Element | null => {
+  const d = new JSDOM(html).window.document;
+  const both = d.createElement("div");
+  for (const part of d.querySelectorAll("nav[aria-label='This case'], .live-graph__toolbar details")) both.append(part.cloneNode(true));
+  const nav = d.querySelector("nav[aria-label='This case']");
+  // Kept in place for the hidden-ancestor check: the clone answers which links, the original where.
+  return nav === null ? null : Object.assign(both, { closest: (sel: string) => nav.closest(sel) });
+};
 
 describe("the graph page's ways to its family (F1 look: the query builder and the rest were unlinked)", () => {
   it("B2L1: links each page of the case's graph, with the case, outside the canvas, so it is there with scripts off", async () => {
@@ -43,16 +50,16 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const tools = toolsOf(page.html);
     expect(tools).not.toBeNull();
     expect(tools?.closest("[hidden]")).toBeNull();
-    // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. FC2: each page of the graph's, by
-    // its address, once: in the row (Where to start) or its More tools, under the row's own name where the row already held it.
+    // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. P3 (R225): each page of the graph's,
+    // by its address, once: under the row's Case or the toolbar's Tools. Explore the case's data went (Where to start's page).
     const hrefs = linksIn(tools).map(([, href]) => href);
-    expect(hrefs[0]).toBe("/cases/explore?case=c-harbour#starters");
+    // Where to start is Case's first page (P3).
+    expect(new JSDOM(page.html).window.document.querySelector("nav[aria-label='This case'] details a")?.getAttribute("href")).toBe("/cases/explore?case=c-harbour#starters");
     for (const href of [
       "/cases/explore?case=c-harbour#starters",
       "/cases/connections?case=c-harbour",
       "/cases/paths?case=c-harbour",
       "/cases/patterns?case=c-harbour",
-      "/cases/explore?case=c-harbour",
       "/cases/graph/add?case=c-harbour",
       "/cases/risk?case=c-harbour",
       "/connection-strength?case=c-harbour",

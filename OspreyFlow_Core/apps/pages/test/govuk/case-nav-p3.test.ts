@@ -27,7 +27,8 @@ const nav = (d: Document): Element | null => d.querySelector("main nav[aria-labe
 const row = (d: Document): [string, string | null][] =>
   Array.from(nav(d)?.querySelectorAll(":scope > ul > li") ?? []).map((li) => {
     const summary = li.querySelector(":scope > details > summary");
-    if (summary) return [`${words(summary)} (menu)`, null];
+    // The summary's name, as a screen reader says it: the caret is `aria-hidden`.
+    if (summary) return [`${Array.from(summary.childNodes).filter((n) => !(n as Element).getAttribute?.("aria-hidden")).map((n) => n.textContent).join("").trim()} (menu)`, null];
     return [words(li), li.querySelector(":scope > a")?.getAttribute("href") ?? null];
   });
 const caseMenu = (d: Document): [string, string | null][] =>
@@ -104,6 +105,8 @@ describe("P3: one row of case navigation, a Case disclosure, one graph toolbar m
       ["Query builder", "/cases/patterns?case=c-harbour"],
       ["Find connections", "/cases/connections?case=c-harbour"],
       ["Find paths", "/cases/paths?case=c-harbour"],
+      // The recording's reader holds trace_ownership, which the risk's page asks.
+      ["Neighbourhood risk of an item", "/cases/risk?case=c-harbour"],
       ["Connection strength", "/connection-strength?case=c-harbour"],
     ]);
     // The canvas's controls (Grid, Clear the graph and the rest) are in the same menu, in a group hidden until the module shows it.
