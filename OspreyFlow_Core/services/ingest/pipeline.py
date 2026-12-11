@@ -372,12 +372,14 @@ def staging_graph_violations(graph: PipelineGraph) -> list[str]:
 #: What phase C's runner (`services/api/pipeline_run.py`) runs today. The gate below and the
 #: runner's own stage refusals both read these — one vocabulary, two enforcement points.
 SUPPORTED_EXTRACT_LIBRARIES = ("stanza", "spacy")
-#: A library a stage may still name in a draft but that is not part of this release, with the sentence that says so
-#: (R273, 11 December 2026: the transformers recogniser and its model, `dslim/bert-base-NER`, the register's W8b, are
-#: out of 0.7.5 and on the 0.7.6 list). Said in these words at publish and at run, never answered by another recogniser.
+#: A library a stage may still name in a draft but that is not part of this release, with the
+#: sentence that says so (R273, 11 December 2026: the transformers recogniser and its model,
+#: `dslim/bert-base-NER`, the register's W8b, are out of 0.7.5 and on the 0.7.6 list). Said in these
+#: words at publish and at run, never answered by another recogniser.
 WITHDRAWN_EXTRACT_LIBRARIES = {
     "transformers": (
-        "Transformers NER is not part of this release: choose Stanza or spaCy, or the deployment's language model"
+        "Transformers NER is not part of this release: choose Stanza or spaCy, "
+        "or the deployment's language model"
     ),
 }
 SUPPORTED_EXTRACT_MEDIA = ("text",)

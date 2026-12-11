@@ -84,9 +84,9 @@ from services.ingest.metering import StagingMeter
 from services.ingest.pipeline import (
     STAGING_KINDS,
     SUPPORTED_EXTRACT_LIBRARIES,
-    WITHDRAWN_EXTRACT_LIBRARIES,
     SUPPORTED_EXTRACT_MEDIA,
     SUPPORTED_GEOCODERS,
+    WITHDRAWN_EXTRACT_LIBRARIES,
 )
 from services.ingest.recipe_rules import RecipeRuleError
 from services.ingest.reference_list_import import lists_for_run
