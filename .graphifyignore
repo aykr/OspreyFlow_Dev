@@ -1,0 +1,3 @@
+# graphify: folders kept out of the knowledge graph (the 0.7.5 UX landing).
+# The lanes' records are 199 MB of logs and reports, not code.
+OspreyFlow_Build/process/lanes/
