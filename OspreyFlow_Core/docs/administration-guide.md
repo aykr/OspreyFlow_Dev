@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.78** · 2026-12-09 · For OspreyFlow v0.7.0 · Issued
+**Version 2.79** · 2026-12-11 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.79 | 2026-12-11 | Appendix A: `governance.session_hours`, how long one sign-in to the pages lasts, 8 to 12 hours (ADR-152 Amendment 9). |
 | 2.78 | 2026-12-09 | §4 (step 5), §13 and §14: the install, `update` and a restore wait for the graph store as `start --build` does: their search index rebuild tries again, for up to five minutes, through refused connections and unanswered calls, since ArcadeDB can pass its health check before it answers (the upgrade fix, 59c3d801f). The rights table's Data Engineer and the opening's explainer: the Data Engineer merges the submitted data analysts have verified (C3), and the roles are named as the role list names them ("Reports Viewer", "Data Engineer"). Version set at merge. |
 | 2.77 | 2026-12-09 | §2.1: on a Mac with an Apple chip, Lite builds its images for `linux/arm64` on the Mac itself (the recogniser's lock names both platforms' wheels). §10a: only a laptop install and an install on a server of your own fetch the map fonts and planetiler; a tiles folder that cannot be written is skipped and said as the rest are; the closing `map build` line carries `--name` for a deployment kept by name. §11: HMP and Ledger record their load for Load data; Prison Intelligence seeds its two alert rules (none, said, without the demo accounts), its three dossiers, one published, and a saved answer one cites. Version set at merge. |
 | 2.76 | 2026-12-09 | §13: a backup set holds the deployment's own `osprey.yaml`, and a restore registers the deployment's sign-in from it; §5a.1 and §16: `repair-sign-in` after a wipe, with `--name` for a deployment kept by name, and the sign-in row names the named deployment's settings file (the owner's "sweep" lockout, 9 December 2026). Version set at merge. |
