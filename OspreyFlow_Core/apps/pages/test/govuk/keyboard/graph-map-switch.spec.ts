@@ -58,7 +58,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 // The switch is the case's views' tabs since FE2 (the frame's `views/case-tabs.njk`): each view a link, the page's own said and not linked.
-const views = (page: Page): Locator => page.getByRole("navigation", { name: "Views of this case" });
+const views = (page: Page): Locator => page.getByRole("navigation", { name: "This case" });
 const switchLink = (page: Page, name: "Graph" | "Map"): Locator => views(page).getByRole("link", { name, exact: true });
 const currentView = (page: Page, name: "Graph" | "Map"): Locator => views(page).getByText(name, { exact: true });
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });

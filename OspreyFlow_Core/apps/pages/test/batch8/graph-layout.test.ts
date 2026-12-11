@@ -60,34 +60,34 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     // Its heading stays for a screen reader alone, the h2 under the case's name (FE1, the owner's ruling (b)), and nothing shows it.
     const heading = Array.from(doc.querySelectorAll("main h2")).find((h) => words(h) === "Live graph: Harbour inquiry");
     expect(heading?.classList.contains("govuk-visually-hidden")).toBe(true);
-    // The Graph | Map switch is the case's views' tabs (FE2), then the case's links, then the graph's toolbar.
+    // The Graph | Map switch is the case's views' tabs (FE2), in the one row (P3), then the graph's toolbar.
     expect(doc.querySelector("main .app-graph-map-switch")).toBeNull();
-    const tabs = doc.querySelector("main nav[aria-label='Views of this case']");
+    const tabs = doc.querySelector("main nav[aria-label='This case']");
     const row = doc.querySelector("main nav[aria-label='This case']");
     const toolbar = doc.querySelector("main .live-graph__toolbar");
     expect(tabs).not.toBeNull();
     expect(row).not.toBeNull();
     expect(toolbar).not.toBeNull();
-    expect(((tabs as Element).compareDocumentPosition(row as Element) & 4) !== 0).toBe(true);
+    // P3 (R225): one row, so the tabs and the case's links are one nav.
+    expect(tabs).toBe(row);
     expect(((row as Element).compareDocumentPosition(toolbar as Element) & 4) !== 0).toBe(true);
     await checkPage(page);
   });
 
-  it("GL2: the graph's own tools are in the case row's More tools, each once, every one there with scripts off; a reader without investigate is told why", async () => {
+  it("GL2 (P3, R225): the graph's own tools are its toolbar's Tools, each once, every one there with scripts off, none in the case's row; a reader without investigate is told why", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     const row = doc.querySelector("main nav[aria-label='This case']");
-    const shown = Array.from(row?.querySelectorAll(":scope > ul > li > a") ?? []).map((a) => words(a));
-    expect(shown.slice(0, 2)).toEqual(["Where to start", "Analyse"]);
-    const more = row?.querySelector("details");
-    expect(more?.hasAttribute("open")).toBe(false);
-    expect(words(more?.querySelector("summary"))).toBe("More tools");
-    const hrefs = Array.from(more?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
-    // The graph's tools that no case page names already, after the case's own: the risk, Connection strength (FC1, C-0154 Q1: no Saved
-    // views).
+    const rowHrefs = Array.from(row?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
+    for (const tool of ["/cases/paths?case=c-harbour", "/cases/connections?case=c-harbour", "/connection-strength?case=c-harbour", "/cases/risk?case=c-harbour"]) expect(rowHrefs).not.toContain(tool);
+    const tools = doc.querySelector(".live-graph__toolbar details");
+    expect(tools?.hasAttribute("open")).toBe(false);
+    expect(tools?.hasAttribute("hidden")).toBe(false);
+    expect(words(tools?.querySelector("summary"))).toBe("Tools");
+    const hrefs = Array.from(tools?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
+    // The risk and Connection strength among them (FC1, C-0154 Q1: no Saved views).
     expect(hrefs).toEqual(expect.arrayContaining(["/cases/risk?case=c-harbour", "/connection-strength?case=c-harbour"]));
     expect(hrefs.filter((h) => h.startsWith("/cases/views"))).toEqual([]);
-    // Each address once: Find paths, Explore and the history are the case's own links already, not again.
     expect(new Set(hrefs).size).toBe(hrefs.length);
     // A reader without the right to investigate: the graph is the case's 404 page for them (R151, superseding R103 here; its rights
     // read), with no word of the right and none of the tools.

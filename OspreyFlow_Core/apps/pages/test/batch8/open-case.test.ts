@@ -76,9 +76,9 @@ const toAbout = (html: string, id: string): string[] =>
   Array.from(doc(html).querySelectorAll("main a"))
     .map((a) => a.getAttribute("href") ?? "")
     .filter((href) => href === aboutHref(id) || href.startsWith(`${aboutHref(id)}#`));
-/** The graph's tools, as their links' words and addresses: in the case's row of links and its More tools (FC2). */
+/** The graph's tools, as their links' words and addresses: under the case row's Case and the graph toolbar's Tools (P3, R225). */
 const toolsOf = (html: string): [string, string][] =>
-  Array.from(doc(html).querySelectorAll("main nav[aria-label='This case'] a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
+  Array.from(doc(html).querySelectorAll("main nav[aria-label='This case'] a, main .live-graph__toolbar details a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
 const TOOLS_NEED_RIGHT =
   "Where to start, the query builder, Explore the case, Find connections, Find paths, Add many items, Connection strength and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
 const TOOLS_UNREAD =
@@ -321,7 +321,6 @@ describe("opening a case goes to its graph (R54)", () => {
     const needs = [
       "/cases/explore?case=c-quay#starters",
       "/cases/patterns?case=c-quay",
-      "/cases/explore?case=c-quay",
       "/cases/history?case=c-quay",
       "/cases/connections?case=c-quay",
       "/cases/paths?case=c-quay",

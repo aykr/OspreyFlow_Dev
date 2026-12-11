@@ -106,31 +106,23 @@ const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComp
  * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
  * page (CS7). The risk is answered on its own right alone. FC1 (R96, C-0154 Q1): no saved views. (Define a new link type went
  * with FC8 part 2, R94: a new kind of link is named on a board's link form.) */
-export function graphTools(caseId: string, may: { mayTrace: boolean; investigates?: boolean }): Tool[] {
+export function graphTools(caseId: string, may: { mayTrace: boolean; investigates?: boolean; analysing?: boolean }): Tool[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   const holder = may.investigates === true;
-  return withShort([
-    // REQ-035 (the owner's R24): Where to start, first, on every case (to a holder of the right).
-    ...(holder ? [{ text: t.whereToStart, href: `/cases/explore${q}#starters` }, { text: t.patterns, href: `/cases/patterns${q}` }, { text: t.explore, href: `/cases/explore${q}` }] : []),
-    ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }, { text: t.add, href: `/cases/graph/add${q}` }] : []),
+  // P3 (R223, R225; the approved render): the graph's own pages, under its toolbar's one menu, Tools. Where to start, Add items from a list
+  // and the case's history are the case row's Case pages now; Explore the case's data is Where to start's page and went.
+  return [
+    // The review of FC2, S6: Analyse is marked where the reader is when the graph's address asks for its panel (`&analyse=…`).
+    ...(holder ? [{ text: t.analyse, href: `${graphHref(caseId)}&analyse=connected#analyse`, ...(may.analysing === true ? { current: true } : {}) }, { text: t.patterns, href: `/cases/patterns${q}` }] : []),
+    ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }] : []),
     ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
     ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
-    ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
-  ]);
+  ];
 }
 
-/** A tool's link: its whole words, and, for the four on the title row's line (G4 GRAPH d, A; wave2f screen 2), the words shown there, the
- * rest said to a screen reader alone, so the link's name is still its whole words (the shown ones first: WCAG 2.5.3). */
-export type Tool = { text: string; href: string; short?: string; rest?: string };
-
-function withShort(tools: { text: string; href: string }[]): Tool[] {
-  const shorts = LIVE_WORDS.toolsShort;
-  return tools.map((tool) => {
-    const short = shorts.find((s) => tool.text.startsWith(s) && tool.text !== s);
-    return short === undefined ? tool : { ...tool, short, rest: tool.text.slice(short.length) };
-  });
-}
+/** A tool's link under the toolbar's Tools: its words and its address. */
+export type Tool = { text: string; href: string; current?: boolean };
 
 /** What the address asks the inspector to draw (GG3d1 question 3 (a)): a link with its events' page, or an item with one link type's
  * shared contacts; nothing; or a malformed ask, which is the one 404 and opens nothing. */
@@ -480,7 +472,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // and "Back to this case" below) and four of the tools read routes that need `investigate`: offered only to a holder of it; the bar
   // and the tools say why not to anyone else.
   const investigates = Array.isArray(held) ? held.includes("investigate") : undefined;
-  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), investigates });
+  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), investigates, analysing: typeof (req.query as Record<string, unknown>)["analyse"] === "string" });
   const toolsSay = investigates === true ? undefined : investigates === false ? LIVE_WORDS.toolsNeedRight : LIVE_WORDS.toolsUnread;
   // N2: the module is told whether the reader holds the right, which the expansion's routes need (absent when it could not be read).
   // FE5 (R97): what was chosen on the case's search for How are these connected?, 2 to 25 ids, for the module to select those it holds.
@@ -508,7 +500,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates, moreTools: tools.map((t) => ({ text: t.text, href: t.href })) }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorLead, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, startHere, exploreWords: EXPLORE_WORDS, whereToStart: `/cases/explore?case=${encodeURIComponent(caseId)}#starters`, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorLead, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, startHere, exploreWords: EXPLORE_WORDS, whereToStart: `/cases/explore?case=${encodeURIComponent(caseId)}#starters`, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

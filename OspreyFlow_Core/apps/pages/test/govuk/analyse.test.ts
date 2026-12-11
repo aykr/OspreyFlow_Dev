@@ -326,12 +326,12 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(w.paths).toHaveLength(24);
   });
 
-  it("AN11: the case's row marks Analyse as where the reader is on the panel's address, and on no other", async () => {
-    // The review of FC2, S6 (the final prototype's row): Analyse current on `&analyse=…`, still a link (to its panel's place), said
-    // with `aria-current`; the Graph tab stays the page's own current.
+  it("AN11: the graph toolbar's Tools marks Analyse as where the reader is on the panel's address, and on no other", async () => {
+    // The review of FC2, S6: Analyse current on `&analyse=…`, still a link (to its panel's place), said with `aria-current`; the Graph tab
+    // stays the page's own current. P3 (R225): Analyse is under the toolbar's Tools now, not the case's row.
     const w = await world();
     const analyseLink = (d: Document): Element | undefined =>
-      Array.from(d.querySelectorAll("nav[aria-label='This case'] a")).find((a) => words(a) === "Analyse");
+      Array.from(d.querySelectorAll(".live-graph__toolbar details a")).find((a) => words(a) === "Analyse");
     for (const tab of ["connected", "query", "metrics"]) {
       const link = analyseLink((await open(w, `${GRAPH}&analyse=${tab}`)).d);
       expect(link?.getAttribute("aria-current"), tab).toBe("true");

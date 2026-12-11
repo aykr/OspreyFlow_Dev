@@ -156,18 +156,18 @@ test("B8S-TRY: with scripts off, Ask's Try link by Enter opens Analyse on the tw
   );
 });
 
-// G4 GRAPH (d, A): More tools opens with no script, and its tool is a plain link.
-test("B8S-G1: with scripts off, More tools opens and its tool is followed", async ({ page }) => {
+// G4 GRAPH (d, A); P3 (R225): the row's Case opens with no script, and its page is a plain link.
+test("B8S-G1: with scripts off, Case opens and its page is followed", async ({ page }) => {
   await withLive(
     assets,
     async ({ base }) => {
       await openLive(page, base, GRAPH);
-      // FC2: the case row's More tools, where the graph's tools are.
+      // P3: the case row's Case, where the case's own pages are.
       const more = page.locator("main nav[aria-label='This case'] details");
-      await expect(more.getByRole("link", { name: "Explore the case's data" })).toBeHidden();
+      await expect(more.getByRole("link", { name: "History and restore" })).toBeHidden();
       await more.locator("summary").click();
-      await more.getByRole("link", { name: "Explore the case's data" }).click();
-      await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
+      await more.getByRole("link", { name: "History and restore" }).click();
+      await expect(page).toHaveURL(new RegExp(`/cases/history\\?case=${CASE}$`));
     },
     { histogram: HISTOGRAM },
   );

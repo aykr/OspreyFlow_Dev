@@ -263,21 +263,21 @@ test("B8K6: from the graph, About this case in the case bar by Tab and Enter ope
   await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
 }));
 
-// G4 GRAPH (d, A), FC2: More tools by keyboard (rule 13), now the case row's, where the graph's tools are: a native disclosure, opened by
-// Enter, its tool reached by Tab and followed by Enter.
-test("B8K-G1: More tools by keyboard: Enter opens it, Tab reaches its tool, Enter follows it", run(GRAPH, async (page) => {
+// G4 GRAPH (d, A); P3 (R225): the row's Case by keyboard (rule 13): a native disclosure, opened by Enter, its page reached by Tab and
+// followed by Enter.
+test("B8K-G1: Case by keyboard: Enter opens it, Tab reaches its page, Enter follows it", run(GRAPH, async (page) => {
   const more = page.locator("main nav[aria-label='This case'] details");
   await tabTo(page, more.locator("summary"));
   await expect(more).not.toHaveAttribute("open", "");
   await page.keyboard.press("Enter");
   await expect(more).toHaveAttribute("open", "");
-  await tabTo(page, more.getByRole("link", { name: "Explore the case's data" }));
+  await tabTo(page, more.getByRole("link", { name: "History and restore" }));
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
+  await expect(page).toHaveURL(new RegExp(`/cases/history\\?case=${CASE}$`));
 }));
 
-test("B8K-G2: a tool in the case row's More tools is followed by Enter (FC2: the graph's tools are there, its title row gone)", run(GRAPH, async (page) => {
-  const more = page.locator("main nav[aria-label='This case'] details");
+test("B8K-G2: a tool in the graph toolbar's Tools is followed by Enter (P3, R225: the graph's tools are there)", run(GRAPH, async (page) => {
+  const more = page.locator(".live-graph__toolbar details");
   await tabTo(page, more.locator("summary"));
   await page.keyboard.press("Enter");
   await expect(more).toHaveAttribute("open", "");

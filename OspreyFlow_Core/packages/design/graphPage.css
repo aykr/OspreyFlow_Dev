@@ -57,18 +57,30 @@
 .live-graph__tools { flex: 1 1 24rem; font-size: var(--fs-16); line-height: var(--lh-16); }
 .live-graph__jumps-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0; padding: 0; }
 .live-graph__jumps-line > li { margin: 0; }
-/* The owner's look at 17:08, item 4: More, the toolbar's last control, a secondary button with its tools in a box laid over the canvas
-   under it (right-aligned, so it never runs under the side column), one tool to a line; nothing below moves when it opens. */
+/* The owner's look at 17:08, item 4, and P3 (R225: one toolbar menu): Tools, the toolbar's last control, a secondary button with its box
+   laid over the canvas under it (right-aligned, so it never runs under the side column), nothing below moving when it opens. The box
+   holds the canvas's controls, one to a line (shown by the module), then the graph's pages as plain links, one to a line. */
 .live-graph__more { position: relative; }
+.live-graph__more[hidden] { display: none; }
 .live-graph__more > summary { list-style: none; cursor: pointer; }
 .live-graph__more > summary::-webkit-details-marker { display: none; }
 .live-graph__more > summary::after { content: " \25BE"; }
-.live-graph__more-items {
-  position: absolute; z-index: 30; right: 0; top: calc(100% + var(--sp-4)); display: flex; flex-direction: column; align-items: stretch;
-  gap: var(--sp-4); min-width: 14rem; padding: var(--sp-8); background: var(--surface-raised); border: 1px solid var(--border-subtle);
+.live-graph__more-panel {
+  position: absolute; z-index: 30; right: 0; top: calc(100% + var(--sp-4)); display: flex; flex-direction: column; gap: var(--sp-8);
+  box-sizing: border-box; min-width: 15rem; max-width: calc(100vw - 2 * var(--sp-16)); padding: var(--sp-8);
+  background: var(--surface-raised); border: 1px solid var(--border-subtle);
 }
+.live-graph__more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-4); }
+.live-graph__more-items[hidden], .live-graph__more-items > [hidden] { display: none; }
 .live-graph__more-items > button { margin: 0; text-align: left; }
-.live-graph__more-items > [hidden] { display: none; }
+.live-graph__more-links { list-style: none; margin: 0; padding: 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__more-links > li { margin: 0; padding: var(--sp-4) 0; }
+/* On a phone Tools may stand anywhere on the wrapped row: its box spans the toolbar under the row instead, inside the window. */
+@media (max-width: 40.0525em) {
+  .live-graph__toolbar { position: relative; }
+  .live-graph__more { position: static; }
+  .live-graph__more-panel { left: var(--sp-8); right: var(--sp-8); top: calc(100% - var(--sp-4)); min-width: 0; max-width: none; }
+}
 .live-graph__tools-say { margin: var(--sp-4) 0 0; }
 .live-graph__lede { margin: 0 0 var(--sp-8); }
 

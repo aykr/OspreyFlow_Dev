@@ -100,7 +100,7 @@ describe("a Reports viewer's case opens on its reports (R121)", () => {
     expect(sites.status).toBe(200);
     const d = doc(sites.html);
     // The views: the graph and its map ask investigate (R103), the timeline and the boards are answered only to a holder.
-    const tabs = Array.from(d.querySelectorAll("nav[aria-label='Views of this case'] a, nav[aria-label='Views of this case'] strong")).map(words);
+    const tabs = Array.from(d.querySelectorAll("nav[aria-label='This case'] a, nav[aria-label='This case'] strong")).map(words);
     for (const refused of ["Graph", "Map", "Timeline", "Board"]) expect(tabs).not.toContain(refused);
     // Ask asks investigate (its page is a holder's alone); the case's search asks it too: the navigation searches the person's cases.
     const all = Array.from(d.querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");

@@ -99,9 +99,10 @@ interface PageData {
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
  * less what is above the canvas on a first view (the frame, the title row and the toolbar), never under 480px (its height before), so the graph and its side
- * column fill the window and the canvas grows with a taller one. 480px on a 900px window, as before. */
+ * column fill the window and the canvas grows with a taller one. 510px on a 900px window. P3 (R225): the case's navigation is one row now,
+ * so 31px less is above the canvas at 1280 and 1440 (372px, from 403px), and the allowance follows it (390px, from 420px): GP6. */
 const CANVAS_LEAST_PX = 480;
-const CANVAS_ABOVE_PX = 420;
+const CANVAS_ABOVE_PX = 390;
 /** The canvas's height for the window as it is now, in whole pixels (the one helper writes them). */
 const canvasHeightNow = (): number => Math.max(CANVAS_LEAST_PX, Math.round(window.innerHeight - CANVAS_ABOVE_PX));
 /** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */
@@ -191,7 +192,7 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
-  // The owner's look at 17:08, item 4: More, the toolbar's less-used tools. A tool chosen there acts and More closes, the focus back on
+  // The owner's look at 17:08, item 4, and P3 (R225): Tools (once More), the toolbar's one menu. A tool chosen there acts and More closes, the focus back on
   // More unless the tool moved it (a dialog it opened); Escape inside it, or a press outside it, closes it the same way.
   const more = document.querySelector<HTMLDetailsElement>("details.live-graph__more");
   const moreSummary = more?.querySelector<HTMLElement>("summary") ?? null;
@@ -214,10 +215,14 @@ function start(): void {
   });
   // The B1 items 1-4 review, S4: More is drawn only while it holds a tool the reader is offered; each tool keeps its own conditions,
   // set by `hidden` wherever the module decides them, so More follows them as they change.
+  // P3 (R225): More is now Tools, the toolbar's one menu: its canvas controls' group, hidden with scripts off, is shown here, and the
+  // graph's pages (plain links, the server's) are offered with or without a script, so Tools stays while it holds either.
   const moreItems = more?.querySelector<HTMLElement>(".live-graph__more-items") ?? null;
+  if (moreItems) moreItems.hidden = false;
+  const morePages = more?.querySelectorAll(".live-graph__more-links a").length ?? 0;
   const syncMore = (): void => {
     if (!more || !moreItems) return;
-    const offered = Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
+    const offered = morePages > 0 || Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
     if (!offered) closeMore(false);
     more.hidden = !offered;
   };
