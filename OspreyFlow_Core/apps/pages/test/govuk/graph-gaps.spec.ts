@@ -230,16 +230,18 @@ for (const width of [1280, 1440]) {
           await canvas.focus();
           await expect(canvas).toHaveAttribute("data-selected", "1");
           const bar = page.locator(".live-graph__toolbar");
-          // The row: Draw your graph, Layout, Communities, Ranking, Labels, Icons and More, every one on one line.
-          const tops = new Set<number>();
+          // The row: Draw your graph, Layout, Communities, Ranking, Labels, Icons and Tools (P3, once More), every one on one line. A line
+          // is the controls whose middles lie within 12px of one another (P3: the 12px bins split one line when a middle fell either side
+          // of a bin's edge, Draw your graph's 32px against the others' 34px).
+          const mids: number[] = [];
           const shown: string[] = [];
           for (const control of await bar.locator(":is(button, a[role='button'], select, summary)").all()) {
             if (!(await control.isVisible())) continue;
             const b = await control.boundingBox();
-            if (b) tops.add(Math.round((b.y + b.height / 2) / 12));
+            if (b) mids.push(b.y + b.height / 2);
             shown.push(((await control.getAttribute("aria-label")) ?? (await control.textContent()) ?? "").trim());
           }
-          expect(tops.size, shown.join(", ")).toBe(1);
+          expect(Math.max(...mids) - Math.min(...mids), shown.join(", ")).toBeLessThan(12);
           expect(right(await box(page, ".live-graph__toolbar summary"))).toBeLessThanOrEqual((await box(page, '[data-panel-frame="side"]')).x);
           // Under Tools (P3, R225: the toolbar's one menu, once More), folded: Grid, Show links among the view and Clear the graph (an
           // Editor's), never on the row.

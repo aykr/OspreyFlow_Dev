@@ -125,7 +125,8 @@ test("CK5: Grid, under Tools, acts on Enter; Tools closes with the focus back on
   const menu = tools(page);
   await tabTo(page, menu.locator("summary"));
   await page.keyboard.press("Enter");
-  const grid = menu.getByRole("button", { name: "Grid", exact: true });
+  // By its markup: closed, Tools' contents leave the accessibility tree, so a role query would not find Grid to read it after.
+  const grid = menu.locator('button[data-action="grid"]');
   await tabTo(page, grid);
   await expect(grid).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Enter");

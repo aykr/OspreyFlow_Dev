@@ -99,9 +99,10 @@ interface PageData {
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
  * less what is above the canvas on a first view (the frame, the title row and the toolbar), never under 480px (its height before), so the graph and its side
- * column fill the window and the canvas grows with a taller one. 480px on a 900px window, as before. */
+ * column fill the window and the canvas grows with a taller one. 510px on a 900px window. P3 (R225): the case's navigation is one row now,
+ * so 31px less is above the canvas at 1280 and 1440 (372px, from 403px), and the allowance follows it (390px, from 420px): GP6. */
 const CANVAS_LEAST_PX = 480;
-const CANVAS_ABOVE_PX = 420;
+const CANVAS_ABOVE_PX = 390;
 /** The canvas's height for the window as it is now, in whole pixels (the one helper writes them). */
 const canvasHeightNow = (): number => Math.max(CANVAS_LEAST_PX, Math.round(window.innerHeight - CANVAS_ABOVE_PX));
 /** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */

@@ -244,6 +244,9 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
   h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 }
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; row-gap: var(--sp-4); }
+/* P3: the row keeps its width and moves under the case's name where both do not fit on one line (the render at 1024), rather than
+   wrapping beside it; on a phone, the window's width, it wraps (three rows at 390, R225). */
+.app-case-tabs { flex: 0 0 auto; max-width: 100%; }
 /* P3 (the owner's R223 and R225; the approved render): the row's last tab, Case, a plain details element: its summary a link-coloured
    word with a caret for the eye, its list a box laid over the page from the tab's left edge (moving nothing), kept to the window on a
    phone. On a page it holds the tab is drawn as the current tab is, and the page's own link in it bold. Tokens only. */

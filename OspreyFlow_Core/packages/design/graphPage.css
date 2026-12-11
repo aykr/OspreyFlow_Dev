@@ -75,8 +75,12 @@
 .live-graph__more-items > button { margin: 0; text-align: left; }
 .live-graph__more-links { list-style: none; margin: 0; padding: 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
 .live-graph__more-links > li { margin: 0; padding: var(--sp-4) 0; }
-/* On a phone Tools may stand at the row's left: its box opens rightwards from it, inside the window. */
-@media (max-width: 40.0525em) { .live-graph__more-panel { right: auto; left: 0; } }
+/* On a phone Tools may stand anywhere on the wrapped row: its box spans the toolbar under the row instead, inside the window. */
+@media (max-width: 40.0525em) {
+  .live-graph__toolbar { position: relative; }
+  .live-graph__more { position: static; }
+  .live-graph__more-panel { left: var(--sp-8); right: var(--sp-8); top: calc(100% - var(--sp-4)); min-width: 0; max-width: none; }
+}
 .live-graph__tools-say { margin: var(--sp-4) 0 0; }
 .live-graph__lede { margin: 0 0 var(--sp-8); }
 

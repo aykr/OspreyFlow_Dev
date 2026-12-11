@@ -41,10 +41,13 @@ const navOf = (page: Page): Locator => page.locator("main nav[aria-label='This c
 async function rowsOf(page: Page): Promise<number> {
   const mids = await navOf(page).locator(":scope > ul > li").evaluateAll((items) => items.map((li) => {
     const b = li.getBoundingClientRect();
-    return Math.round((b.top + b.height / 2) / 8);
+    return b.top + b.height / 2;
   }));
   expect(mids.length, "the navigation's items").toBeGreaterThan(0);
-  return new Set(mids).size;
+  // A row is the items whose middles lie within 8px of the row's first.
+  const rows: number[] = [];
+  for (const mid of mids.sort((a, b) => a - b)) if (rows.length === 0 || mid - (rows[rows.length - 1] as number) > 8) rows.push(mid);
+  return rows.length;
 }
 
 const sideways = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -97,13 +100,14 @@ for (const width of [1440, 1024, 390]) {
         for (const summary of await menus.all()) if (await summary.isVisible()) shown.push(((await summary.textContent()) ?? "").trim());
         expect(shown, "one menu in the toolbar").toEqual(["Tools"]);
         if (width !== 390) {
-          const tops = new Set<number>();
+          // One line: every control's middle within 12px of every other's (a 12px bin can split one line at its edge).
+          const mids: number[] = [];
           for (const control of await bar.locator(":is(button, a[role='button'], a.govuk-button, select, summary)").all()) {
             if (!(await control.isVisible())) continue;
             const b = await control.boundingBox();
-            if (b) tops.add(Math.round((b.y + b.height / 2) / 12));
+            if (b) mids.push(b.y + b.height / 2);
           }
-          expect(tops.size, "the toolbar on one row").toBe(1);
+          expect(Math.max(...mids) - Math.min(...mids), "the toolbar on one row").toBeLessThan(12);
         }
         const tools = bar.locator("details");
         await tools.locator("summary").click();
