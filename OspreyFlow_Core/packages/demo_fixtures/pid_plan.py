@@ -644,6 +644,9 @@ _COORDINATOR = ("07700 900640", "+447700900640")
 #: (`scripts/play_pid_chapters.py`) and its test read it from here, because `test_pid_plan` holds
 #: that no other file of the repository writes it.
 COORDINATOR_NUMBER, COORDINATOR_NUMBER_E164 = _COORDINATOR
+#: The unidentified number S1 sentences on, held here for the same reason (J2): a test reads
+#: it, never writes it.
+UNIDENTIFIED_NUMBER, UNIDENTIFIED_NUMBER_E164 = _UNIDENTIFIED
 
 
 @dataclass(frozen=True)

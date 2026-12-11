@@ -57,6 +57,7 @@ from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan
 SECRET = "s3cr3t-NEVER-PRINT-4f1a"
 NUMBER = pid_plan.COORDINATOR_NUMBER_E164  # test_pid_plan (J2): written nowhere else
 RAW_NUMBER = pid_plan.COORDINATOR_NUMBER
+S1_NUMBER = pid_plan.UNIDENTIFIED_NUMBER_E164  # test_pid_plan (J2): written nowhere else
 CASE = "case-1"
 CASE_NAME = "Fenwick Moor throw-overs"
 DATASET = "dataset-1"
@@ -325,7 +326,7 @@ class World:
             if self.plan.extra_alert_on_bookings:
                 self.alerts.append(_alert("sentence", NUMBER, owner=False))
         if file == pid_monitoring.PIN_NEW_CONTACTS and self.rule_deployed:
-            self.alerts.append(_alert("sentence", "+447700900718", owner=False))
+            self.alerts.append(_alert("sentence", S1_NUMBER, owner=False))
 
     # --- what the module is given besides the transport ---------------------------------------
     def release(self, files: tuple[str, ...]) -> None:
@@ -973,7 +974,7 @@ def test_the_resume_refuses_any_state_but_the_one_it_expects_in_words_and_writes
     elif spoil == "one_alert":
         world.alerts.pop()
     elif spoil == "three_alerts":
-        world.alerts.append(_alert("sentence", "+447700900718", owner=False))
+        world.alerts.append(_alert("sentence", S1_NUMBER, owner=False))
     elif spoil == "an_alert_closed":
         world.alerts[0]["alert"]["status"] = "closed"
     elif spoil == "rule_exists":
