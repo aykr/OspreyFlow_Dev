@@ -216,8 +216,11 @@ const slot = (page: Page, id: string) => page.locator(`[data-panel-slot="${id}"]
 const body = (page: Page, id: string) => page.locator(`[data-panel-body="${id}"]`);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const sash = (page: Page, name: string) => page.getByRole("separator", { name, exact: true });
-/** The column's one *Arrange* menu (0.7.5 P5): a native `details`, so its summary is the control; it holds every panel's moves. */
-const arrange = (page: Page) => page.locator("summary", { hasText: "Arrange the column" });
+/** The column's one *Arrange* menu (0.7.5 P5): a native `details`, so its summary is the control; it holds every panel's moves. The summary
+ * reads "Arrange", as the prototype's panels do (`prototype_0606/INVENTORY.md`: "a: Arrange"), and its accessible name is "Arrange the
+ * column" (`data-label-arrange` and `data-name-arrange` in `tree-govuk/panel-frame.njk`; `live-frame.test.ts` holds the pair), so it is found by
+ * that name, as the other specs find it. Looking for "Arrange the column" as visible text never matched since P5. */
+const arrange = (page: Page) => page.locator("summary[aria-label='Arrange the column']");
 
 const slotOrder = (page: Page) => page.locator("[data-panel-slot]").evaluateAll((els) => els.map((el) => el.getAttribute("data-panel-slot")));
 
