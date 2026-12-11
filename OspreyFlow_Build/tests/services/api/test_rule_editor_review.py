@@ -17,6 +17,7 @@ What a mistake would do, and the case that catches it:
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -55,23 +56,47 @@ def _screening(id_: str, dataset_id: str, name: str) -> ReferenceList:
     return ReferenceList(id=id_, dataset_id=dataset_id, name=name, kind="screening", key_column="ref", version=1)
 
 
-def test_a_preview_reads_the_rules_datasets_own_screening_list_as_test_does(world: tuple[_World, TestClient]) -> None:
-    w, client = world
+def _preview_with_lists(w: _World, client: TestClient, *, person_rows: Any) -> tuple[Any, Any]:
+    """The preview of a sentence on the rule's own list and on another dataset's, with the test app's own stores.
+    `person_rows` is what `app.state.person_list_rows` holds meanwhile: the preview reads a list's rows as a person's
+    request does (`_person_list_rows`), and falls back to `list_rows` only where that is unset, so a store an
+    earlier test in the same process left there is read instead of this test's rows (CI's 404 on 11 December 2026,
+    where the live files ran first)."""
     rows = InMemoryListRows()
     own, other = _screening("l-own", "ds-1", "Prison watch"), _screening("l-other", "ds-other", "Elsewhere")
     rows.write(own, [{"ref": "P1", "primary_name": "Ada Okafor", "entity_type": "Person"}])
     rows.write(other, [{"ref": "X", "primary_name": "Someone Else", "entity_type": "Person"}])
+    was = getattr(app.state, "person_list_rows", None)
     app.state.list_store, app.state.list_rows = _NoDeploymentLists(), rows
+    app.state.person_list_rows = person_rows
     app.dependency_overrides[get_target_models] = lambda: _Models({"ds-1": [], "ds-other": []}, {"ds-1": ["l-own"], "ds-other": ["l-other"]})
     try:
         url = f"/v1/investigations/{w.case}/rules/preview"
         screened = {"subject": "Person", "relationship": {"kind": "on_screening_list", "list_id": "l-own"}}
         read = client.post(url, json={"sentence": screened, "dataset_id": "ds-1"})
-        assert read.status_code == 200, read.text
         refused = client.post(url, json={"sentence": {**screened, "relationship": {"kind": "on_screening_list", "list_id": "l-other"}}, "dataset_id": "ds-1"})
-        assert (refused.status_code, refused.json()["error"]) == (404, "list_not_found")
+        return read, refused
     finally:
         app.state.list_store = app.state.list_rows = None
+        app.state.person_list_rows = was
+
+
+def test_a_preview_reads_the_rules_datasets_own_screening_list_as_test_does(world: tuple[_World, TestClient]) -> None:
+    w, client = world
+    read, refused = _preview_with_lists(w, client, person_rows=None)
+    assert read.status_code == 200, read.text
+    assert (refused.status_code, refused.json()["error"]) == (404, "list_not_found")
+
+
+def test_a_store_an_earlier_test_left_as_the_persons_list_rows_is_what_the_preview_would_read(
+    world: tuple[_World, TestClient],
+) -> None:
+    """The plant for the case above, and the cause of CI's 404: with `person_list_rows` left set by another test, the
+    preview reads that store, not `list_rows`, finds no `l-own` in it and answers 404. The case above clears it; this
+    shows the read really goes through it, so the test above cannot pass by not reaching that read."""
+    w, client = world
+    read, _ = _preview_with_lists(w, client, person_rows=InMemoryListRows())
+    assert (read.status_code, read.json()["error"]) == (404, "list_not_found")
 
 
 def test_the_offer_no_longer_says_a_rule_waits_for_a_second_person(strict: tuple[_World, TestClient]) -> None:
