@@ -195,6 +195,9 @@ export function attachPanelFrame(root: PanelFrameRoot, store: PanelFrameStore): 
   const onKeyDown = (event: PanelFrameEvent): void => {
     const target = asElement(event.target);
     const key = { key: event.key ?? "", altKey: event.altKey, shiftKey: event.shiftKey };
+    // The column's own controls (the Arrange menu) may stand inside a panel's header (0.7.5 N1) without being that panel's: the header's keys
+    // are not theirs, so Alt+Up and Alt+Down on one move nothing.
+    if (inside(target?.closest("[data-column-control]") ?? null)) return;
     const header = target?.closest("[data-panel-header]") ?? null;
     if (inside(header)) {
       const id = header.getAttribute("data-panel-header") as SidePanelId;
