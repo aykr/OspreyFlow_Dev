@@ -28,3 +28,29 @@
   .graph-timeline > details > .govuk-details__text::after { content: ""; flex: 0 0 100%; order: 9; height: 0; }
 }
 .graph-timeline > details > .govuk-details__text { padding: var(--sp-4) 0 0; margin: 0; border-left: 0; }
+
+/* C-3360 (the 11 December re-capture; the prototype wins, R263): the pages whose headings the 6 December prototype draws at sizes other than
+   the two kinds of page's (`plain.css`: a case's view pages 27/19, every other page 36/24). Each carries its own key on `main` (`data-page`,
+   set by its template). The sizes are the prototype's at 1440 (`prototype_0606/inventory.json`), kept to windows of 40.0625em and over so
+   the narrow scale (27 and 18 at 390) is as it was. `heading-pages.spec.ts` measures each. NOT drawn, held for the conductor: the prototype's 17px
+   (the graph's panel titles), 22px (Where to start's and the board's sections) and 30px (Rules and alerts' h1) are not among the sizes the
+   frame's C4 allows (16px or a GOV.UK heading size: `test/kit/frameChecks.ts`), and FX1 fails for each. */
+main[data-page="where-to-start"] :where(h1) { font-size: 1.6875rem; line-height: 1.1111111111; }
+main[data-page="load-data"] :where(h2) { font-size: 1rem; line-height: 1.25; }
+@media (min-width: 40.0625em) {
+  main[data-page="timeline"] :where(h1) { font-size: 2.25rem; line-height: 1.1111111111; }
+  main[data-page="case-settings"] :where(h2), main[data-page="dossiers"] :where(h2) { font-size: 1.6875rem; line-height: 1.1111111111; }
+  /* Dossiers: the first heading (What this case is for) stays at 24; Dossiers and Saved results are 27. */
+  main[data-page="dossiers"] :where(h2:first-of-type) { font-size: 1.5rem; line-height: 1.25; }
+}
+
+/* C-3360 item 4 (WCAG 1.4.10 Reflow): Connection strength's table of influencers was 551px wide at 390, so the page scrolled sideways. At
+   phone width each influencer is a block: its name, then each fact under the column's own word (the cell's `data-label`), as GOV.UK's
+   responsive tables are drawn. `heading-pages.spec.ts` HP4 measures the page's width. */
+@media (max-width: 40.0525em) {
+  .strength__table, .strength__table tbody, .strength__table tr, .strength__table th, .strength__table td { display: block; width: auto; }
+  .strength__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .strength__table tr { border-bottom: 1px solid var(--border-strong, #b1b4b6); padding-bottom: 10px; margin-bottom: 10px; }
+  .strength__table th, .strength__table td { border: 0; padding: 4px 0; overflow-wrap: anywhere; }
+  .strength__table td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; }
+}

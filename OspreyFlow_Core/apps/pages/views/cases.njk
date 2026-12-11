@@ -12,6 +12,7 @@
 {% from "ui/button.njk" import button %}
 {% from "ui/table.njk" import table %}
 {% extends "layout.njk" %}
+{% if view.kind == "settings" %}{% set pageKey = "case-settings" %}{% endif %}
 {#- *New case* on the list, or why it is not offered when that could not be read. -#}
 {% macro newCaseOffer(offered, unread, href, words) %}
 {% if offered %}

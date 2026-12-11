@@ -6,6 +6,7 @@
     every one is on the page; its next and first pages are links. A node is its name and type as text, never an id or a link. Every
     action is a link. The words are `server/views/exploreWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% if view.kind == "explore" %}{% set pageKey = "where-to-start" %}{% endif %}
 {% macro ranking(r) %}
 {% if r.counted %}<p>{{ r.counted }}</p>
 {% endif %}<p>{{ r.said }}</p>

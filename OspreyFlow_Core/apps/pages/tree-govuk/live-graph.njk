@@ -20,6 +20,7 @@
 {% from "analyse-panel.njk" import analysePanel %}
 {#- G4 GRAPH (d; the design-gap table's row 4): a working page, at the window's width less the gutters (`frame.njk`). -#}
 {% set frameWidth = "full" %}
+{% set pageKey = "graph" %}
 {% block content %}
 {% if view.kind == "live" %}
 {#- FC2 (the final prototype's `graph` screen): no title row, heading or sentence of the graph's own under the case's name, and no row of

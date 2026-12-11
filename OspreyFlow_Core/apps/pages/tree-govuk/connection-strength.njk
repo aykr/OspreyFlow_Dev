@@ -22,7 +22,7 @@
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
 <tbody>
-{% for i in view.influencers %}<tr><th scope="row">{{ i.label }}{% if i.note %} <span class="strength__note">{{ i.note }}</span>{% endif %}</th><td>{{ i.layer }}</td><td>{{ i.changes }}</td><td>{{ i.how }}</td><td>{{ i.when }}</td></tr>
+{% for i in view.influencers %}<tr><th scope="row">{{ i.label }}{% if i.note %} <span class="strength__note">{{ i.note }}</span>{% endif %}</th><td data-label="{{ words.columns[1] }}">{{ i.layer }}</td><td data-label="{{ words.columns[2] }}">{{ i.changes }}</td><td data-label="{{ words.columns[3] }}">{{ i.how }}</td><td>{{ i.when }}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}
