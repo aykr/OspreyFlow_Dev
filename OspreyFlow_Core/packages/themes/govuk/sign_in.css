@@ -71,3 +71,14 @@
 [data-brand="govuk"] .pf-v5-c-login__container {
   padding-inline: var(--govuk-gutter, var(--sp-24));
 }
+
+/* GOV.UK type on the sign-in page, as on the welcome, start and Admin pages (tokens.css has theirs; ADR-132, the owner's
+   ruling 3; DESIGN.md §11). The sign-in's rule lives here, in the GOV.UK theme's own folder (ADR-152 Amendment 4), not in
+   the shared tokens file. */
+[data-brand="govuk"] .pf-v5-c-login {
+  --fs-11:14px; --lh-11:20px; --fs-12:16px; --lh-12:20px;
+  --fs-13:19px; --lh-13:25px; --fs-14:19px; --lh-14:25px;
+  --fs-16:19px; --lh-16:25px; --fs-19:24px; --lh-19:30px;
+  --fs-23:36px; --lh-23:40px; --fs-30:48px; --lh-30:50px;
+  font-size: var(--fs-13); line-height: var(--lh-13);
+}
