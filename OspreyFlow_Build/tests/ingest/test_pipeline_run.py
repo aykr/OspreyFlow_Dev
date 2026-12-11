@@ -511,7 +511,8 @@ async def test_an_unwired_library_is_refused_in_words(
         report = await _run(published, graph, git_repo=git_repo, media=InMemoryMediaStore())
         (stage,) = report.extracts
         assert stage.candidates_queued == 0 and stage.nodes_written_inferred == 0
-        assert any("transformers" in words for words in stage.refusals)
+        # W8b (R273): the refusal names the library as the release does ("Transformers NER is not part of this release").
+        assert any("transformers" in words.lower() for words in stage.refusals)
         # The branch load itself still happened — the refusal names the stage, not the run.
         assert report.rows_read == 1
 
