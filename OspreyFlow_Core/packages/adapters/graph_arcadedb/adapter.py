@@ -143,7 +143,7 @@ from .builders import (
     render_items_by_load_gremlin,
     render_link_structure_gremlin,
     render_live_node_ids_sql,
-    render_reaching_gremlin,
+    render_reach_step_gremlin,
     render_recent_loads_gremlin,
     render_recently_confirmed_gremlin,
     render_record_id_lookup_sql,
@@ -1298,39 +1298,74 @@ class GraphArcadeDBAdapter:
         principal: Principal,
     ) -> dict[NodeId, Node]:
         """R254: each chunk of `_REACH_CHUNK` ids is resolved to record ids through each vertex
-        type's unique `id` index (as `get_nodes` is), then walked by one Gremlin query with the
-        record ids bound, never written into its text (`render_reaching_gremlin`). The chunks are
-        sent one after another, so a cancelled caller stops before the next; the one in flight
-        runs to its end in the store. Every chunk's query is sent, so the round trips depend on how
-        many ids were asked, never on which of them the reader may see (rule 3). The nodes
-        reached are read once, at the end, as the reader."""
+        type's unique `id` index (as `get_nodes` is), then stepped outward `steps` times, one
+        Gremlin query a step over the chunk's distinct frontier, with the record ids bound, never
+        written into the text (`render_reach_step_gremlin`). Which subject reached which node is
+        kept here: a subject is answered at the first step that reaches a node of `target_type`
+        (nearest, then the smallest id), and a node it has already passed is not stepped from again
+        for it, which is what a simple path is for the nearest. Every step's query is sent for
+        every chunk, an empty frontier included, so the round trips depend on how many ids were
+        asked and on `steps`, never on which of them the reader may see (rule 3). The queries go
+        one after another, so a cancelled caller stops before the next; the one in flight runs to
+        its end in the store. The nodes reached are read once, at the end, as the reader."""
         check_reach(node_ids, steps)
         chunks = _id_chunks(node_ids, size=_REACH_CHUNK)
         if not chunks:
             return {}
         types = await self._types_with_unique_id("vertex")
+        label = physical_type_name(target_type)
         query = {
-            found: render_reaching_gremlin(
-                self._access, principal, steps=steps, target_type=target_type, any_record=found
+            (last, found): render_reach_step_gremlin(
+                self._access, principal, target_type=target_type, last=last, any_record=found
             )
+            for last in (True, False)
             for found in (True, False)
         }
-        nearest: dict[NodeId, tuple[int, NodeId]] = {}
+        nearest: dict[NodeId, NodeId] = {}
         for chunk in chunks:
-            rids = await self._record_ids(types, chunk)
-            rows = await self._client.gremlin(
-                query[bool(rids)], params={REACH_RECORDS_PARAM: rids} if rids else None
-            )
-            for row in rows:
-                subject, reached = str(row["s"]), str(row["t"])
-                if reached == subject:
-                    continue
-                links = (int(row["d"]) - 1) // 2  # the path: subject, then a link and a node each
-                if subject not in nearest or (links, reached) < nearest[subject]:
-                    nearest[subject] = (links, reached)
-        named = await self.get_nodes(sorted({t for _, t in nearest.values()}), principal)
+            asked = set(chunk)
+            frontier = sorted(set(await self._record_ids(types, chunk)))
+            at: dict[str, set[NodeId]] = {}  # frontier record id -> the subjects standing there
+            passed: dict[NodeId, set[str]] = {}  # subject -> the record ids it has stood on
+            for step in range(1, steps + 1):
+                last = step == steps
+                rows = await self._client.gremlin(
+                    query[(last, bool(frontier))],
+                    params={REACH_RECORDS_PARAM: frontier} if frontier else None,
+                )
+                found: dict[NodeId, NodeId] = {}
+                onward: dict[str, set[NodeId]] = {}
+                for row in rows:
+                    here, there = str(row["u"]), str(row["v"])
+                    if step == 1:
+                        subject = str(row["w"])
+                        if subject not in asked:
+                            continue
+                        passed.setdefault(subject, {here})
+                        standing = {subject}
+                    else:
+                        standing = at.get(here, set())
+                    for subject in standing:
+                        if there in passed[subject]:
+                            continue
+                        if row["l"] == label:
+                            reached = str(row["i"])
+                            if subject not in found or reached < found[subject]:
+                                found[subject] = reached
+                        elif not last:
+                            onward.setdefault(there, set()).add(subject)
+                nearest.update(found)
+                at = {}
+                for there, standing in onward.items():
+                    still = standing - found.keys()
+                    if still:
+                        at[there] = still
+                        for subject in still:
+                            passed[subject].add(there)
+                frontier = sorted(at)
+        named = await self.get_nodes(sorted(set(nearest.values())), principal)
         by_id = {n.id: n for n in named}
-        return {s: by_id[t] for s, (_, t) in sorted(nearest.items()) if t in by_id}
+        return {s: by_id[t] for s, t in sorted(nearest.items()) if t in by_id}
 
     async def edges_among(
         self,

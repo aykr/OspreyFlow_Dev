@@ -11,7 +11,10 @@ cases). Here, the shape, and what a cancelled caller leaves running:
 - an absent id costing less than a hidden one, or `g.V([])` (every vertex) for a chunk of absent ids
   — `test_a_chunk_of_absent_ids_still_sends_its_query_and_never_g_v_of_nothing`;
 - a cancelled caller whose later chunks are still sent —
-  `test_a_cancelled_reach_sends_no_further_chunk`.
+  `test_a_cancelled_reach_sends_no_further_chunk`;
+- a node many subjects reach stepped from once per subject, not once (a chunk beside three hubs
+  took 38 s on ArcadeDB 26.10.1 walked per subject) —
+  `test_a_node_many_subjects_reach_is_stepped_from_once_a_step`.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from schemas.domain import Principal
 
 READER = Principal(id="reader", clearance="OFFICIAL", org_unit="unit-1", datasets=["enron"])
 _TYPES_SQL = "SELECT name, type, indexes FROM schema:types"
+_STEP = ".bothE()"
 
 
 def _ids(count: int) -> list[str]:
@@ -64,20 +68,22 @@ async def test_reaching_binds_its_record_ids_and_writes_no_id_into_the_query() -
     ids = _ids(1_200)
     store = _Store(ids)
     assert await _adapter(store).reaching(ids, 2, "Device", READER) == {}
-    walks = [(q, p) for q, p in store.gremlin_sent if "repeat(" in q]
-    assert len(walks) == -(-1_200 // arcadedb._REACH_CHUNK)
-    assert len({q for q, _ in walks}) == 1, "one compiled script for every chunk"
-    (text,) = {q for q, _ in walks}
-    assert "#9:" not in text and "n000" not in text
-    bound = [rid for _, p in walks for rid in (p or {})[REACH_RECORDS_PARAM]]
-    assert bound == [f"#9:{i}" for i in range(1_200)]
+    walks = [(q, p) for q, p in store.gremlin_sent if _STEP in q]
+    chunks = -(-1_200 // arcadedb._REACH_CHUNK)
+    assert len(walks) == chunks * 2, "each step of each chunk, an empty frontier's too"
+    firsts = {q for q, p in walks if p}
+    assert len(firsts) == 1, "one compiled script for every chunk's first step"
+    assert all("#9:" not in q and "n000" not in q for q, _ in walks)
+    bound = [rid for _, p in walks if p for rid in p[REACH_RECORDS_PARAM]]
+    assert sorted(bound) == sorted(f"#9:{i}" for i in range(1_200)) and len(set(bound)) == len(bound)
 
 
 async def test_a_chunk_of_absent_ids_still_sends_its_query_and_never_g_v_of_nothing() -> None:
     store = _Store([])
     assert await _adapter(store).reaching(_ids(3), 2, "Device", READER) == {}
-    ((query, params),) = [(q, p) for q, p in store.gremlin_sent if "repeat(" in q]
-    assert query.startswith("g.V().limit(0)") and not params
+    sent = [(q, p) for q, p in store.gremlin_sent if _STEP in q]
+    assert len(sent) == 2, "both steps sent, as for a hidden id"
+    assert all(q.startswith("g.V().limit(0)") and not p for q, p in sent)
 
 
 async def test_a_cancelled_reach_sends_no_further_chunk(monkeypatch: Any) -> None:
@@ -94,4 +100,69 @@ async def test_a_cancelled_reach_sends_no_further_chunk(monkeypatch: Any) -> Non
     except asyncio.CancelledError:
         pass
     await asyncio.sleep(0.5)
-    assert len([q for q, _ in store.gremlin_sent if "repeat(" in q]) == 1
+    assert len([q for q, _ in store.gremlin_sent if _STEP in q]) == 1
+
+
+class _Hubs(_Store):
+    """`_Store` holding a small graph: numbers `n0..`, each joined to every hub `h0..h2`, and a SIM
+    `s{i}` joined to a handset `d{i}` for even `i`. The step query is answered from it (the access
+    step aside: everything here is visible), and each step's bound record ids are kept."""
+
+    def __init__(self, numbers: int) -> None:
+        super().__init__([f"n{i:06d}" for i in range(numbers)])
+        self.links: dict[str, set[str]] = {}
+        self.label: dict[str, str] = {}
+        rid = {}
+        for i in range(numbers):
+            rid[f"n{i:06d}"] = f"#9:{i}"
+            self.label[f"#9:{i}"] = "mx_Endpoint"
+        for h in range(3):
+            rid[f"h{h}"] = f"#10:{h}"
+            self.label[f"#10:{h}"] = "mx_Person"
+        for i in range(0, numbers, 2):
+            rid[f"s{i}"], rid[f"d{i}"] = f"#11:{i}", f"#12:{i}"
+            self.label[f"#11:{i}"], self.label[f"#12:{i}"] = "mx_Sim", "mx_Device"
+            self._join(rid[f"n{i:06d}"], rid[f"s{i}"])
+            self._join(rid[f"s{i}"], rid[f"d{i}"])
+        for i in range(numbers):
+            for h in range(3):
+                self._join(rid[f"n{i:06d}"], rid[f"h{h}"])
+        self.id_of = {r: i for i, r in rid.items()}
+        self.stepped: list[list[str]] = []
+
+    def _join(self, a: str, b: str) -> None:
+        self.links.setdefault(a, set()).add(b)
+        self.links.setdefault(b, set()).add(a)
+
+    async def gremlin(self, query: str, *, params: Any = None, **_: Any) -> list[dict[str, Any]]:
+        self.gremlin_sent.append((query, params))
+        if _STEP not in query:
+            return [{"id": self.id_of[r]} for r in (params or {}).get("rids", [])]
+        frontier = list((params or {}).get(REACH_RECORDS_PARAM, []))
+        self.stepped.append(frontier)
+        last = "hasLabel(" in query
+        return [
+            {"u": u, "w": self.id_of[u], "v": v, "l": self.label[v], "i": self.id_of[v]}
+            for u in frontier
+            for v in sorted(self.links.get(u, ()))
+            if not last or self.label[v] == "mx_Device"
+        ]
+
+
+async def test_a_node_many_subjects_reach_is_stepped_from_once_a_step(monkeypatch: Any) -> None:
+    """R254: three hubs each joined to every number. Walked per subject, a chunk crossed every
+    hub's links once per number (38 s for 500 numbers on ArcadeDB 26.10.1); stepped, each hub is in
+    the second step's frontier once, and every number still has its answer."""
+    store = _Hubs(40)
+    async def named(self: Any, ids: list[str], principal: Any) -> list[Any]:
+        from types import SimpleNamespace
+
+        return [SimpleNamespace(id=i) for i in ids]
+
+    monkeypatch.setattr(GraphArcadeDBAdapter, "get_nodes", named)
+    got = await _adapter(store).reaching(_ids(40), 2, "Device", READER)
+    answers = {k: v.id for k, v in got.items()}
+    assert answers == {f"n{i:06d}": f"d{i}" for i in range(0, 40, 2)}
+    first, second = store.stepped
+    assert len(first) == 40
+    assert sorted(second) == sorted({"#10:0", "#10:1", "#10:2"} | {f"#11:{i}" for i in range(0, 40, 2)})
