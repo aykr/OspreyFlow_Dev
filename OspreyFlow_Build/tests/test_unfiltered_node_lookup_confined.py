@@ -34,10 +34,22 @@ CONFINED = {
     "live_nodes_naming_geometry": {"services/ingest/load_revert.py"},
     # ADR-109 Amendment 10: the alert store's repoint settle follows a superseded Alert node to its
     # successor (round 3; the orchestrator's item 4).
-    "stored_writes": {"services/ingest/load_revert.py", "services/api/alerts.py"},
+    # R245 and R272: the lost-write audit (`scripts/audit_lost_writes.py`) asks whether each
+    # load's recorded ids are in the store, as an operator's command, confined and never routed
+    # (`test_no_service_imports_the_revert_command` holds that nothing under `services/` reaches it).
+    "stored_writes": {
+        "services/ingest/load_revert.py",
+        "services/api/alerts.py",
+        "scripts/audit_lost_writes.py",
+    },
     # ADR-109 Amendment 10: the alert store's repoint settle asks whether a recorded link was
     # superseded, and returns nothing to a reader (ratified for L2.8b, the orchestrator's B1).
-    "stored_link_states": {"services/ingest/load_revert.py", "services/api/alerts.py"},
+    # R245 and R272: the same audit asks whether a recorded link was reverted or superseded.
+    "stored_link_states": {
+        "services/ingest/load_revert.py",
+        "services/api/alerts.py",
+        "scripts/audit_lost_writes.py",
+    },
     "events_of_load_among": {"services/ingest/load_revert.py"},
 }
 ALLOWED = CONFINED["existing_node_ids"]
@@ -104,7 +116,7 @@ def test_the_module_each_lookup_is_confined_to_does_call_it() -> None:
 
 
 #: The operator commands whose core asks an unfiltered lookup: never imported by a service.
-OPERATOR_ONLY = ("scripts.revert_promotion",)
+OPERATOR_ONLY = ("scripts.revert_promotion", "scripts.audit_lost_writes")
 
 
 def services_importing(root: Path, modules: tuple[str, ...] = OPERATOR_ONLY) -> set[str]:
@@ -154,6 +166,23 @@ def test_the_import_check_flags_a_service_importing_the_command(tmp_path: Path) 
         "services/api/promotions.py", "services/api/other.py", "services/api/package.py",
         "services/api/by_name.py",
     }
+
+
+def test_the_import_check_flags_a_service_importing_the_lost_write_audit(tmp_path: Path) -> None:
+    """R272: the audit reads unfiltered, as an operator's command; a service importing it would make
+    its count a read path. Planted in each shape a service could reach it by."""
+    (tmp_path / "services/api").mkdir(parents=True)
+    (tmp_path / "services/api/direct.py").write_text("from scripts.audit_lost_writes import audit\n")
+    (tmp_path / "services/api/module.py").write_text("import scripts.audit_lost_writes as a\n")
+    (tmp_path / "services/api/package.py").write_text("from scripts import audit_lost_writes\n")
+    (tmp_path / "services/api/by_name.py").write_text(
+        'import importlib\nm = importlib.import_module("scripts.audit_lost_writes")\n'
+    )
+    (tmp_path / "services/api/quiet.py").write_text("from scripts.revert_load import run\n")
+    assert services_importing(tmp_path) == {
+        "services/api/direct.py", "services/api/module.py", "services/api/package.py",
+        "services/api/by_name.py",
+    }  # fmt: skip
 
 
 def test_the_check_flags_each_confined_lookup_outside_its_module(tmp_path: Path) -> None:

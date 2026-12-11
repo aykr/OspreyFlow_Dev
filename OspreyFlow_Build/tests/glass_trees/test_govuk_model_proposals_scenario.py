@@ -255,7 +255,9 @@ def test_the_walks_press_every_decision() -> None:
             assert f"walk(page, {step})" in text, step
     assert "javaScriptEnabled: false" in off and "javaScriptEnabled: false" not in keyboard
     walk = read(PAGES / "test" / "govuk" / "studioProposalsWalk.ts")
-    for needle in ('keyboard.press("Enter")', 'keyboard.press("Space")', '"Add to the draft model"', '"Decline"', '"Cancel"',
+    # Enter is pressed by the shared helper, `focusThenEnter(` (item 3), or by a literal press.
+    assert 'keyboard.press("Enter")' in walk or "focusThenEnter(" in walk
+    for needle in ('keyboard.press("Space")', '"Add to the draft model"', '"Decline"', '"Cancel"',
                    "to the draft model again", "You proposed this type", *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk

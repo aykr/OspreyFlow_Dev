@@ -254,6 +254,7 @@ NAMED_FILES = (
     "packages/design/fonts.json",
     "apps/pages/package.json",
     "scripts/build_local_basemap.py",
+    "scripts/map_sources.py",
     "scripts/fetch_basemap_glyphs.py",
     "services/ner/models.sha256",
     "services/laurium/requirements.txt",
@@ -517,6 +518,22 @@ def _fonts(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     return found
 
 
+#: What the code pins for a map source it checks by its shape and size (`"check": "shape"`, M12: republished upstream every
+#: few days, so no hash is fixed) and what the register's pin for it says first. The register's pin is prose, the code's is
+#: this word: `_as_the_code_pins` reads the one as the other, so a register row that fixes a hash, or a code that does,
+#: is still a pin that differs.
+SHAPE_CHECKED_PIN = "no fixed hash: checked by its shape and size"
+NO_FIXED_HASH = "No fixed hash"
+
+
+def _as_the_code_pins(row: dict[str, Any]) -> str:
+    """The register row's pin, as the code would say it: a map-data row whose pin opens "No fixed hash" is the shape-checked one."""
+    pin = str(row.get("pin"))
+    if row.get("kind") == "map-data" and pin.startswith(NO_FIXED_HASH):
+        return SHAPE_CHECKED_PIN
+    return pin
+
+
 def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     found: list[tuple[str, str, str]] = []
 
@@ -530,17 +547,22 @@ def _maps(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     for path, text in sources.items():
         if path.startswith("providers/") and path.endswith(".yaml"):
             found.append((Path(path).stem, declared(yaml.safe_load(text)), path))
+    # The regions' and the sources' tables live in `scripts/map_sources.py` (a standard-library module the
+    # host's fetch imports; commit 6bed475cc), which `build_local_basemap.py` re-exports; the planetiler
+    # release pin is still the build's own. Each is read from the file that defines it.
     basemap = "scripts/build_local_basemap.py"
-    tree = ast.parse(sources[basemap])
-    for region, url in _dict_of_strings(tree, "GEOFABRIK_REGIONS").items():
-        found.append((f"osm-local-{region}", url, basemap))
-    constants = _module_constants(tree)
+    tables = "scripts/map_sources.py"
+    for region, url in _dict_of_strings(ast.parse(sources[tables]), "GEOFABRIK_REGIONS").items():
+        found.append((f"osm-local-{region}", url, tables))
+    constants = _module_constants(ast.parse(sources[basemap]))
     if "PLANETILER_PIN" in constants:
         pinned = ast.literal_eval(constants["PLANETILER_PIN"])
         found.append(("planetiler", f"{pinned['version']} sha256:{pinned['sha256']}", basemap))
-    if "PLANETILER_SOURCES" in constants:
-        for key, entry in ast.literal_eval(constants["PLANETILER_SOURCES"]).items():
-            found.append((f"planetiler:{key}", f"sha256:{entry['sha256']}", basemap))
+    table_constants = _module_constants(ast.parse(sources[tables]))
+    if "PLANETILER_SOURCES" in table_constants:
+        for key, entry in ast.literal_eval(table_constants["PLANETILER_SOURCES"]).items():
+            pin = SHAPE_CHECKED_PIN if entry.get("check") == "shape" else f"sha256:{entry['sha256']}"
+            found.append((f"planetiler:{key}", pin, tables))
     return found
 
 
@@ -670,7 +692,7 @@ def _row_violations(
             out.append(f"{label}: named_in {named_in!r} is not a file")
     if row.get("kind") == "package":
         out += _package_violations(row, label, listed, core)
-    key = (str(row.get("kind")), str(row.get("name")), str(row.get("pin")))
+    key = (str(row.get("kind")), str(row.get("name")), _as_the_code_pins(row))
     for file in sorted((code_files or {}).get(key, set()) - set(listed)):
         out.append(f"{label}: named_in leaves out {file!r}, which names it in the code")
     return out
@@ -730,7 +752,7 @@ def find_register_violations(
                 out.append(f"{kind} {name!r} (named in {files}) is not in the register")
             continue
         code_pins = sorted({i.pin for i in items})
-        register_pins = sorted({str(r.get("pin")) for r in listed})
+        register_pins = sorted({_as_the_code_pins(r) for r in listed})
         loose_code = [p for p in code_pins if p not in register_pins]
         loose_register = [p for p in register_pins if p not in code_pins]
         for code_pin, register_pin in zip(loose_code, loose_register, strict=False):

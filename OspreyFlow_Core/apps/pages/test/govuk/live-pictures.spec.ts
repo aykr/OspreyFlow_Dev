@@ -363,7 +363,7 @@ test.describe("the Icons menu, kept in this browser", () => {
     }
   }));
 
-  test("GW159: the Picture part's thumbnail is named for the item it shows, not for the fact that it has one (the owner's condition for 0.7.5)", run(async (page) => {
+  test("R228 A: the Picture part's thumbnail is named for the item it shows, not for the fact that it has one (the owner's condition for 0.7.5)", run(async (page) => {
     // With the file store hung the thumbnail is a broken image and its alt is all a person gets.
     await walkTo(page, "Pier office");
     await setPictureFromMenu(page);

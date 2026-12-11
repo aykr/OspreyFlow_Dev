@@ -640,6 +640,10 @@ _OTHER_INCIDENTS: tuple[tuple[str, str, date, tuple[str, ...], str], ...] = (
 #: The outside number nobody owns: in the PID block, in no other file of the repository.
 _UNIDENTIFIED = ("07700 900718", "+447700900718")
 _COORDINATOR = ("07700 900640", "+447700900640")
+#: The coordinator's number as the PID writes it and as the store keeps it. The chapter play
+#: (`scripts/play_pid_chapters.py`) and its test read it from here, because `test_pid_plan` holds
+#: that no other file of the repository writes it.
+COORDINATOR_NUMBER, COORDINATOR_NUMBER_E164 = _COORDINATOR
 
 
 @dataclass(frozen=True)

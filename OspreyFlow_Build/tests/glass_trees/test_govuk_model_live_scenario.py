@@ -273,7 +273,9 @@ def test_the_walks_press_every_step() -> None:
             assert f"walk(page, {step})" in text, step
     assert "javaScriptEnabled: false" in off and "javaScriptEnabled: false" not in keyboard
     walk = read(WALK)
-    for needle in ('keyboard.press("Enter")', '"Make this draft live"', '"Make live"', "is live", '"See the version history"', "Open a draft from version", '"Reference lists, and adding one from a file"', '"Add a list"', *[f"export async function {s}(" for s in STEPS]):
+    # Enter is pressed by the shared helper, `focusThenEnter(` (item 3), or by a literal press.
+    assert 'keyboard.press("Enter")' in walk or "focusThenEnter(" in walk
+    for needle in ('"Make this draft live"', '"Make live"', "is live", '"See the version history"', "Open a draft from version", '"Reference lists, and adding one from a file"', '"Add a list"', *[f"export async function {s}(" for s in STEPS]):
         assert needle in walk, needle
     assert ".click(" not in walk
 

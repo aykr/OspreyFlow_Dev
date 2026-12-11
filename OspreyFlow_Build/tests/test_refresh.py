@@ -22,8 +22,10 @@ from harness.keycloak_theme import (
     KEYCLOAK_GZIP_CACHE,
     THEME_DIRECTORY,
     THEME_NAME,
+    login_theme_options,
     write_login_theme,
 )
+from schemas.deployment import OspreyConfig
 from scripts import refresh
 
 SECRETS = "OSPREY_POSTGRES_PASSWORD=pg-secret-77\nOSPREY_KEYCLOAK_PORT=8081\n"
@@ -68,7 +70,10 @@ def repo(tmp_path: Path) -> Path:
     tokens = tmp_path / "packages" / "design" / "tokens.css"
     tokens.parent.mkdir(parents=True)
     tokens.write_text(TOKENS, encoding="utf-8")
-    write_login_theme(out, tokens_css=TOKENS)  # the theme is already current
+    # The theme is already current: written with the options the refresh itself derives from a deployment
+    # with no `osprey.yaml` (N9 added the Glass's address and the help link to the page, so a theme
+    # written with none is no longer the one refresh finds).
+    write_login_theme(out, tokens_css=TOKENS, **login_theme_options(OspreyConfig()))
     return tmp_path
 
 

@@ -327,7 +327,9 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
         code = without_comments(name, body)
         if "page.mouse" in code or ".click(" in code:
             found.append(f"{name} uses a pointer")
-        if "keyboard.press" not in code:
+        # `focusThenEnter(` (test/govuk/focusThenEnter.ts) is the walks' one way to press Enter on an
+        # element (item 3, R228): a spec that uses it presses a key as a literal press does.
+        if "keyboard.press" not in code and "focusThenEnter(" not in code:
             found.append(f"{name} presses no key")
         if "pipeline-step" not in code and "Step 1" not in code:
             found.append(f"{name} reaches no step")

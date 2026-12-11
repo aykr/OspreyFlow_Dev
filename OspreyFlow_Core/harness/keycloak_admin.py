@@ -235,7 +235,9 @@ def ensure_realm_session_lifetimes(
         f"{issuer}/admin/realms/{realm}", token=token, data={**current, **rules}, method="PUT"
     )
     if status not in (200, 204):
-        raise RealmConfigurationFailed(f"setting the realm's session lifetimes was refused: {status}")
+        raise RealmConfigurationFailed(
+            f"setting the realm's session lifetimes was refused: {status}"
+        )
     return f"session lifetimes: set to {hours} hours (the sign-in lasts, idle or in all)"
 
 

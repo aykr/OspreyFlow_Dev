@@ -33,7 +33,8 @@ THEME_NAME = LOGIN_THEME_NAME
 #: What the realm calls itself on the sign-in page and in the tab title.
 DISPLAY_NAME = REALM_DISPLAY_NAME
 
-#: The Glass's own page that says to ask an administrator, where "I can't sign in" leads when the deployment names no
+#: The Glass's own page that says to ask an administrator, where "I can't sign
+#: in" leads when the deployment names no
 #: help page and has no mail (N9 decision 2; `apps/pages/server/frontDoor.ts`).
 SIGN_IN_HELP_PATH = "/sign-in-help"
 
@@ -94,7 +95,8 @@ _INSTRUCTION = (
     "password there instead."
 )
 
-#: N9 (R242, R246): what the identity provider's own error page is titled, as the service's own failure page is.
+#: N9 (R242, R246): what the identity provider's own error page is titled, as the service's own
+#: failure page is.
 _PROBLEM = "Sorry, there is a problem with the service"
 
 _MESSAGES = f"""\
@@ -162,8 +164,10 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   color: var(--text-primary);
   font-family: var(--ui);
 }
-/* N9 (R242, R246): the page is a plain column, not a centred card. It starts at the top of the page's own
-   width (GOV.UK's 960px container, its gutters), and the form is a 640px column inside it, left-aligned. */
+/* N9 (R242, R246): the page is a plain column, not a centred card. It starts at the top of the
+   page's own
+   width (GOV.UK's 960px container, its gutters), and the form is a 640px column inside it,
+      left-aligned. */
 .pf-v5-c-login {
   display: block;
   min-height: 0;
@@ -174,7 +178,7 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
-  padding: var(--sp-32) var(--govuk-gutter, var(--sp-24)) var(--sp-40);
+  padding: var(--sp-32) var(--sp-24) var(--sp-40);
 }
 /* Keycloak's own sheet puts the header in a second grid column from 1200px up, which left the name
    floating to the right of the card. One column, header first, above the card, a set distance
@@ -274,7 +278,8 @@ html, body, .login-pf, .login-pf-page, .pf-v5-c-login {
 .pf-v5-c-input-group .pf-v5-c-form-control:not(:last-child) {
   border-radius: var(--r-control) 0 0 var(--r-control);
 }
-/* The action colour is a token (N9): the brass under the OspreyFlow brand, GOV.UK's green under GOV.UK's. */
+/* The action colour is a token (N9): the brass under the OspreyFlow brand,
+   GOV.UK's green under GOV.UK's. */
 .pf-v5-c-button.pf-m-primary {
   background: var(--action);
   border: 1px solid var(--action);
@@ -338,7 +343,8 @@ a:hover { color: var(--brass-hover); }
   margin: 0 0 var(--sp-16); color: var(--text-tertiary);
   font: 400 var(--fs-13) / var(--lh-13) var(--ui);
 }
-/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute; so does an alert's `display: flex` (the refusal
+/* Keycloak's sheet gives the form `display: grid`, which beats the `hidden` attribute; so does an
+   alert's `display: flex` (the refusal
    the card's script lifts into its error summary, N9, leaves the alert in place, hidden). */
 #kc-form-login[hidden] { display: none !important; }
 .pf-v5-c-alert[hidden], #input-error[hidden] { display: none !important; }
@@ -348,15 +354,19 @@ a:hover { color: var(--brass-hover); }
 }
 /* N9: "I can't sign in", under Continue. A link, in the page's link colour, underlined. */
 .osprey-cant-sign-in { margin: var(--sp-16) 0 0; font: 400 var(--fs-13) / var(--lh-13) var(--ui); }
-.osprey-cant-sign-in a { border-bottom: 0; text-decoration: underline; text-underline-offset: 0.15em; }
-/* N9: the error summary, at the top of the card: a bordered box in the error colour that the script focuses. */
+.osprey-cant-sign-in a { border-bottom: 0; text-decoration: underline; text-underline-offset:
+  0.15em; }
+/* N9: the error summary, at the top of the card: a bordered box in the error colour that the
+   script focuses. */
 .osprey-error-summary {
   box-sizing: border-box; margin: 0 0 var(--sp-24); padding: var(--sp-16) var(--sp-20);
   border: 5px solid var(--error); color: var(--text-primary);
 }
-/* PatternFly gives the first child of the card 48px above it (`.pf-v5-c-login__main > :first-child`), a band above the summary's heading
+/* PatternFly gives the first child of the card 48px above it (`.pf-v5-c-login__main >
+   :first-child`), a band above the summary's heading
    (measured on a real server, N9's live proof): the box has the padding it declares. */
-.pf-v5-c-login__main > .osprey-error-summary.osprey-error-summary:first-child { padding-block-start: var(--sp-16); }
+.pf-v5-c-login__main > .osprey-error-summary.osprey-error-summary:first-child {
+  padding-block-start: var(--sp-16); }
 .osprey-error-summary:focus { outline: var(--focus-width) solid var(--focus); outline-offset: 0; }
 .osprey-error-summary h2 {
   margin: 0 0 var(--sp-12); color: var(--text-primary);
@@ -408,63 +418,25 @@ def read_sign_in_script() -> str:
         ) from error
 
 
-#: Under the GOV.UK brand the OspreyFlow mark and wordmark give way to the GOV.UK header the chrome
-#: script adds; everything else is re-themed by `tokens.css`'s brand block.
-_GOVUK_RULES = """
-[data-brand="govuk"] .osprey-wordmark,
-[data-brand="govuk"] #kc-header-wrapper::before { display: none; }
-[data-brand="govuk"] #kc-header { display: none; }
+#: The GOV.UK rules of the sign-in page, in the GOV.UK theme's own folder (ADR-152 Amendment 4;
+#: R271, probe fix 5): they were a string here, which `test_theme_rules` finds as theme rules
+#: outside their theme.
+GOVUK_SIGN_IN_SOURCE = (
+    Path(__file__).resolve().parents[1] / "packages" / "themes" / "govuk" / "sign_in.css"
+)
 
-/* N9: the page is the frame's own, as the pages' frame draws it (the strip, the black bar, the grey band and the phase banner
-   above; the footer below), so the footer stays at the foot of a short page. */
-[data-brand="govuk"] body { display: flex; flex-direction: column; min-height: 100vh; }
-[data-brand="govuk"] .pf-v5-c-login { flex: 1 0 auto; }
-.osprey-marking {
-  box-sizing: border-box; padding: var(--sp-4); background: var(--surface-sunken);
-  border-bottom: 1px solid var(--border); color: var(--text-primary);
-  font: 700 1rem / 1.25 var(--ui); letter-spacing: 0.5px; text-align: center;
-}
-.osprey-service-band { background: var(--surface-band); border-bottom: 1px solid var(--border); }
-.osprey-service-band__name {
-  display: block; padding: var(--sp-12) 0; color: var(--text-primary);
-  font: 700 1.1875rem / 1.25 var(--ui);
-}
-.osprey-header-initials {
-  display: inline-block; min-width: 1.5em; margin-inline-end: var(--sp-8); padding: 0 4px;
-  border: 2px solid currentColor; font-weight: 700; line-height: 1.25; text-align: center;
-}
-/* GOV.UK's own look for the form (the Design System's text input, label and button). */
-[data-brand="govuk"] .pf-v5-c-form__label-text, [data-brand="govuk"] label {
-  color: var(--text-primary); font-weight: 700;
-}
-[data-brand="govuk"] .pf-v5-c-form-control {
-  border: 2px solid var(--text-primary);
-}
-[data-brand="govuk"] .pf-v5-c-form-control { display: block; box-sizing: border-box; width: 100%; max-width: 460px; height: 40px; }
-/* N9 live proof: the password's box and its show button are one row, the button at the field's end (as the prototype's field is one box, not two stacked),
-   with or without an error; the error icon Keycloak puts after the input is not drawn, since the summary, the red border and the words say it. */
-[data-brand="govuk"] .pf-v5-c-input-group { display: flex; align-items: stretch; width: 100%; max-width: 460px; border: 0; padding: 0; }
-[data-brand="govuk"] .pf-v5-c-input-group .pf-v5-c-input-group__item.pf-m-fill { flex: 1 1 auto; min-width: 0; }
-[data-brand="govuk"] .pf-v5-c-input-group .pf-v5-c-form-control { max-width: none; }
-[data-brand="govuk"] .pf-v5-c-form-control__utilities { display: none; }
-[data-brand="govuk"] .pf-v5-c-form-control input {
-  box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 var(--sp-8); border: 0; outline: 0; background: transparent; font-family: var(--ui); letter-spacing: 0;
-}
-/* The organisation bar the pages' frame draws (plain.css, "the Generic header"): black, 40px, the name in white 16px bold. */
-[data-brand="govuk"] .govuk-header {
-  background: var(--text-primary); border-bottom: 0; padding-block: 0;
-}
-[data-brand="govuk"] .govuk-header__container { border-bottom: 0; padding-block: var(--sp-8); }
-[data-brand="govuk"] .govuk-header__organisation-name { font: 700 1rem / 1.5 var(--ui); word-spacing: normal; letter-spacing: normal; }
-[data-brand="govuk"] .pf-v5-c-form-control:focus-within {
-  border-color: var(--focus-ink); outline: var(--focus-width) solid var(--focus);
-  box-shadow: inset 0 0 0 2px var(--focus-ink);
-}
-[data-brand="govuk"] .pf-v5-c-form-control:has(input[aria-invalid="true"]) { border-color: var(--error); }
-[data-brand="govuk"] .pf-v5-c-button.pf-m-primary {
-  border: 0; border-radius: 0; font-weight: 400; min-height: 0; padding: 8px 10px 7px;
-}
-"""
+
+def read_govuk_sign_in_rules() -> str:
+    """The GOV.UK sign-in rules as they are on disk. Raises rather than ship a GOV.UK page
+    unstyled."""
+    try:
+        return "\n" + GOVUK_SIGN_IN_SOURCE.read_text(encoding="utf-8")
+    except OSError as error:
+        raise FileNotFoundError(
+            f"the GOV.UK sign-in stylesheet was not found at {GOVUK_SIGN_IN_SOURCE}; "
+            "nothing was rendered"
+        ) from error
+
 
 
 def read_govuk_chrome_script() -> str:
@@ -532,9 +504,12 @@ def render_login_theme(
     # and `sign_in_form.js` says the same, matching the reset message's first words.
     messages = messages.replace("'", "''")
     flag = "true" if reset_by_email else "false"
-    # N9 decision 2: what the card cannot know for itself, written every time (an absent key is never read as a setting).
-    # The service's name is the deployment's (`appearance.service_name`), else the realm's own display name, which the
-    # script reads from the header when this is null (so the product's name never appears in a word of ours: R102).
+    # N9 decision 2: what the card cannot know for itself, written every time (an absent key is
+    # never read as a setting).
+    # The service's name is the deployment's (`appearance.service_name`), else the
+    # realm's own display name, which the
+    # script reads from the header when this is null (so the
+    # product's name never appears in a word of ours: R102).
     told = {
         "serviceName": appearance.service_name if appearance is not None else None,
         "accountHelp": account_help,
@@ -560,7 +535,8 @@ def render_login_theme(
         "glassOrigin": (glass_origin or "").rstrip("/"),
     }
     if marking is not None:
-        # N9: the deployment's own marking, for the strip above the black bar; absent when none is given.
+        # N9: the deployment's own marking, for the strip above the black bar; absent when none is
+        # given.
         settings["marking"] = marking
     if appearance.banner_text is not None:
         # ADR-132 Amendment 7; absent when unset, so the theme is byte for byte as it was.
@@ -573,7 +549,9 @@ def render_login_theme(
     )
     # An @import is honoured only before every other rule.
     files[THEME_STYLESHEET] = (
-        f'@import url("{GOVUK_STYLESHEET_URL}");\n' + files[THEME_STYLESHEET] + _GOVUK_RULES
+        f'@import url("{GOVUK_STYLESHEET_URL}");\n'
+        + files[THEME_STYLESHEET]
+        + read_govuk_sign_in_rules()
     )
     # The typeface needs the address as well as the switch (GDS Transport's licence: ADR-152
     # Amendment 2 item 3), and the address is the browser's, so the script decides it;

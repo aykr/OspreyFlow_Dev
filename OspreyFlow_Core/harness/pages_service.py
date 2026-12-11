@@ -124,7 +124,8 @@ def service_environment(config: OspreyConfig, *, with_sign_in: bool) -> dict[str
         "OSPREY_PAGES_GLYPHS_DIR": GLYPHS_CONTAINER_PATH,
     }
     environment.update(frame_environment(config))
-    # R261: written only above the default, so a deployment that does not set it is rendered as it was.
+    # R261: written only above the default, so a deployment that does not set it is rendered as it
+    # was.
     hours = config.governance.session_hours or 8
     if hours != 8:
         environment["OSPREY_PAGES_SESSION_HOURS"] = str(hours)

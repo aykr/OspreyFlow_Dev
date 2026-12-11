@@ -104,7 +104,10 @@ def test_the_store_defines_each_and_a_definition_is_not_a_use() -> None:
 
 NAME_CONFINED = {
     "links_resting_on": {SEED_MODULE},
-    "unreverted_loads": {SEED_MODULE},
+    # R245 and R272: the lost-write audit (`scripts/audit_lost_writes.py`) lists each unreverted load
+    # to check it against the store, an operator's command like the seed, never routed
+    # (`test_unfiltered_node_lookup_confined.py` holds that no service imports it).
+    "unreverted_loads": {SEED_MODULE, "scripts/audit_lost_writes.py"},
 }
 
 

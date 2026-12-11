@@ -317,6 +317,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     # saved, tested, made live or asked to go live; with the other rule actions.
     "read_rule_datasets", "rule_draft_saved", "rule_tested", "rule_made_live",
     "rule_make_live_proposed",
+    # R261 (the start step): a column-private rule's alerts moved to the rule's owner, one row for
+    # each rule, naming the rule and the alert ids and nothing else (`services/api/alerts.py`).
+    "private_rule_alerts_moved_to_owner",
     "access_admin_override", "access_denied", "add_by_identifiers", "add_by_ids", "add_pack_item",
     "alert_assigned", "alert_canvas", "alert_claimed", "alert_close_approved",
     "alert_close_proposed", "alert_close_sent_back", "alert_disposed", "alert_released",

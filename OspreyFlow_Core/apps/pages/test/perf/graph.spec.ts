@@ -24,6 +24,7 @@
 //   PAGES_PERF_PLANT_FIRST_FRAME_MS=<ms>   the harness waits this long before it calls `mountGraph`
 //   PAGES_PERF_PLANT_STALL_MS=<ms>         each frame Sigma draws busy-waits this long in its own `afterRender`
 // and PAGES_PERF_RECORD=<file> appends each figure there as a JSON line, for the three-run record.
+import type {} from "../support/graphWindow.js";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { hostname, cpus, tmpdir } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
@@ -50,11 +51,6 @@ const SWEEP_GATE_MS = 3_000;
 
 declare global {
   interface Window {
-    __GRAPH__?: {
-      graph: { order: number; size: number };
-      renderer: { on(event: "afterRender", listener: () => void): void; getSetting(name: string): unknown };
-      expand(data: unknown): Promise<number>;
-    };
     __FIXTURE__?: { generateExpansion(count: number): unknown };
     /** For each half of the readiness signal, what had been drawn and shown when it was given (the harness's own watch). */
     __AT_SIGNAL__?: { signal: string; rendersAfterMount: number; framesSinceFirstRender: number }[];

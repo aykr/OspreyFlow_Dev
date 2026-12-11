@@ -75,7 +75,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from demo_fixtures import pid_chapter12, pid_files, pid_monitoring
+from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan
 
 #: The persona, and the username the identity provider signs it in as (`harness.realm`'s demo
 #: accounts).
@@ -93,7 +93,7 @@ RUN_SHEET_ROWS: Mapping[str, int] = {
     pid_chapter12.READS_FILE: 25_307,
 }
 
-COORDINATOR_NUMBER = "07700 900640"
+COORDINATOR_NUMBER = pid_plan.COORDINATOR_NUMBER  # not written here: test_pid_plan (J2)
 #: The rule editor's two people (ADR-146 Amendment 9): the case's Author writes and tests; another
 #: holder of `deploy_rules` at the Editor level makes it live, never the writer (409
 #: `rule_writer_cannot_deploy`). The demo analyst is that other person; no account or role is added.
@@ -295,8 +295,8 @@ _NUMBER = re.compile(r"\+?\d[\d ]{8,}\d")
 
 
 def _number_of(*texts: str) -> str:
-    """The telephone number a row names, as digits in international form (07700 900640 and
-    +447700900640 are one)."""
+    """The telephone number a row names, as digits in international form (a national and an
+    international writing of one number are one)."""
     for text in texts:
         found = _NUMBER.search(text)
         if found:

@@ -1,7 +1,7 @@
 // N9 (R242 and R246), `CLAUDE.md` rule 13: the new links of the service's own states are reached and activated by keyboard alone, in Chromium,
 // against the pages server started for the GOV.UK tree: "Go to Home" on the Page not found page, and "Back to sign in" on the help page that "I can't
 // sign in" leads to when the deployment names no help page and has no mail. No `page.mouse`, no `.click()`. ("I can't sign in" itself is on the identity
-// provider's page: `OspreyFlow_Build/tests/keycloak_theme/keyboard_sign_in.test.mjs` walks it.)
+// provider's page: the sign-in theme's own `keyboard_sign_in.test.mjs` walks it.)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
