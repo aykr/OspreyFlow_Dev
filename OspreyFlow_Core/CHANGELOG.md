@@ -35,6 +35,10 @@ Towards 0.7.5. The foundation is built; the pages are converted in batches that 
 - **The places carry task names:** Analyse networks, Load data, and Rules and alerts.
 - **Known build gap: the cloud-platform shape.** It needs organisation sign-in (Entra), which is not in 0.7.5, so its installer still
   refuses it, as in 0.7.0.
+- **The graph store stays on ArcadeDB 26.10.1.** Its advisory CVE-2026-119577 concerns connections over ArcadeDB's Postgres, Bolt,
+  MongoDB and Redis wire protocols. OspreyFlow uses HTTP only and starts none of those servers; the store's HTTP port is published on
+  loopback only on a laptop and not at all in the cluster, so the advisory's path is not reachable. The upgrade comes in 0.7.6
+  (ADR-101 Amendment 3).
 
 **Fixed.**
 
