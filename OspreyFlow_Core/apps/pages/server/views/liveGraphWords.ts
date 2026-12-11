@@ -95,6 +95,8 @@ export const LIVE_WORDS = {
   emptyAfter: ", search this case, or use Tools to find connections.",
   legendItems: "Item types on the graph",
   legendLinks: "Link types on the graph",
+  // R259: how a link is known, drawn as its stroke: the rows reuse `provenancePlain`'s words (Recorded, Inferred by a model..., Not yet matched).
+  legendStrokes: "How a link is known",
   // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
   icons: "Icons",
   iconsTitle: "Draw items with",

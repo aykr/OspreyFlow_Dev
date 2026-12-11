@@ -62,6 +62,10 @@ vi.mock("sigma", async () => {
     scheduleRender(): void {
       this.renderFrame ??= requestAnimationFrame(() => this.render());
     }
+    /** What Sigma's `scaleSize(1)` is, for the module's strokes (R259): 2 makes a dash's unit a screen pixel, as the live page's graph has it. */
+    scaleSize(): number {
+      return 2;
+    }
     kill(): void {
       this.removeAllListeners();
     }
@@ -125,7 +129,11 @@ afterEach(() => {
 });
 
 /** R259: the dashed layer reads each link's own dash and gap; a link with none is solid (the layer's default is one dash too long to end). */
-const DASHED_LAYER = { dashSize: { attribute: "dashSize", default: 100_000 }, gapSize: { attribute: "gapSize", default: 4 } };
+const DASHED_LAYER = { dashSize: { attribute: "dashSize", default: 100_000 }, gapSize: { attribute: "gapSize", default: 4 }, align: 0 };
+/** Sigma reads a layer's per-link attribute only when the edge primitives declare it as a variable: without them every link drew the layer's
+ * default (seen in a real browser, 11 December 2026), so the dash and the gap are declared here. */
+const STROKE_VARIABLES = { dashSize: { type: "number", default: 100_000 }, gapSize: { type: "number", default: 4 } };
+const DASHED_EDGES = { variables: STROKE_VARIABLES, layers: [{ dashed: DASHED_LAYER }] };
 
 describe("R259: the stroke each link is drawn with, by how it is known (spec 02, Provenance is stroke)", () => {
   it("is solid for asserted, dashed 8 on and 4 off for inferred, dotted 3 on and 4 off for unresolved, in screen pixels", () => {
@@ -162,7 +170,7 @@ describe("R259: the stroke each link is drawn with, by how it is known (spec 02,
     mountGraph(container(), generateFixture(100, DASHED_BELOW_LINKS - 1));
     mountGraph(container(), generateFixture(100, DASHED_BELOW_LINKS));
     const [below, above] = seen.options as { primitives?: unknown }[];
-    expect(below?.primitives).toEqual({ edges: { layers: [{ dashed: DASHED_LAYER }] } });
+    expect(below?.primitives).toEqual({ edges: DASHED_EDGES });
     expect(above?.primitives).toBeUndefined();
   });
 });
@@ -181,7 +189,7 @@ describe("the budget page's Sigma settings", () => {
           enableEdgeEvents: true,
           labelRenderedSizeThreshold: 0,
         },
-        primitives: { edges: { layers: [{ dashed: DASHED_LAYER }] } },
+        primitives: { edges: DASHED_EDGES },
       },
     ]);
   });
@@ -204,7 +212,7 @@ describe("the budget page's Sigma settings", () => {
       {
         settings: { hideEdgesOnMove: true, renderLabels: true, renderEdgeLabels: true, enableEdgeEvents: true, labelRenderedSizeThreshold: 0 },
         primitives: {
-          edges: { layers: [{ dashed: DASHED_LAYER }] },
+          edges: DASHED_EDGES,
           nodes: {
             shapes: options[0]?.primitives.nodes.shapes,
             variables: { image: { type: "string", default: "" } },

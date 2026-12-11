@@ -80,7 +80,7 @@ test("GS3: a dashed link and a dotted link are picked at a point in a gap of the
   });
   const png = await page.screenshot();
   /** The x of a pixel in the middle of the link where the page shows no ink, between two that do: a gap, found from the paint. */
-  const gapOf = async (from: { x: number; y: number }, to: { x: number; y: number }): Promise<{ x: number; y: number; inks: number }> =>
+  const gapOf = async (from: { x: number; y: number }, to: { x: number; y: number }): Promise<{ x: number; y: number; inks: number; text: string }> =>
     page.evaluate(
       async ([b64, p, q]) => {
         const img = new Image();
@@ -94,29 +94,31 @@ test("GS3: a dashed link and a dotted link are picked at a point in a gap of the
         const a = p as { x: number; y: number };
         const b = q as { x: number; y: number };
         const y = Math.round(a.y);
-        const row = (x: number): number => {
-          const d = g.getImageData(Math.round(x), y, 1, 1).data;
-          const dark = Math.min(...[-1, 0, 1].map((dy) => g.getImageData(Math.round(x), y + dy, 1, 1).data.slice(0, 3).reduce((s, v) => s + v, 0)));
-          return d.length > 0 ? dark : 765;
-        };
+        // Ink is what differs from the page's ground, found on the blank ground 20 pixels below the link (the page here is dark, and the
+        // stage's own ground is whatever the theme sets, so ink is never read as "dark").
+        const sum = (x: number, yy: number): number => g.getImageData(Math.round(x), Math.round(yy), 1, 1).data.slice(0, 3).reduce((s, v) => s + v, 0);
+        const ground = sum((a.x + b.x) / 2, a.y + 20);
+        const row = (x: number): number => Math.max(...[-1, 0, 1].map((dy) => Math.abs(sum(x, y + dy) - ground)));
         const left = Math.round(a.x + (b.x - a.x) * 0.3);
         const right = Math.round(a.x + (b.x - a.x) * 0.7);
         let inks = 0;
         let found = -1;
+        let text = "";
         for (let x = left; x <= right; x++) {
-          const ink = row(x) < 560;
+          const ink = row(x) > 90;
           if (ink) inks++;
-          // A gap pixel: clear, with ink two pixels either side (a whole gap's middle, not an antialiased edge).
-          if (!ink && found < 0 && row(x - 2) < 560 && row(x + 2) < 560 && row(x - 1) >= 560) found = x;
+          text += ink ? "1" : "0";
+          // A gap pixel: clear, its neighbour before it clear too, and ink two or three pixels off on either side (a 4-pixel gap's middle, not an antialiased edge).
+          if (!ink && found < 0 && row(x - 1) <= 90 && [x - 3, x - 2].some((n) => row(n) > 90) && [x + 2, x + 3].some((n) => row(n) > 90)) found = x;
         }
-        return { x: found, y, inks };
+        return { x: found, y, inks, text };
       },
       [png.toString("base64"), from, to] as const,
     );
   const dashed = await gapOf(ends.a, ends.b);
   const dotted = await gapOf(ends.c, ends.d);
-  expect(dashed.x, `no gap found along the dashed link (${dashed.inks} ink pixels)`).toBeGreaterThan(0);
-  expect(dotted.x, `no gap found along the dotted link (${dotted.inks} ink pixels)`).toBeGreaterThan(0);
+  expect(dashed.x, `no gap found along the dashed link (${dashed.inks} ink pixels): ${dashed.text}`).toBeGreaterThan(0);
+  expect(dotted.x, `no gap found along the dotted link (${dotted.inks} ink pixels): ${dotted.text}`).toBeGreaterThan(0);
 
   const hits = async (): Promise<string[]> => page.evaluate(() => [...window.__HITS__]);
   // Control, first: a point 15 pixels off the link, on the blank ground between the two links, picks nothing.
@@ -124,13 +126,34 @@ test("GS3: a dashed link and a dotted link are picked at a point in a gap of the
   await page.waitForTimeout(150);
   expect(await hits(), "a click off the link").toEqual([]);
 
-  await page.mouse.click(dashed.x, dashed.y);
-  await page.waitForTimeout(150);
-  expect(await hits(), `a click in a gap of the dashed link at ${dashed.x},${dashed.y}`).toEqual(["dashed"]);
+  // Control, second: a point on a dash of the dashed link picks it, so that a click in a gap that picks nothing is the gap's doing and not
+  // the pointer's (a dash's middle is six pixels before the middle of the gap after it). The link is a pixel or two thick and the screenshot
+  // gives its row to the pixel, so the row that picks it is found on the dash first (the pick is held to the same row in the gap below).
+  let row = Number.NaN;
+  for (const dy of [0, -1, 1, -2, 2]) {
+    await page.mouse.move(dashed.x - 6, dashed.y + dy, { steps: 4 });
+    await page.waitForTimeout(250);
+    await page.mouse.click(dashed.x - 6, dashed.y + dy);
+    await page.waitForTimeout(150);
+    if ((await hits()).length > 0) {
+      row = dy;
+      break;
+    }
+  }
+  expect(row, `no click on a dash of the dashed link at ${dashed.x - 6},${dashed.y} (or a row either side) picked it`).not.toBeNaN();
+  expect(await hits(), "a click on a dash of the dashed link").toEqual(["dashed"]);
 
-  await page.mouse.click(dotted.x, dotted.y);
+  await page.mouse.move(dashed.x, dashed.y + row, { steps: 4 });
+  await page.waitForTimeout(250);
+  await page.mouse.click(dashed.x, dashed.y + row);
   await page.waitForTimeout(150);
-  expect(await hits(), `a click in a gap of the dotted link at ${dotted.x},${dotted.y}`).toEqual(["dashed", "dotted"]);
+  expect(await hits(), `a click in a gap of the dashed link at ${dashed.x},${dashed.y + row}`).toEqual(["dashed", "dashed"]);
+
+  await page.mouse.move(dotted.x, dotted.y + row, { steps: 4 });
+  await page.waitForTimeout(250);
+  await page.mouse.click(dotted.x, dotted.y + row);
+  await page.waitForTimeout(150);
+  expect(await hits(), `a click in a gap of the dotted link at ${dotted.x},${dotted.y}`).toEqual(["dashed", "dashed", "dotted"]);
 });
 
 declare global {

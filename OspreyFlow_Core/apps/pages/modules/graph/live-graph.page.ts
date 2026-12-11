@@ -51,7 +51,7 @@ import type { BubblesBy } from "./liveGroups.js";
 import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
 import type { Community } from "@ospreyflow/glass-shared";
 import { dragTargets, nudgeFor } from "@ospreyflow/glass-shared";
-import { INSPECTOR_WORDS } from "@ospreyflow/glass-shared";
+import { INSPECTOR_WORDS, provenancePlain } from "@ospreyflow/glass-shared";
 import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
@@ -1453,6 +1453,33 @@ function start(): void {
       legendList.append(li);
     }
     drawLegendItems();
+    drawLegendStrokes();
+  };
+  // R259: how a link is known, each state on the graph with the stroke it is drawn in (solid, dashed, dotted) and `provenancePlain`'s words;
+  // a state with no link on the graph is not listed, and nothing is listed while the legend is folded.
+  const strokesBox = byId("live-graph-legend-strokes");
+  const strokesList = byId("live-graph-legend-strokes-list");
+  const drawLegendStrokes = (): void => {
+    if (!strokesBox || !strokesList) return;
+    const present = new Set<string>();
+    graph()?.forEachEdge((_id, attributes) => {
+      const state = (attributes as { data?: { provenance?: { state?: unknown } } }).data?.provenance?.state;
+      present.add(state === "inferred" || state === "unresolved" ? state : "asserted");
+    });
+    strokesBox.hidden = legend.folded || present.size === 0;
+    strokesList.replaceChildren(
+      ...(["asserted", "inferred", "unresolved"] as const)
+        .filter((state) => present.has(state))
+        .map((state) => {
+          const li = el("li");
+          li.setAttribute("data-state", state);
+          const line = el("span");
+          line.className = `live-graph__line live-graph__line--${state}`;
+          line.setAttribute("aria-hidden", "true");
+          li.append(line, provenancePlain(state));
+          return li;
+        }),
+    );
   };
   // G4 GRAPH (d, row 7): the item types on the graph, each with how many, above the link types (wave2f screen 2's legend).
   const legendItems = byId("live-graph-legend-items");
@@ -2179,7 +2206,7 @@ function start(): void {
       const haloColour = getComputedStyle(canvas).getPropertyValue("--focus").trim();
       handle = mountGraph(
         canvas,
-        { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, _a, source, target) => ({ id, source, target })) },
+        { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, a, source, target) => ({ id, source, target, state: a.data.provenance?.state })) },
         // G4 GRAPH (d, rows 6 and 7): the zoom, the legend and the selection bar lie on the canvas, so the drawing keeps a margin inside
         // its edges, where they sit, and an item drawn at an edge is not hidden under the selection bar it is chosen with.
         { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX }, ...(haloColour ? { halo: haloColour } : {}) },
@@ -2196,7 +2223,7 @@ function start(): void {
         if (!store.hasNode(id)) drawn.dropNode(id);
       });
       const nodes = store.filterNodes((id) => !drawn.hasNode(id)).map((id) => ({ id, type: store.getNodeAttribute(id, "data").type }));
-      const edges = store.filterEdges((id) => !drawn.hasEdge(id)).map((id) => ({ id, source: store.source(id), target: store.target(id) }));
+      const edges = store.filterEdges((id) => !drawn.hasEdge(id)).map((id) => ({ id, source: store.source(id), target: store.target(id), state: store.getEdgeAttribute(id, "data").provenance?.state }));
       void handle.expand({ nodes, edges }).then(() => {
         applyLooks();
         applyLegend();
