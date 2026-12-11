@@ -1622,8 +1622,18 @@ editor; the repository is the record.
   (`tests/ingest/test_rerun_events.py`). A recipe **without** `deduplicate` loads every row every
   time: its links gain an occurrence and its events load again, together, so the timeline and the
   occurrence counts agree; it is not idempotent and says nothing otherwise.
-- **Judged by the case's rules (ADR-109 ruling 1).** A run is judged by its case's typology rules
-  at the point each declares (`03_CONDUIT_MIDDLEWARE.md` §3.8a, §5.1). The run report carries
+- **Judged by the rules of every case reading its dataset (ADR-109 ruling 1; ADR-140 Amendment
+  26).** A run has no case (Amendment 25): it is judged, at the point each declares, by every active
+  typology rule of every case that reads the run's dataset, directly or through a composite holding
+  it (`DatasetStore.cases_reading`; `TypologyRuleStore.list_active_for_dataset`), and by every
+  whole-deployment rule (`03_CONDUIT_MIDDLEWARE.md` §3.8a, §5.1). Each rule runs as its author
+  (ADR-036), within its declared dataset, and is audited and raises its alerts **in its own case**,
+  whose queue alone shows them; never in another case, and never in the dataset's scope. A rule of a
+  case that does not read the dataset is not run. A held-row release asks the same rules. The run
+  report names a case's rule, and counts its alerts, only to a loader who may open that case
+  (rule 7); a whole-deployment rule to every loader, as before. A row held by a case's rule names
+  that rule only to a reviewer who may open the case; to any other it reads "a rule of a case you
+  cannot open held it" (Amendment 26 ruling (c)). The run report carries
   `rows_held` and `rule_notes`: what each rule raised, and any rows a failing pre-commit rule held
   for review — they reached no store, their places included. Publish's *Load result* shows both:
   "Rows held for review: N" and *What the case's rules did*, in the rules' own words (a fully held

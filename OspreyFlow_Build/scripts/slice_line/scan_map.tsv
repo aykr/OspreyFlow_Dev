@@ -17,6 +17,7 @@ tests/cloud_platform_backup/test_backups_rows.py	-	runs Docker (Helm, kubeconfor
 tests/cloud_platform_backup/test_platform_backup_claims.py	-	walks only its own temporary folder
 tests/cloud_platform_backup/test_platform_backup_map_keys.py	-	product backup code walks only its temporary claims folder
 tests/cloud_platform_backup/test_restore_graph.py	-	runs Docker (Helm, kubeconform or a stand-in store): not pure, so make test runs it; walks OspreyFlow_Build/tests/cloud_platform_backup/arcadedb/
+tests/conduit_common/test_s3_settings.py	OspreyFlow_Core/services/,OspreyFlow_Core/packages/,OspreyFlow_Core/scripts/,OspreyFlow_Core/harness/,OspreyFlow_Core/cli/	scans Python for the object-storage config's constructors and their callers
 tests/connectors/test_s3_connector_live.py	-	runs Docker (Helm, kubeconform or a stand-in store): not pure, so make test runs it; walks OspreyFlow_Build/tests/connectors/golden/s3/
 tests/cp_policy_check/test_cp_decommission_check.py	-	Named fixture; decommission check globs a temporary terraform folder
 tests/cp_policy_check/test_cp_egress_order.py	-	runs Docker (Helm, kubeconform or a stand-in store): not pure, so make test runs it; walks OspreyFlow_Core/deploy/helm/ospreyflow/
@@ -76,6 +77,7 @@ tests/services/api/test_deployment_ceiling_verify.py	-	walks only its temporary 
 tests/services/api/test_deployment_ceiling.py	-	walks only its own temporary folder
 tests/services/api/test_grading_setting.py	OspreyFlow_Core/packages/,OspreyFlow_Core/services/,OspreyFlow_Core/scripts/,OspreyFlow_Core/cli/,OspreyFlow_Core/harness/,OspreyFlow_Core/apps/pages/server/,OspreyFlow_Core/apps/pages/modules/	scans product sources for grading scheme names
 tests/services/api/test_ingest_sources.py	-	walks only its own temporary folder
+tests/services/api/test_list_rows_and_site_writes_off_the_loop.py	OspreyFlow_Core/services/,OspreyFlow_Core/cli/,OspreyFlow_Core/scripts/,OspreyFlow_Core/packages/	imports test_subscribed_lookup_call_sites, which scans Python for lookup callers; its own cases are in-process
 tests/services/api/test_list_rows_parquet_live.py	-	reads named golden files only
 tests/services/api/test_lite_job_loop.py	OspreyFlow_Core/services/	scans services for submitted job types
 tests/services/api/test_load_published_recipe_sites.py	OspreyFlow_Core/services/api/	scans services/api for recipe load sites
@@ -106,6 +108,7 @@ tests/test_demo_osprey_config_is_tier_1_only.py	OspreyFlow_Core/,OspreyFlow_Buil
 tests/test_doc_citations_check.py	OspreyFlow_Core/,OspreyFlow_Build/	find_broken() walks spec/process/tools/apps/services/etc.; cites anywhere
 tests/test_dockerignore.py	OspreyFlow_Core/,OspreyFlow_Build/,OspreyFlow_Data/,.claude/,.github/,CLAUDE.md	globs **/marker over the whole repository root
 tests/test_docs_pdf.py	OspreyFlow_Core/docs/	check() reads the real docs folder and rglobs docs/images
+tests/test_fetch_map_sources.py	-	walks only its own temporary tiles folder; runs the fetch script as the command line runs it
 tests/test_friction_assemble.py	-	Named 07_BUILD_PLAN.md; fragments globbed in a temporary folder
 tests/test_guide_6a_upgrade.py	-	Named fixtures rendered only
 tests/test_guide_navigation_words.py	OspreyFlow_Core/packages/glass-shared/src/,OspreyFlow_Core/apps/pages/tree-govuk/,OspreyFlow_Core/apps/pages/views/,OspreyFlow_Core/apps/pages/modules/,OspreyFlow_Core/apps/pages/server/views/,OspreyFlow_Core/apps/pages/server/admin/,OspreyFlow_Build/marketing_site/sites/org/,OspreyFlow_Build/marketing_site/sites/net/	scans Glass sources and site pages for navigation words
