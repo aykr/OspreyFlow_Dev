@@ -369,6 +369,8 @@ async def _case_route(
         app_module.get_handling_scheme: load_uk_le_scheme,
         app_module.get_analytics: lambda: object(),
         app_module.get_held_rows: lambda: held,
+        # The reject route's rule store (ADR-140 Am. 26 draft, ruling (c)); the route stops first.
+        app_module.get_typology_rules: lambda: object(),
         app_module.get_studio_recipes: lambda: recipes,
         app_module.get_authorized_studio_recipe: lambda: recipe,
         app_module.get_recipes_repo_root: lambda: "/nonexistent",
