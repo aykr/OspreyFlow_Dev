@@ -65,7 +65,7 @@ models:
     digest: 1b226e2802db
     download_bytes: 45960589
     publisher: {name: "sentence-transformers (Hugging Face)", country: US}
-    origin: {name: "Microsoft", country: null}
+    origin: {name: "Microsoft", country: US}
     licence: Apache-2.0
     jobs: [embedding]
 

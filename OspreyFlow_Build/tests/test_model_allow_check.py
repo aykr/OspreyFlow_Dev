@@ -39,7 +39,8 @@ from tools.layout import CORE
 
 CATALOGUE = CORE / "packages" / "schemas" / "model_catalogue.yaml"
 
-#: ADR-154's table: each catalogued model's publisher and origin, as read on 7 December 2026.
+#: ADR-154's table: each catalogued model's publisher and origin, as read on 7 December 2026, with Microsoft's
+#: seat read on 11 December 2026 (R273). An unread seat is planted by `_unread_minilm` where a test needs one.
 PARTIES: dict[str, tuple[tuple[str, str | None], tuple[str, str | None]]] = {
     "granite4:micro": (("IBM", "US"), ("IBM", "US")),
     "granite4:tiny-h": (("IBM", "US"), ("IBM", "US")),
@@ -48,7 +49,7 @@ PARTIES: dict[str, tuple[tuple[str, str | None], tuple[str, str | None]]] = {
     "smollm2:360m": (("Hugging Face", "US"), ("Hugging Face", "US")),
     "all-minilm:22m-l6-v2-fp16": (
         ("sentence-transformers (Hugging Face)", "US"),
-        ("Microsoft", None),
+        ("Microsoft", "US"),
     ),
     "moondream:1.8b-v2-q4_K_M": (("M87 Labs", "US"), ("M87 Labs", "US")),
     "Systran/faster-whisper-tiny.en": (("SYSTRAN", "FR"), ("OpenAI", "US")),
@@ -147,6 +148,18 @@ def _clean() -> tuple[dict[str, Any], dict[str, Any]]:
     return catalogue, _register_document(catalogue)
 
 
+def _unread_minilm() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Clean copies with one seat not read yet, as all-minilm's origin was until 11 December 2026: the
+    shape the shipped files take for a party whose seat is owed (`country: null` and a `must_read`)."""
+    catalogue, register = _clean()
+    _model(catalogue, "all-minilm:22m-l6-v2-fp16")["origin"]["country"] = None
+    origin = _row(register, "all-minilm:22m-l6-v2-fp16")["origin"]
+    origin["country"] = None
+    origin.pop("read", None)
+    origin["must_read"] = "Microsoft's registered seat, on its own legal page"
+    return catalogue, register
+
+
 def _row(register: dict[str, Any], name: str) -> dict[str, Any]:
     return next(r for r in register["rows"] if r.get("name") == name)
 
@@ -161,8 +174,14 @@ def _run(
     return model_allow_check.check(*_write(tmp_path, catalogue, register))
 
 
-def test_clean_copies_pass_with_the_one_unread_seat_unconfirmed(tmp_path: Path) -> None:
+def test_clean_copies_pass_with_nothing_unconfirmed(tmp_path: Path) -> None:
     result = _run(tmp_path, *_clean())
+    assert result.refused == [], result.refused
+    assert result.unconfirmed == [], result.unconfirmed
+
+
+def test_one_unread_seat_is_unconfirmed_not_refused(tmp_path: Path) -> None:
+    result = _run(tmp_path, *_unread_minilm())
     assert result.refused == [], result.refused
     assert len(result.unconfirmed) == 1 and "Microsoft" in result.unconfirmed[0], (
         result.unconfirmed
@@ -255,7 +274,14 @@ def test_a_register_only_row_is_checked_too(tmp_path: Path) -> None:
 
 
 def test_an_unread_seat_is_unconfirmed_and_refused_at_release(tmp_path: Path) -> None:
-    paths = _write(tmp_path, *_clean())
+    clean = _write(tmp_path, *_clean())
+    assert (
+        model_allow_check.main(
+            ["--catalogue", str(clean[0]), "--register", str(clean[1]), "--release"]
+        )
+        == 0
+    )
+    paths = _write(tmp_path, *_unread_minilm())
     assert (
         model_allow_check.main(
             ["--catalogue", str(paths[0]), "--register", str(paths[1])]
@@ -271,7 +297,7 @@ def test_an_unread_seat_is_unconfirmed_and_refused_at_release(tmp_path: Path) ->
 
 
 def test_a_seat_neither_read_nor_owed_is_refused(tmp_path: Path) -> None:
-    catalogue, register = _clean()
+    catalogue, register = _unread_minilm()
     del _row(register, "all-minilm:22m-l6-v2-fp16")["origin"]["must_read"]
     refused = _run(tmp_path, catalogue, register).refused
     assert any(
@@ -362,7 +388,7 @@ def _release(
 
 def test_both_release_paths_wait_for_an_unread_seat(tmp_path: Path) -> None:
     """ADR-154 decision 5: an unread seat holds a release as an unconfirmed licence does."""
-    catalogue, register = _clean()
+    catalogue, register = _unread_minilm()
     refusal = _release(tmp_path, catalogue, register)
     assert refusal is not None and "all-minilm" in refusal and "Microsoft" in refusal, (
         refusal
