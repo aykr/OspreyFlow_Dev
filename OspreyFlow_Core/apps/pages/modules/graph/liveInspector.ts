@@ -34,6 +34,7 @@ import type {
   InspectorItem,
   InspectorLinkDetails,
   InspectorNodeDetails,
+  InspectorPart,
   InspectorPlace,
   InspectorView,
 } from "@ospreyflow/glass-shared";

@@ -11,6 +11,7 @@
 // Which test fails if it is broken (rule 12):
 //  - a gap that cannot be picked (the link's pick reading the dash alone)                                                          -> GS3
 //  - the control: a point off the link picked as the link (the test counting any click as a pick)                                    -> GS3
+import type {} from "../support/graphWindow.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
@@ -70,10 +71,10 @@ test("GS3: a dashed link and a dotted link are picked at a point in a gap of the
   await page.waitForSelector('#graph[data-graph-state="ready"]', { state: "attached" });
   await page.waitForTimeout(500);
   const ends = await page.evaluate(() => {
-    const r = window.__GRAPH__.renderer;
-    const box = document.getElementById("graph").getBoundingClientRect();
+    const r = window.__GRAPH__!.renderer;
+    const box = document.getElementById("graph")!.getBoundingClientRect();
     const place = (id: string) => {
-      const p = r.graphToViewport({ x: window.__GRAPH__.graph.getNodeAttribute(id, "x"), y: window.__GRAPH__.graph.getNodeAttribute(id, "y") });
+      const p = r.graphToViewport({ x: window.__GRAPH__!.graph.getNodeAttribute(id, "x"), y: window.__GRAPH__!.graph.getNodeAttribute(id, "y") });
       return { x: box.left + p.x, y: box.top + p.y };
     };
     return { a: place("a"), b: place("b"), c: place("c"), d: place("d") };
@@ -159,9 +160,5 @@ test("GS3: a dashed link and a dotted link are picked at a point in a gap of the
 declare global {
   interface Window {
     __HITS__: string[];
-    __GRAPH__: {
-      renderer: { graphToViewport(p: { x: number; y: number }): { x: number; y: number } };
-      graph: { getNodeAttribute(id: string, name: string): number };
-    };
   }
 }
