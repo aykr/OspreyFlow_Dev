@@ -120,8 +120,10 @@ def test_the_real_tree_holds_the_rules_the_scouts_read() -> None:
         "packages/design/primitives.css",
         "packages/design/panelType.css",
         "packages/design/fonts.json",
-        "harness/keycloak_theme.py",
     } <= found
+    # `harness/keycloak_theme.py` held two of today's rules until 11 December 2026, when the sign-in page's GOV.UK rules moved into
+    # `packages/themes/govuk/sign_in.css` (probe fix 5): the scan still reads that file (the tests above plant a rule in it and see it),
+    # and it finds none there now.
 
 
 def test_the_allowlist_is_exactly_what_the_check_finds_on_the_real_tree() -> None:
