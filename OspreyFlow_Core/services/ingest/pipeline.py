@@ -371,7 +371,15 @@ def staging_graph_violations(graph: PipelineGraph) -> list[str]:
 
 #: What phase C's runner (`services/api/pipeline_run.py`) runs today. The gate below and the
 #: runner's own stage refusals both read these — one vocabulary, two enforcement points.
-SUPPORTED_EXTRACT_LIBRARIES = ("stanza", "spacy", "transformers")
+SUPPORTED_EXTRACT_LIBRARIES = ("stanza", "spacy")
+#: A library a stage may still name in a draft but that is not part of this release, with the sentence that says so
+#: (R273, 11 December 2026: the transformers recogniser and its model, `dslim/bert-base-NER`, the register's W8b, are
+#: out of 0.7.5 and on the 0.7.6 list). Said in these words at publish and at run, never answered by another recogniser.
+WITHDRAWN_EXTRACT_LIBRARIES = {
+    "transformers": (
+        "Transformers NER is not part of this release: choose Stanza or spaCy, or the deployment's language model"
+    ),
+}
 SUPPORTED_EXTRACT_MEDIA = ("text",)
 SUPPORTED_GEOCODERS = ("local_gazetteer", "online_allowlist")
 
@@ -387,7 +395,9 @@ def pipeline_run_violations(graph: PipelineGraph) -> list[str]:
     for node in graph.nodes:
         if node.kind is PipelineNodeKind.EXTRACT:
             library = str(node.config.get("library", "stanza"))
-            if library not in SUPPORTED_EXTRACT_LIBRARIES:
+            if library in WITHDRAWN_EXTRACT_LIBRARIES:
+                problems.append(f"extract '{node.label}': {WITHDRAWN_EXTRACT_LIBRARIES[library]}")
+            elif library not in SUPPORTED_EXTRACT_LIBRARIES:
                 problems.append(
                     f"extract '{node.label}' names the library '{library}'; the runner runs "
                     f"{', '.join(SUPPORTED_EXTRACT_LIBRARIES)}"

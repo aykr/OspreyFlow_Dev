@@ -84,6 +84,7 @@ from services.ingest.metering import StagingMeter
 from services.ingest.pipeline import (
     STAGING_KINDS,
     SUPPORTED_EXTRACT_LIBRARIES,
+    WITHDRAWN_EXTRACT_LIBRARIES,
     SUPPORTED_EXTRACT_MEDIA,
     SUPPORTED_GEOCODERS,
 )
@@ -135,16 +136,20 @@ OnlineGeocode = Callable[[str], Awaitable[tuple[float, float] | None]]
 
 def recogniser_for_deployment(stanza: RecognisePort) -> RecogniserFor:
     """The deployment's recogniser lookup: `stanza` is the ner sidecar the Conduit already runs
-    (ADR-098); `spacy` and `transformers` load in process, lazily and once — their model weights
-    are venv-pinned (ruling Q3), so an import that fails means the deployment was built without
-    the `extraction` extra, and the stage refuses in words rather than the route failing."""
+    (ADR-098); `spacy` loads in process, lazily and once — its model weights are venv-pinned (ruling
+    Q3), so an import that fails means the deployment was built without the `extraction` extra, and
+    the stage refuses in words rather than the route failing. `transformers` does not load at all
+    (R273: W8b is out of 0.7.5; the adapter stays in the tree for 0.7.6)."""
     cache: dict[str, RecognisePort | None] = {"stanza": stanza}
 
     def get(name: str) -> RecognisePort | None:
         if name not in cache:
             # The adapters import their libraries lazily, so it is the library that is looked for;
             # importing the adapter alone succeeded without it and the stage then crashed.
-            if name in ("spacy", "transformers") and importlib.util.find_spec(name) is None:
+            if name == "transformers":
+                cache[name] = None
+                return None
+            if name == "spacy" and importlib.util.find_spec(name) is None:
                 cache[name] = None
                 return None
             try:
@@ -152,12 +157,6 @@ def recogniser_for_deployment(stanza: RecognisePort) -> RecogniserFor:
                     from adapters.recognise_spacy.adapter import RecogniseSpacyAdapter
 
                     cache[name] = RecogniseSpacyAdapter()
-                elif name == "transformers":
-                    from adapters.recognise_transformers.adapter import (
-                        RecogniseTransformersAdapter,
-                    )
-
-                    cache[name] = RecogniseTransformersAdapter()
                 else:
                     cache[name] = None
             except ImportError:
@@ -292,6 +291,9 @@ async def _run_extract_stage(
         report.refusals.append(
             f"this runner extracts from text documents only; '{media_kind}' media comes later"
         )
+        return report, written_ids
+    if library in WITHDRAWN_EXTRACT_LIBRARIES:
+        report.refusals.append(WITHDRAWN_EXTRACT_LIBRARIES[library])
         return report, written_ids
     if library not in SUPPORTED_EXTRACT_LIBRARIES:
         report.refusals.append(
