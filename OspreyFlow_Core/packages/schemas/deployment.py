@@ -1021,11 +1021,16 @@ class GovernanceConfig(BaseModel):
     session_hours: int | None = Field(
         default=None,
         description=(
-            "Default: 8 (unset). How long one sign-in to the pages lasts, in whole hours, 8 to 12 (R261; ADR-152 "
-            "decision 4, ADR-050 Amendment 4). 8 is today's: an idle limit of an hour and an absolute "
-            "limit of eight hours, nothing written to the identity provider. Above 8, the absolute limit "
-            "is that many hours, the idle limit rises to the same so a break does not sign anyone out, and "
-            "the identity provider's own session is given the same length (`ospreyflow repair-sign-in` "
+            "Default: 8 (unset). How long one sign-in to the pages lasts, in whole hours, 8 to 12 "
+            "(R261; ADR-152 "
+            "decision 4, ADR-050 Amendment 4). 8 is today's: an idle limit of an hour and an "
+            "absolute "
+            "limit of eight hours, nothing written to the identity provider. Above 8, the "
+            "absolute limit "
+            "is that many hours, the idle limit rises to the same so a break does not sign anyone "
+            "out, and "
+            "the identity provider's own session is given the same length (`ospreyflow "
+            "repair-sign-in` "
             "brings a running deployment's realm to it)."
         ),
     )
@@ -1044,7 +1049,8 @@ class GovernanceConfig(BaseModel):
             return value
         if isinstance(value, bool) or not isinstance(value, int) or not 8 <= value <= 12:
             raise ValueError(
-                f"governance.session_hours must be a whole number of hours from 8 to 12, not {value!r}: "
+                f"governance.session_hours must be a whole number of hours from 8 to 12, not "
+                f"{value!r}: "
                 "8 is the usual sign-in; up to 12 lets one sign-in cover a day's work"
             )
         return value
