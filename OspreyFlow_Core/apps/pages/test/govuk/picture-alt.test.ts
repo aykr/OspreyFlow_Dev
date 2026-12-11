@@ -6,7 +6,7 @@
  *  - a document's picture (`document.njk`) ........... `document.test.ts` DR5, DR19 (its negative plants: today's nameless words, empty, a file name)
  *  - a board's pictures (`boards/board.njk`) .......... `boards-pictures.test.ts` ("Picture of <the item>"); here, an item with no name
  *  - a site plan's image (`site-plans.njk`) ........... `site-plans.test.ts`; here, a site with no name
- *  - a node's picture in the live graph's Picture part  `live-pictures.spec.ts` GW159 (a browser: it is drawn by the page's script)
+ *  - a node's picture in the live graph's Picture part  `live-pictures.spec.ts` "R228 A: the Picture part's thumbnail" (a browser: it is drawn by the page's script)
  * Treated as decorative, and so with an empty alt (GOV.UK's guidance for an image beside the words that already name what it shows):
  *  - the service's logo in the header and on the appearance page (`<img alt="">` beside the service's name),
  *  - the live graph legend's type icons (`<img alt="">` beside the type's name, in the same list item).
