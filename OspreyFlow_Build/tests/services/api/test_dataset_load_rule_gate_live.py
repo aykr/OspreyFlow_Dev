@@ -31,7 +31,12 @@ What each case would catch:
 - **access (rules 3 and 4)**: a rule raising on, or its run telling, what its author may not see —
   `test_a_rule_raises_nothing_on_an_element_its_author_may_not_see`; and the loader told a rule's
   name or alerts from a case they may not open —
-  `test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open`.
+  `test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open`;
+- **a held row naming its rule to a reviewer who may not open the rule's case** (the owner's ruling
+  (c), 11 December 2026), through the list and reject routes and the real rule and case stores —
+  `test_a_held_rows_reviewer_who_may_not_open_its_rules_case_is_not_told_the_rule`; and the
+  reviewer who may open it is told —
+  `test_a_held_rows_reviewer_who_may_open_its_rules_case_is_told_the_rule`.
 """
 
 from __future__ import annotations
@@ -55,7 +60,7 @@ from services.api.dataset_scope import stamping
 from services.api.datasets import COMPOSITE, Dataset, PostgresDatasetStore
 from services.api.event_scope import with_case_datasets
 from services.api.folder_watch import WatchedFile
-from services.api.held_rows import HeldRowStore
+from services.api.held_rows import WITHHELD_RULE_REASON, HeldRowStore
 from services.api.hotlists import HotlistStore
 from services.api.investigations import (
     AccessLevel,
@@ -66,6 +71,7 @@ from services.api.investigations import (
 from services.api.monitors import MonitorStore
 from services.api.pattern_store import PatternNotFoundError
 from services.api.recipe_runs import RecipeRunStore
+from services.api.rule_evaluation import held_because
 from services.api.rule_sentences import compile_pattern
 from services.api.studio_publish import serialise_recipe
 from services.api.typology_rules import TypologyRuleStore
@@ -77,7 +83,14 @@ from adapters.analytics_duckdb.schema import create_events_table
 from adapters.graph_arcadedb.testing import arcadedb_adapter
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id
-from schemas.domain import Handling, Principal, SavedPattern, TypologyRule, TypologyRuleInput
+from schemas.domain import (
+    Handling,
+    HeldRow,
+    Principal,
+    SavedPattern,
+    TypologyRule,
+    TypologyRuleInput,
+)
 from schemas.sentences import RuleSentence, SentenceRuleParams
 from tests.ingest.recipe_test_support import local_staging  # noqa: F401 (the autouse fixture)
 from tests.ingest.test_row_keys import ONTOLOGY, SCHEME, _published_draft, _row
@@ -535,3 +548,88 @@ async def test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open(
 
     assert await _where_alerted(stores, rule) == [case], "the rule ran and raised into its case"
     assert not [n for n in report.rule_notes if rule.name in n], report.rule_notes
+
+
+# --- ruling (c): a held row's rule, to its reviewer ----------------------------------------------
+
+
+async def _held_by(world: World, rule: TypologyRule, dataset: str) -> HeldRow:
+    """A row `rule` held on a load into `dataset`, as `held_rows_for` writes it, in the real
+    store."""
+    row = HeldRow(
+        id=new_id(), dataset_id=dataset, recipe_id=f"recipe-{new_id()}", recipe_version=1,
+        load_id=f"load-{new_id()}", source="calls.csv", row_index=0, row={"caller": "07700 900001"},
+        rule_id=rule.id, reason=held_because(rule),
+        handling=Handling(classification="OFFICIAL", handling_code="P", owning_unit=UNIT,
+                          originator=UNIT),
+        held_at=datetime.now(UTC),
+    )  # fmt: skip
+    await world.stores.held.hold([row])
+    return row
+
+
+async def _listed(world: World, dataset: str, reviewer: Principal) -> list[HeldRow]:
+    return await app_module.list_held_rows(
+        dataset_id=dataset, principal=reviewer, held_rows=world.stores.held, audit=world.audit,
+        typology_rules=world.stores.rules, investigations=world.stores.cases,
+    )  # type: ignore[call-arg]  # fmt: skip
+
+
+async def _rejected(
+    world: World, dataset: str, reviewer: Principal, ids: list[str]
+) -> list[HeldRow]:
+    return await app_module.reject_held_rows(
+        dataset_id=dataset, principal=reviewer,
+        body=app_module.HeldRowDecision(ids=ids, reason="not ours"), held_rows=world.stores.held,
+        audit=world.audit, typology_rules=world.stores.rules, investigations=world.stores.cases,
+    )  # type: ignore[call-arg]  # fmt: skip
+
+
+async def test_a_held_rows_reviewer_who_may_not_open_its_rules_case_is_not_told_the_rule(
+    opened: Any,
+) -> None:
+    """A load is judged by every reading case's rules, so a row can be held by a rule of a case its
+    reviewer may not open. They still see and decide the row, which is the dataset's, but neither
+    its reason nor its rule id names the rule (rule 7), by the run's own test: Viewer on the
+    case."""
+    world: World = await opened()
+    stores = world.stores
+    # Reviews the dataset's held rows and holds no right on its cases (R90).
+    reviewer = _loader().model_copy(update={"roles": ["source_approver"]})
+    author = _analyst()
+    dataset = await _dataset(stores, reviewer)
+    case = await _case(stores, author, dataset)
+    rule = await _rule(world, author, case, dataset, f"GATE-{new_id()}")
+    held = await _held_by(world, rule, dataset)
+    reviewer = reviewer.model_copy(update={"datasets": [dataset]})
+    assert not await _may_open(stores, case, reviewer), "the reviewer holds no level on the case"
+
+    (listed,) = await _listed(world, dataset, reviewer)
+    assert listed.id == held.id and listed.row == held.row, "the row itself is still the reviewer's"
+    assert rule.name not in listed.model_dump_json() and rule.id not in listed.model_dump_json()
+    assert listed.reason == WITHHELD_RULE_REASON and listed.rule_id == ""
+
+    (rejected,) = await _rejected(world, dataset, reviewer, [held.id])
+    assert rejected.status == "rejected"
+    assert rule.name not in rejected.model_dump_json() and rule.id not in rejected.model_dump_json()
+
+
+async def test_a_held_rows_reviewer_who_may_open_its_rules_case_is_told_the_rule(
+    opened: Any,
+) -> None:
+    """The same row to a reviewer who may open the rule's case (its author, an Editor of it) names
+    the rule, as before."""
+    world: World = await opened()
+    stores = world.stores
+    author = _analyst()
+    dataset = await _dataset(stores, author)
+    case = await _case(stores, author, dataset)
+    rule = await _rule(world, author, case, dataset, f"GATE-{new_id()}")
+    held = await _held_by(world, rule, dataset)
+    reviewer = _reader(author, dataset)
+    assert await _may_open(stores, case, reviewer)
+
+    (listed,) = await _listed(world, dataset, reviewer)
+    assert listed.id == held.id
+    assert listed.reason == held_because(rule) and rule.name in listed.reason
+    assert listed.rule_id == rule.id

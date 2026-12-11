@@ -860,7 +860,7 @@ from .export import (
 )
 from .external_runs import start_external_run, status_for
 from .folder_watch import WatchedFile, describe_watch, validate_watch, waiting_files
-from .held_rows import HeldRowNotFoundError, HeldRowStore
+from .held_rows import HeldRowNotFoundError, HeldRowStore, named_for_reader
 from .history import (
     HistoryStep,
     HistoryStepNotFoundError,
@@ -22059,9 +22059,12 @@ async def list_held_rows(
     principal: PrincipalDep,
     held_rows: HeldRowsDep,
     audit: AuditDep,
+    typology_rules: TypologyRulesDep,
+    investigations: InvestigationsDep,
 ) -> list[HeldRow]:
     """Rows of the dataset held by a check on a run, waiting for review — only those whose marking
-    the reader may read, filtered in the store's own query (rule 3)."""
+    the reader may read, filtered in the store's own query (rule 3). A row held by a rule of a case
+    the reader may not open names no rule (ADR-140 Amendment 26, draft, ruling (c))."""
     rows = await held_rows.list_authorized([dataset_id], principal)
     await audit.record(
         principal=principal,
@@ -22070,7 +22073,7 @@ async def list_held_rows(
         resolved_query={},
         result_cardinality=len(rows),
     )
-    return rows
+    return await named_for_reader(rows, principal, typology_rules, investigations)
 
 
 @app.post(
@@ -22448,9 +22451,12 @@ async def reject_held_rows(
     body: HeldRowDecision,
     held_rows: HeldRowsDep,
     audit: AuditDep,
+    typology_rules: TypologyRulesDep,
+    investigations: InvestigationsDep,
 ) -> list[HeldRow]:
     """Named held rows are rejected: never loaded, kept as the record of what was refused. A
-    rejection says why."""
+    rejection says why. The rows it answers name a rule as the list does (ADR-140 Amendment 26,
+    draft, ruling (c))."""
     if not (body.reason and body.reason.strip()):
         raise ReleaseRefused("a rejection needs its reason")
     decided = await held_rows.decide_for_reader(
@@ -22467,7 +22473,7 @@ async def reject_held_rows(
         },
         result_cardinality=len(decided),
     )
-    return decided
+    return await named_for_reader(decided, principal, typology_rules, investigations)
 
 
 # --- the delta stream --------------------------------------------------------

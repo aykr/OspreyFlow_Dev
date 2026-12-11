@@ -1040,6 +1040,21 @@ class TypologyRuleStore:
             )
         return [_row_to_rule(r) for r in rows]
 
+    async def rule_cases(self, rule_ids: Sequence[str]) -> dict[str, str | None]:
+        """Each rule's case, by id, for withholding a held row's rule from a reviewer who may not
+        open it (ADR-140 Amendment 26, draft, ruling (c)): `None` for a whole-deployment rule. An id
+        it cannot read is left out, and its caller then withholds (fail closed). Not
+        principal-scoped; it answers no route on its own."""
+        if not rule_ids:
+            return {}
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT id, investigation_id, ({_DEPLOYMENT_WIDE}) AS whole "
+                "FROM typology_rules WHERE id = ANY($1::text[])",
+                sorted(set(rule_ids)),
+            )
+        return {r["id"]: None if r["whole"] else r["investigation_id"] for r in rows}
+
     async def list_active_of_typology(self, typology: str) -> list[TypologyRule]:
         """Every active rule of one typology, in every case — a screening list's re-screening
         reads each `kyc_screening` rule (ADR-133 decision 4). Not principal-scoped, like

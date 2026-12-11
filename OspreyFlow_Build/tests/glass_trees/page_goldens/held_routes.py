@@ -267,8 +267,10 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_principal,
         get_recipe_runs,
         get_studio_recipes,
+        get_typology_rules,
     )
 
+    from tests.services.api.test_dataset_held_rows_routes import _WholeDeploymentRules
     from tests.services.api.test_load_records import Ledger
 
     for name, (id_, clearance, roles, reaches) in _READERS.items():
@@ -295,7 +297,9 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     for golden in chosen:
         held = HeldRows()
         provided = {get_held_rows: queue._the(held), get_studio_recipes: Recipes, get_recipe_runs: queue._the(Ledger()),
-                    get_handling_scheme: load_uk_le_scheme, get_datasets: Datasets}  # fmt: skip
+                    get_handling_scheme: load_uk_le_scheme, get_datasets: Datasets,
+                    # ADR-140 Amendment 26 (draft), ruling (c): the held rows' rules are the whole deployment's.
+                    get_typology_rules: _WholeDeploymentRules}  # fmt: skip
         unused = _overrides(release_route, {**provided, get_principal: None, **_QUEUE_PROVIDED()})
         app.dependency_overrides.update({**unused, **provided})
         # The dataset store last, over the queue's own (which reads a case's datasets and asks nothing of a composite).
