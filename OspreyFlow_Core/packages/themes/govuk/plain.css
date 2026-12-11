@@ -246,7 +246,7 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
 .app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; row-gap: var(--sp-4); }
 /* P3 (the owner's R223 and R225; the approved render): the row's last tab, Case, a plain details element: its summary a link-coloured
    word with a caret for the eye, its list a box laid over the page from the tab's left edge (moving nothing), kept to the window on a
-   phone. On a page it holds the tab is drawn as the current tab is, and the page's own link in it bold and black. Tokens only. */
+   phone. On a page it holds the tab is drawn as the current tab is, and the page's own link in it bold. Tokens only. */
 .app-case-menu { position: relative; }
 .app-case-menu > summary { list-style: none; cursor: pointer; color: var(--brass); text-decoration: underline; text-underline-offset: 0.1em; }
 .app-case-menu > summary::-webkit-details-marker { display: none; }
@@ -261,7 +261,8 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
   margin: 0; padding: var(--sp-12) var(--sp-16) var(--sp-6); list-style: none; background: var(--n0); border: 1px solid var(--border-subtle);
 }
 .app-case-menu__list li { margin: 0 0 var(--sp-6); font-size: 1rem; line-height: 1.25; }
-.app-case-menu__list a[aria-current="page"]:not(:focus) { color: var(--text-primary); font-weight: 700; text-decoration: none; }
+/* The page's own link under Case: bold, and still link blue (the frame's rule C5: every link is link blue). */
+.app-case-menu__list a[aria-current="page"] { font-weight: 700; }
 .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }
 /* Card top rules are black (FRAME_SKETCH_v3: blue is for links only). */
 .app-tile { list-style: none; border-top: 5px solid #0b0c0c; padding-top: 15px; }

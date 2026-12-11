@@ -2,7 +2,7 @@
  * The case's own navigation on every case page, one row (P3 of the 0.7.5 patterns: the owner's R223 and R225, the approved render): the
  * views as tabs (Graph, Map, Timeline, Board, Submitted data), then Reports and Dossiers as tabs (`links`; Reports before Dossiers, R100),
  * the page's own current and said, not linked; then **Case**, a plain disclosure holding the case's own pages (`more`: Where to start,
- * Case history, Assessment, Site plans, Add items from a list, Case settings). About this case is the Where you are bar's alone (R225).
+ * History and restore, Assessment, Site plans, Add items from a list, Case settings). About this case is the Where you are bar's alone (R225).
  * The graph's tools are its toolbar's (`liveGraph.ts`'s `graphTools`, `tree-govuk/live-graph.njk`'s Tools), not this row's.
  *
  * Each link is drawn only where the tree serves its page (`served`): a link to a path nothing serves would be a dead link. Submitted data
@@ -55,7 +55,9 @@ const VIEWS: readonly { text: string; path: string; also?: readonly string[]; ta
  * page as Where to start), and the graph's tools went to the graph's toolbar (`liveGraph.ts`'s `graphTools`). */
 const CASE_PAGES: readonly { text: string; path: string; hash?: string; tail?: string; needs?: string; here?: (query: Record<string, unknown>) => boolean }[] = [
   { text: "Where to start", path: "/cases/explore", hash: "#starters", needs: "investigate" },
-  { text: "Case history", path: "/cases/history", needs: "investigate" },
+  // The render's "Case history" would share its name with the case page's part of that name, the whole case's history
+  // (`/cases/case-history`; WCAG 2.4.4, case-parts C1f), so this page keeps its own name, the one the graph's tools gave it.
+  { text: "History and restore", path: "/cases/history", needs: "investigate" },
   { text: "Assessment", path: "/cases/assessment", needs: "investigate" },
   { text: "Site plans", path: "/cases/sites" },
   { text: "Add items from a list", path: "/cases/graph/add", needs: "investigate" },

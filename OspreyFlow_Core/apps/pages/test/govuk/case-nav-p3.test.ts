@@ -1,7 +1,7 @@
 /**
  * P3 of the 0.7.5 patterns (the owner's R223 and R225; the approved render, `ux_phase_2026-12-10/p3_render/`): the case's navigation is one
  * row, `<nav aria-label="This case">`: the five views, Reports and Dossiers as tabs (the page's own said, not linked), then **Case**, a
- * plain `<details>` holding the case's own pages (Where to start, Case history, Assessment, Site plans, Add items from a list, Case
+ * plain `<details>` holding the case's own pages (Where to start, History and restore, Assessment, Site plans, Add items from a list, Case
  * settings). About this case stays in the Where you are bar alone (R225), never under Case. The graph's tools leave the case's row for the
  * graph's toolbar, whose one menu, **Tools**, holds them with the canvas's less-used controls (R225: no two menus side by side).
  *
@@ -69,7 +69,7 @@ describe("P3: one row of case navigation, a Case disclosure, one graph toolbar m
     expect(Array.from(summary?.childNodes ?? []).filter((n) => !(n as Element).getAttribute?.("aria-hidden")).map((n) => n.textContent).join("").trim()).toBe("Case");
     expect(caseMenu(d)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
-      ["Case history", "/cases/history?case=c-quay"],
+      ["History and restore", "/cases/history?case=c-quay"],
       ["Assessment", "/cases/assessment?case=c-quay"],
       ["Site plans", "/cases/sites?case=c-quay"],
       ["Add items from a list", "/cases/graph/add?case=c-quay"],

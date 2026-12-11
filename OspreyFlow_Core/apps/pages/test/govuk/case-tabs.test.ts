@@ -74,7 +74,7 @@ describe("the case's own navigation (FE2)", () => {
       ["Dossiers", "/cases/dossiers?case=c-quay"],
       ["Case", null],
       ["Where to start", "/cases/explore?case=c-quay#starters"],
-      ["Case history", "/cases/history?case=c-quay"],
+      ["History and restore", "/cases/history?case=c-quay"],
       ["Assessment", "/cases/assessment?case=c-quay"],
       ["Site plans", "/cases/sites?case=c-quay"],
       ["Add items from a list", "/cases/graph/add?case=c-quay"],

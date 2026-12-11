@@ -68,7 +68,7 @@ test("CK1: Case by Tab and Enter opens; the next Tab lands on its first page, Wh
 
 const CASE_PAGES: [string, string][] = [
   ["Where to start", `/cases/explore${q}#starters`],
-  ["Case history", `/cases/history${q}`],
+  ["History and restore", `/cases/history${q}`],
   ["Assessment", `/cases/assessment${q}`],
   ["Site plans", `/cases/sites${q}`],
   ["Add items from a list", `/cases/graph/add${q}`],

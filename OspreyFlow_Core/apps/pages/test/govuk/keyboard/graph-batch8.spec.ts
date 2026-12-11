@@ -271,7 +271,7 @@ test("B8K-G1: Case by keyboard: Enter opens it, Tab reaches its page, Enter foll
   await expect(more).not.toHaveAttribute("open", "");
   await page.keyboard.press("Enter");
   await expect(more).toHaveAttribute("open", "");
-  await tabTo(page, more.getByRole("link", { name: "Case history" }));
+  await tabTo(page, more.getByRole("link", { name: "History and restore" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases/history\\?case=${CASE}$`));
 }));

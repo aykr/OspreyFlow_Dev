@@ -445,8 +445,8 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
       const links = [...outside.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
       const named = links.filter(([href]) => href === listOf(id)).map(([, text]) => unescape(text as string));
       expect(named.length, id).toBe(1);
-      // P3 (R225): under the row's Case, as "Case history".
-      expect([LIVE_WORDS.history, "Case history"], id).toContain(named[0]);
+      // P3 (R225): under the row's Case, in its own name.
+      expect(named[0], id).toBe(LIVE_WORDS.history);
     }
     // Planted: the link inside the canvas's region, which is hidden with scripts off.
     const res = await getAs(w, `/cases/graph?case=${EDITED}`);

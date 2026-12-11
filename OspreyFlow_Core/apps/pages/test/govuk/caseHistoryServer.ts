@@ -51,7 +51,7 @@ export async function walkHistory(page: Page, assets: Assets): Promise<void> {
     // P3 (R225): the case's history is under the case row's Case, a native disclosure. Enter opens it, with or without a script.
     await tabTo(page, "summary: Case");
     await page.keyboard.press("Enter");
-    await tabTo(page, "a: Case history");
+    await tabTo(page, "a: History and restore");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("History of Harbour watch");

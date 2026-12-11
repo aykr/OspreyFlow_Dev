@@ -164,9 +164,9 @@ test("B8S-G1: with scripts off, Case opens and its page is followed", async ({ p
       await openLive(page, base, GRAPH);
       // P3: the case row's Case, where the case's own pages are.
       const more = page.locator("main nav[aria-label='This case'] details");
-      await expect(more.getByRole("link", { name: "Case history" })).toBeHidden();
+      await expect(more.getByRole("link", { name: "History and restore" })).toBeHidden();
       await more.locator("summary").click();
-      await more.getByRole("link", { name: "Case history" }).click();
+      await more.getByRole("link", { name: "History and restore" }).click();
       await expect(page).toHaveURL(new RegExp(`/cases/history\\?case=${CASE}$`));
     },
     { histogram: HISTOGRAM },
