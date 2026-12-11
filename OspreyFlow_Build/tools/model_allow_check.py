@@ -139,7 +139,9 @@ def _weight_rows(register: Path) -> list[dict[str, Any]]:
     document = yaml.safe_load(register.read_text(encoding="utf-8")) or {}
     rows = document.get("rows") if isinstance(document, Mapping) else None
     return [
-        r for r in (rows or []) if isinstance(r, dict) and r.get("kind") == "weight"
+        r
+        for r in (rows or [])
+        if isinstance(r, dict) and r.get("kind") == "weight" and _in_release(r)
     ]
 
 
@@ -183,8 +185,16 @@ def _check_rows(rows: Sequence[Mapping[str, Any]], models: Sequence[Any]) -> Res
     return result
 
 
+def _in_release(row: Mapping[str, Any]) -> bool:
+    """A row the register keeps but marks `not_in_release: "<version>"` (W8b, the owner's R273) ships in no release of that
+    version, so its seats and licence are not read for it: it stays in the register, named, until it comes back."""
+    return not row.get("not_in_release")
+
+
 def _weights(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    return [r for r in rows if isinstance(r, Mapping) and r.get("kind") == "weight"]
+    return [
+        r for r in rows if isinstance(r, Mapping) and r.get("kind") == "weight" and _in_release(r)
+    ]
 
 
 def _models(catalogue: Path) -> Sequence[Any]:

@@ -503,24 +503,50 @@ def _real_rows_with_parties() -> list[dict[str, Any]]:
 
 def test_a_seat_off_the_list_in_the_real_register_is_refused() -> None:
     """The clearing review's S6: one plant on the register's own rows, not the synthetic ones. W8b (the
-    transformers recogniser's weights, a row the catalogue does not hold) has its origin read as CN."""
+    transformers recogniser's weights, a row the catalogue does not hold) has its origin read as CN. W8b left the
+    release on 11 December 2026 (R273), so the plant is on W7, the Stanza model, a row of the same shape."""
     from tools import licence_register
 
     rows = _real_rows_with_parties()
-    w8b = next(r for r in rows if r.get("id") == "W8b")
+    row = next(r for r in rows if r.get("id") == "W7")
     clean = model_allow_check.release_lines(rows, CATALOGUE)
-    assert not any("W8b" in line and "refused" in line for line in clean), clean
-    w8b["origin"] = {"name": "Planted", "country": "CN", "read": "planted"}
+    assert not any("W7 " in line and "refused" in line for line in clean), clean
+    row["origin"] = {"name": "Planted", "country": "CN", "read": "planted"}
     lines = model_allow_check.release_lines(rows, CATALOGUE)
     assert any(
         line.startswith("refused")
-        and "W8b" in line
+        and "W7 " in line
         and "origin" in line
         and "CN" in line
         for line in lines
     ), lines
     refusal = licence_register.release_refusal(rows, held=frozenset())
-    assert refusal is not None and "W8b" in refusal and "CN" in refusal, refusal
+    assert refusal is not None and "W7 " in refusal and "CN" in refusal, refusal
+
+
+def test_a_row_out_of_the_release_is_not_read_for_it_and_the_same_row_in_is() -> None:
+    """R273: W8b stays in the register, marked `not_in_release`, and the release's model check leaves it out. The plant
+    is the real row (`_real_rows_with_parties`) with a CN origin: refused while it is in, silent once it is out."""
+    rows = _real_rows_with_parties()
+    row = next(r for r in rows if r.get("id") == "W7")
+    row["origin"] = {"name": "Planted", "country": "CN", "read": "planted"}
+    assert any("W7 " in line and "refused" in line for line in model_allow_check.release_lines(rows, CATALOGUE))
+    row["not_in_release"] = "0.7.5"
+    assert not any("W7 " in line for line in model_allow_check.release_lines(rows, CATALOGUE))
+
+
+def test_the_real_register_keeps_w8b_out_of_the_release() -> None:
+    """R273: W8b stays a named row, marked out of 0.7.5, and no line of the release check is about it. Skipped, not passed,
+    while the register in hand lacks the mark (before the owner applies `2026-12-11_1700_B-sol-w8b-register.owner-diff`)."""
+    rows = _real_rows_with_parties()
+    row = next(r for r in rows if r.get("id") == "W8b")
+    if not row.get("not_in_release"):
+        pytest.skip("the register in hand does not yet mark W8b not_in_release")
+    assert row["not_in_release"] == "0.7.5"
+    assert row.get("named_in") == ["packages/adapters/recognise_transformers/adapter.py"]  # still named: it is in the tree
+    assert not any("W8b" in line for line in model_allow_check.release_lines(rows, CATALOGUE))
+    del row["not_in_release"]
+    assert any("W8b" in line for line in model_allow_check.release_lines(rows, CATALOGUE)), "the mark is what leaves it out"
 
 
 #: The European Union's members, by ISO 3166-1 alpha-2, as the EU lists its 27 countries.

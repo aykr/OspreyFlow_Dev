@@ -147,7 +147,6 @@ export const ON_MATCH: Record<string, string> = { reference: "use it, or create"
 export const EXTRACT_LIBRARIES: Record<string, string> = {
   stanza: "Stanza (fast recogniser)",
   spacy: "spaCy (fast recogniser)",
-  transformers: "Transformers NER (fast recogniser)",
   model: "The deployment's language model (deep)",
   whisper: "faster-whisper (audio transcription)",
   vision: "The deployment's vision model (image and video)",
