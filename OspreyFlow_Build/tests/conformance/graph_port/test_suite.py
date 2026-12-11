@@ -8397,3 +8397,202 @@ async def test_insert_nodes_refuses_every_held_id_in_the_same_words(
             await adapter.rollback_transaction(tx)
             words.add(str(refused.value))
         assert len(words) == 1, words
+
+
+# --- reaching: which subjects are within N steps of a type (R254) -----------------------------
+#
+# `GraphPort.reaching`, the sentence builder's "within N steps of" read for many subjects at once
+# (the owner's ruling R254, 11 December 2026). What a mistake would do, and the case that catches it:
+# - a subject said to reach, or not, at the wrong distance —
+#   `test_reaching_finds_a_number_two_steps_from_its_handset_and_not_one`;
+# - a walk past a nearer node of the type, or a different node each run —
+#   `test_reaching_names_the_nearest_node_of_the_type_then_the_smallest_id`;
+# - a subject answered by itself — `test_reaching_never_answers_a_subject_with_itself`;
+# - a hidden node of the type giving a hit, a hidden node or link in the middle joining a number to
+#   a handset, or anything in the answer moving because a hidden node exists (rules 3 and 4) —
+#   `test_reaching_gives_no_hit_through_a_hidden_handset_node_or_link` and
+#   `test_reaching_answers_a_reader_as_if_the_hidden_elements_never_existed`;
+# - a chunk boundary losing or doubling a subject — `test_reaching_answers_the_same_across_chunks`;
+# - an adapter accepting what the port refuses (rule 15) — `test_reaching_refuses_what_the_port_refuses`.
+
+
+def _same_as(source: str, target: str, *, classification: str = "OFFICIAL") -> EdgeWrite:
+    return EdgeWrite(
+        id=new_edge_id(),
+        type="SAME_AS",
+        source=source,
+        target=target,
+        properties={"score": 1.0},
+        provenance=_provenance(),
+        handling=_handling(classification),  # type: ignore[arg-type]
+        created_by="loader-1",
+        created_at=now_utc(),
+    )
+
+
+def _number(classification: str = "OFFICIAL", **extra: object) -> NodeWrite:
+    return _node("Endpoint", classification=classification, endpoint_kind="msisdn", **extra)
+
+
+def _sim(classification: str = "OFFICIAL") -> NodeWrite:
+    return _node("Endpoint", classification=classification, endpoint_kind="imsi")
+
+
+def _handset(classification: str = "OFFICIAL") -> NodeWrite:
+    return _node("Device", classification=classification, imei="49015420323751")
+
+
+async def _number_to_handset(
+    adapter: GraphPort,
+    *,
+    number: str = "OFFICIAL",
+    sim: str = "OFFICIAL",
+    handset: str = "OFFICIAL",
+    first_link: str = "OFFICIAL",
+) -> tuple[str, str, str]:
+    """`number --SAME_AS-- sim --PAIRED_WITH--> handset` (ADR-023's two hops), each element at the
+    marking given."""
+    (n, s, h), _ = await _write(adapter, [_number(number), _sim(sim), _handset(handset)], [])
+    await _write(
+        adapter,
+        [],
+        [_same_as(n, s, classification=first_link),
+         _edge("PAIRED_WITH", s, h, classification="OFFICIAL")],
+    )  # fmt: skip
+    return n, s, h
+
+
+async def test_reaching_finds_a_number_two_steps_from_its_handset_and_not_one(
+    factory: GraphAdapterFactory,
+) -> None:
+    async with factory.context() as adapter:
+        number, sim, handset = await _number_to_handset(adapter)
+        (alone,), _ = await _write(adapter, [_number()], [])
+
+        two = await adapter.reaching([number, sim, alone], 2, "Device", OFFICIAL)
+        assert {k: v.id for k, v in two.items()} == {number: handset, sim: handset}
+        assert two[number].type == "Device"
+        assert two[number] == (await adapter.get_nodes([handset], OFFICIAL))[0]
+
+        one = await adapter.reaching([number, sim, alone], 1, "Device", OFFICIAL)
+        assert {k: v.id for k, v in one.items()} == {sim: handset}
+        assert await adapter.reaching([number], 2, "Person", OFFICIAL) == {}
+
+
+async def test_reaching_names_the_nearest_node_of_the_type_then_the_smallest_id(
+    factory: GraphAdapterFactory,
+) -> None:
+    """The far handset holds the smaller id: the nearer one is still named. Two at the same
+    distance: the smaller id."""
+    async with factory.context() as adapter:
+        handsets, _ = await _write(adapter, [_handset(), _handset()], [])
+        far, near = sorted(handsets)
+        (sim, other_sim), _ = await _write(adapter, [_sim(), _sim()], [])
+        await _write(
+            adapter,
+            [],
+            [_edge("PAIRED_WITH", sim, near, classification="OFFICIAL"),
+             _same_as(sim, other_sim),
+             _edge("PAIRED_WITH", other_sim, far, classification="OFFICIAL")],
+        )  # fmt: skip
+        found = await adapter.reaching([sim], 2, "Device", OFFICIAL)
+        assert {k: v.id for k, v in found.items()} == {sim: near}
+
+        (twin,), _ = await _write(adapter, [_handset()], [])
+        await _write(adapter, [], [_edge("PAIRED_WITH", other_sim, twin, classification="OFFICIAL")])
+        tied = await adapter.reaching([other_sim], 1, "Device", OFFICIAL)
+        assert {k: v.id for k, v in tied.items()} == {other_sim: min(far, twin)}
+
+
+async def test_reaching_never_answers_a_subject_with_itself(factory: GraphAdapterFactory) -> None:
+    async with factory.context() as adapter:
+        _, sim, handset = await _number_to_handset(adapter)
+        assert await adapter.reaching([handset], 2, "Device", OFFICIAL) == {}
+        (second,), _ = await _write(adapter, [_handset()], [])
+        await _write(adapter, [], [_edge("PAIRED_WITH", sim, second, classification="OFFICIAL")])
+        found = await adapter.reaching([handset, second], 2, "Device", OFFICIAL)
+        assert {k: v.id for k, v in found.items()} == {handset: second, second: handset}
+
+
+async def test_reaching_gives_no_hit_through_a_hidden_handset_node_or_link(
+    factory: GraphAdapterFactory,
+) -> None:
+    """Rule 4's cases for this read: a hidden handset gives no hit; a hidden SIM in the middle, or a
+    hidden link, does not join a number to a handset; a hidden number is not answered. The cleared
+    reader's answer is the positive control: each path is real."""
+    async with factory.context() as adapter:
+        to_hidden_handset, _, hidden_handset = await _number_to_handset(adapter, handset="SECRET")
+        via_hidden_sim, _, behind_sim = await _number_to_handset(adapter, sim="SECRET")
+        via_hidden_link, _, behind_link = await _number_to_handset(adapter, first_link="SECRET")
+        hidden_number, _, its_handset = await _number_to_handset(adapter, number="SECRET")
+        asked = [to_hidden_handset, via_hidden_sim, via_hidden_link, hidden_number]
+
+        cleared = await adapter.reaching(asked, 2, "Device", CLEARED)
+        assert {k: v.id for k, v in cleared.items()} == {
+            to_hidden_handset: hidden_handset, via_hidden_sim: behind_sim,
+            via_hidden_link: behind_link, hidden_number: its_handset,
+        }  # fmt: skip
+        assert await adapter.reaching(asked, 2, "Device", OFFICIAL) == {}
+        assert await adapter.reaching(asked, 2, "Device", IN_NOTHING) == {}
+
+
+async def test_reaching_answers_a_reader_as_if_the_hidden_elements_never_existed(
+    factory: GraphAdapterFactory,
+) -> None:
+    """Nothing about a hidden node can be told from the answer. A hidden handset one step from the
+    number's SIM is nearer and has the smaller id, so a leak in the choice would name it; a hidden
+    number and an id that does not exist are answered alike, by absence; the reader's answer is the
+    one a store without any hidden element gives."""
+    async with factory.context() as adapter:
+        (hidden_handset,), _ = await _write(adapter, [_handset("SECRET")], [])
+        number, sim, visible_handset = await _number_to_handset(adapter)
+        (hidden_number,), _ = await _write(adapter, [_number("SECRET")], [])
+        await _write(
+            adapter,
+            [],
+            [_same_as(number, hidden_number, classification="SECRET"),
+             _edge("PAIRED_WITH", sim, hidden_handset, classification="OFFICIAL"),
+             _same_as(hidden_number, sim)],
+        )  # fmt: skip
+        absent = new_node_id()
+        asked = [number, sim, hidden_number, absent]
+
+        seen = await adapter.reaching(asked, 2, "Device", OFFICIAL)
+        assert {k: v.id for k, v in seen.items()} == {number: visible_handset, sim: visible_handset}
+        assert await adapter.reaching([hidden_number], 2, "Device", OFFICIAL) == {}
+        assert await adapter.reaching([absent], 2, "Device", OFFICIAL) == {}
+
+    async with factory.context() as clean:
+        number, sim, visible_handset = await _number_to_handset(clean)
+        without = await clean.reaching([number, sim, new_node_id()], 2, "Device", OFFICIAL)
+        # The same answer, subject for subject, as the reader's in the store holding the hidden ones.
+        assert {k: v.id for k, v in without.items()} == {number: visible_handset, sim: visible_handset}
+
+
+async def test_reaching_answers_the_same_across_chunks(
+    factory: GraphAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Five numbers, two of them reaching a handset, asked in chunks of two (an adapter's own chunk
+    size made small): the answer is the one asked whole, each subject once."""
+    if factory.label == "graph_arcadedb":
+        import adapters.graph_arcadedb.adapter as arcadedb
+
+        monkeypatch.setattr(arcadedb, "_REACH_CHUNK", 2)
+    async with factory.context() as adapter:
+        first, _, first_handset = await _number_to_handset(adapter)
+        second, _, second_handset = await _number_to_handset(adapter)
+        lonely, _ = await _write(adapter, [_number() for _ in range(3)], [])
+        asked = [lonely[0], first, lonely[1], second, lonely[2], first]
+        found = await adapter.reaching(asked, 2, "Device", OFFICIAL)
+        assert {k: v.id for k, v in found.items()} == {first: first_handset, second: second_handset}
+
+
+async def test_reaching_refuses_what_the_port_refuses(factory: GraphAdapterFactory) -> None:
+    async with factory.context() as adapter:
+        number, _, _ = await _number_to_handset(adapter)
+        with pytest.raises(TypeError):
+            await adapter.reaching(number, 2, "Device", OFFICIAL)
+        for steps in (0, graph_port.REACH_STEPS_MOST + 1):
+            with pytest.raises(ValueError):
+                await adapter.reaching([number], steps, "Device", OFFICIAL)
+        assert await adapter.reaching([], 2, "Device", OFFICIAL) == {}

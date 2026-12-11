@@ -16,11 +16,11 @@ sentence and its drawn pattern compile to the same rule (`test_rule_sentences.py
 
 **Evaluated as its author, in the stores (rule 3).** `judge_sentence` (as data loads) and
 `preview_sentence` (decision 3) share one judgement: subjects read through `GraphPort` as the
-author (a pinned match for a link; `expand` for "within N steps"), each further condition on what
-the author read, a hotlist from the author's own, and a frequency or amount through
-`AnalyticsPort.event_frequency` as the author, the access step in its query. Nothing is counted
-over anything the author could not have read, so a preview's count and examples say nothing of a
-hidden node (rule 7).
+author (a pinned match for a link; `reaching`, many subjects at once, for "within N steps"), each
+further condition on what the author read, a hotlist from the author's own, and a frequency or
+amount through `AnalyticsPort.event_frequency` as the author, the access step in its query.
+Nothing is counted over anything the author could not have read, so a preview's count and examples
+say nothing of a hidden node (rule 7).
 
 **Never in part (rule 2).** A load that would judge more than the rule's `max_matches` subjects is
 refused in words; a preview whose subjects would pass the working-set limit is refused with the
@@ -87,6 +87,9 @@ SUBJECT_VAR = "subject"
 OTHER_VAR = "other"
 #: ADR-121's own bound on a pattern node's conditions.
 _PATTERN_WHERE_MAX = 3
+#: R254: the subjects one `GraphPort.reaching` read is asked about. The reads are sent one after
+#: another, so a cancelled judgement (its client gone, or its time limit passed) stops within one.
+REACH_CHUNK = 500
 
 _TEXT = frozenset({PropertyType.STRING, PropertyType.ENUM})
 _NUMBERS = frozenset({PropertyType.INTEGER, PropertyType.FLOAT})
@@ -676,19 +679,43 @@ def _screening_name(node: Node) -> str:
     return str(node.properties.get("name") or "")
 
 
+async def _reached(
+    subjects: Sequence[Node], sentence: RuleSentence, author: Principal, ctx: SentenceContext
+) -> dict[str, Node]:
+    """R254: for a "within N steps" sentence, the node of its other type each subject reaches first,
+    as the author (`GraphPort.reaching`, the access step at every hop); empty for any other. Read in
+    chunks of `REACH_CHUNK`, one after another, so a cancelled judgement stops within one. It was
+    one `expand` per subject, its id written into each query: 144 s for 1,500 numbers (C-2730)."""
+    relationship = sentence.relationship
+    if relationship is None or relationship.kind != "within_steps" or not subjects:
+        return {}
+    ids = sorted({n.id for n in subjects})
+    found: dict[str, Node] = {}
+    for start in range(0, len(ids), REACH_CHUNK):
+        found.update(
+            await ctx.graph.reaching(
+                ids[start : start + REACH_CHUNK], relationship.steps, relationship.other_type,
+                author,
+            )
+        )  # fmt: skip
+    return found
+
+
 async def _meets_relationship(
-    node: Node, sentence: RuleSentence, author: Principal, ctx: SentenceContext
+    node: Node,
+    sentence: RuleSentence,
+    author: Principal,
+    ctx: SentenceContext,
+    nearest: dict[str, Node] | None = None,
 ) -> str | None:
-    """`None` when the subject fails the relationship; else the words it adds (may be empty)."""
+    """`None` when the subject fails the relationship; else the words it adds (may be empty).
+    `nearest` is `_reached`'s answer for the subjects being judged (needed for "within N steps")."""
     relationship = sentence.relationship
     if relationship is None or relationship.kind == "linked":
         return ""  # a link is the drawn pattern's, matched pinned to the subject as the author
     if relationship.kind == "within_steps":
-        reached = await ctx.graph.expand(
-            ExpandRequest(node_ids=[node.id], depth=relationship.steps), author
-        )
-        near = [n for n in reached.nodes if n.id != node.id and n.type == relationship.other_type]
-        return f"within {relationship.steps} step(s) of {node_name(near[0])}" if near else None
+        near = (nearest or {}).get(node.id)
+        return f"within {relationship.steps} step(s) of {node_name(near)}" if near else None
     if relationship.kind == "at_location":
         reached = await ctx.graph.expand(
             ExpandRequest(node_ids=[node.id], depth=1, edge_types=[relationship.link_type]),
@@ -876,10 +903,10 @@ async def judge_subjects(
     as `author`. `conditions` are those still to test (all of them by default)."""
     kept: list[tuple[Node, list[str]]] = []
     tested = sentence.conditions if conditions is None else conditions
-    for node in subjects:
-        if not await _meets_conditions(node, tested, author, ctx):
-            continue
-        said = await _meets_relationship(node, sentence, author, ctx)
+    meeting = [node for node in subjects if await _meets_conditions(node, tested, author, ctx)]
+    nearest = await _reached(meeting, sentence, author, ctx)
+    for node in meeting:
+        said = await _meets_relationship(node, sentence, author, ctx, nearest)
         if said is None:
             continue
         strong = await _meets_strength(node, sentence, author, ctx)
@@ -1070,6 +1097,7 @@ async def preview_sentence(
 
 
 __all__ = [
+    "REACH_CHUNK",
     "SUBJECT_VAR",
     "Hit",
     "SentenceContext",

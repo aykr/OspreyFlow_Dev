@@ -474,3 +474,72 @@ def test_a_save_naming_a_type_outside_the_datasets_live_model_is_refused(world: 
     assert refused.status_code == 422, refused.text
     assert "Person" in refused.text
     assert w.patterns.saved == []
+
+
+# --- Test is bounded in time and stopped when its client leaves (R254) ---------------------------
+
+
+_P1_DRAFT = {"subject": "Endpoint", "relationship": {"kind": "within_steps", "steps": 2, "other_type": "Device"},
+             "conditions": [{"op": "equals", "property": "endpoint_kind", "value": "msisdn"}]}  # fmt: skip
+
+
+def _slow_test(w: _World, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> tuple[str, Any]:
+    """P1 drafted on ds-1 over eight numbers read two at a time, each read 0.3 s (four reads; eight
+    `expand`s on the loop R254 replaced)."""
+    from services.api import rule_sentences
+
+    from tests.services.api.test_rule_sentence_routes import _Slow
+    from tests.services.api.test_rule_sentences import _numbers_and_handsets
+
+    made = _draft(w, client, **_P1_DRAFT)
+    assert made.status_code == 201, made.text
+    w.graph = _Slow(_numbers_and_handsets(8), 0.3)
+    monkeypatch.setattr(rule_sentences, "REACH_CHUNK", 2)
+    return str(made.json()["id"]), w.graph
+
+
+def test_a_test_past_its_time_limit_is_refused_could_not_test_and_its_reads_stop(
+    world: tuple[_World, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: past the limit Test is refused in words (`could_not_test`, a 409 the rule editor says
+    as itself), nothing is kept on the draft, and its reads are cancelled. Red before R254: no
+    limit, so 200 after every read."""
+    import time
+
+    from services.api import rule_run_limits
+
+    w, client = world
+    rule_id, slow = _slow_test(w, client, monkeypatch)
+    monkeypatch.setattr(rule_run_limits, "TIME_LIMIT_SECONDS", 0.45)
+    started = time.monotonic()
+    refused = client.post(f"{_base(w)}/{rule_id}/test")
+    took = time.monotonic() - started
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "could_not_test"
+    assert refused.json()["message"].startswith("Could not test")
+    assert took < 1.5, took
+    began = slow.began
+    time.sleep(0.8)
+    assert (slow.began, slow.cancelled) == (began, 1), "a read went on after the refusal"
+    assert client.get(f"{_base(w)}/{rule_id}/draft").json()["would_raise"] is None
+    assert not [e for e in w.audit.entries if e["action"] == "rule_tested"]
+
+
+def test_a_test_whose_client_leaves_stops_its_reads(
+    world: tuple[_World, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: the person leaves; Test's reads stop within the one in flight, nothing is kept on the
+    draft, and nobody is answered 200. Red before R254: every read ran to the end."""
+    import time
+
+    from tests.services.api.test_rule_sentence_routes import _post_and_leave
+
+    w, client = world
+    rule_id, slow = _slow_test(w, client, monkeypatch)
+    started = time.monotonic()
+    sent = client.portal.call(lambda: _post_and_leave(f"{_base(w)}/{rule_id}/test", {}, leave_after=0.4))  # type: ignore[union-attr]
+    took = time.monotonic() - started
+    assert took < 1.2, took
+    assert slow.began <= 2 and slow.cancelled == 1, (slow.began, slow.ended, slow.cancelled)
+    assert [m.get("status") for m in sent if m["type"] == "http.response.start"] != [200]
+    assert client.get(f"{_base(w)}/{rule_id}/draft").json()["would_raise"] is None

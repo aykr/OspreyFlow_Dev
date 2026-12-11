@@ -1099,6 +1099,7 @@ from .rule_holds import (
     release_held_rows,
     release_use_it_only_rows,
 )
+from .rule_run_limits import ClientLeft, RuleRunTooLong, bounded
 from .rule_schedule import RuleScheduleExecutor, runs_for_reader, schedule_view
 from .rule_sentences import (
     SentenceContext,
@@ -3844,6 +3845,21 @@ async def _rule_change_refused_handler(request: Request, exc: RuleChangeRefused)
     return JSONResponse(
         status_code=409, content={"error": error, "message": f"{said[0].upper()}{said[1:]}."}
     )
+
+
+@app.exception_handler(RuleRunTooLong)
+async def _rule_run_too_long_handler(request: Request, exc: RuleRunTooLong) -> JSONResponse:
+    """R254: Test or a preview past its time limit is refused in words, typed, and its work was
+    cancelled; nothing was counted in part (rule 2) and nothing kept. A 409, which the rule editor
+    says as itself."""
+    return JSONResponse(status_code=409, content={"error": exc.code, "message": f"{exc}."})
+
+
+@app.exception_handler(ClientLeft)
+async def _client_left_handler(request: Request, exc: ClientLeft) -> Response:
+    """R254: the client went away and the work was cancelled. Nobody reads this answer; 499 is what
+    a proxy records for a client that closed its request."""
+    return Response(status_code=499)
 
 
 @app.exception_handler(rule_editor.ListNotOffered)
@@ -21268,7 +21284,8 @@ async def preview_rule_sentence(
     limit it is refused with `limit_exceeded` (rule 2). ADR-146 Amendment 9: a preview naming the
     rule's dataset (`dataset_id`, one of the case's own, else 404 as one that does not exist) runs
     within that dataset alone, against its model, as *Test* does, so a match in another dataset
-    of the case is not counted."""
+    of the case is not counted. R254: bounded by `rule_run_limits.TIME_LIMIT_SECONDS` (a 409
+    `could_not_preview` past it) and stopped when the client leaves."""
     sentence = body.sentence
     reader, model = principal, ontology
     named_list = None
@@ -21291,14 +21308,19 @@ async def preview_rule_sentence(
             )  # fmt: skip
 
     check_sentence(sentence, model)
-    preview = await preview_sentence(
-        sentence, reader,
-        await _sentence_context(
-            sentence, reader, investigation.id, graph=graph, analytics=analytics,
-            ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
-            influencers_store=influencers_store, scheme=handling_scheme, named_list=named_list,
-        ),
-    )  # fmt: skip
+
+    async def run() -> RulePreview:
+        return await preview_sentence(
+            sentence, reader,
+            await _sentence_context(
+                sentence, reader, investigation.id, graph=graph, analytics=analytics,
+                ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
+                influencers_store=influencers_store, scheme=handling_scheme, named_list=named_list,
+            ),
+        )  # fmt: skip
+
+    # R254: bounded in time, and stopped when the person leaves.
+    preview = await bounded(run(), action="preview", request=request)
     await audit.record(
         principal=principal,
         action="rule_previewed",
@@ -21737,6 +21759,7 @@ async def read_rule_draft(
     ],
 )
 async def test_rule_draft(
+    request: Request,
     rule_id: str,
     investigation: InvestigationAuthorDep,
     principal: PrincipalDep,
@@ -21757,7 +21780,9 @@ async def test_rule_draft(
     """ADR-146 decision 3: *Test* runs the draft over its dataset's last 30 days, as the person
     testing, within that dataset alone, and says how many alerts it would have raised (rule 7: a
     count of what they may see). The result is kept on the draft it ran on. It raises no alert and
-    writes no rule, pattern or graph element."""
+    writes no rule, pattern or graph element. R254: a sentence's run is bounded by
+    `rule_run_limits.TIME_LIMIT_SECONDS` (a 409 `could_not_test` past it, nothing kept) and stops
+    when the client leaves."""
     rule = await typology_rules.get_to_write(rule_id, investigation.id, principal)
     draft = await typology_rules.draft(rule_id, investigation.id, principal)
     is_pattern = draft is not None and isinstance(draft.params, PatternRuleParams)
@@ -21801,16 +21826,21 @@ async def test_rule_draft(
     model = await rule_editor.dataset_ontology(dataset, ontology, datasets=datasets, models=models)
     sentence = draft.params.sentence
     check_sentence(sentence, model)
-    preview = await preview_sentence(
-        sentence, tester,
-        await _sentence_context(
-            sentence, tester, investigation.id, graph=graph, analytics=analytics, ontology=model,
-            hotlists_store=hotlists_store, screening_lists=screening_lists,
-            influencers_store=influencers_store, scheme=handling_scheme,
-            named_list=lambda list_id, subject: rule_lists(rule, list_id, subject),
-        ),
-        days=RULE_TEST_DAYS,
-    )  # fmt: skip
+
+    async def run() -> RulePreview:
+        return await preview_sentence(
+            sentence, tester,
+            await _sentence_context(
+                sentence, tester, investigation.id, graph=graph, analytics=analytics,
+                ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
+                influencers_store=influencers_store, scheme=handling_scheme,
+                named_list=lambda list_id, subject: rule_lists(rule, list_id, subject),
+            ),
+            days=RULE_TEST_DAYS,
+        )  # fmt: skip
+
+    # R254: bounded in time, and stopped when the person leaves; nothing is kept on the draft then.
+    preview = await bounded(run(), action="test", request=request)
     await typology_rules.record_test(
         rule_id, investigation.id, principal, version=draft.version, saved_at=draft.proposed_at,
         days=RULE_TEST_DAYS, would_raise=preview.would_raise,

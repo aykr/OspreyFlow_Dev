@@ -191,6 +191,20 @@ class NodeIdHeld(Exception):
         super().__init__("this is already recorded")
 
 
+#: `GraphPort.reaching`'s furthest walk, the sentence builder's own bound on "within N steps"
+#: (`schemas.sentences.WithinStepsRelationship`).
+REACH_STEPS_MOST = 4
+
+
+def check_reach(node_ids: Sequence[NodeId], steps: int) -> None:
+    """What `GraphPort.reaching` refuses, in every adapter and every fake alike (rule 15): a bare
+    `str` for `node_ids`, and `steps` outside 1 to `REACH_STEPS_MOST`."""
+    if isinstance(node_ids, str):
+        raise TypeError("node_ids must be a sequence of ids, not a single string")
+    if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= REACH_STEPS_MOST:
+        raise ValueError(f"steps must be a whole number from 1 to {REACH_STEPS_MOST}")
+
+
 class GraphPort(Protocol):
     #: Query dialects this adapter can render — `{"gremlin"}`,
     #: `{"gremlin", "opencypher"}`, `{"gql"}` — ADR-003's amendment. The
@@ -490,6 +504,35 @@ class GraphPort(Protocol):
         ...
 
     async def expand(self, req: ExpandRequest, principal: Principal) -> Subgraph: ...
+
+    async def reaching(
+        self,
+        node_ids: Sequence[NodeId],
+        steps: int,
+        target_type: str,
+        principal: Principal,
+    ) -> dict[NodeId, Node]:
+        """R254 (the owner, 11 December 2026): for many subjects at once, which reach a node of
+        `target_type` within `steps` links, by any links the principal may see, and the node each
+        reaches first: the fewest links away, then the smallest id. A subject that reaches none,
+        that the principal may not see, or that does not exist, is not in the answer, and the
+        three are told apart by nothing. A subject is never its own answer.
+
+        **Access control at every hop, in the adapter (rule 3).** The subject, each link, each node
+        passed through and the node reached all pass the access step, as `expand`'s do: a hidden
+        node of `target_type` is no answer, and a hidden node or link in the middle joins nothing,
+        so neither the answer nor which node is named in it can show that a hidden one exists.
+
+        **Set-based, and bounded.** One read answers many subjects: the adapter takes them in
+        chunks and passes the ids as bound parameters, never written into the query's text, so one
+        compiled query serves every chunk. It stops each walk at the first node of `target_type`.
+        A cancelled caller stops it between chunks: a query already sent runs to its end in the
+        store, so the work stops within one chunk.
+
+        **Refusals, the same in every adapter and fake (`check_reach`):** a bare `str` for
+        `node_ids` is a `TypeError`; `steps` outside 1 to `REACH_STEPS_MOST` is a `ValueError`. No
+        ids give an empty answer and send no query."""
+        ...
 
     async def edges_among(
         self,

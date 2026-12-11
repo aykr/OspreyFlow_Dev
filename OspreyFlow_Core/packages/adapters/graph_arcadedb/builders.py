@@ -315,6 +315,52 @@ def _local_date_time(moment: datetime) -> str:
     return f'java.time.LocalDateTime.parse("{utc_naive.isoformat(timespec="milliseconds")}")'
 
 
+#: The name `render_reaching_gremlin`'s record ids are bound under.
+REACH_RECORDS_PARAM = "rids"
+
+
+def render_reach_step_gremlin(
+    access: AccessFilter,
+    principal: Principal,
+    *,
+    target_type: str,
+    last: bool,
+    any_record: bool,
+) -> str:
+    """One step of `GraphPort.reaching` (R254) for one chunk: from the vertices bound as
+    `REACH_RECORDS_PARAM` (the chunk's subjects, then each step's distinct frontier), every link and
+    the node across it. One row per (from, to): the record ids of both, the near node's `id` (on
+    the first step, the subject's), the far node's label and its `id`. The access step is on the
+    node stepped from, the link and the node reached, so a hidden node is neither an answer nor a
+    bridge to one. On the `last` step only nodes of `target_type` are kept: what lies beyond is
+    never needed.
+
+    **Why one step at a time.** A single walk per subject (`repeat(...).until(...)`) followed
+    every path, so a subject next to a hub crossed all of the hub's links once per subject:
+    measured on ArcadeDB 26.10.1, a chunk of 500 numbers beside three hubs each joined to 1,500
+    numbers took 38 s. Stepping the chunk's distinct frontier crosses each node's links once a step,
+    whatever the number of subjects that reached it; which subject reached what is kept by the
+    adapter.
+
+    **No id is written into the text** (the cause of Test's 144 s on `sweep`, C-2730: each
+    per-subject script was new to ArcadeDB's Groovy engine and compiled afresh). The text depends
+    only on the reader, `target_type` and `last`, so a judgement compiles two scripts. With no
+    record id (every id asked absent, or a frontier gone empty) the query is still sent, as
+    `render_get_nodes_gremlin`'s is, so the round trips never depend on what the reader may see:
+    never `g.V([])`, which is every vertex."""
+    has_access = access.gremlin_has_step(principal)
+    label = groovy_string_literal(physical_type_name(target_type))
+    source = f"g.V({REACH_RECORDS_PARAM})" if any_record else "g.V().limit(0)"
+    only = f".hasLabel({label})" if last else ""
+    return (
+        f"{source}.{has_access}.as('u')"
+        f".bothE().{has_access}.otherV(){only}.{has_access}"
+        ".project('u','w','v','l','i')"
+        ".by(select('u').id()).by(select('u').values('id')).by(id()).by(label()).by(values('id'))"
+        ".dedup()"
+    )
+
+
 def render_edges_among_gremlin(
     record_ids: Sequence[str],
     access: AccessFilter,

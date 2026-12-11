@@ -317,3 +317,146 @@ def test_a_preview_whose_total_is_too_large_to_count_is_refused_in_words(world: 
     assert response.status_code == 422, (response.status_code, response.text[:200])
     assert response.json() == {"error": "amount_total_out_of_range", "detail": AMOUNT_TOTAL_RULE}
     assert "6000000" not in response.text and "e+27" not in response.text and "e27" not in response.text
+
+
+# --- a preview is bounded in time and stopped when its client leaves (R254) ----------------------
+
+
+class _Slow(_Graph):
+    """`_Graph` whose every walk (`expand`, `reaching`) takes `pause` seconds, keeping how many began,
+    ended and were cancelled: the stand-in for a store kept busy by a large preview."""
+
+    def __init__(self, source: _Graph, pause: float) -> None:
+        super().__init__(list(source.nodes.values()), source.edges)
+        self.pause = pause
+        self.began = self.ended = self.cancelled = 0
+
+    async def _slowly(self) -> None:
+        self.began += 1
+        try:
+            await asyncio.sleep(self.pause)
+        except asyncio.CancelledError:
+            self.cancelled += 1
+            raise
+        self.ended += 1
+
+    async def expand(self, req: Any, principal: Principal) -> Any:
+        await self._slowly()
+        return await super().expand(req, principal)
+
+    async def reaching(self, *args: Any) -> Any:
+        await self._slowly()
+        return await super().reaching(*args)  # type: ignore[misc]
+
+
+def _slow_p1(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch, pause: float) -> _Slow:
+    """Eight numbers, read two at a time, each read `pause` seconds: the whole preview takes four
+    reads (eight `expand`s, one per number, on the loop R254 replaced)."""
+    from tests.services.api.test_rule_sentences import _numbers_and_handsets
+
+    slow = _Slow(_numbers_and_handsets(8), pause)
+    app.dependency_overrides[get_graph] = lambda: slow
+    monkeypatch.setattr(rule_sentences, "REACH_CHUNK", 2)
+    return slow
+
+
+_P1_BODY = {"sentence": {"subject": "Endpoint", "relationship": {"kind": "within_steps", "steps": 2, "other_type": "Device"},
+                         "conditions": [{"op": "equals", "property": "endpoint_kind", "value": "msisdn"}]}}  # fmt: skip
+
+
+def test_a_preview_past_its_time_limit_is_refused_in_words_and_its_reads_stop(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: past the limit the preview is refused, typed and in words, never counted in part, and
+    its reads are cancelled, not left running. Red before R254: no limit, so 200 after every read."""
+    import time
+
+    from services.api import rule_run_limits
+
+    slow = _slow_p1(world, monkeypatch, pause=0.3)
+    monkeypatch.setattr(rule_run_limits, "TIME_LIMIT_SECONDS", 0.45)
+    started = time.monotonic()
+    response = _as(VIEWER).post(f"{BASE}/preview", json=_P1_BODY)
+    took = time.monotonic() - started
+    assert response.status_code == 409, (response.status_code, response.text[:200])
+    assert response.json()["error"] == "could_not_preview"
+    assert response.json()["message"].startswith("Could not preview")
+    assert took < 1.2, took
+    began = slow.began
+    time.sleep(0.8)
+    assert (slow.began, slow.cancelled) == (began, 1), "a read went on after the refusal"
+    assert "rule_previewed" not in world["audit"].actions
+
+
+class _StoreTimesOut(_Graph):
+    """`_Graph` whose `reaching` fails as the ArcadeDB client does when one chunk outruns its read
+    timeout (30 s; measured live, R254: a 500-number chunk beside three hubs)."""
+
+    async def reaching(self, *args: Any) -> Any:
+        import httpx
+
+        raise httpx.ReadTimeout("timed out")
+
+
+def test_a_store_that_times_out_is_refused_could_not_preview_not_a_server_error(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: a chunk the store does not answer within its client's timeout is the same "could not
+    preview in the time allowed" as the overall limit, typed and in words. Red before: a 500."""
+    from tests.services.api.test_rule_sentences import _numbers_and_handsets
+
+    source = _numbers_and_handsets(8)
+    app.dependency_overrides[get_graph] = lambda: _StoreTimesOut(list(source.nodes.values()), source.edges)
+    response = _as(VIEWER).post(f"{BASE}/preview", json=_P1_BODY)
+    assert response.status_code == 409, (response.status_code, response.text[:200])
+    assert response.json()["error"] == "could_not_preview"
+    assert response.json()["message"].startswith("Could not preview")
+    assert "rule_previewed" not in world["audit"].actions
+
+
+async def _post_and_leave(path: str, body: dict[str, Any], *, leave_after: float) -> list[dict[str, Any]]:
+    """The route called as uvicorn calls it, by a client that goes away after `leave_after`
+    seconds: its body, then `http.disconnect`. What the route sent is returned."""
+    import json
+
+    raw = json.dumps(body).encode()
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+             "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "", "query_string": b"",
+             "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(raw)).encode())],
+             "client": ("127.0.0.1", 5000), "server": ("testserver", 80)}  # fmt: skip
+    told = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal told
+        if not told:
+            told = True
+            return {"type": "http.request", "body": raw, "more_body": False}
+        await asyncio.sleep(leave_after)
+        return {"type": "http.disconnect"}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    await app(scope, receive, send)
+    return sent
+
+
+def test_a_preview_whose_client_leaves_stops_its_reads(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R254: the person leaves (the pages service gives up, the browser closes): the preview's reads
+    stop within the one in flight, and it answers nobody 200. Red before R254: every read ran to the
+    end, 2.4 s, and the count went to a closed socket."""
+    import time
+
+    slow = _slow_p1(world, monkeypatch, pause=0.3)
+    app.dependency_overrides[get_principal] = lambda: VIEWER
+    started = time.monotonic()
+    sent = asyncio.run(_post_and_leave(f"{BASE}/preview", _P1_BODY, leave_after=0.4))
+    took = time.monotonic() - started
+    assert took < 1.0, took
+    assert slow.began <= 2 and slow.cancelled == 1, (slow.began, slow.ended, slow.cancelled)
+    assert [m.get("status") for m in sent if m["type"] == "http.response.start"] != [200]
+    assert "rule_previewed" not in world["audit"].actions

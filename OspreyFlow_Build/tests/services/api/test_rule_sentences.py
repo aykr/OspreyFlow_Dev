@@ -46,6 +46,8 @@ from services.api.rule_sentences import (
 )
 from services.api.working_set.models import LimitExceededError
 
+from tests.services.api.reach_stand_in import reach
+
 from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
 from adapters.analytics_duckdb.schema import create_events_table, create_geometries_table
 from ontology.handling import load_uk_le_scheme
@@ -169,6 +171,11 @@ class _Graph:
             frontier = nxt
         return Subgraph(nodes=[seen[i] for i in sorted(reached)],
                         edges=[e for e in self.edges if e.id in used])  # fmt: skip
+
+    async def reaching(self, node_ids: Sequence[str], steps: int, target_type: str,
+                       principal: Principal) -> dict[str, Node]:  # fmt: skip
+        return reach(node_ids, steps, target_type, self._visible(principal),
+                     ((e.source, e.target) for e in self._links(principal)))  # fmt: skip
 
     def __getattr__(self, name: str) -> Any:
         raise AssertionError(f"the graph was asked to {name}; a sentence only reads")
@@ -526,3 +533,81 @@ def test_the_words_name_the_audience_and_the_hold() -> None:
     assert sentence_words(held, ONTOLOGY).endswith(
         "raise a medium-severity alert for every case's team, before each load commits, holding its rows for review.")
     assert "for me alone" in sentence_words(_sentence(scope="just_me"), ONTOLOGY)
+
+
+# --- "within N steps" is read in batches, never one subject at a time (R254) ---------------------
+
+
+class _Counting:
+    """The graph, with every read it is asked for counted by name."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self.calls: list[str] = []
+
+    def __getattr__(self, name: str) -> Any:
+        read = getattr(self.inner, name)
+
+        async def counted(*args: Any, **kwargs: Any) -> Any:
+            self.calls.append(name)
+            return await read(*args, **kwargs)
+
+        return counted
+
+
+#: P1, the PID's chapter-9 rule (`demo_fixtures.pid_monitoring.P1_SENTENCE`).
+_P1 = RuleSentence.model_validate({
+    "subject": "Endpoint", "conditions": [{"op": "equals", "property": "endpoint_kind", "value": "msisdn"}],
+    "relationship": {"kind": "within_steps", "steps": 2, "other_type": "Device"}})  # fmt: skip
+
+
+def _numbers_and_handsets(count: int) -> _Graph:
+    """`count` numbers; each even one was called by a SIM paired with a handset (two steps), as in
+    the PID's seized-phone batches."""
+    nodes = [_node(f"m{i:04d}", "Endpoint", endpoint_kind="msisdn", value_normalised=f"+4477009{i:05d}")
+             for i in range(count)]  # fmt: skip
+    edges: list[Edge] = []
+    for i in range(0, count, 2):
+        nodes += [_node(f"s{i:04d}", "Endpoint", endpoint_kind="imsi"), _node(f"d{i:04d}", "Device")]
+        edges += [_edge(f"p{i}", "PAIRED_WITH", f"s{i:04d}", f"d{i:04d}"),
+                  _edge(f"c{i}", "COMMUNICATED_WITH", f"s{i:04d}", f"m{i:04d}")]  # fmt: skip
+    return _Graph(nodes, edges)
+
+
+async def test_a_within_steps_preview_reads_reach_in_batches_not_per_subject(analytics: Any) -> None:
+    """The cause of Test's 144 s on `sweep` (C-2730): one `expand` per number, 4,503 scripts for
+    about 1,500. 500 numbers must cost at most ceil(500 / REACH_CHUNK) reads of reach, besides the
+    count and the match. Red on the per-subject loop: 502 reads."""
+    from services.api.rule_sentences import REACH_CHUNK
+
+    graph = _Counting(_numbers_and_handsets(500))
+    preview = await preview_sentence(_P1, AUTHOR, _ctx(graph, analytics), now=NOW)  # type: ignore[arg-type]
+    assert preview.would_raise == 250
+    assert len(graph.calls) <= -(-500 // REACH_CHUNK) + 2, graph.calls[:5]
+    assert "expand" not in graph.calls
+
+
+async def test_the_stand_in_reaches_and_refuses_as_the_store_does() -> None:
+    """Rule 15: `_Graph.reaching` answers the conformance suite's cases as the adapter must, and
+    refuses what the port refuses. A hidden handset, a hidden SIM between and a hidden number are
+    each no answer; the nearest handset is named, then the smallest id; never the subject itself."""
+    graph = _Graph(
+        [_node("m1", "Endpoint"), _node("s1", "Endpoint"), _node("d1", "Device"),
+         _node("m2", "Endpoint"), _node("s2", "Endpoint", "SECRET"), _node("d2", "Device"),
+         _node("m3", "Endpoint"), _node("s3", "Endpoint"), _node("d3", "Device", "SECRET"),
+         _node("m4", "Endpoint", "SECRET"), _node("d0", "Device")],
+        [_edge("a", "COMMUNICATED_WITH", "s1", "m1"), _edge("b", "PAIRED_WITH", "s1", "d1"),
+         _edge("c", "COMMUNICATED_WITH", "s2", "m2"), _edge("d", "PAIRED_WITH", "s2", "d2"),
+         _edge("e", "COMMUNICATED_WITH", "s3", "m3"), _edge("f", "PAIRED_WITH", "s3", "d3"),
+         _edge("g", "COMMUNICATED_WITH", "s1", "m4"), _edge("h", "PAIRED_WITH", "d0", "m1")],
+    )  # fmt: skip
+    seen = await graph.reaching(["m1", "m2", "m3", "m4", "absent", "d1"], 2, "Device", AUTHOR)
+    assert {k: v.id for k, v in seen.items()} == {"m1": "d0"}  # d1 is three links from d0
+    assert await graph.reaching(["d0"], 1, "Device", AUTHOR) == {}
+    cleared = await graph.reaching(["m2", "m3", "m4"], 2, "Device", CLEARED)
+    assert {k: v.id for k, v in cleared.items()} == {"m2": "d2", "m3": "d3", "m4": "d1"}
+    with pytest.raises(TypeError):
+        await graph.reaching("m1", 2, "Device", AUTHOR)
+    for steps in (0, 5):
+        with pytest.raises(ValueError):
+            await graph.reaching(["m1"], steps, "Device", AUTHOR)
