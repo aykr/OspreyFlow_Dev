@@ -80,9 +80,13 @@ def test_only_a_real_true_or_false_is_accepted(written: str) -> None:
 
 
 def test_the_switch_means_nothing_under_the_ospreyflow_brand_in_the_sign_in_theme() -> None:
+    # The switch alone differs between the two: the same Glass address on both, since the sign-in page
+    # now carries it (N9: "I can't sign in" leads to the Glass's own page). The earlier form compared
+    # with a render given no Glass address, which differs for that reason and not for the switch.
     on = AppearanceConfig(brand="ospreyflow", govuk_identity=True)
+    off = AppearanceConfig(brand="ospreyflow", govuk_identity=False)
     assert render_login_theme(TOKENS, appearance=on, glass_origin=GLASS) == render_login_theme(
-        TOKENS
+        TOKENS, appearance=off, glass_origin=GLASS
     )
 
 
