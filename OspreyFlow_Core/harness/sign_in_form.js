@@ -256,6 +256,14 @@
     }
     if (!text && note) text = note.textContent.replace(/\s+/g, " ").trim();
     if (note) note.hidden = true;
+    // Keycloak 26.0 draws a refused sign-in as the password field's own helper text (`#input-error-password`, found on a real server by
+    // N9's live proof), not as an alert: lifted the same way, and its helper block hidden so the words are said once.
+    var helper = form.querySelector("#input-error-password");
+    if (helper) {
+      if (!text) text = helper.textContent.replace(/\s+/g, " ").trim();
+      var block = helper.closest(".pf-v5-c-form__helper-text") || helper;
+      block.hidden = true;
+    }
     if (!text) return;
     var fields = form.querySelectorAll("#username, #password");
     for (var f = 0; f < fields.length; f++) fields[f].setAttribute("aria-invalid", "true");
