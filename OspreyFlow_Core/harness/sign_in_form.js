@@ -27,6 +27,8 @@
   /* GOV.UK's pattern for an error: no full stop, says what to do. */
   var SAY = {
     emptyIdentifier: "Enter your sign-in name",
+    // The reset form takes either, so its own empty-field message names both (the conductor's ruling R263, 11 December 2026).
+    emptyResetIdentifier: "Enter your sign-in name or email address.",
     badAddress: "Enter your sign-in name in the correct format, like name@organisation.gov.uk",
     badUsername: "Your sign-in name can only use letters, numbers, dots, hyphens and underscores, with no spaces",
     emptyPassword: "Enter your password",
@@ -65,6 +67,10 @@
     if (!v) return SAY.emptyIdentifier;
     if (v.indexOf("@") !== -1) return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? null : SAY.badAddress;
     return /^[A-Za-z0-9._-]{2,64}$/.test(v) ? null : SAY.badUsername;
+  }
+
+  function resetIdentifierProblem(value) {
+    return value.trim() ? identifierProblem(value) : SAY.emptyResetIdentifier;
   }
 
   /* The page's title with "Error: " in front while an error summary is shown (GOV.UK's pattern), never twice. */
@@ -321,7 +327,7 @@
         info.classList.add("osprey-lead");
         reset.parentNode.insertBefore(info, reset);
       }
-      guard(reset, [{ id: "username", problem: identifierProblem }]);
+      guard(reset, [{ id: "username", problem: resetIdentifierProblem }]);
       describeFields(reset);
       liftRefusal(reset);
       var submit = reset.querySelector("[type=submit]");

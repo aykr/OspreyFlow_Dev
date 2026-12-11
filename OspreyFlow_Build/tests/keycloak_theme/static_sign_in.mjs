@@ -59,20 +59,28 @@ const header = (brand) =>
 
 const FORGOT = `<div class="pf-v5-c-form__group"><span><a tabindex="6" href="/realms/osprey/login-actions/reset-credentials?client_id=probe">I can't sign in</a></span></div>`;
 
-/** Keycloak 26.0.8's login page, as measured: the markup the card's script is written against. `state` is "signin", "refused" or "error". */
+const REFUSAL = "That sign-in name and password do not match an account. Check for typos, or ask your administrator to reset your sign-in. Five failed attempts lock the account for 15 minutes.";
+
+/** Keycloak 26.0's login page, as measured: the markup the card's script is written against. `state` is "signin"; "refused" (a wrong password as
+ *  Keycloak 26.0 really draws it: the password's helper text, measured on a real server by N9's live proof, 11 December 2026); "refused-alert" (the
+ *  older alert shape, which the script still lifts); or "error". */
 function markup({ brand, mail, state }) {
-  const refused =
+  const helper =
     state === "refused"
-      ? `<div class="pf-v5-c-alert pf-m-danger pf-m-inline"><span class="pf-v5-screen-reader">Error alert:</span><h4 class="pf-v5-c-alert__title"><span class="kc-feedback-text">That sign-in name and password do not match an account. Check for typos, or ask your administrator to reset your sign-in. Five failed attempts lock the account for 15 minutes.</span></h4></div>`
+      ? `<div class="pf-v5-c-form__helper-text" aria-live="polite"><div class="pf-v5-c-helper-text"><div class="pf-v5-c-helper-text__item pf-m-error" id="input-error-password"><span class="pf-v5-c-helper-text__item-text pf-m-error kc-feedback-text">${REFUSAL}</span></div></div></div>`
+      : "";
+  const refused =
+    state === "refused-alert"
+      ? `<div class="pf-v5-c-alert pf-m-danger pf-m-inline"><span class="pf-v5-screen-reader">Error alert:</span><h4 class="pf-v5-c-alert__title"><span class="kc-feedback-text">${REFUSAL}</span></h4></div>`
       : "";
   const body =
     state === "error"
       ? `<div id="kc-error-message"><p class="instruction">Action expired. Please continue with login now.</p></div>`
       : `${refused}<form id="kc-form-login" class="pf-v5-c-form" action="#" method="post">
   <div class="pf-v5-c-form__group"><div class="pf-v5-c-form__group-label"><label for="username" class="pf-v5-c-form__label"><span class="pf-v5-c-form__label-text">Sign-in name</span></label></div>
-    <span class="pf-v5-c-form-control"><input tabindex="2" id="username" name="username" type="text" autofocus autocomplete="username" aria-invalid="${state === "refused"}"></span></div>
+    <span class="pf-v5-c-form-control"><input tabindex="2" id="username" name="username" type="text" autofocus autocomplete="username"></span></div>
   <div class="pf-v5-c-form__group"><div class="pf-v5-c-form__group-label"><label for="password" class="pf-v5-c-form__label"><span class="pf-v5-c-form__label-text">Password</span></label></div>
-    <div class="pf-v5-c-input-group"><span class="pf-v5-c-form-control"><input tabindex="3" id="password" name="password" type="password" autocomplete="current-password"></span></div></div>
+    <div class="pf-v5-c-input-group"><span class="pf-v5-c-form-control"><input tabindex="3" id="password" name="password" type="password" autocomplete="current-password"></span></div>${helper}</div>
   ${mail ? FORGOT.replace("I can't sign in", "Forgot password?") : ""}
   <div id="kc-form-buttons" class="pf-v5-c-form__group pf-m-action"><input tabindex="7" id="kc-login" class="pf-v5-c-button pf-m-primary pf-m-block" name="login" type="submit" value="Continue"></div>
 </form>`;

@@ -172,7 +172,7 @@ test("the reset page checks the address or username, and its button says what it
   assert.equal(window.document.querySelector("#kc-reset-password-form [type=submit]").textContent, "Send reset link");
   const result = submit(window, { username: "" });
   assert.equal(result.sent, false);
-  assert.equal(result.error("username"), "Enter your sign-in name");
+  assert.equal(result.error("username"), "Enter your sign-in name or email address.");
   assert.equal(submit(window, { username: "j.okafor" }).sent, true);
 });
 
@@ -278,6 +278,16 @@ test("N9: the refusal Keycloak 26.0 really draws (the password's helper text) is
   assert.equal(w.document.getElementById("username").getAttribute("aria-invalid"), "true");
   assert.equal(w.document.getElementById("password").getAttribute("aria-invalid"), "true");
   assert.equal(w.document.title, "Error: Prison Intelligence");
+});
+
+test("R263: the reset form names both a sign-in name and an email address when empty; the sign-in form names only the name", () => {
+  const reset = page(RESET);
+  const sent = submit(reset, { username: "" });
+  assert.equal(sent.sent, false);
+  assert.deepEqual(summaryLinks(reset), [["Enter your sign-in name or email address.", "#username"]]);
+  const signIn = page(LOGIN.replace("__FORGOT__", FORGOT));
+  submit(signIn, { username: "", password: "x" });
+  assert.deepEqual(summaryLinks(signIn)[0], ["Enter your sign-in name", "#username"]);
 });
 
 test("N9: a page with nothing wrong has no summary and an untouched title", () => {

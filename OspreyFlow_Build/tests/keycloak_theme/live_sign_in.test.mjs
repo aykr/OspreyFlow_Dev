@@ -79,6 +79,16 @@ test("without a mail server: the card's words, no reset link, the administrator 
     const said = (await page.locator(".osprey-error-summary a").allTextContents()).join(" ");
     assert.match(said, /That sign-in name and password do not match an account\. Check for typos, or ask your administrator to reset your sign-in\. Five failed attempts lock the account for 15 minutes\./);
     assert.equal(await page.locator(".osprey-error-summary a").first().getAttribute("href"), "#username");
+    // N9's live proof (11 December 2026): the summary's box has its own padding (a blank band of 48px sat above its heading under the GOV.UK look),
+    // and the password's show button stays at the field's end, on the field's row, with the field in error.
+    const layout = await page.evaluate(() => {
+      const box = document.querySelector(".osprey-error-summary");
+      const field = document.getElementById("password").getBoundingClientRect();
+      const toggle = document.querySelector("[data-password-toggle]")?.getBoundingClientRect();
+      return { top: parseFloat(getComputedStyle(box).paddingTop), sameRow: Boolean(toggle) && Math.abs(toggle.top - field.top) < 8 && toggle.left >= field.right - 1 };
+    });
+    assert.ok(layout.top <= 24, `the summary's top padding is ${layout.top}px`);
+    assert.equal(layout.sameRow, true, "the show-password button sits at the end of the field, on its row");
   } finally {
     await b.close();
   }
@@ -114,7 +124,7 @@ test("with a mail server: reset your password, then check your email, and the ma
     const lead = await page.evaluate(() => document.getElementById("kc-info").nextElementSibling?.id);
     assert.equal(lead, "kc-reset-password-form");
     await page.click("#kc-reset-password-form [type=submit]");
-    assert.equal(await errorOf(page, "username"), "Enter your email address or username.");
+    assert.equal(await errorOf(page, "username"), "Enter your sign-in name or email address.");
 
     await page.fill("#username", "j.okafor");
     await page.click("#kc-reset-password-form [type=submit]");
