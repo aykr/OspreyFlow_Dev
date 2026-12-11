@@ -330,8 +330,9 @@ def test_a_live_sentence_rule_runs_the_version_its_draft_pinned(world: tuple[_Wo
 
     # What `_context` reads of the gate for a sentence with no link: the patterns, the case, its graph and model, and no
     # strength store (the defaults).
+    # ADR-140 Amendment 26 (draft): the case and event scope it reads for the rule, its own case here.
     gate = SimpleNamespace(patterns=patterns, influencers=None, investigation_id=w.case, graph=w.graph, analytics=None,
-                           ontology=None)  # fmt: skip
+                           ontology=None, case_of=lambda _rule: w.case, scope_of=lambda _rule: w.case)  # fmt: skip
     _, pattern, _ = client.portal.call(lambda: _context(live, w.author, gate))  # type: ignore[union-attr, arg-type]
     assert pattern.nodes[0].where == {"family_name": "Okafor"}
     assert (made.json()["params"]["pattern_version"], live.params.pattern_version) == (1, 1)
