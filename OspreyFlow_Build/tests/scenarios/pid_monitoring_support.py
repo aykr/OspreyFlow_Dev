@@ -54,6 +54,7 @@ from services.ingest import staging
 from tests.ingest import pid_golden_support as golden
 from tests.ingest.recipe_test_support import LocalStore, MergingGraph
 from tests.ingest.test_row_keys import KeyStore, Sink
+from tests.services.api.reach_stand_in import reach
 
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id
@@ -181,6 +182,19 @@ class AccessGraph(MergingGraph):
         return Subgraph(
             nodes=[self._node(seen[i]) for i in sorted(reached)],
             edges=[self._edge(e) for e in links if e.id in used],
+        )
+
+    async def reaching(
+        self, node_ids: Sequence[str], steps: int, target_type: str, principal: Principal
+    ) -> dict[str, Node]:
+        """R254's batched "within N steps", over what the reader sees, as the adapter answers it."""
+        return reach(
+            node_ids,
+            steps,
+            target_type,
+            self._visible_nodes(principal),
+            ((e.source, e.target) for e in self._visible_edges(principal)),
+            as_node=self._node,
         )
 
     def node_by_value(self, value: str) -> NodeWrite:
