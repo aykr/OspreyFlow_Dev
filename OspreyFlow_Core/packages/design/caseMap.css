@@ -42,8 +42,6 @@
 }
 /* The group keeps its heading for the reader of the page, unseen over the map: the buttons say what they do. */
 .case-map__player > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
-.case-map__player .govuk-button { margin: 0; }
-.case-map__player .govuk-form-group, .case-map__player .govuk-fieldset__legend { margin: 0; }
 .case-map__player #case-map-trail-now { margin: 0; color: var(--text-secondary); }
 .case-map__player #case-map-trail-slider { flex-basis: 100%; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: var(--sp-8); }
 .case-map__player #case-map-trail-slider > svg, .case-map__player #case-map-trail-slider > input { grid-column: 2; width: 100%; margin: 0; }
@@ -136,4 +134,3 @@
 .case-map-strip__bars rect[data-on] { fill: var(--ch-azure); }
 .case-map-strip__note, .case-map-strip [data-strip-problem] { margin: var(--sp-8) 0 0; color: var(--text-secondary); }
 .case-map-strip__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-8) var(--sp-16); margin-top: var(--sp-8); }
-.case-map-strip__form .govuk-form-group, .case-map-strip__form .govuk-button { margin: 0; }

@@ -1,0 +1,30 @@
+/* The GOV.UK theme's adjustments to its own components where the pages draw them in tight places: the case map's player and date strip,
+   and the graph page's timeline and inspector. They name GOV.UK Frontend's classes, so they live in this theme's folder and not in
+   `packages/design` (ADR-152 Amendment 4; `tools/theme_rule_check`). `pack.mjs` appends this file to the pack's stylesheet, after
+   GOV.UK Frontend's own, so each rule meets the component's rule in the cascade as it did when it sat in the design files (every one
+   is more specific than the Frontend rule it adjusts). The pages' own layout rules for the same parts stay in `caseMap.css` and
+   `graphPage.css`, and name no GOV.UK class. Order within this file is the order the rules had there. */
+
+/* The case map's player: the buttons and the speed group sit in one row with no gap of their own (`caseMap.css`, `.case-map__player`). */
+.case-map__player .govuk-button { margin: 0; }
+.case-map__player .govuk-form-group, .case-map__player .govuk-fieldset__legend { margin: 0; }
+/* The date strip's From and To (`caseMap.css`, `.case-map-strip__form`, a flex row with its own gap). */
+.case-map-strip__form .govuk-form-group, .case-map-strip__form .govuk-button { margin: 0; }
+
+/* The graph page: the inspector's folds and the timeline's heading are plain text, not a link-coloured fold (`graphPage.css`: the same rules
+   for the `summary` itself). */
+.inspector details.inspector__part > summary .govuk-details__summary-text { color: var(--text-primary); text-decoration: none; }
+.graph-timeline > details > summary .govuk-details__summary-text { color: var(--text-primary); text-decoration: none; font-weight: 700; }
+/* The timeline's Speed group, in one row beside Play (`graphPage.css`, `#graph-timeline-time`). */
+#graph-timeline-time #live-graph-speed .govuk-fieldset__legend { float: left; margin: 0 var(--sp-8) 0 0; font-size: var(--fs-16); }
+#graph-timeline-time #live-graph-speed .govuk-radios { display: flex; flex-wrap: nowrap; gap: 0 var(--sp-8); }
+#graph-timeline-time #live-graph-speed .govuk-radios__item { margin: 0; float: none; }
+#graph-timeline-time #live-graph-speed .govuk-radios__label { font-size: var(--fs-14); white-space: nowrap; }
+@media (min-width: 1100px) {
+  /* Both views side by side: the controls row across the whole width, then the bars beside the day-by-hour grid. */
+  .graph-timeline > details > .govuk-details__text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-16); }
+  .graph-timeline > details > .govuk-details__text > nav { flex: 0 0 100%; order: 0; }
+  /* A break between the controls and the two views. */
+  .graph-timeline > details > .govuk-details__text::after { content: ""; flex: 0 0 100%; order: 9; height: 0; }
+}
+.graph-timeline > details > .govuk-details__text { padding: var(--sp-4) 0 0; margin: 0; border-left: 0; }
