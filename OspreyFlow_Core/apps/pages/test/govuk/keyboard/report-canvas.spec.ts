@@ -40,7 +40,7 @@ const blockHeadings = (page: Page): Locator => page.locator("main section.report
 async function startToPublish(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${REPORT_CANVAS_PAGE}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports built in this case");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports");
   await press(page, page.getByRole("link", { name: "Start a report" }).or(page.getByRole("button", { name: "Start a report" })).first());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start a report");
   await tabTo(page, page.locator("#title"));
@@ -85,7 +85,7 @@ async function startToPublish(page: Page, base: string): Promise<void> {
 
   // Done, back to the list: the report is there, published.
   await press(page, page.getByRole("link", { name: "Back to the case's reports" }));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports built in this case");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports");
   await expect(page.getByRole("link", { name: "Weekend calls", exact: true })).toBeVisible();
 }
 

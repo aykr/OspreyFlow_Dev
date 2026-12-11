@@ -295,6 +295,33 @@ test.describe("the player over the map (P8; the owner's ruling R231)", () => {
     }, WORLD);
   });
 
+  // 0.7.5 N2 (R243): with the side column hidden the map takes the width, the player stays on it, and Play still works by keyboard; Show
+  // ("Show the side column") is over the map's top right and the player (along the bottom) does not cover it.
+  test("MT11: with the side column hidden the player stays over the map and Play works by keyboard, clear of Show the side column", async ({ page }) => {
+    switchReads({ trail: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      await tabToButton(page, "Hide");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#sidecol")).toBeHidden();
+      await expect(page.locator("#sc-show")).toBeFocused();
+      await expect(page.locator("#case-map > #case-map-trail-player")).toBeVisible();
+      const player = await boxOf(page, "#case-map-trail-player");
+      const map = await boxOf(page, "#map");
+      const show = await boxOf(page, "#sc-show");
+      expect(player && map && show).toBeTruthy();
+      if (!player || !map || !show) return;
+      expect(overlaps(player, show)).toBe(false);
+      expect(player.x + player.width).toBeLessThanOrEqual(map.x + map.width + 0.5);
+      await tabToButton(page, TRAIL_WORDS.play);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#map")).toHaveAttribute("data-trail-playing", "on");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#map")).toHaveAttribute("data-trail-playing", "off");
+    }, WORLD);
+  });
+
   // 1280 by 600: a short window, the map at its floor (30rem), where the player and the buttons come closest.
   for (const [width, height] of [[1440, 900], [1280, 600], [1024, 768], [768, 1024], [390, 844]] as const) {
     test(`MT10 at ${width}: the player covers none of the map's buttons; over the map's bottom, or under the map on a narrow window`, async ({ page }) => {

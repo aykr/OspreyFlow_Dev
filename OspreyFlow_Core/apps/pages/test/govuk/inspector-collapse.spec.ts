@@ -55,7 +55,7 @@ test(`IC2 (P5): at ${width.toString()}, the Arrange control and its opened moves
   await withCases(assets, async (base) => {
     await openCases(page, base, "/cases/graph?case=k-harbour");
     if (width < 1200) await page.locator('[data-action="show-side-panel"]:visible').first().click();
-    const arrange = page.locator("summary", { hasText: "Arrange the column" });
+    const arrange = page.locator("summary[aria-label='Arrange the column']");
     await expect(arrange).toBeVisible();
     await arrange.click();
     const inside = await page.evaluate(() => {

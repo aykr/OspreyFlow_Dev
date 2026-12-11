@@ -25,7 +25,7 @@ const slot = (page: Page, id: string): Locator => page.locator(`[data-panel-slot
 const button = (page: Page, name: string): Locator => page.getByRole("button", { name, exact: true });
 const sash = (page: Page, name: string): Locator => page.getByRole("separator", { name, exact: true });
 /** The column's one Arrange control: a native `details`, whose summary shows its name. */
-const arrangeColumn = (page: Page): Locator => page.locator("summary", { hasText: "Arrange the column" });
+const arrangeColumn = (page: Page): Locator => page.locator("summary[aria-label='Arrange the column']");
 const slotOrder = (page: Page) => page.locator("[data-panel-slot]").evaluateAll((els) => els.map((el) => el.getAttribute("data-panel-slot")));
 const widthOf = async (target: Locator): Promise<number> => Math.round((await target.boundingBox())?.width ?? 0);
 const heightOf = async (target: Locator): Promise<number> => Math.round((await target.boundingBox())?.height ?? 0);

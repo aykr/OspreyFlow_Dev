@@ -247,13 +247,18 @@ for (const width of [1280, 1440]) {
         await page.keyboard.press("Space");
         await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
         const bar = page.locator("#live-graph-selection");
-        await expect(bar.getByRole("button", { name: "Mark as not the same" })).toBeVisible();
+        await expect(bar.locator("summary", { hasText: "More" })).toBeVisible();
         expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         const barBox = await box(bar);
-        const actions = bar.locator("button");
-        // C-2309: Link as the same went to the board (Same as…), so the fullest selection of two unlinked items offers these five.
-        expect(await actions.allInnerTexts()).toEqual(["Show links", "How are these connected?", "Remove from the case", "Clear", "Mark as not the same"]);
+        // 0.7.5 N2: the fullest selection of two unlinked items (C-2309) offers these in the bar: Show links, Provenance's place taken by nothing
+        // (it is for one item), Show on the map, More (How are these connected?, Mark as not the same), Remove from the case and Clear (Esc).
+        const actions = bar.locator("button:visible, a:visible, summary:visible");
+        expect((await actions.allInnerTexts()).map((t) => t.trim())).toEqual(["Show links", "Show on the map", "More", "Remove from the case", "Clear (Esc)"]);
         for (let i = 0; i < (await actions.count()); i += 1) expect(inside(await box(actions.nth(i)), barBox), await actions.nth(i).innerText()).toBe(true);
+        await bar.locator("summary", { hasText: "More" }).click();
+        const held = bar.locator(".live-graph__selection-more-items button");
+        expect(await held.allInnerTexts()).toEqual(["How are these connected?", "Mark as not the same"]);
+        for (let i = 0; i < (await held.count()); i += 1) expect(inside(await box(held.nth(i)), await box(canvasOf(page))), await held.nth(i).innerText()).toBe(true);
         expect(inside(barBox, await box(canvasOf(page)))).toBe(true);
       },
       { rights: ["investigate", "resolve_entities"] },
@@ -329,8 +334,10 @@ for (const width of [1280, 1440]) {
 
   // The review's S3: a style that says "auto" proves nothing when nothing is long enough to scroll. With an item chosen, the Inspector
   // is longer than its box: its box scrolls, and the page does not move.
+  // 0.7.5 N2: the column's bar is one row (36px, not 95), so the Inspector has more room: the window is 640px high, so its body is still the
+  // taller one and the case still proves the scroll.
   test(`GLB5b at ${width}: the side column's Inspector scrolls on its own, and the page does not`, async ({ page }) => {
-    await open(page, width, 900, async () => {
+    await open(page, width, 640, async () => {
       await canvasOf(page).focus();
       await expect(page.locator('#inspector [data-part="provenance"]')).toBeVisible();
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));

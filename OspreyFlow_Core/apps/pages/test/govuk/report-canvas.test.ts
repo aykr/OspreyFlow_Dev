@@ -86,7 +86,13 @@ describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
     const page = await open(w, LIST);
     expect(page.status).toBe(200);
     const main = mainOf(page.html);
-    expect(textIn(main.querySelector("h1"))).toBe("Reports built in this case");
+    // P7 (the prototype `…_mapsidecolumn.html`, the `reports` screen: `<h1>Reports</h1>`): the title is the tab's own word, not a second heading repeating it.
+    expect(textIn(main.querySelector("h1"))).toBe("Reports");
+    expect(page.text).not.toContain("Reports built in this case");
+    // The prototype draws "Create a new report" at the right of the title row (`margin: 0 0 20px auto`): here "Start a report", in the h1's own row.
+    const row = main.querySelector("h1")?.parentElement;
+    expect(row?.classList.contains("app-title-row")).toBe(true);
+    expect(Array.from(row?.querySelectorAll("a") ?? []).map((a) => textIn(a))).toEqual(["Start a report"]);
     expect(page.text).toContain("Charts and tables built from this case's data to help test a hypothesis. Open one to read it, or change it with Edit.");
     expect(Array.from(main.querySelectorAll("#reports-table thead th")).map((th) => textIn(th))).toEqual(["Report", "Blocks", "Version", "Last changed", "Action"]);
     expect(rows(main, "reports-table")).toEqual([

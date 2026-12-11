@@ -37,6 +37,8 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
+import { BAR_WORDS, drawSelectionBar } from "./liveSelectionBar.js";
+import type { SelectionBarModel } from "./liveSelectionBar.js";
 import { MAX_CHOSEN, SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, connectChosenHref, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
@@ -476,15 +478,30 @@ function start(): void {
     if (!barBox || !barCount || !barActions) return;
     barBox.hidden = ring.length === 0;
     barCount.textContent = ring.length === 0 ? "" : SELECT_WORDS.selected(ring.length);
-    barActions.replaceChildren(
-      ...selectionNow().map((action) => {
-        const button = el("button", SELECTION_WORDS[action]);
-        button.type = "button";
-        button.className = "govuk-button govuk-button--secondary";
-        button.addEventListener("click", () => doAction(action));
-        return button;
-      }),
-    );
+    drawSelectionBar(barActions, selectionBarModel());
+  };
+  /** 0.7.5 N2: the bar's eight actions (REPORT 4a): Expand (or Show links), Provenance and Show on the map inline; the rest the reader is
+   * offered, in More; Remove from the case apart; Clear (Esc). Each is an action the page already had (`selectionNow`, the item menu's
+   * Provenance, Play on the map, Add to a board, Attach evidence), none new. */
+  const selectionBarModel = (): SelectionBarModel => {
+    const now = selectionNow();
+    const said = (action: SelectionAction) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) });
+    const one = ring.length === 1 ? (ring[0] as string) : undefined;
+    const item = one === undefined ? undefined : (dataOf(one) as { type?: unknown } | undefined);
+    const playsOnMap = one !== undefined && typeof item?.type === "string" && playable(item.type) && !isDrawn(item as never);
+    return {
+      inline: [
+        ...now.filter((a) => a === "expand" || a === "linksAmong").map(said),
+        ...(one === undefined ? [] : [{ says: BAR_WORDS.provenance, href: provenanceHref(caseOfPage, one) }]),
+        { says: BAR_WORDS.showOnMap, href: one !== undefined && playsOnMap ? playOnGraphMapHref(caseOfPage, one) : graphMapHref(caseOfPage) },
+      ],
+      more: [
+        ...now.filter((a) => a === "connectChosen" || a === "manualSplit" || a === "undoLit").map(said),
+        ...(one === undefined ? [] : boardItems(one).map((b) => ({ says: b.says, act: b.act }))),
+      ],
+      remove: now.includes("remove") ? said("remove") : null,
+      clear: { says: BAR_WORDS.clear, act: () => doAction("clear") },
+    };
   };
   const doAction = (action: SelectionAction): void => {
     if (action === "remove") return removeSelected();
@@ -2553,6 +2570,9 @@ function start(): void {
         const at = focused;
         const own = communities.find((c) => c.members.includes(at));
         if (own) toggleFold(own.id);
+      } else if (event.key === "Escape" && ring.length > 0) {
+        // 0.7.5 N2: Escape on the canvas is the bar's Clear (Esc): the selection is cleared and the focus stays on the canvas.
+        doAction("clear");
       } else if (event.key === "Delete" && link === null && ring.length > 0) {
         // Delete with items selected and no link reached takes them off the graph (GG2g2, `delete-removes-selected-nodes`).
         removeSelected();

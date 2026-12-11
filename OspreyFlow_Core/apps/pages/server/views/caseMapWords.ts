@@ -50,6 +50,17 @@ export const CASE_MAP_WORDS = {
   // R103: choosing a view to map reads the saved views, which ask the right to investigate (REQ-044: said, with the way Home).
   rightDoing: "open the case's map",
   skip: "Skip to the table of places",
+  // 0.7.5 N2 (R243): the side column's bar, in the graph's words (`liveGraph`'s frame): Narrow, Hide, and Show where the column was.
+  sideColumn: {
+    title: "Side column",
+    width: "Width",
+    narrow: "Narrow",
+    narrowName: "Narrow the side column",
+    hide: "Hide",
+    hideName: "Hide the side column",
+    show: "Show the side column",
+    showName: "Show the side column",
+  },
   mapLabel: "A map of the places on the case's graph",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",

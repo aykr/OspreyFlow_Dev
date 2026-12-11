@@ -35,6 +35,7 @@ import { BASEMAP_SOURCE, BUILDINGS_3D_LAYER, BUILDINGS_FLAT_LAYER, GLYPH_SOURCE,
 import { BOUNDARY_SOURCE_ID, boundaryStyle } from "./boundaryLayer.js";
 import { CLUSTERS_LAYER, LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_LAYER, caseLayers, groupedPlaces, iconId, iconParts } from "./caseMapLayers.js";
 import type { CaseMapContext, CaseMapData, CaseMapPart } from "./caseMapContext.js";
+import { mountMapSideColumn } from "./map-side-column.js";
 import { wireDraw } from "./caseMapDraw.js";
 import { wireRespond } from "./caseMapRespond.js";
 import { wireTrail } from "./caseMapTrail.js";
@@ -398,6 +399,8 @@ async function start(): Promise<void> {
   }
   container.hidden = false;
   if (controls) controls.hidden = false;
+  // 0.7.5 N2 (R243): the side column's Narrow and Hide, and Show over the map, once a map is drawn.
+  mountMapSideColumn();
   try {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));

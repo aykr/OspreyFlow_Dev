@@ -168,7 +168,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
   it("P5a: one Arrange control for the column, worded on the column itself; no panel's header carries its own", async () => {
     const w = await world();
     const html = mainOf((await request(w.app).get(PATH).set("Cookie", w.cookie)).text);
-    expect(html).toMatch(/<div class="panel-frames__side"[^>]*data-label-arrange="Arrange the column" data-name-arrange="Arrange the column"/);
+    expect(html).toMatch(/<div class="panel-frames__side"[^>]*data-label-arrange="Arrange" data-name-arrange="Arrange the column"/);
     expect([...html.matchAll(/data-label-arrange=/g)]).toHaveLength(1);
     // Each panel's header still names its own two moves, which the one Arrange control offers.
     expect([...html.matchAll(/data-name-up="Move up the (?:inspector|analyse)"/g)]).toHaveLength(2);
@@ -199,10 +199,11 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     await import("../../modules/panel-frame.js");
     const doc = win.document;
     const order = (): string[] => [...doc.querySelectorAll("[data-panel-slot]")].map((el) => el.getAttribute("data-panel-slot") ?? "");
-    const summaries = [...doc.querySelectorAll('[data-panel-frame="side"] > [data-panel-controls] summary')].map((el) => el.textContent);
-    expect(summaries).toEqual(["Arrange the column"]);
-    expect(doc.querySelector('[data-panel-controls="side"] > details.panel-frames__arrange')).not.toBeNull();
-    expect(doc.querySelectorAll("[data-panel-header] details, [data-panel-header] summary")).toHaveLength(0);
+    // 0.7.5 N1: the one Arrange is a small link on the first drawn panel's heading, worded "Arrange" and named for the column.
+    const summaries = [...doc.querySelectorAll('[data-panel-frame="side"] summary')].map((el) => [el.textContent, el.getAttribute("aria-label")]);
+    expect(summaries).toEqual([["Arrange", "Arrange the column"]]);
+    expect(doc.querySelectorAll('[data-panel-controls="side"] details, [data-panel-controls="side"] summary')).toHaveLength(0);
+    expect(doc.querySelector("[data-panel-slot] > [data-panel-header] > details.panel-frames__arrange")?.closest("[data-panel-slot]")).toBe(doc.querySelector("[data-panel-slot]"));
     const move = (name: string): HTMLButtonElement => {
       const found = [...doc.querySelectorAll<HTMLButtonElement>("details.panel-frames__arrange button")].find((b) => b.textContent === name);
       if (!found) throw new Error(`no ${name}`);

@@ -64,9 +64,16 @@ describe("the case map laid out as the prototype's map screen (PV-MAP item 5)", 
     const d = doc(page.html);
     const layout = d.getElementById("case-map-layout");
     expect(layout, "no layout").not.toBeNull();
-    const [map, panel] = Array.from(layout?.children ?? []);
+    const [map, column] = Array.from(layout?.children ?? []);
     expect(map?.id).toBe("case-map");
-    expect(panel?.id).toBe("case-map-panel");
+    // 0.7.5 N2 (R243, R244): the panel is the side column, `#sidecol`, the prototype's id; its one-row bar is made by the module, so the server
+    // writes none: no bar, no Hide, no Show with scripts off (R250). The words the module makes them from are on the column.
+    expect(column?.id).toBe("sidecol");
+    expect(column?.querySelectorAll(".side-column-bar, #sc-hide, #sc-narrow, #sc-show, button[data-action]")).toHaveLength(0);
+    expect(column?.getAttribute("data-label-title")).toBe("Side column");
+    expect(column?.getAttribute("data-name-show")).toBe("Show the side column");
+    const panel = d.getElementById("case-map-panel");
+    expect(panel?.parentElement).toBe(column);
     // R132: the panel takes the side column's smaller text by B1's class, whose 16 px B1's FL3b measures in a browser.
     expect(panel?.classList.contains("app-side-type")).toBe(true);
     // In the panel, in this order: the layers and key, the trail, the boundary's typed form and its pointer group.
