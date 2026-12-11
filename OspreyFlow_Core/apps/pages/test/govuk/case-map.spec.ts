@@ -83,6 +83,8 @@ test.describe("the case map with scripts", () => {
         // P8 (R231): the trail counts each of the graph's two people's sightings, one read each with no window.
         "POST /v1/analytics/sightings",
         "POST /v1/analytics/sightings",
+        // F04c (item 8): the date strip under the map, the case's events by day, one histogram read as the page is drawn.
+        "POST /v1/analytics/histogram",
         // The frame's own reads as the page is drawn (the 0.7.5 foundation's frame), with the person's own case list for the case's
         // name in Where you are (S2 (ii), the owner's answer of 12:21; as DR3 counts it).
         "GET /v1/me/rights",
@@ -92,6 +94,8 @@ test.describe("the case map with scripts", () => {
       // 0.7.5 batch 6: the heat layer and the hotspot cells, read since the analytics fix A1 is in (map-heat.test.ts HM0; lane a1).
       expect(own.filter((c) => c === "POST /v1/analytics/geobins" || c === "POST /v1/analytics/histogram")).toEqual([
         "POST /v1/analytics/geobins",
+        "POST /v1/analytics/histogram",
+        // The date strip's, after the hotspot cells' (F04c, item 8).
         "POST /v1/analytics/histogram",
       ]);
       expect(refused).toEqual([]);
@@ -171,6 +175,9 @@ test.describe("the case map with scripts", () => {
         "button: 3D",
         "button: Fit to the places",
         `canvas: ${MAP}`,
+        // The side column's own two buttons, over its edge: Narrow and Hide (F04c).
+        "button: Narrow the side column",
+        "button: Hide the side column",
         // The side panel: Maps and sites (B2 FE8), the layer switches (batch 7, piece 3: Places, Buildings, Names, as this graph has no
         // links, shapes or heat), the trail's form (piece 5: the graph's two people, the slice's two ends, the tolerance), then Draw a
         // boundary (batch 6, M4) and the pointer's grey button after it (piece 4; its other controls show only while drawing).
@@ -187,6 +194,10 @@ test.describe("the case map with scripts", () => {
         "textarea: ",
         "button: Draw boundary",
         "button: Draw on the map",
+        // The date strip under the map (F04c, item 8): From, To and Show these dates, after the side panel and before the folds.
+        "input: ",
+        "input: ",
+        "button: Show these dates",
         // The folds below the map, each a stop by its summary, saying what it holds (this world's heat reads are not answered).
         "summary: Hotspot cells: not read just now",
         "summary: Where events are densest: not read just now",
@@ -239,8 +250,8 @@ test.describe("the case map with scripts off", () => {
       const stops = await tabStops(page, 80);
       expect(stops[0]).toBe("a: Skip to main content");
       // PV-MAP item 5: the side panel's Maps and sites, trail and boundary (no layer switch or pointer button: they need a script), then each
-      // fold by its summary.
-      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places on the case's graph: 12 places", "summary: Items on the graph now: 17 items", "summary: The links between places on the case's graph: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: Back to this case", "a: Back to Home"]);
+      // fold by its summary; the date strip's From, To and Show these dates come between (F04c, item 8).
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "input: ", "input: ", "button: Show these dates", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places on the case's graph: 12 places", "summary: Items on the graph now: 17 items", "summary: The links between places on the case's graph: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: Back to this case", "a: Back to Home"]);
       // A fold opened by Enter on its summary: its places, each a link, are then reached by Tab.
       await focusThenEnter(page, page.locator("details:has(#places-heading) > summary"));
       await page.keyboard.press("Tab");
