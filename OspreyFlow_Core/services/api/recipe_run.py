@@ -71,7 +71,7 @@ from .strength_influencers import InfluencerStore
 from .studio_map import resolve_source_handling
 from .studio_publish import LoadSink, run_published_recipe
 from .target_models import TargetModelStore
-from .typology_rules import TypologyRuleStore
+from .typology_rules import CasesReading, TypologyRuleStore
 from .watch_reach import owner_reaches_dataset_in
 
 _log = logging.getLogger(__name__)
@@ -404,7 +404,8 @@ async def _execute_recipe_run(
                 await deps.dataset_types.learn(recipe.dataset_id, live_model.extensions)
     load_id = new_id()
     media = media if media is not None else deps.media
-    # ADR-109 ruling 1: the case's typology rules judge this load, at the point each declares.
+    # ADR-109 ruling 1: the typology rules judge this load, at the point each declares: since a load
+    # has no case (ADR-140 Amendment 25), those of every case reading its dataset (Amendment 26).
     rules = await _rule_gate(
         investigation_id,
         loader=principal,
@@ -427,6 +428,9 @@ async def _execute_recipe_run(
         influencers=deps.influencers,
         rule_lists=deps.rule_lists,
         rule_reach=deps.rule_reach,
+        by_dataset=True,
+        cases_reading=deps.datasets,
+        investigations=deps.investigations,
     )
     report: LoadReport | PipelineRunReport
     if recipe.pipeline is not None:
@@ -600,6 +604,9 @@ async def _rule_gate(
     influencers: InfluencerStore | None = None,
     rule_lists: Callable[[TypologyRule, str, str], Awaitable[list[Any]]] | None = None,
     rule_reach: Callable[[TypologyRule], Awaitable[list[str] | None]] | None = None,
+    by_dataset: bool = False,
+    cases_reading: CasesReading | None = None,
+    investigations: Any | None = None,
 ) -> RuleGate | None:
     """The case's active typology rules for one load (ADR-109), or `None` when it has none.
     What the KYC and pattern typologies read is required, never defaulted: a route that left it
@@ -608,8 +615,23 @@ async def _rule_gate(
     ADR-133 decision 6, stage (d): when the pipeline's "Checks on load" step has been chosen, its
     case rules are the ones attached there, each doing what was chosen for a hit; a
     whole-deployment rule and a rule just for its author judge every load whatever was chosen.
-    Until someone chooses, every case rule judges the load, as before the step existed."""
-    rules = await typology_rules.list_active_for_case(investigation_id)
+    Until someone chooses, every case rule judges the load, as before the step existed.
+
+    ADR-140 Amendment 26 (draft): `by_dataset`, `investigation_id` is the load's dataset, which no
+    case is: the rules are every case's that reads it, directly or through a composite
+    (`list_active_for_dataset`, asking `cases_reading`), each judging and raising in its own case,
+    and named to the loader only where the loader may open that case (`_tells_loader`). A run with
+    no dataset store cannot say whose rules judge it, so it is refused in words rather than judged
+    by none (the defect the amendment closes). Otherwise the one case's, as Verify's dry run still
+    asks."""
+    if by_dataset:
+        if cases_reading is None:
+            raise RuntimeError(
+                "this run has no dataset store, so it cannot tell which cases' rules judge its load"
+            )
+        rules = await typology_rules.list_active_for_dataset(investigation_id, cases_reading)
+    else:
+        rules = await typology_rules.list_active_for_case(investigation_id)
     on_hit: dict[str, str] = {}
     if recipe_id is not None:
         chosen = await typology_rules.load_checks(recipe_id)
@@ -641,7 +663,36 @@ async def _rule_gate(
         influencers=influencers,
         rule_lists=rule_lists,
         rule_reach=rule_reach,
+        by_rule_case=by_dataset,
+        tells=_tells_loader(loader, investigations) if by_dataset else None,
     )
+
+
+def _tells_loader(
+    loader: Principal, investigations: Any | None
+) -> Callable[[TypologyRule], Awaitable[bool]]:
+    """Whether a dataset's load names `rule` to its loader in its report (ADR-140 Amendment 26,
+    draft; rule 7): a whole-deployment rule always, as before; a case's rule only where the loader
+    may open the case, as a dataset's own screens list only the cases their reader may open
+    (`DatasetStore.cases_reading`). Before Amendment 25 the loader always held the one case whose
+    rules judged the load. Without a case store, never (fail closed)."""
+    from .investigations import AccessLevel, InsufficientAccessError, InvestigationNotFoundError
+    from .sentence_rules import is_deployment_wide
+
+    async def tells(rule: TypologyRule) -> bool:
+        if is_deployment_wide(rule):
+            return True
+        if investigations is None:
+            return False
+        try:
+            await investigations.get_authorized(
+                rule.investigation_id, loader, need=AccessLevel.VIEWER
+            )
+        except (InvestigationNotFoundError, InsufficientAccessError):
+            return False
+        return True
+
+    return tells
 
 
 def always_judges(rule: TypologyRule) -> bool:

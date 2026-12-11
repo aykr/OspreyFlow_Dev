@@ -223,11 +223,13 @@ async def _context(
             entries[subject] = await gate.screening.entries(
                 subject, cleared=ListClearance.of(deployer, gate.scheme)
             )
-    influencers, exclude, settings = await strength_context(gate.influencers, gate.investigation_id)
+    # ADR-140 Amendment 26 (draft): at a dataset's load, the rule's own case's influencers and
+    # events (`RuleGate.case_of`, `scope_of`); elsewhere the gate's one case, as before.
+    influencers, exclude, settings = await strength_context(gate.influencers, gate.case_of(rule))
     ctx = SentenceContext(
         graph=gate.graph,
         analytics=gate.analytics,
-        investigation_scope=gate.investigation_id,
+        investigation_scope=gate.scope_of(rule),
         ontology=gate.ontology,
         hotlisted=hotlisted,
         hotlist_tests=hotlist_tests,

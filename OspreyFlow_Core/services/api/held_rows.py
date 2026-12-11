@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any, Protocol
 
 import asyncpg
 
@@ -157,6 +158,52 @@ async def _without_finding_words(conn: asyncpg.Connection, held: list[HeldRow]) 
         )  # fmt: skip
         if h.reason.startswith(_OLD_MATCH_REASON)
         else h
+        for h in held
+    ]
+
+
+#: A held row's reason to a reviewer who may not open its rule's case: it names no rule (ADR-140
+#: Amendment 26, draft, the owner's ruling (c) of 11 December 2026).
+WITHHELD_RULE_REASON = "a rule of a case you cannot open held it"
+
+
+class RuleCases(Protocol):
+    """What `named_for_reader` asks of the rule store (`TypologyRuleStore.rule_cases`)."""
+
+    async def rule_cases(self, rule_ids: Sequence[str]) -> dict[str, str | None]: ...
+
+
+async def named_for_reader(
+    held: list[HeldRow], reader: Principal, rules: RuleCases, investigations: Any
+) -> list[HeldRow]:
+    """`held` as `reader` may be told it (ADR-140 Amendment 26, draft, ruling (c); rule 7). Since
+    a load is judged by the rules of every case reading its dataset, a row can be held by a rule of
+    a case its reviewer may not open. That row is still listed and decided, as the dataset's, but
+    its reason names no rule and its `rule_id` is emptied, by the same test as the run's notes: the
+    reviewer may open the rule's case as a Viewer (`InvestigationStore.get_authorized`). A
+    whole-deployment rule is named, as before. A rule that cannot be read, or a case store that
+    refuses, withholds (fail closed). The stored row is unchanged."""
+    from .investigations import AccessLevel, InsufficientAccessError, InvestigationNotFoundError
+
+    if not held:
+        return held
+    cases = await rules.rule_cases(sorted({h.rule_id for h in held}))
+    opens: dict[str, bool] = {}
+    for case in sorted({c for c in cases.values() if c is not None}):
+        try:
+            await investigations.get_authorized(case, reader, need=AccessLevel.VIEWER)
+            opens[case] = True
+        except (InvestigationNotFoundError, InsufficientAccessError):
+            opens[case] = False
+
+    def named(row: HeldRow) -> bool:
+        if row.rule_id not in cases:
+            return False
+        case = cases[row.rule_id]
+        return case is None or opens.get(case, False)
+
+    return [
+        h if named(h) else h.model_copy(update={"reason": WITHHELD_RULE_REASON, "rule_id": ""})
         for h in held
     ]
 

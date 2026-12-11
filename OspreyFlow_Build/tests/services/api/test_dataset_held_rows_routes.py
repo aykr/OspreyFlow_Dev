@@ -146,6 +146,15 @@ class _Audit:
         return None
 
 
+class _WholeDeploymentRules:
+    """`TypologyRuleStore.rule_cases` for rules of the whole deployment, which every reviewer is
+    told of (ADR-140 Amendment 26, draft, ruling (c)); a case rule's row is withheld from a reviewer
+    who may not open its case, proven live in `test_dataset_load_rule_gate_live.py`."""
+
+    async def rule_cases(self, rule_ids: Sequence[str]) -> dict[str, str | None]:
+        return dict.fromkeys(rule_ids)
+
+
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
     datasets = InMemoryDatasetStore()
@@ -156,7 +165,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         _held("h-a", "ds-a"), _held("h-a-secret", "ds-a", "SECRET"), _held("h-c", "ds-c"), _held("h-s", "ds-s"),
     ])  # fmt: skip
     state = {"principal_resolver": _Resolver(), "investigations": _NoCases(), "datasets": datasets,
-             "held_rows": held, "audit": _Audit(), "handling_scheme": SCHEME}  # fmt: skip
+             "held_rows": held, "audit": _Audit(), "handling_scheme": SCHEME,
+             "typology_rules": _WholeDeploymentRules()}  # fmt: skip
     for name, value in state.items():
         monkeypatch.setattr(app.state, name, value, raising=False)
     yield SimpleNamespace(client=TestClient(app), held=held)
