@@ -535,6 +535,20 @@ def test_a_row_out_of_the_release_is_not_read_for_it_and_the_same_row_in_is() ->
     assert not any("W7 " in line for line in model_allow_check.release_lines(rows, CATALOGUE))
 
 
+def test_the_real_register_keeps_w8b_out_of_the_release() -> None:
+    """R273: W8b stays a named row, marked out of 0.7.5, and no line of the release check is about it. Skipped, not passed,
+    while the register in hand lacks the mark (before the owner applies `2026-12-11_1700_B-sol-w8b-register.owner-diff`)."""
+    rows = _real_rows_with_parties()
+    row = next(r for r in rows if r.get("id") == "W8b")
+    if not row.get("not_in_release"):
+        pytest.skip("the register in hand does not yet mark W8b not_in_release")
+    assert row["not_in_release"] == "0.7.5"
+    assert row.get("named_in") == ["packages/adapters/recognise_transformers/adapter.py"]  # still named: it is in the tree
+    assert not any("W8b" in line for line in model_allow_check.release_lines(rows, CATALOGUE))
+    del row["not_in_release"]
+    assert any("W8b" in line for line in model_allow_check.release_lines(rows, CATALOGUE)), "the mark is what leaves it out"
+
+
 #: The European Union's members, by ISO 3166-1 alpha-2, as the EU lists its 27 countries.
 EU_MEMBERS = {
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
