@@ -528,7 +528,8 @@ rows:
       the pin; a downloaded jar whose hash differs is refused and nothing is written (the install goes
       on without it). An offline install skips the download and says so. The owner's own jar, given
       to `ospreyflow map build --planetiler-jar`, is also accepted, and one that is not this release
-      is warned about, not refused. It is the tool that builds the basemap and fetches M10 to M12.
+      is warned about, not refused. It is the tool that builds the basemap, from M10 to M12, which
+      `ospreyflow map build` fetches on the host; planetiler's own downloads are off.
     named_in: [scripts/build_local_basemap.py]
     licence: Apache-2.0
     where_read: >-
@@ -546,10 +547,13 @@ rows:
     name: "planetiler:lake_centerline"
     pin: "sha256:6c900507c88fc9f5b5a386f90fd0a42d0495e8755a03d075538fb9a6801a3192"
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
-      https://github.com/acalcutt/osm-lakelines/releases/download/v12/lake_centerline.shp.zip
-      (`com.onthegomap.planetiler.Main` of v0.10.2 passes this as its default). The pin is a record:
-      the fetch is inside the jar, so nothing compares the file to its hash.
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
+      https://github.com/acalcutt/osm-lakelines/releases/download/v12/lake_centerline.shp.zip (the
+      address `com.onthegomap.planetiler.Main` of v0.10.2 passes as its default), into the tiles
+      folder's `sources/`, and checked against the pin, its SHA-256, before it is written: a file whose
+      hash differs is refused and nothing is written. planetiler reads it there with its own
+      downloads off (`--lake_centerlines_path`); the Conduit never fetches it.
     named_in: [scripts/build_local_basemap.py]
     licence: ODbL-1.0
     where_read: >-
@@ -568,9 +572,13 @@ rows:
     name: "planetiler:natural_earth"
     pin: "sha256:375da61836d4779dffa8b87887bc4faa94dac77745ba0ee3914bd7cbedf40a02"
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
       https://naciscdn.org/naturalearth/packages/natural_earth_vector.sqlite.zip (the default
-      `com.onthegomap.planetiler.Main` of v0.10.2 passes; Last-Modified 14 May 2022). A record, not a check.
+      `com.onthegomap.planetiler.Main` of v0.10.2 passes; Last-Modified 14 May 2022), into the tiles
+      folder's `sources/`, and checked against the pin, its SHA-256, before it is written: a file whose
+      hash differs is refused and nothing is written. planetiler reads it there with its own
+      downloads off (`--natural_earth_path`); the Conduit never fetches it.
     named_in: [scripts/build_local_basemap.py]
     licence: public-domain
     where_read: >-
@@ -585,12 +593,20 @@ rows:
   - id: M12
     kind: map-data
     name: "planetiler:water_polygons"
-    pin: "sha256:6194ad9ae31741a5ce8db71635f5d41053329b236aa13bb4eece9d8e5aff2737"
+    pin: >-
+      No fixed hash: republished upstream every few days, so a pinned hash would refuse every fetch
+      after the next one. Checked by what it is instead: a zip holding
+      water-polygons-split-3857/water_polygons.{shp,shx,dbf,prj}, between 300 MB and 3 GB; the
+      SHA-256 actually fetched is recorded in each deployment's tiles folder
+      (sources/sources.lock.json) and said at the fetch. The hash read on 21 November 2026 was
+      sha256:6194ad9ae31741a5ce8db71635f5d41053329b236aa13bb4eece9d8e5aff2737.
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
-      https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip. Republished upstream
-      every few days (Last-Modified 20 November 2026), so this hash is a snapshot of the day it was
-      read and will not match a later download. A record, not a check.
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
+      https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip, into the tiles folder's
+      `sources/`, and checked as the pin says before it is written: a file that is not such a zip, or
+      is outside the size band, is refused and nothing is written. planetiler reads it there with its
+      own downloads off (`--water_polygons_path`); the Conduit never fetches it.
     named_in: [scripts/build_local_basemap.py]
     licence: ODbL-1.0
     where_read: >-

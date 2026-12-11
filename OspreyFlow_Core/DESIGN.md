@@ -248,8 +248,8 @@ So it composes with all nine channels.
 | Provenance | Stroke |
 |---|---|
 | asserted (in source record) | solid 1px |
-| inferred (model-derived) | dashed 1px, `4 3` |
-| unresolved / single-source | dotted 1px, `1 3` |
+| inferred (model-derived) | dashed 1px, 8 on and 4 off (`8 4`), in screen pixels at every zoom |
+| unresolved / single-source | dotted 1px, 3 on and 4 off (`3 4`), in screen pixels at every zoom |
 
 Inferred edges also carry a confidence value in the detail panel. No red, no warning colour:
 inference is normal, not an alarm.

@@ -322,7 +322,11 @@ A's layer from a loaded node (to a drawn node, and to another loaded node) leave
 degree by type, most-connected rank, type counts, `expand` neighbourhood and paths **unchanged under
 case B** reading the same source, measured before and after the write; shown red by the same
 measurements differing with A's layer added to B's read set.
-`edges_among` (ADR-098); `get_nodes` and `get_edges` (ADR-124), each leaving out a hidden, superseded, reverted, other-dataset or absent id identically, a link with any unreadable
+`reaching` (ADR-133 Amendment 11): many subjects at once, the node of a type each reaches first
+within N links (the fewest, then the smallest id), never the subject itself; a hidden node of the
+type is no answer and a hidden node or link between joins nothing, and a reader's answer is the one
+a store without the hidden elements gives; the same compiled queries for every chunk, the ids bound,
+never in their text, and a node many subjects reach stepped from once a step, not once per subject. `edges_among` (ADR-098); `get_nodes` and `get_edges` (ADR-124), each leaving out a hidden, superseded, reverted, other-dataset or absent id identically, a link with any unreadable
 end, and past one 1,000-id chunk; `type_counts` and `most_connected`, each checked right on
 its own and unchanged once hidden, other-dataset and reverted neighbours are added beside it
 (ADR-100); `busiest_links` and `link_structure`, the same way, the structure refused past its caps
