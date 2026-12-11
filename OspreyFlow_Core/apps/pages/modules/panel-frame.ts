@@ -120,7 +120,8 @@ function addPanelControls(root: Element, slot: HTMLElement): void {
  */
 function arrangeMenu(root: Element, side: HTMLElement): HTMLElement {
   const label = side.getAttribute("data-label-arrange") ?? "";
-  const menu = element("details", { class: "panel-frames__arrange" });
+  // `data-column-control`: the menu stands in the first panel's heading (N1) but is the column's, so the header's Alt+Arrow keys leave it alone.
+  const menu = element("details", { class: "panel-frames__arrange", "data-column-control": "arrange" });
   const summary = element(
     "summary",
     { class: root.getAttribute("data-button-class") ?? "", ...(side.getAttribute("data-name-arrange") === label ? {} : { "aria-label": side.getAttribute("data-name-arrange") ?? label }) },
