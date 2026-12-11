@@ -33,7 +33,7 @@ interface Row {
   h1At390?: number;
 }
 
-// Prototype values (1440) drawn here: Where to start's h1 27; Timeline's h1 27 (R223 P1, a view page: C-3430 withdrew 36); Case settings' h2s 27; Dossiers' 24, 27, 27; Load
+// Prototype values (1440) drawn here: Where to start's h1 27; Timeline's h1 27 (R223 P1, a view page: C-3430 withdrew 36); Case settings' h2s 27; Dossiers' 24, 27, 27 (HP5, with the page's own nesting); Load
 // data's section labels 16. HELD, not drawn (the frame's C4 allows only 16px or a GOV.UK heading size, `test/kit/frameChecks.ts`; FX1 fails
 // for each): the prototype's 17px panel titles, 22px sections (Where to start, the board) and Rules and alerts' 30px h1: their rows below
 // keep today's sizes, so the day C4 allows them the row is the one to change. (Submitted data and Reports: their h1 already says the
@@ -43,7 +43,6 @@ const ROWS: Row[] = [
   { key: "timeline", kind: "view", h1: 27, h2: [19, 19, 19] },
   { key: "rules", kind: "ordinary", h1: 36, h2: [], h1At390: 27 },
   { key: "case-settings", kind: "ordinary", h1: 36, h2: [27, 27, 27] },
-  { key: "dossiers", kind: "ordinary", h1: 36, h2: [24, 27, 27] },
   { key: "load-data", kind: "ordinary", h1: 36, h2: [16, 16] },
   { key: "board", kind: "view", h1: 27, h2: [19, 19] },
 ];
@@ -102,6 +101,18 @@ test("HP3 (C-3360): the graph, Case settings and Load data carry their keys, and
     // Held, not drawn (the frame's C4 allows only 16px or a GOV.UK heading size): the prototype's 17px panel titles and 22px sections.
     expect(graph.sections).toEqual(graph.sections.map(() => 19));
   });
+});
+
+// The dossiers page as it is drawn (`views/dossiers.njk`): What this case is for is an h2 in a section of its own, Dossiers and Saved results are
+// h2s of the page itself, so "the first h2 of its parent" (which the flat rows above use) is also Dossiers; the re-capture of 12 December
+// measured 24, 24, 27 against the prototype's 24, 27, 27. The purpose heading keeps 24 by its own id.
+test("HP5 (C-3360): dossiers draws What this case is for at 24 and Dossiers and Saved results at 27, as the page's own markup nests them", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setContent(
+    `<!doctype html><html lang="en" data-brand="govuk"><head><meta charset="utf-8"><style>${css}</style></head><body class="govuk-template__body"><main class="govuk-main-wrapper" data-page="dossiers"><h1>Dossiers</h1>` +
+      `<section aria-labelledby="purpose-heading"><h2 id="purpose-heading">What this case is for</h2><p>Words.</p></section><h2>Dossiers (0)</h2><p>None.</p><h2>Saved results (0)</h2><p>None.</p></main></body></html>`,
+  );
+  expect((await sizes(page)).h2).toEqual([24, 27, 27]);
 });
 
 // C-3360 item 4 (WCAG 1.4.10 Reflow): Connection strength's table of influencers (`tree-govuk/connection-strength.njk`: five columns, the
