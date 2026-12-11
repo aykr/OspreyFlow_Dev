@@ -90,6 +90,9 @@ BATCH6_IDS = [f"MP{n}" for n in range(94, 106)]
 #: commit 7ea28096c), their own block after batch 6's: the section's newest, so its last.
 # FC1 (C-0154, Q3 (a)): MP110 to MP113, the case's own map only, join R68's block, whose map they make the only one.
 R68_IDS = [f"MP{n}" for n in range(106, 114)]
+#: P8's rows (R231, 7 December 2026; spec commit 65ac0e84d): whom to play lists, and the player over the map; named by their own
+#: tests (TL1 ..., TM5, MT9), not titled MPnnn. The section's newest block, so its last, after R68's.
+R231_IDS = [f"MP{n}" for n in range(114, 119)]
 GRAPH_TESTS = {
     "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
     "keyboard/case-map-camera.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "case-map-camera.spec.ts",
@@ -275,16 +278,21 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"a case of GG5e1's tests is titled {row_id}, which is no row of GG5e1's")
     batch6 = [r for r in rows if r in BATCH6_IDS]
     r68 = [r for r in rows if r in R68_IDS]
-    first = len(rows) - len(ids) - len(later) - len(sites) - len(graph) - len(GLYPH_IDS) - len(batch6) - len(r68)
+    r231 = [r for r in rows if r in R231_IDS]
+    first = (
+        len(rows) - len(ids) - len(later) - len(sites) - len(graph) - len(GLYPH_IDS) - len(batch6) - len(r68) - len(r231)
+    )
     if list(rows)[:first] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
-    end = len(rows) - len(r68)
+    end = len(rows) - len(r68) - len(r231)
     if list(rows)[end - len(batch6) - len(GLYPH_IDS) : end - len(batch6)] != GLYPH_IDS:
         found.append(f"GG5b1's later rows {GLYPH_IDS} are not the last before batch 6's")
     if batch6 != BATCH6_IDS or list(rows)[end - len(batch6) : end] != BATCH6_IDS:
         found.append(f"batch 6's rows are {batch6}, not {BATCH6_IDS} as the last before R68's")
-    if r68 != R68_IDS or list(rows)[end:] != R68_IDS:
-        found.append(f"R68's rows are {r68}, not {R68_IDS} as the section's last")
+    if r68 != R68_IDS or list(rows)[end : end + len(r68)] != R68_IDS:
+        found.append(f"R68's rows are {r68}, not {R68_IDS} as the last before R231's")
+    if r231 != R231_IDS or list(rows)[end + len(r68) :] != R231_IDS:
+        found.append(f"R231's rows are {r231}, not {R231_IDS} as the section's last")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
             found.append(f"the brief's case {behaviour!r} has no row {row_id}")
