@@ -315,6 +315,44 @@ def _local_date_time(moment: datetime) -> str:
     return f'java.time.LocalDateTime.parse("{utc_naive.isoformat(timespec="milliseconds")}")'
 
 
+#: The name `render_reaching_gremlin`'s record ids are bound under.
+REACH_RECORDS_PARAM = "rids"
+
+
+def render_reaching_gremlin(
+    access: AccessFilter,
+    principal: Principal,
+    *,
+    steps: int,
+    target_type: str,
+    any_record: bool,
+) -> str:
+    """One chunk of `GraphPort.reaching` (R254): from the subjects' vertices, bound as
+    `REACH_RECORDS_PARAM` (record ids from `render_record_id_lookup_sql`), each walk over any link
+    to a node of `target_type`, stopping at the first such node or after `steps` links. One row per
+    (subject id, node id, path length). The access step is on the subject, every link and every node
+    passed through, so a hidden node is neither an answer nor a bridge to one.
+
+    **No id is written into the text** (the cause of Test's 144 s on `sweep`, C-2730: each
+    per-subject script was new to ArcadeDB's Groovy engine and compiled afresh). The text depends
+    only on the reader, `steps` and `target_type`, so every chunk of a judgement is one compiled
+    script. With no record id (every id asked absent) the query is still sent, as
+    `render_get_nodes_gremlin`'s is, so an absent id costs the round trip a hidden one does: never
+    `g.V([])`, which is every vertex."""
+    has_access = access.gremlin_has_step(principal)
+    label = groovy_string_literal(physical_type_name(target_type))
+    source = f"g.V({REACH_RECORDS_PARAM})" if any_record else "g.V().limit(0)"
+    return (
+        f"{source}.{has_access}.as('s')"
+        f".repeat(bothE().{has_access}.otherV().{has_access}.simplePath())"
+        f".until(or(hasLabel({label}),loops().is({int(steps)})))"
+        f".hasLabel({label})"
+        ".project('s','t','d').by(select('s').values('id')).by(values('id'))"
+        ".by(path().count(local))"
+        ".dedup()"
+    )
+
+
 def render_edges_among_gremlin(
     record_ids: Sequence[str],
     access: AccessFilter,
