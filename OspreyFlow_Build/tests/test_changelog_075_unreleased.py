@@ -57,3 +57,12 @@ def test_the_notes_first_lines_say_fresh_install_only_and_no_upgrade_from_0_7_0(
 def test_the_release_check_still_finds_no_release_in_unreleased() -> None:
     """The sites' release check reads the first `## vX.Y.Z — date` heading: Unreleased must not hold one."""
     assert not re.search(r"^## v\d", _unreleased(), re.MULTILINE)
+
+
+def test_the_notes_say_the_arcadedb_advisory_is_not_reachable_and_the_upgrade_waits() -> None:
+    """R249 and ADR-101 Amendment 3: CVE-2026-119577 is named, with why it is not reachable here
+    (HTTP only; no wire-protocol server started) and that the store's upgrade waits for 0.7.6."""
+    notes = _unreleased()
+    assert "CVE-2026-119577" in notes
+    assert "wire protocols" in notes
+    assert "26.10.1" in notes and "0.7.6" in notes
