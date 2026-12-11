@@ -2,6 +2,10 @@
 
     python -m scripts.audit_lost_writes
 
+An operator's command, confined, never routed (R272): it reads the store unfiltered, as the revert
+does, so `test_unfiltered_node_lookup_confined.py` names it and nothing under `services/` may
+import it.
+
 (Owner ruling R245, 10 December 2026; the diagnosis is the opus report of that day on PID R5's lost
 write.) Before ArcadeDB 26.11.1, a `/commit` naming a session the server had already expired
 answered 204, the answer of a real commit, although nothing was committed (ArcadeDB issue #10164).
