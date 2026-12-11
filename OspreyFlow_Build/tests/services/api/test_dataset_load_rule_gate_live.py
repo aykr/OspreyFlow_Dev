@@ -96,7 +96,15 @@ async def dsn() -> AsyncIterator[str]:
     in its database, and another module's must not judge these loads."""
     base = PostgresConfig.from_env()
     name = f"rule_gate_{new_id().replace('-', '')[:16].lower()}"
-    admin = await asyncpg.connect(base.dsn)
+    try:
+        admin = await asyncpg.connect(base.dsn)
+    except OSError as unreachable:
+        # A live file: until the Makefile's `test` target leaves it out (the owner's diff), a pure
+        # run with no stack collects it, and is told why it did not run rather than failing.
+        pytest.skip(
+            f"no Postgres at {base.host}:{base.port}: this live file runs on a leased throwaway "
+            f"stack (OspreyFlow_Build/scripts/stack_lease.sh), not in a pure run ({unreachable})"
+        )
     try:
         await admin.execute(f'CREATE DATABASE "{name}"')
     finally:
