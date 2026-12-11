@@ -15,6 +15,35 @@ export const COOKIE_NAME = "osprey_pages";
 export const IDLE_SECONDS = 60 * 60;
 export const ABSOLUTE_SECONDS = 8 * 60 * 60;
 
+/** The deployment's own session length, in whole hours (`OSPREY_PAGES_SESSION_HOURS`): 8 is today's policy, 12 the most. */
+export const DEFAULT_SESSION_HOURS = 8;
+export const MAX_SESSION_HOURS = 12;
+
+let sessionHours: number | undefined;
+
+/**
+ * Sets the session length from the deployment's setting, once at start (`start.ts`); `undefined` returns to the built-in policy.
+ * Above the default the absolute limit is that many hours and the idle limit rises to the same, so a break between captures
+ * does not sign the person out (the owner's ruling of 11 December 2026, R261). At the default, or with nothing set, the idle limit
+ * stays an hour and nothing else changes.
+ */
+export function configureSessionHours(hours: number | undefined): void {
+  if (hours !== undefined && (!Number.isInteger(hours) || hours < DEFAULT_SESSION_HOURS || hours > MAX_SESSION_HOURS)) {
+    throw new Error(`the session length must be a whole number of hours from ${DEFAULT_SESSION_HOURS} to ${MAX_SESSION_HOURS}`);
+  }
+  sessionHours = hours;
+}
+
+/** The idle limit now in force, in seconds. */
+export function idleSeconds(): number {
+  return sessionHours === undefined || sessionHours === DEFAULT_SESSION_HOURS ? IDLE_SECONDS : sessionHours * 3600;
+}
+
+/** The absolute limit now in force, in seconds. */
+export function absoluteSeconds(): number {
+  return sessionHours === undefined ? ABSOLUTE_SECONDS : sessionHours * 3600;
+}
+
 /** `express-session` signs with HMAC-SHA256, so a secret shorter than the hash's own block is a weak key. */
 export const MIN_SECRET_LENGTH = 32;
 
@@ -76,13 +105,13 @@ export function isSessionRecord(value: unknown): value is SessionRecord {
 }
 
 /**
- * Whole seconds a key may live from `now`: the least of the idle hour, what remains of the absolute
- * eight hours, and what remains of the identity provider's own session. Below 1 the session is over.
+ * Whole seconds a key may live from `now`: the least of the idle limit (an hour unless the deployment sets more), what remains of the
+ * absolute limit (eight hours unless it sets more), and what remains of the identity provider's own session. Below 1 the session is over.
  */
 export function ttlSeconds(record: SessionRecord, now: number): number {
   const remaining = Math.min(
-    IDLE_SECONDS * 1000,
-    record.createdAt + ABSOLUTE_SECONDS * 1000 - now,
+    idleSeconds() * 1000,
+    record.createdAt + absoluteSeconds() * 1000 - now,
     record.idpSessionExpiresAt - now,
   );
   return Math.floor(remaining / 1000);

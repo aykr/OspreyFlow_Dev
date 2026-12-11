@@ -36,7 +36,7 @@ import type {
   RenewedTokens,
 } from "./identity.js";
 import { sameValue } from "./loginState.js";
-import { ABSOLUTE_SECONDS } from "./sessionPolicy.js";
+import { absoluteSeconds } from "./sessionPolicy.js";
 
 export const CALLBACK_PATH = "/session/callback";
 /** Where the provider sends its logout token (slice PL9b). The realm client registers `<origin>` and this (`harness/realm.py`). */
@@ -268,7 +268,7 @@ export function createOidcFlow(settings: OidcSettings, options: OidcFlowOptions 
       // The provider's own session ends with its refresh token (Keycloak says how long it lives); a provider
       // that says nothing leaves only the service's own absolute lifetime.
       const lasts = tokens.refresh_token === undefined ? undefined : (tokens as { refresh_expires_in?: unknown })["refresh_expires_in"];
-      const seconds = typeof lasts === "number" && Number.isFinite(lasts) && lasts > 0 ? lasts : ABSOLUTE_SECONDS;
+      const seconds = typeof lasts === "number" && Number.isFinite(lasts) && lasts > 0 ? lasts : absoluteSeconds();
       const sid = claims["sid"];
       const accessTokenExpiresAt = accessExpiry(tokens);
       return {

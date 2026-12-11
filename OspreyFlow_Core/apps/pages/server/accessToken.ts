@@ -45,7 +45,7 @@ import { createHash } from "node:crypto";
 
 import { IdentityProviderRefused, IdentityProviderUnavailable } from "./identity.js";
 import type { RenewedTokens } from "./identity.js";
-import { IDLE_SECONDS } from "./sessionPolicy.js";
+import { idleSeconds } from "./sessionPolicy.js";
 import type { SessionRecord } from "./sessionPolicy.js";
 
 /** An access token with this many seconds or fewer left is renewed. */
@@ -209,7 +209,7 @@ class RenewalImpl implements Renewal {
     if (now - this.swept < 60_000) return;
     this.swept = now;
     for (const [key, entry] of this.entries) {
-      if (entry.inflight === undefined && now - entry.touched > IDLE_SECONDS * 1000) this.entries.delete(key);
+      if (entry.inflight === undefined && now - entry.touched > idleSeconds() * 1000) this.entries.delete(key);
     }
   }
 

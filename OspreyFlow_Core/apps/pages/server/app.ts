@@ -46,7 +46,7 @@ import { BACKCHANNEL_LOGOUT_PATH, LOGOUT_TOKEN_MAX_AGE_SECONDS } from "./oidc.js
 import { endMatching, useUp } from "./providerSessions.js";
 import { createSessionEventReporter } from "./sessionEvents.js";
 import type { SessionEventReporter } from "./sessionEvents.js";
-import { ABSOLUTE_SECONDS, COOKIE_NAME, IDLE_SECONDS, MIN_SECRET_LENGTH, newRecord, randomToken } from "./sessionPolicy.js";
+import { COOKIE_NAME, MIN_SECRET_LENGTH, absoluteSeconds, idleSeconds, newRecord, randomToken } from "./sessionPolicy.js";
 import { LOGIN_KEY_PREFIX, LOGOUT_KEY_PREFIX } from "./sessionStore.js";
 import { STAGED_SWEEP_MS, endStaged } from "./staging.js";
 import { MemorySessionStore } from "./sessionStore.js";
@@ -221,7 +221,10 @@ function periodWords(seconds: number): string {
  */
 export const SESSION_ENDED_PAGE = {
   title: "You've been signed out",
-  message: `You were signed out because you hadn't done anything for ${periodWords(IDLE_SECONDS)}, or because ${periodWords(ABSOLUTE_SECONDS)} had passed since you signed in. Anything you saved is kept.`,
+  // A getter: the periods are the deployment's own (`configureSessionHours`), set at start, after this module loads.
+  get message(): string {
+    return `You were signed out because you hadn't done anything for ${periodWords(idleSeconds())}, or because ${periodWords(absoluteSeconds())} had passed since you signed in. Anything you saved is kept.`;
+  },
   signIn: "Sign in again",
 } as const;
 
@@ -465,7 +468,7 @@ export function createApp(deps: AppDeps): Express {
       saveUninitialized: false,
       // Sliding: each response renews the cookie and, through the store's `touch`, the key's TTL.
       rolling: true,
-      cookie: { ...COOKIE_OPTIONS, maxAge: IDLE_SECONDS * 1000 },
+      cookie: { ...COOKIE_OPTIONS, maxAge: idleSeconds() * 1000 },
     }),
   );
   // Renewal (slice PL9b): this request's session record is bound to the renewal, and renewed now if it is near its end, so that a

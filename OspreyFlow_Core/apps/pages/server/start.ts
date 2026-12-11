@@ -18,6 +18,7 @@ import { defaultSigninAssetsDir } from "./signinAssets.js";
 import type { AssetsSetting } from "./assets.js";
 import { loadConfig } from "./config.js";
 import { unconfiguredProvider } from "./identity.js";
+import { configureSessionHours } from "./sessionPolicy.js";
 import type { CodeFlowProvider, IdentityProvider } from "./identity.js";
 import { createOidcFlow } from "./oidc.js";
 import { ALL_PAGES } from "./allPages.js";
@@ -93,6 +94,7 @@ export async function main(
   let config;
   try {
     config = loadConfig(env);
+    configureSessionHours(config.sessionHours);
   } catch (error) {
     io.error(`pages: cannot start: ${error instanceof Error ? error.message : "the settings are not usable"}`);
     io.exit(1);

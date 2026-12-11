@@ -6,6 +6,8 @@
 
 import { inspect } from "node:util";
 
+import { DEFAULT_SESSION_HOURS, MAX_SESSION_HOURS } from "./sessionPolicy.js";
+
 const REDACTED = "[redacted]";
 
 /**
@@ -156,6 +158,18 @@ export interface Config {
   glyphsDir?: string;
   /** The frame's names, phase and banner words (slice GF1). */
   frame: FrameSettings;
+  /** The deployment's session length in hours (`OSPREY_PAGES_SESSION_HOURS`, 8 to 12); absent: the built-in policy. */
+  sessionHours?: number;
+}
+
+function sessionHoursSetting(env: NodeJS.ProcessEnv): number | undefined {
+  const raw = env["OSPREY_PAGES_SESSION_HOURS"];
+  if (raw === undefined) return undefined;
+  const hours = wholeNumber("OSPREY_PAGES_SESSION_HOURS", raw, MAX_SESSION_HOURS);
+  if (hours < DEFAULT_SESSION_HOURS) {
+    throw new Error(`OSPREY_PAGES_SESSION_HOURS must be from ${DEFAULT_SESSION_HOURS} to ${MAX_SESSION_HOURS}, not ${hours}`);
+  }
+  return hours;
 }
 
 /** Valkey's default is 16 databases, numbered 0 to 15. */
@@ -463,8 +477,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const oidc = oidcSettings(env);
   const glyphsDir = glyphsSetting(env);
   const frame = frameSettings(env);
+  const sessionHours = sessionHoursSetting(env);
   return {
     frame,
+    ...(sessionHours === undefined ? {} : { sessionHours }),
     sessionSecret: secret,
     tree,
     port: wholeNumber("OSPREY_PAGES_PORT", env["OSPREY_PAGES_PORT"] ?? "8090", 65535),
