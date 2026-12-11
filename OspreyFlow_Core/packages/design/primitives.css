@@ -253,6 +253,10 @@
 .app-timeline > :where(h1, h2):first-child { margin-top: 0; }
 .app-timeline :where(table) { margin-top: var(--sp-32); }
 .app-timeline__views { margin-top: var(--sp-24); }
+/* N9 (R242, R246): the service's own states (Page not found, Problem with the service, Signed out, Help with signing in), the prototype's `#errors` screen:
+   one column 640 pixels wide, a paragraph with its own space below (the reset above makes it 0, which ran a state's lines together), the button clear of its words. */
+.app-state { max-width: 640px; }
+.app-state > p { margin: 0 0 var(--sp-20); }
 .timeline-chart__bar { fill: var(--seq-4); }
 .timeline-chart__axis { fill: var(--text-secondary); font-size: var(--fs-11); }
 .timeline-chart__axis--end { text-anchor: end; }

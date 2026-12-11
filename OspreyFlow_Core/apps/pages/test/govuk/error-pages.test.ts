@@ -233,3 +233,26 @@ describe("The ask-your-administrator page (N9g): where \"I can't sign in\" leads
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
   });
 });
+
+describe("The four states share one column (N9h)", () => {
+  const column = (html: string): boolean => doc(html).querySelector("main > .app-state, main .app-state") !== null;
+
+  it("N9h: Page not found, Problem with the service, Signed out and Help with signing in each carry the state column (the layout itself is held in a browser, `error-pages-layout.spec.ts`)", async () => {
+    const { app } = throwing();
+    expect(column((await request(app).get("/no-such-page")).text), "Page not found").toBe(true);
+    expect(column((await request(app).get("/sign-in-help")).text), "Help with signing in").toBe(true);
+    const captured = captureOutput();
+    try {
+      expect(column((await request(app).get("/_test/boom")).text), "Problem with the service").toBe(true);
+      const r = await rig({ tree: "govuk", renewal: { sleep: () => Promise.resolve() } });
+      const person = await signInAs(r);
+      r.fake.endSession(person.sid);
+      r.advance(300 - 60);
+      const res = await request(r.app).get("/_test/echo?x=1").set("Cookie", person.cookie);
+      expect(res.status).toBe(401);
+      expect(column(res.text), "Signed out").toBe(true);
+    } finally {
+      captured.restore();
+    }
+  });
+});
