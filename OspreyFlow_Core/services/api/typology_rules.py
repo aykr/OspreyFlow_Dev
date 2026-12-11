@@ -29,7 +29,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
 import asyncpg
 from pydantic import TypeAdapter
@@ -45,6 +45,13 @@ from schemas.monitoring import LoadCheck, RuleRun, RuleVersion
 from schemas.sentences import SentenceRuleParams
 
 from .dataset_scope import made_in, reach_clause
+
+
+class CasesReading(Protocol):
+    """What `list_active_for_dataset` asks of the dataset store (`DatasetStore.cases_reading`)."""
+
+    async def cases_reading(self, dataset_id: str) -> list[str]: ...
+
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS typology_rules (
@@ -1010,6 +1017,26 @@ class TypologyRuleStore:
                 f"WHERE (investigation_id = $1 OR {_DEPLOYMENT_WIDE}) AND status = 'active' "
                 "ORDER BY created_at",
                 investigation_id,
+            )
+        return [_row_to_rule(r) for r in rows]
+
+    async def list_active_for_dataset(
+        self, dataset_id: str, datasets: CasesReading
+    ) -> list[TypologyRule]:
+        """The rules that judge a load into `dataset_id` (ADR-140 Amendment 26, draft): every
+        active rule of every case that reads it, directly or through a composite holding it, as
+        `DatasetStore.cases_reading` answers (what a case reads is its `investigation_datasets`
+        row, chosen by `DatasetStore.set_for_case`), and every whole-deployment rule. A load has
+        no case since Amendment 25, so `list_active_for_case` of its dataset found no case rule
+        at all. The evaluator's population read, as that one is: not principal-scoped (each rule
+        then runs as its own deployer, ADR-036), never a route."""
+        cases = await datasets.cases_reading(dataset_id)
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {_READ} FROM typology_rules "
+                f"WHERE (investigation_id = ANY($1::text[]) OR {_DEPLOYMENT_WIDE}) "
+                "AND status = 'active' ORDER BY created_at, id",
+                list(cases),
             )
         return [_row_to_rule(r) for r in rows]
 

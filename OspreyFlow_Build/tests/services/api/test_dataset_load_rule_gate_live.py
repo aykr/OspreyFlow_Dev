@@ -13,11 +13,11 @@ and its real `run`, so `run_recipe_as`, `_execute_recipe_run`, `_rule_gate` and 
 lookup are all the Conduit's own, unpatched, over real ArcadeDB (the stamping graph, as the Conduit
 builds it) and the real case, dataset, rule, alert, ledger and quarantine stores in a Postgres
 database of this module's own. What stands in, so the claim is no wider than the test: the audit
-writer records in memory; the rule's drawn pattern is served by `_Patterns`, which refuses anyone but
-the rule's author as `PatternStore.get_authorized` does; the identity provider (`_People`) answers
-for the people it was told of and refuses anyone else, as `resolve_for_owner` does; the source
-file's marking (`resolve_source_handling`) is the recipe's own; the analytics store is DuckDB in
-memory, wrapped as the Conduit wraps it (`with_case_datasets`).
+writer records in memory; the rule's drawn pattern is served by `_Patterns`, which refuses anyone
+but the rule's author as `PatternStore.get_authorized` does; the identity provider (`_People`)
+answers for the people it was told of and refuses anyone else, as `resolve_for_owner` does; the
+source file's marking (`resolve_source_handling`) is the recipe's own; the analytics store is
+DuckDB in memory, wrapped as the Conduit wraps it (`with_case_datasets`).
 
 What each case would catch:
 
@@ -30,7 +30,8 @@ What each case would catch:
 - **a composite left out** — `test_a_rule_of_a_case_reading_a_composite_of_the_dataset_is_judged`;
 - **access (rules 3 and 4)**: a rule raising on, or its run telling, what its author may not see —
   `test_a_rule_raises_nothing_on_an_element_its_author_may_not_see`; and the loader told a rule's
-  name or alerts from a case they may not open — `test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open`.
+  name or alerts from a case they may not open —
+  `test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open`.
 """
 
 from __future__ import annotations
@@ -47,13 +48,6 @@ import duckdb
 import pytest
 import services.api.app as app_module
 import services.api.recipe_run as run_module
-from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
-from adapters.analytics_duckdb.schema import create_events_table
-from adapters.graph_arcadedb.testing import arcadedb_adapter
-from adapters.media_objectstore.testing import InMemoryMediaStore
-from conduit_common.identity import new_id
-from schemas.domain import Handling, Principal, SavedPattern, TypologyRule, TypologyRuleInput
-from schemas.sentences import RuleSentence, SentenceRuleParams
 from services.api import alert_queue
 from services.api.alerts import AlertStore
 from services.api.config import PostgresConfig, ValkeyConfig
@@ -78,6 +72,13 @@ from services.api.typology_rules import TypologyRuleStore
 from services.ingest.recipe_loader import load_recipe
 from valkey.asyncio import Valkey
 
+from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
+from adapters.analytics_duckdb.schema import create_events_table
+from adapters.graph_arcadedb.testing import arcadedb_adapter
+from adapters.media_objectstore.testing import InMemoryMediaStore
+from conduit_common.identity import new_id
+from schemas.domain import Handling, Principal, SavedPattern, TypologyRule, TypologyRuleInput
+from schemas.sentences import RuleSentence, SentenceRuleParams
 from tests.ingest.recipe_test_support import local_staging  # noqa: F401 (the autouse fixture)
 from tests.ingest.test_row_keys import ONTOLOGY, SCHEME, _published_draft, _row
 from tests.services.api.test_snapshot_withdrawal_tells_nothing_live import _write
@@ -135,7 +136,16 @@ async def stores(dsn: str) -> AsyncIterator[SimpleNamespace]:
     try:
         yield opened
     finally:
-        for name in ("runs", "cases", "datasets", "rules", "alerts", "held", "hotlists", "monitors"):
+        for name in (
+            "runs",
+            "cases",
+            "datasets",
+            "rules",
+            "alerts",
+            "held",
+            "hotlists",
+            "monitors",
+        ):
             await getattr(opened, name).close()
         await opened.valkey.aclose()
 
@@ -225,7 +235,11 @@ class World:
         )
         s = self.stores
         state.graph, state.ontology, state.analytics = self.graph, ONTOLOGY, self.analytics
-        state.media, state.recipes_repo_root, state.audit = InMemoryMediaStore(), self.repo, self.audit
+        state.media, state.recipes_repo_root, state.audit = (
+            InMemoryMediaStore(),
+            self.repo,
+            self.audit,
+        )
         state.jobs, state.valkey, state.handling_scheme = object(), s.valkey, SCHEME
         state.config = SimpleNamespace(post_ingest_resolution=False, hotlist_alert_policy="strict")
         state.hotlists_store, state.monitors_store = s.hotlists, s.monitors
@@ -305,7 +319,9 @@ def _analyst(clearance: str = "OFFICIAL") -> Principal:
                      roles=["analyst"])  # fmt: skip
 
 
-async def _dataset(stores: SimpleNamespace, who: Principal, *, members: list[str] | None = None) -> str:
+async def _dataset(
+    stores: SimpleNamespace, who: Principal, *, members: list[str] | None = None
+) -> str:
     dataset = Dataset(
         id=new_id(), name=f"Gate data {new_id()}", owning_unit=UNIT, created_at=datetime.now(UTC),
         created_by=who.id, **({"kind": COMPOSITE, "members": members} if members else {}),
@@ -321,7 +337,9 @@ async def _case(stores: SimpleNamespace, author: Principal, dataset: str) -> str
     return case.id
 
 
-async def _rule(world: World, author: Principal, case: str, dataset: str, value: str) -> TypologyRule:
+async def _rule(
+    world: World, author: Principal, case: str, dataset: str, value: str
+) -> TypologyRule:
     """A case rule as the editor makes it live: a sentence on the case's dataset, after commit,
     raising for the case — "When an Endpoint whose value is <value> loads"."""
     sentence = RuleSentence.model_validate({
@@ -402,10 +420,14 @@ async def _judged_once_into_its_own_case(opened: Any, *, watched: bool) -> None:
     assert queued.alert.dataset_id == dataset
     # A Data Engineer works every case of their unit (R90), so the run names the rule to them.
     assert await _may_open(stores, case, loader)
-    assert [n for n in report.rule_notes if rule.name in n] == [f"Rule “{rule.name}” raised 1 alert(s)."]
+    assert [n for n in report.rule_notes if rule.name in n] == [
+        f"Rule “{rule.name}” raised 1 alert(s)."
+    ]
 
 
-async def test_a_watched_load_is_judged_by_the_rule_of_a_case_reading_its_dataset(opened: Any) -> None:
+async def test_a_watched_load_is_judged_by_the_rule_of_a_case_reading_its_dataset(
+    opened: Any,
+) -> None:
     await _judged_once_into_its_own_case(opened, watched=True)
 
 
@@ -491,7 +513,9 @@ async def test_a_rule_raises_nothing_on_an_element_its_author_may_not_see(opened
     assert not [n for n in report.rule_notes if rule.name in n]
 
 
-async def test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open(opened: Any) -> None:
+async def test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open(
+    opened: Any,
+) -> None:
     """The run's report goes to its loader (Run now's answer, the run ledger). A load has no case
     now, so its loader need not hold the cases whose rules judge it: a rule of a case they may not
     open is not named to them, nor its alerts counted, though it ran and raised into its case.

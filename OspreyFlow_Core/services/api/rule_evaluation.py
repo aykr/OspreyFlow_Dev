@@ -920,6 +920,34 @@ class RuleGate:
     #: ADR-139: where a sentence's strength condition reads the case's influencers (case, then
     #: installation, then the weights file's); None, the file's alone.
     influencers: InfluencerStore | None = None
+    #: ADR-140 Amendment 26 (draft): a gate over a load into a dataset, whose rules are every case's
+    #: that reads it (`TypologyRuleStore.list_active_for_dataset`). `investigation_id` is then the
+    #: load's own scope, its dataset, which no case's queue shows: each rule judges, is audited and
+    #: raises in its own case (`case_of`). False: one case for every rule, as a scheduled slot, a
+    #: sweep and a re-screening build the gate.
+    by_rule_case: bool = False
+    #: Whether the run may name `rule` to its loader in its report (`notes`). None: always, as
+    #: when the loader held the one case whose rules judged the load.
+    tells: Callable[[TypologyRule], Awaitable[bool]] | None = None
+
+    def case_of(self, rule: TypologyRule) -> str:
+        """The case `rule` judges, is audited and raises in: its own at a dataset's load, else the
+        gate's."""
+        return rule.investigation_id if self.by_rule_case else self.investigation_id
+
+    def scope_of(self, rule: TypologyRule) -> str:
+        """The scope whose events `rule` reads around the load: its own case's at a dataset's load
+        (with the datasets the case reads, `event_scope.CaseDatasetEvents`), as a scheduled slot
+        reads them. A whole-deployment rule reads the load's own scope, as it always has: it is
+        judged within the loader's reach (`_deployer`), not its administrator's case."""
+        from .sentence_rules import is_deployment_wide
+
+        if self.by_rule_case and not is_deployment_wide(rule):
+            return rule.investigation_id
+        return self.investigation_id
+
+    async def _told(self, rule: TypologyRule) -> bool:
+        return True if self.tells is None else await self.tells(rule)
 
     def holds(self, rule: TypologyRule) -> bool:
         """Whether a hit of `rule` holds its rows here: before commit only; as the pipeline chose,
@@ -977,11 +1005,19 @@ class RuleGate:
             deployer = deployer.model_copy(update={"datasets": self.loader.datasets})
         return deployer
 
-    async def _audit(self, action: str, detail: dict[str, object], count: int = 0) -> None:
+    async def _audit(
+        self,
+        action: str,
+        detail: dict[str, object],
+        count: int = 0,
+        *,
+        rule: TypologyRule | None = None,
+    ) -> None:
+        """Into `rule`'s case (`case_of`), else the gate's."""
         await self.audit.record(
             principal=self.loader,
             action=action,
-            investigation_id=self.investigation_id,
+            investigation_id=self.investigation_id if rule is None else self.case_of(rule),
             resolved_query=detail,
             result_cardinality=count,
         )
@@ -1037,7 +1073,7 @@ class RuleGate:
                 graph=self.graph,
                 analytics=self.analytics,
                 scheme=self.scheme,
-                investigation_scope=self.investigation_id,
+                investigation_scope=self.scope_of(rule),
             )
         if is_flow_rule(rule):
             if self.analytics is None:
@@ -1050,7 +1086,7 @@ class RuleGate:
                 events,
                 analytics=self.analytics,
                 scheme=self.scheme,
-                investigation_scope=self.investigation_id,
+                investigation_scope=self.scope_of(rule),
                 graph=self.graph,
                 written=written,
             )
@@ -1140,15 +1176,18 @@ class RuleGate:
                         "rows": flow_rows,
                     },
                     len(flow_rows),
+                    rule=rule,
                 )
+                said = await self._told(rule)
                 if self.fail_closed:
                     for row in flow_rows:
                         verdict.hold.setdefault(row, (rule, reason))
-                    verdict.notes.append(
-                        f"Rule “{rule.name}” could not judge {len(flow_rows)} row(s) — "
-                        f"{reason}; they are held for review, not loaded."
-                    )
-                else:
+                    if said:
+                        verdict.notes.append(
+                            f"Rule “{rule.name}” could not judge {len(flow_rows)} row(s) — "
+                            f"{reason}; they are held for review, not loaded."
+                        )
+                elif said:
                     verdict.notes.append(
                         f"Rule “{rule.name}” could not judge this release — {reason}; "
                         "loaded on the reviewer's decision."
@@ -1165,8 +1204,11 @@ class RuleGate:
                     "findings": len(fresh),
                 },
                 len(fresh),
+                rule=rule,
             )
             from .sentence_rules import rows_of_finding
+
+            told_of = await self._told(rule)
 
             if self.holds(rule):
                 # ADR-133 decision 1: a hit holds its rows for a reviewer, the finding its reason.
@@ -1176,7 +1218,7 @@ class RuleGate:
                         verdict.hold.setdefault(row, (rule, held_because(rule)))
                     # Said only of a finding its loader may read (the lane review of the second
                     # pass, defect 8, as item 7's count): the rows are held all the same.
-                    if counted_for(finding, self.loader, self.scheme):
+                    if told_of and counted_for(finding, self.loader, self.scheme):
                         verdict.notes.append(
                             f"Rule “{rule.name}” matched {len(rows)} row(s); they are held for "
                             "review, not loaded."
@@ -1190,7 +1232,7 @@ class RuleGate:
                     verdict.withheld[len(verdict.findings)] = why
                 verdict.findings.append((stored, node_id))
             told = [f for f in fresh if counted_for(f, self.loader, self.scheme)]
-            if told:
+            if told and told_of:
                 verdict.notes.append(f"Rule “{rule.name}” raised {len(told)} alert(s).")
         return verdict
 
@@ -1266,7 +1308,7 @@ class RuleGate:
     async def _raise_row(
         self, finding: Finding, node_id: str | None, *, withheld: NodeWithheld | None = None
     ) -> Alert:
-        alert = alert_row(finding, node_id, self.investigation_id)
+        alert = alert_row(finding, node_id, self.case_of(finding.rule))
         handlings = await self._rests_on(finding, node_id)
         if finding.citations:
             await self.alert_store.save(
@@ -1288,7 +1330,7 @@ class RuleGate:
             "edge_ids": list(alert.edge_ids),
             "event_ids": list(alert.event_ids),
         }
-        await self._audit("rule_fired", detail, 1)
+        await self._audit("rule_fired", detail, 1, rule=finding.rule)
         from .sentence_rules import writes_no_alert_node
 
         if node_id is None and not writes_no_alert_node(finding.rule):
@@ -1300,6 +1342,7 @@ class RuleGate:
                     "node_ids": finding.node_ids,
                     "reason": WITHHELD_WORDS[withheld] if withheld else "no reason was recorded",
                 },
+                rule=finding.rule,
             )
         return alert
 
@@ -1378,11 +1421,12 @@ class RuleGate:
                         "findings": len(fresh),
                     },
                     len(fresh),
+                    rule=rule,
                 )
                 for finding in fresh:
                     await self.raise_committed(finding, load_id=load_id, writes=writes)
                 told = [f for f in fresh if counted_for(f, self.loader, self.scheme)]
-                if told:
+                if told and await self._told(rule):
                     notes.append(f"Rule “{rule.name}” raised {len(told)} alert(s).")
             except Exception as exc:  # noqa: BLE001 - best-effort, audited and said
                 await self._audit(
@@ -1393,8 +1437,10 @@ class RuleGate:
                         "load_id": load_id,
                         "reason": str(exc),
                     },
+                    rule=rule,
                 )
-                notes.append(f"Rule “{rule.name}” could not run after the load: {exc}.")
+                if await self._told(rule):
+                    notes.append(f"Rule “{rule.name}” could not run after the load: {exc}.")
         return notes
 
 

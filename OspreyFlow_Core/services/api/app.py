@@ -22176,6 +22176,10 @@ async def release_held_rows_route(
         influencers=influencers_store,
         rule_lists=rule_lists,
         rule_reach=rule_reach,
+        # ADR-140 Amendment 26 (draft): as at the dataset's own run, every reading case's rules.
+        by_dataset=True,
+        cases_reading=datasets,
+        investigations=investigations,
     ) or RuleGate(
         rules=[],
         investigation_id=dataset_id,
@@ -22349,6 +22353,10 @@ async def _release_use_it_only(
         influencers=influencers_store,
         rule_lists=rule_lists,
         rule_reach=rule_reach,
+        # ADR-140 Amendment 26 (draft): as at the dataset's own run, every reading case's rules.
+        by_dataset=True,
+        cases_reading=datasets,
+        investigations=investigations,
     )
     assert recipe.git_path is not None
     load_id = new_id()
