@@ -169,16 +169,16 @@ for (const width of [1280, 1440]) {
           await expect(inspector.locator(".inspector__marking")).toHaveText("OFFICIAL");
           const facts = inspector.locator('[data-part="details"] dt');
           await expect(facts).toHaveText(["Type", "Name", "Marking", "Source"]);
-          await expect(inspector.locator('[data-part="links"] summary')).toHaveText("Links in this case (3)");
+          await expect(inspector.locator('[data-part="links"] h3')).toHaveText("Links in this case (3)");
           await expect(inspector.locator('[data-part="links"] li')).toHaveText(["Part of: Wing F", "Part of: Yard 03", "Part of: Yard 04"]);
           await expect(inspector.locator('[data-part="links"] li a')).toHaveText(["Wing F", "Yard 03", "Yard 04"]);
           const jumps = inspector.locator(".inspector__jumps a");
           await expect(jumps).toHaveText(["Show on the map", "Relationships", "Neighbourhood risk"]);
-          // The row under the heading and the lead row, above the parts, and inside the side column.
+          // N3 (0.7.5): the row of links comes after the facts, the links and the lead row (the prototype's order), and inside the side column.
           const side = await box(page, '[data-panel-frame="side"]');
           const row = await box(page, ".inspector__jumps");
           expect(row.y).toBeGreaterThan((await box(page, "#inspector-heading")).y);
-          expect(bottom(row)).toBeLessThanOrEqual((await box(page, '#inspector [data-part="details"]')).y + 1);
+          expect(row.y).toBeGreaterThanOrEqual(bottom(await box(page, '#inspector [data-part="links"]')) - 1);
           expect(right(row)).toBeLessThanOrEqual(right(side) + 1);
           // The prototype's one line of links: all three on one row in the column.
           const tops = new Set<number>();

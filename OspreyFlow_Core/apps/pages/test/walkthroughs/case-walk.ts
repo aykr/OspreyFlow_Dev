@@ -82,7 +82,7 @@ export function walkCase(name: string, options: { narrow?: boolean } = {}): void
     test.fail("F02 the graph's timeline does not say 'no dated events' beside a count of them", async ({ page }) => {
       await openCase(page, name);
       // Wait for the strip to be drawn, then read both sentences it can carry.
-      await expect(page.getByText(/Timeline: [\d,]+ dated events/)).toBeVisible();
+      await expect(page.getByText(/Timeline · [\d,]+ dated events/)).toBeVisible();
       await page.waitForLoadState("networkidle"); // the contradiction appears once the strip's reads finish
       await expect(page.getByText("This case has no dated events")).toHaveCount(0);
     });

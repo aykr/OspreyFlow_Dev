@@ -18,6 +18,7 @@ import { buildAssets } from "../../scripts/assets.mjs";
 import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
 import { viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
+import { GAPS_ENTITY_TYPES } from "./graphGapsWorld.js";
 import { READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -64,7 +65,7 @@ const canvasOf = (page: Page): Locator => page.getByRole("application", { name: 
 const ITEMS = 47;
 const note = (page: Page): Locator => page.locator("#live-graph-labels-note");
 
-async function open(page: Page, width: number, body: () => Promise<void>): Promise<void> {
+async function open(page: Page, width: number, body: () => Promise<void>, ontology = false): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
   await withLive(
     assets,
@@ -76,7 +77,7 @@ async function open(page: Page, width: number, body: () => Promise<void>): Promi
       await page.waitForTimeout(700);
       await body();
     },
-    { snapshots: [SNAPSHOT], level: "editor", paths: PATHS_CASE },
+    { snapshots: [SNAPSHOT], level: "editor", paths: PATHS_CASE, ...(ontology ? { world: { around: {}, entityTypes: GAPS_ENTITY_TYPES } as never } : {}) },
   );
 }
 const attr = async (page: Page, name: string): Promise<string> => (await canvasOf(page).getAttribute(name)) ?? "";
@@ -105,6 +106,91 @@ for (const width of [1280, 1440]) {
     });
   });
 }
+
+// The drawing is never cut off by the canvas's edge: not at first, and not after the choice moves by the keyboard (the conductor's report of
+// 10 December 2026: the top of the 47 items was clipped once an item was chosen).
+for (const width of [1280, 1440]) {
+  test(`GO5 at ${width}: every item stays inside the canvas after an item is chosen, and as the choice moves`, async ({ page }) => {
+    await open(page, width, async () => {
+      const inside = async (step: string): Promise<void> => {
+        const [left, top, right, bottom] = (await attr(page, "data-drawn-extent")).split(",").map(Number) as [number, number, number, number];
+        const canvas = (await canvasOf(page).boundingBox()) as { width: number; height: number };
+        expect(top, `the top at ${step}`).toBeGreaterThanOrEqual(0);
+        expect(left, `the left at ${step}`).toBeGreaterThanOrEqual(0);
+        expect(bottom, `the bottom at ${step}`).toBeLessThanOrEqual(canvas.height);
+        expect(right, `the right at ${step}`).toBeLessThanOrEqual(canvas.width);
+      };
+      await inside("first");
+      await canvasOf(page).focus();
+      await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
+      await page.waitForTimeout(800);
+      await inside("chosen");
+      for (let step = 0; step < 4; step++) {
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await page.waitForTimeout(500);
+        await inside(`step ${step}`);
+      }
+    });
+  });
+}
+
+// The same, read from the page as the browser composes it (a screenshot, never the canvas's own bitmap, which holds the whole drawing even
+// when the page shows it cut): choosing an item put the Inspector in the sticky side column, and the browser then drew the top of the stage
+// flat across the first item (10 December 2026, 47 items, ontology served). The ink across the drawing's own top rows, before and after.
+test("GO6 at 1440: choosing an item leaves the ink across the top of the drawing, as the page is painted, where it was", async ({ page }) => {
+  await open(page, 1440, async () => {
+    const canvas = (await canvasOf(page).boundingBox()) as { x: number; y: number };
+    const [left, top, right] = (await attr(page, "data-drawn-extent")).split(",").map(Number) as [number, number, number];
+    const clip = { x: canvas.x + left, y: canvas.y + top, width: Math.min(right - left, 400), height: 34 };
+    const ink = async (): Promise<number> => {
+      const png = await page.screenshot();
+      return page.evaluate(async ([b64, box]) => {
+        const area = box as { x: number; y: number; width: number; height: number };
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d") as CanvasRenderingContext2D;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(Math.round(area.x), Math.round(area.y), Math.round(area.width), Math.round(area.height)).data;
+        let n = 0;
+        // Ink: a pixel that is neither the stage's near-white ground nor its pale grid (any colour, or dark).
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] as number, gg = d[i + 1] as number, b = d[i + 2] as number;
+          if (Math.max(r, gg, b) - Math.min(r, gg, b) > 40 || r + gg + b < 500) n++;
+        }
+        return n;
+      }, [png.toString("base64"), clip] as const);
+    };
+    const before = await ink();
+    expect(before, "ink across the top rows before choosing").toBeGreaterThan(30);
+    await canvasOf(page).focus();
+    await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
+    await page.waitForTimeout(1200);
+    const after = await ink();
+    expect(after, `ink across the top rows after choosing (${before} before)`).toBeGreaterThanOrEqual(before * 0.8);
+  }, true);
+});
+
+// The window changing size while an item is chosen refits the drawing (`refit`): it must still be all 47 items, not the chosen item alone
+// (the conductor's 10 December 2026 probe: "Labels shown for 1 of 47 items").
+test("GO7 at 1440: a window resize while an item is chosen leaves the whole drawing fitted", async ({ page }) => {
+  await open(page, 1440, async () => {
+    await canvasOf(page).focus();
+    await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
+    await page.waitForTimeout(800);
+    const shownBefore = await attr(page, "data-labels-shown");
+    const [l0, t0, r0, b0] = (await attr(page, "data-drawn-extent")).split(",").map(Number) as [number, number, number, number];
+    await page.setViewportSize({ width: 1439, height: 900 });
+    await page.waitForTimeout(1200);
+    const [l1, t1, r1, b1] = (await attr(page, "data-drawn-extent")).split(",").map(Number) as [number, number, number, number];
+    expect(await attr(page, "data-labels-shown"), `labels shown, ${shownBefore} before the resize`).not.toMatch(/^[01]\//);
+    expect(r1 - l1, "the drawing's width after the resize").toBeGreaterThan((r0 - l0) * 0.7);
+    expect(b1 - t1, "the drawing's height after the resize").toBeGreaterThan((b0 - t0) * 0.7);
+  }, true);
+});
 
 // Finds an item whose name is hidden: chooses each in turn by the keyboard, moves the choice on, and puts the pointer where the first was.
 test("GO2 at 1440: a name the thinning hides appears while the pointer is on its item, and when the item is chosen", async ({ page }) => {

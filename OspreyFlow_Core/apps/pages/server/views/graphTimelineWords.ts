@@ -39,10 +39,10 @@ const hh = (h: number): string => String(h).padStart(2, "0");
 
 export const GRAPH_TIMELINE_WORDS = {
   label: "Timeline",
-  summary: (n: number, from: string, to: string): string => `Timeline: ${plural(n, "dated event", "dated events")}, ${rangeWords(from, to)}`,
-  summaryNone: "Timeline: no dated events",
-  summaryRight: "Timeline: needs a right you do not hold",
-  summaryUnread: "Timeline: could not be read just now",
+  summary: (n: number, from: string, to: string): string => `Timeline · ${plural(n, "dated event", "dated events")}, ${rangeWords(from, to)}`,
+  summaryNone: "Timeline · no dated events",
+  summaryRight: "Timeline · needs a right you do not hold",
+  summaryUnread: "Timeline · could not be read just now",
   views: "Show the timeline",
   overTime: "Over time",
   byWeek: "By day and hour",

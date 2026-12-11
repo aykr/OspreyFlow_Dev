@@ -33,6 +33,13 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const part = (page: Page, id: string): Locator => page.locator(`#inspector [data-part="${id}"]`);
+/** N3 (0.7.5): every part but Details and Links is a fold, closed at first: opened as a reader does, Tab to its summary and Enter. */
+async function unfold(page: Page, id: string): Promise<void> {
+  await part(page, id).locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(part(page, id)).toHaveJSProperty("open", true);
+  await page.waitForTimeout(200);
+}
 
 async function live(page: Page, base: string): Promise<void> {
   await openLive(page, base);
@@ -48,15 +55,18 @@ test("IK1 (IN16): a part of the inspector folds and opens again by keyboard", as
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
-      const summary = part(page, "details").locator("summary");
-      await tabTo(page, summary);
-      await expect(part(page, "details")).toHaveJSProperty("open", true);
+      // N3 (0.7.5): Details and Links are always open, so the fold proved here is a closed one (Provenance): closed at first, Enter opens it
+      // and Space folds it again, and its words are seen only while it is open.
+      const fold = part(page, "provenance");
+      await expect(part(page, "details").locator("summary")).toHaveCount(0);
+      await tabTo(page, fold.locator("summary"));
+      await expect(fold).toHaveJSProperty("open", false);
+      await expect(fold.locator(".govuk-details__text")).toBeHidden();
       await page.keyboard.press("Enter");
-      await expect(part(page, "details")).toHaveJSProperty("open", false);
-      await expect(part(page, "details").getByText("Registered number")).toBeHidden();
+      await expect(fold).toHaveJSProperty("open", true);
+      await expect(fold.locator(".govuk-details__text")).toBeVisible();
       await page.keyboard.press("Space");
-      await expect(part(page, "details")).toHaveJSProperty("open", true);
-      await expect(part(page, "details").getByText("Registered number")).toBeVisible();
+      await expect(fold).toHaveJSProperty("open", false);
       registerCovered("INSPECTOR_ACTIONS", "a-part-opens-and-folds-by-keyboard");
     },
     { snapshots: [DEPOT], inspector: DEPOT_WORLD },
@@ -70,6 +80,7 @@ test("IK2 (IN16): a link's events, newest first, and the next page by keyboard",
       await live(page, base);
       await page.keyboard.press("l");
       const events = part(page, "events");
+      await unfold(page, "events");
       await expect(events).toContainText("Emails 1 to 50 of 312");
       await expect(events.locator("li").first()).toContainText("Delivery note 1, 10 March 2026, 09:00 UTC");
       await expect(events.locator("li").nth(1)).toContainText("Delivery note 2, 10 March 2026, 08:59 UTC");
@@ -93,6 +104,7 @@ test("IK3 (IN16): who shares an item's contacts is asked by keyboard, by one lin
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
+      await unfold(page, "contacts");
       await tabTo(page, part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" }));
       await page.keyboard.press("Enter");
       await expect(part(page, "contacts")).toContainText("12 share at least two contacts; the 10 most are shown.");
@@ -394,7 +406,7 @@ test("IK15 (PV-GRAPH 5): an item named in Links in this case, by Tab and Enter, 
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
-      await expect(part(page, "links").locator("summary")).toHaveText("Links in this case (2)");
+      await expect(part(page, "links").getByRole("heading", { level: 3 })).toHaveText("Links in this case (2)");
       await tabTo(page, part(page, "links").getByRole("link", { name: "Show White van in the Inspector" }));
       await page.keyboard.press("Enter");
       await expect(page.locator("#inspector-heading")).toHaveText("Vehicle: White van");

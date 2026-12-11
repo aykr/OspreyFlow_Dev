@@ -72,7 +72,7 @@ describe("the timeline on the graph page (R50 D)", () => {
     const fold = timeline?.querySelector("details");
     // G4 GRAPH (d): open when the case has dated events, as here; folded when it has none (B8D8, and `graph-layout.test.ts` GL3).
     expect(fold?.hasAttribute("open")).toBe(true);
-    expect(words(fold?.querySelector("summary"))).toBe("Timeline: 256 dated events, 1 March to 30 April 2026");
+    expect(words(fold?.querySelector("summary"))).toBe("Timeline · 256 dated events, 1 March to 30 April 2026");
     // The folded strip: the density in small, drawn for the eye alone (its figures are the summary's and the open strip's).
     const mini = timeline?.querySelector(".graph-timeline__mini");
     expect(mini?.getAttribute("aria-hidden")).toBe("true");
@@ -196,7 +196,7 @@ describe("the timeline on the graph page (R50 D)", () => {
       { weekday: 6, hour: 20 },
       { weekday: 6, hour: 21 },
     ]);
-    expect(words(docOf(page.html).querySelector("#graph-timeline summary"))).toBe("Timeline: 256 dated events, 1 March to 30 April 2026");
+    expect(words(docOf(page.html).querySelector("#graph-timeline summary"))).toBe("Timeline · 256 dated events, 1 March to 30 April 2026");
   });
 
   it("B8D8: a case with no dated events says so in the fold, with where its datasets' events are, and offers no strip, grid or play", async () => {
@@ -205,7 +205,7 @@ describe("the timeline on the graph page (R50 D)", () => {
     rec.answers.push({ request: "GET /v1/investigations/c-harbour/events/holders", status: 200, body: { has_events: false, held_by: [{ investigation_id: "c-quay", name: "Quay inquiry" }] } });
     const page = await openMatched(GRAPH, rec);
     const doc = docOf(page.html);
-    expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline: no dated events");
+    expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline · no dated events");
     expect(words(section(doc))).toContain("Quay inquiry");
     expect(section(doc)?.querySelector("svg")).toBeNull();
     expect(section(doc)?.querySelector("form")).toBeNull();
@@ -216,7 +216,7 @@ describe("the timeline on the graph page (R50 D)", () => {
   // read the one histogram answer: its total goes to the module, and only that count speaks of the case.
   it("B8D12: the module is given the case's count of dated events the summary says: 256 here, 0 for none, nothing when not read", async () => {
     const read = docOf((await openMatched(GRAPH, REC)).html);
-    expect(words(read.querySelector("#graph-timeline summary"))).toBe("Timeline: 256 dated events, 1 March to 30 April 2026");
+    expect(words(read.querySelector("#graph-timeline summary"))).toBe("Timeline · 256 dated events, 1 March to 30 April 2026");
     expect(pageDataOf(read)["datedEvents"]).toBe(256);
     await closeMatched();
     const none = replacing(REC, (a) => (harbourHistograms(a) ? { ...a, body: a.when?.["bucketing"] === "weekday_hour" ? { bucketing: "weekday_hour", buckets: [], total: 0 } : { bucketing: "fixed_interval", buckets: [], total: 0 } } : a));
@@ -252,7 +252,7 @@ describe("the timeline on the graph page (R50 D)", () => {
     expect(page.status).toBe(200);
     const doc = docOf(page.html);
     expect(words(section(doc))).toContain(`You need the right “${rightName("investigate")}”`);
-    expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline: needs a right you do not hold");
+    expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline · needs a right you do not hold");
     expect(doc.querySelector("#graph-draw-hint")).not.toBeNull();
     await checkPage(page);
   });

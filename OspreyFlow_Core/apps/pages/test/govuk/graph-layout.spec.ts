@@ -320,7 +320,8 @@ for (const width of [1280, 1440]) {
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
       // The page's own scroll (a wheel over the canvas would zoom the graph).
       // Within the frame: the side column is held while the graph's column, here with its timeline open, scrolls past.
-      await page.evaluate(() => window.scrollBy(0, 200));
+      // N3 (0.7.5): the timeline is compact now, so the page has less to scroll: 120 px, still past the canvas's top.
+      await page.evaluate(() => window.scrollBy(0, 120));
       await page.waitForTimeout(200);
       const column = await box(side(page));
       const canvas = await box(canvasOf(page));
@@ -341,6 +342,8 @@ for (const width of [1280, 1440]) {
       await canvasOf(page).focus();
       await expect(page.locator('#inspector [data-part="provenance"]')).toBeVisible();
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      // N3 (0.7.5): the folds are closed at first; opened, the Inspector is longer than its box.
+      await page.locator("#inspector details.inspector__part").evaluateAll((els) => els.forEach((e) => ((e as HTMLDetailsElement).open = true)));
       const body = page.locator('[data-panel-body="inspector"]');
       const moved = await body.evaluate((el) => {
         const before = window.scrollY;
