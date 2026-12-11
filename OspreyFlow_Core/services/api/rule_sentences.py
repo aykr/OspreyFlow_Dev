@@ -706,15 +706,15 @@ async def _meets_relationship(
     sentence: RuleSentence,
     author: Principal,
     ctx: SentenceContext,
-    nearest: dict[str, Node],
+    nearest: dict[str, Node] | None = None,
 ) -> str | None:
     """`None` when the subject fails the relationship; else the words it adds (may be empty).
-    `nearest` is `_reached`'s answer for the subjects being judged."""
+    `nearest` is `_reached`'s answer for the subjects being judged (needed for "within N steps")."""
     relationship = sentence.relationship
     if relationship is None or relationship.kind == "linked":
         return ""  # a link is the drawn pattern's, matched pinned to the subject as the author
     if relationship.kind == "within_steps":
-        near = nearest.get(node.id)
+        near = (nearest or {}).get(node.id)
         return f"within {relationship.steps} step(s) of {node_name(near)}" if near else None
     if relationship.kind == "at_location":
         reached = await ctx.graph.expand(
