@@ -52,10 +52,11 @@ from typing import Any
 import pytest
 from scripts import play_pid_chapters as play
 
-from demo_fixtures import pid_chapter12, pid_files, pid_monitoring
+from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan
 
 SECRET = "s3cr3t-NEVER-PRINT-4f1a"
-NUMBER = "+447700900640"
+NUMBER = pid_plan.COORDINATOR_NUMBER_E164  # test_pid_plan (J2): written nowhere else
+RAW_NUMBER = pid_plan.COORDINATOR_NUMBER
 CASE = "case-1"
 CASE_NAME = "Fenwick Moor throw-overs"
 DATASET = "dataset-1"
@@ -135,7 +136,7 @@ class World:
     def __post_init__(self) -> None:
         if self.plan.hotlist_exists:
             self.hotlists.append(
-                {"id": "h-old", "identifier": "07700 900640", "audience": "only_me"}
+                {"id": "h-old", "identifier": RAW_NUMBER, "audience": "only_me"}
             )
         if self.plan.queue_not_empty:
             self.alerts.append(_alert("hotlist", NUMBER, owner=True))
@@ -626,7 +627,7 @@ def test_the_hotlist_is_only_mine_and_listed_once_afterwards() -> None:
     world = World()
     plays(world).play_chapter_nine()
     (entry,) = world.hotlists
-    assert entry["identifier"] == "07700 900640" and entry["audience"] == "only_me"
+    assert entry["identifier"] == RAW_NUMBER and entry["audience"] == "only_me"
     assert entry["review_date"] == "2026-12-31"
 
 
@@ -783,7 +784,7 @@ def _after_the_bookings() -> World:
         "analyst",
         "POST",
         f"/v1/investigations/{CASE}/hotlists",
-        {"identifier": "07700 900640", "audience": "only_me"},
+        {"identifier": RAW_NUMBER, "audience": "only_me"},
     )
     world.release(play.CHAPTER_9_FILES)
     chapters._load("Seized media", "comms", pid_files.BATCH_2)
