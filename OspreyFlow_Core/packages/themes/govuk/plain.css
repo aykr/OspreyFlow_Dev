@@ -263,6 +263,14 @@ h1.app-case-header__name { font-size: 1.6875rem; line-height: 1.1111111111; }
   position: absolute; z-index: 40; left: -17px; top: calc(100% + 9px); box-sizing: border-box; min-width: 15rem; max-width: calc(100vw - 30px);
   margin: 0; padding: var(--sp-12) var(--sp-16) var(--sp-6); list-style: none; background: var(--n0); border: 1px solid var(--border-subtle);
 }
+/* Case is the row's last tab, at its right end from 641px up, so there the list opens from the tab's right edge and stays in the window.
+   On a phone Case may stand anywhere on the wrapped rows: the list opens under the rows from their left edge instead. */
+@media (min-width: 40.0625em) { .app-case-menu__list { left: auto; right: -17px; } }
+@media (max-width: 40.0525em) {
+  .app-case-tabs__list { position: relative; }
+  .app-case-nav__case, .app-case-menu { position: static; }
+  .app-case-menu__list { left: 0; top: 100%; max-width: 100%; }
+}
 .app-case-menu__list li { margin: 0 0 var(--sp-6); font-size: 1rem; line-height: 1.25; }
 /* The page's own link under Case: bold, and still link blue (the frame's rule C5: every link is link blue). */
 .app-case-menu__list a[aria-current="page"] { font-weight: 700; }

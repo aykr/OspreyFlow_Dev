@@ -4,7 +4,7 @@
 // has one menu, Tools, which opened stays inside the window. Zoom's own check is `graph-zoom-clear.spec.ts` (P4), run beside this.
 //
 // Which case fails if it is broken (rule 12):
-//  - the navigation in two rows (or four at 390), or the page wider than the window                     -> CN1 (graph), CN3 (case pages)
+//  - the navigation in two rows (or four at 390), or the page wider than the window, Case open or closed  -> CN1 (graph), CN3 (case pages)
 //  - Case's list pushing the page down, or running past the window's edge                                 -> CN1
 //  - two menus in the graph's toolbar (More and Tools side by side), the toolbar wrapping at 1024 or 1440,
 //    or Tools' box running past the window's edge or under the side column                                -> CN2
@@ -134,6 +134,13 @@ for (const width of [1440, 1024, 390]) {
         await expect(page.locator("nav[aria-label='Views of this case']"), path).toHaveCount(0);
         expect(await rowsOf(page), path).toBeLessThanOrEqual(WANT_ROWS[width] as number);
         expect(await sideways(page), path).toBe(false);
+        // Opened, Case's list stays inside the window (red before: at 1024 the history page's list ran 12px past it).
+        const menu = navOf(page).locator("details");
+        await menu.locator("summary").click();
+        const list = await box(page, menu.locator("ul"));
+        expect(list.x, `${path}: the list's left edge`).toBeGreaterThanOrEqual(0);
+        expect(list.x + list.width, `${path}: the list's right edge`).toBeLessThanOrEqual(width);
+        expect(await sideways(page), `${path}: open`).toBe(false);
       }
     });
   });
