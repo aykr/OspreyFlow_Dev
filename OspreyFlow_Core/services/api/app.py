@@ -2027,6 +2027,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.sources = None
         # Closed with the run's resources; a closed store must not outlive the app.
         app.state.list_store = None
+        # The rows each list reads through (a run's and a person's): off the state for a later app,
+        # whose preview would otherwise read this one's store before its own (`_person_list_rows`).
+        app.state.list_rows = None
+        app.state.person_list_rows = None
         await case_view_store.close()
         app.state.case_views = None
         await run_order_store.close()
