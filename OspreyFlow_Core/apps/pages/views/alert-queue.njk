@@ -5,6 +5,7 @@
     the filters as radios (REQ-006) and only where there is something to filter or a filter to change (REQ-041); an empty queue's next
     step, linked (REQ-040). The forms are the GET filter form and the layout's sign-out. -#}
 {% extends "layout.njk" %}
+{% set pageKey = "rules" %}
 {% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}

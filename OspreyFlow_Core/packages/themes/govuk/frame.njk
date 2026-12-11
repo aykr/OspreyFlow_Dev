@@ -82,7 +82,8 @@
 <div class="{{ widthClass }}">
 {#- P1 (R223): the page's kind, for the heading scale (`plain.css`): a case's view page (one of the five tabs is the current one) is `app-main--view`, every other page the ordinary scale. -#}
 {%- set viewPage = caseBar and caseBar.tabs and (caseBar.tabs.views | selectattr("current") | list).length -%}
-<main class="govuk-main-wrapper{% if viewPage %} app-main--view{% endif %}" id="main" tabindex="-1">
+{#- C-3360: a page whose headings the prototype draws at their own sizes names itself (`{% set pageKey = "timeline" %}`): `pages.css` keys on it. -#}
+<main class="govuk-main-wrapper{% if viewPage %} app-main--view{% endif %}"{% if pageKey %} data-page="{{ pageKey }}"{% endif %} id="main" tabindex="-1">
 {#- On a case's page whose Ask panel is not open, the sentence that answers are suggested by AI, the bar's Ask link's description, for a
     screen reader alone; off the context bar (the owner's answer of 5 December 2026, 12:21, point 2), inside a landmark. -#}
 {% if caseBar and caseBar.caseId and not caseBar.askPanelOpen %}<p class="app-ask-said govuk-visually-hidden" id="ask-ai-said">{{ caseBar.words.suggested }}</p>

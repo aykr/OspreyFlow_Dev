@@ -6,6 +6,7 @@
     Forms are drawn only for a reader the Conduit would let use them, and never on a closed dossier. The words are
     `server/views/dossiersWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% if view.kind == "list" %}{% set pageKey = "dossiers" %}{% endif %}
 {% from "ui/backLink.njk" import backLink %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}

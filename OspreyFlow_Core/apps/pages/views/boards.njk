@@ -9,6 +9,7 @@
     The words are `server/views/boardsWords.ts`'s. A form is drawn only where the handler offers its write, each a POST with this
     session's anti-forgery token. -#}
 {% extends "layout.njk" %}
+{% if view.kind == "table" or view.kind == "empty" %}{% set pageKey = "board" %}{% endif %}
 {% block content %}
 {% if view.kind == "table" or view.kind == "empty" %}
 {% include "boards/list.njk" %}
