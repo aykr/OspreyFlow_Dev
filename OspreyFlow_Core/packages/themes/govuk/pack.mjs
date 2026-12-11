@@ -45,7 +45,8 @@ export function copyFrontendTemplates(dir) {
 
 const FACE = /"?GDS Transport"?,\s*arial,\s*sans-serif/g;
 
-/** GOV.UK Frontend's stylesheet without the identity's typeface and crest, followed by the pack's plain type scale. */
+/** GOV.UK Frontend's stylesheet without the identity's typeface and crest, followed by the pack's plain type scale and then `pages.css`,
+ * the theme's adjustments to its components where the case map and the graph page draw them. */
 export function packStylesheet() {
   const css = readFileSync(join(frontendDist(), "govuk", "govuk-frontend.min.css"), "utf8")
     .replace(/\/\*#\s*sourceMappingURL=[^*]*\*\//g, "")
@@ -55,5 +56,5 @@ export function packStylesheet() {
   if (/GDS Transport|\/assets\/fonts\/|govuk-crest/i.test(css)) {
     throw new Error("the GOV.UK pack's stylesheet still names the GOV.UK typeface or crest after they were taken out");
   }
-  return `${css}\n${readFileSync(join(HERE, "plain.css"), "utf8")}`;
+  return `${css}\n${readFileSync(join(HERE, "plain.css"), "utf8")}\n${readFileSync(join(HERE, "pages.css"), "utf8")}`;
 }

@@ -236,7 +236,7 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 .inspector .inspector__part-title { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-16); color: var(--text-primary); }
 .inspector__jumps { gap: var(--sp-4) 0; }
 .inspector__jumps li:not(:last-child)::after { content: "\00a0·\00a0"; color: var(--text-secondary); }
-.inspector details.inspector__part > summary, .inspector details.inspector__part > summary .govuk-details__summary-text { color: var(--text-primary); text-decoration: none; }
+.inspector details.inspector__part > summary { color: var(--text-primary); text-decoration: none; }
 /* Row 10: the Matrix view as a readable table at the dense size: rows of words on the light ground, left-aligned, a rule under each. */
 #live-matrix table { width: 100%; border-collapse: collapse; margin: 0 0 var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
 #live-matrix caption { text-align: left; padding: 0 0 var(--sp-8); font-size: var(--fs-16); }
@@ -263,7 +263,7 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 
 /* N3 (0.7.5): the timeline as a plain heading (black, not a link-coloured fold) with the switch at its right as dark-selected segments; Play,
    Speed and Shown in one row; and, where the width allows (1100 px and over), the bars and the day-by-hour grid side by side. */
-.graph-timeline > details > summary, .graph-timeline > details > summary .govuk-details__summary-text { color: var(--text-primary); text-decoration: none; font-weight: 700; }
+.graph-timeline > details > summary { color: var(--text-primary); text-decoration: none; font-weight: 700; }
 .graph-timeline__views { position: absolute; top: var(--sp-6); right: var(--sp-16); display: inline-flex; gap: 0; margin: 0; border: 1px solid var(--text-primary); }
 .graph-timeline__views li { margin: 0; }
 .graph-timeline__views :is(a, strong) { display: block; padding: var(--sp-2) var(--sp-12); text-decoration: none; color: var(--text-primary); font-size: var(--fs-14); }
@@ -274,23 +274,16 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 #graph-timeline-time #live-graph-playback:not([hidden]) { display: contents; }
 #graph-timeline-time #live-graph-playback [data-action="play"] { order: 1; margin: 0; }
 #graph-timeline-time #live-graph-speed { order: 2; }
-#graph-timeline-time #live-graph-speed .govuk-fieldset__legend { float: left; margin: 0 var(--sp-8) 0 0; font-size: var(--fs-16); }
-#graph-timeline-time #live-graph-speed .govuk-radios { display: flex; flex-wrap: nowrap; gap: 0 var(--sp-8); }
-#graph-timeline-time #live-graph-speed .govuk-radios__item { margin: 0; float: none; }
-#graph-timeline-time #live-graph-speed .govuk-radios__label { font-size: var(--fs-14); white-space: nowrap; }
 #graph-timeline-time #graph-timeline-shown { order: 3; flex: 1 1 8rem; margin: 0; font-size: var(--fs-14); }
 #graph-timeline-time #live-graph-playback [data-action="play-start"] { order: 4; margin: 0; }
 #graph-timeline-time #live-graph-playback-at { order: 5; margin: 0; }
 @media (min-width: 1100px) {
   /* Both views, side by side: the controls row across the whole width, then the bars beside the day-by-hour grid. The time view's own box
      dissolves, so its items and the week view are the one flex line's. */
-  .graph-timeline > details > .govuk-details__text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-16); }
-  .graph-timeline > details > .govuk-details__text > nav { flex: 0 0 100%; order: 0; }
   #graph-timeline-time { display: contents; }
   /* Beside the bars, the grid is looked at: its forms and helper lines are the By day and hour view's own (the switch), so they stay folded away here. */
   #graph-timeline-week[hidden] > :not(svg, #graph-timeline-cells-chosen) { display: none; }
   /* A break between the controls and the two views. */
-  .graph-timeline > details > .govuk-details__text::after { content: ""; flex: 0 0 100%; order: 9; height: 0; }
   /* Below the two views one row of what is left: back to the start, the hint, Choose dates, Compare, the tables. */
   #graph-timeline-time > * { order: 11; flex: 0 1 auto; margin-bottom: 0; }
   #graph-timeline-time #live-graph-playback [data-action="play-start"], #graph-timeline-time #live-graph-playback-at { order: 11; }
@@ -299,4 +292,3 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
   /* `.panel-frames [hidden]` is `display: none !important` (panelFrame.css), so this wins by its own specificity. */
   .panel-frames .graph-timeline__view#graph-timeline-week[hidden], .graph-timeline__view#graph-timeline-week { display: block !important; order: 10; flex: 1 1 36%; min-width: 0; align-self: flex-start; }
 }
-.graph-timeline > details > .govuk-details__text { padding: var(--sp-4) 0 0; margin: 0; border-left: 0; }
