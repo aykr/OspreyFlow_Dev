@@ -9556,6 +9556,12 @@ Not decided here. Why `/expand/preview` fails or does not answer on the large En
 
 Consequences. `nodeAttributes.test.ts` (labels), `RadialMenu.test.tsx` (title and outside click), `GlobalSearch.test.tsx` (the hint fades; errors do not), `topBarStyle.test.ts` (the hint and panel are laid over the page; a pressed button looks pressed), `ThemeToggle.test.tsx` and `LargeExpansionPrompt.test.tsx` hold the units; `keyboard/keyboard.spec.ts` (small view named; menu named and closed by a click elsewhere) and `keyboard/top-bar.spec.ts` (the bar stays one line with the hint and with Filters open; the hint fades) hold the browser behaviour. The right-click-menu browser case was written after the fix, so it was not shown red; its behaviour was shown red at unit level. How any of it looks has not been judged by the owner.
 
+### ADR-071, Amendment 1 (10 December 2026) — the GOV.UK pages' live graph thins its labels above 25 items (R241, R248)
+
+Context. Item 1's "a view of 40 nodes or fewer names every node" is the workspace canvas's rule. On the GOV.UK pages' live graph, 47 items with names of 200 to 300 pixels could not all be written clear of each other in the room a canvas leaves (measured: 68 to 100 overlapping pairs after the page's own spacing).
+
+Decision. Item 1 stands for the workspace canvas. On the GOV.UK pages' live graph, up to 25 items every item is named; above 25 the items chosen and those on a route lit by Find paths or Analyse are always named, as item 1 requires; then their neighbours and the most linked are named, each only where its name is clear of the others drawn and inside the room the legend leaves, and any other item is named while the pointer is on it. The page says how many are named, in words beside the canvas. Nothing else in item 1 changes: an item selected, under the pointer or on a found path is always named.
+
 
 ## ADR-072 — The light and dark choice reaches every page of a deployment, through a cookie
 
@@ -10630,6 +10636,23 @@ for one server; recorded so it can be overruled).
    future work), on which a three-node cluster bound parameters on every node and wrote once; or an
    ArcadeDB release whose analysis binds parameters and does not evaluate a Groovy script. Reporting
    the defect upstream is the owner's to do (the text is in the build record's row).
+
+### ADR-101, Amendment 3 (11 December 2026) — CVE-2026-119577 is not reachable in our configuration; 26.10.2 waits for 0.7.6 (R249)
+
+Context. CVE-2026-119577 (High, 7.6) lets a revoked user keep access on connections already open over ArcadeDB's
+Postgres, Bolt, MongoDB and Redis wire protocols. The HTTP API is not affected. 26.10.1 carries it; 26.10.2 fixes it
+but also brings a default-on admission gate that can answer 503, which our client does not handle, query behaviour
+changes and Java 25 (UX `reports/2026-12-10_2455_for-owner_arcadedb-26-10-2.md`).
+
+Decision. ArcadeDB stays on 26.10.1 in 0.7.5. OspreyFlow reaches ArcadeDB over HTTP only, and starts none of the four
+wire-protocol servers: a deployment's ArcadeDB start-up log lists its plugins as `AutoBackupSchedulerPlugin` and
+`MCPPlugin` alone. The store publishes its HTTP port on loopback only in Lite (`127.0.0.1:2480`, `harness/site.py`) and
+none in the cluster. The advisory's path is therefore not reachable here. The move
+to 26.10.2 is done in 0.7.6 as the move to 26.11.1, which also fixes #10164; switching off the built-in `MCPPlugin` goes
+with it. The 0.7.5 release notes say the same in one line.
+
+Consequences. Turning on any ArcadeDB wire-protocol plugin before that move reopens this advisory and needs its own
+decision first.
 
 ### ADR-100, Amendment 1 (7 October 2026) — stage 1: the store's two reads
 
@@ -25361,6 +25384,73 @@ source is refused". The route tests' store stand-in now clears `verified_at` on 
 real store does (rule 15); `tests/services/api/test_studio_recipes_store.py::test_verify_records_the_files_it_read_and_an_edit_clears_them`
 is the live-Postgres case, **not run here** (no Postgres on 55433 in this session).
 
+### ADR-127, Amendment 48 (10 December 2026) — R245: a commit proves it applied, and a lost keep-alive is said
+
+Owner ruling R245 (10 December 2026): "lost write: fix in 0.7.5 with Opus, red first including a commit
+after an expired session on 26.10.1; run the check script on sweep first; no 26.11.1 upgrade (0.7.6)".
+- **The finding.** On `sweep`, PID R5 (`pid-pin-calls`) was recorded in the run ledger as loaded, with
+  1,909 nodes and 3,547 links reported created, and the store held none of them (the audit,
+  `scripts/audit_lost_writes.py`, run once read-only on `sweep`: every other load whole). Before
+  26.11.1, ArcadeDB answers `/commit` for a session it has already expired with 204, the answer of a
+  real commit, although nothing was committed (ArcadeDB issue #10164); the client took any status
+  below 400 as committed, and the load's counts are built before the commit. Measured on a throwaway
+  26.10.1 (`tests/ingest/test_lost_write_live.py`): a commit sent 20 s after the session's last call
+  was answered 204 and stored nothing; R5's own recipe through `load_with_rules`, with a 20 s stall
+  on the loop between its last write and its commit, returned a report of 41 nodes created and 0
+  stored. Amendment 20's keep-alive could not prevent it: it ended "saying nothing" on any failure,
+  and a commit that was the first call after the gap was not refused by the server.
+- **Decisions.**
+  1. **Every commit proves it applied** (in `ArcadeDBClient`, so every caller, the bulk loader's
+     chunks included). `begin_transaction` writes a marker row (`TxCommit`, made by the client with
+     `CREATE DOCUMENT TYPE ... IF NOT EXISTS` once per database) as the transaction's first command;
+     after the commit the marker is read back outside the session, and deleted. Absent, the commit
+     raises `CommitNotApplied` (an `ArcadeDBError`; rule 2), so a Studio load never reaches
+     `sink.committed` and the ledger never records it. A retried commit replays the marker with the
+     other commands. The read-back is outside the retry: a failed read-back raises and never replays
+     a commit that may have applied. A commit for a session the client holds no transaction for
+     (never begun, or abandoned under Amendment 21) raises `SessionLost` and is not sent. Cost: one
+     insert, one read and one delete per transaction.
+  2. **A lost keep-alive is said** (amends Amendment 20's "a keep-alive that fails stops the task and
+     leaves the transaction's next real call to report the expiry"). A keep-alive failure that may
+     pass (a 5xx, a timeout, a dropped connection) is tried once more after 0.5 s; a second failure,
+     a 404, or any other error marks the session lost and logs an error. The transaction's next
+     command or commit raises `SessionLost` and is not sent.
+  3. **The interval is 1 second, not 3** (amends Amendment 20). The server's floor is 5 s; with 3 s,
+     a loop held 2 s past the interval loses the session. With 1 s the loop may lag about 4 s, a
+     retry included, before the floor. The cost is one `SELECT 1` a second for an idle transaction;
+     one in use sends none.
+  4. **The report after the row loop is built off the event loop** (`asyncio.to_thread`, extends
+     Amendment 29): the kept keys and their row elements, about 100,000 models for R5, held the loop
+     after the last write and before the commit.
+  5. **No upgrade in 0.7.5.** 26.11.1 answers that commit 404 at the source; it is on the 0.7.6 list
+     with its own ADR. Decisions 1 and 2 hold whatever the version.
+- **Not changed.** Loads written before this amendment are not re-proved: the audit is the check.
+  Seeds that write outside the run ledger (HMP, Operation Ledger) are not audited by it (they record
+  a count in the dataset loads, no ids); their commits go through the same client and are proved
+  from now on.
+- **Tests that would fail (rule 12).**
+  - **Live, 26.10.1:** `tests/ingest/test_lost_write_live.py` — the server's own 204 to a commit of an
+    expired session, with nothing stored (the dependency, recorded); the product's commit of the same
+    raising; R5's slice with the stall raising instead of returning; the control storing everything.
+  - **Pure, with a fake that answers as 26.10.1 does (204 on a commit of an expired session; rule
+    15):** `tests/adapters/graph_arcadedb/test_commit_proves_it_applied.py`; the keep-alive's
+    `test_transaction_keepalive.py` (now `test_the_interval_is_one_second` and
+    `test_a_failed_keepalive_is_retried_once_then_the_next_real_call_raises`);
+    `tests/ingest/test_lost_commit_records_nothing.py` (no ledger record);
+    `tests/ingest/test_run_yields_the_loop.py::test_the_report_after_the_row_loop_is_built_off_the_loop`.
+  - **Plants:** each decision removed in turn turns its test red (B-lw's report of 10 December 2026).
+- **The audit is an operator's command: confined, never routed (R272, 11 December 2026).**
+  `scripts/audit_lost_writes.py` reads `GraphPort.stored_writes` and `stored_link_states`, the two unfiltered
+  lookups, to compare the run ledger with the store. It is a command an operator runs on a deployment, no
+  route and no service imports it, and it is named for both lookups in `CONFINED` and in `OPERATOR_ONLY` of
+  `tests/test_unfiltered_node_lookup_confined.py` (it also names `RecipeRunStore.unreverted_loads`, confined as the
+  seed's is, in `tests/test_seed_recipe_methods_confined.py`). Changes to the script itself wait for the owner's
+  ruling on the access paper of 11 December 2026.
+  - **Tests that would fail (rule 12):** a service importing the script turns
+    `test_no_service_imports_the_revert_command` red (planted on 11 December 2026: a one-line importer in
+    `services/api`), and `test_the_import_check_flags_a_service_importing_the_lost_write_audit` holds the four
+    importer shapes the check must find.
+
 ## ADR-140 — The Ingest Studio as a four-step studio: model, sources, pipelines, runs — ACCEPTED (design)
 
 Status: accepted from the owner's rulings R1–R9 and R12 of 4 November 2026, each put to the owner as a
@@ -33833,6 +33923,62 @@ words on every adapter; `test_a_preview_whose_total_is_too_large_to_count_is_ref
 `process/lanes/rules-b/analytics-field/`.
 
 Open: none.
+
+### ADR-133, Amendment 11 (11 December 2026) — "within N steps" read for many subjects at once; Test and the preview bounded in time and stopped when the person leaves
+
+**Status: proposed (B-rt, under the owner's ruling R254, 11 December 2026).**
+
+**Why.** On `sweep` the rule editor's *Test over the last 30 days* took 144 s for P1 ("an Endpoint
+whose endpoint kind is msisdn within 2 steps of a Device", about 1,500 numbers): the judgement ran
+`GraphPort.expand(depth=2)` once per subject, unfiltered, each a Gremlin script with the subject's id
+written into its text, so ArcadeDB compiled 4,503 scripts afresh (C-2720, C-2730). Nothing bounded
+the whole, and nothing stopped it when the person left. A live P1 ran the same loop over at most
+`max_matches` subjects. The owner chose option A and kept Test's 50,000 cap (R254).
+
+**Decision 1: a graph-port read, `GraphPort.reaching(node_ids, steps, target_type, principal) ->
+{subject id: Node}`.** For each subject, the node of `target_type` it reaches first within `steps`
+links (1 to 4, `REACH_STEPS_MOST`), by any link the principal may see: the fewest links away, then the
+smallest id. A subject is never its own answer. A subject the principal may not see, one that does
+not exist and one that reaches nothing are alike absent from the answer. The access step is in the
+adapter at every hop (rule 3): on the subject, every link, every node passed through and the node
+reached, so a hidden node of the type is no answer and a hidden node or link between joins nothing.
+The adapter takes the ids in chunks and binds them as a parameter, never in the query's text, so the
+same compiled queries serve every chunk. Each chunk is stepped outward one link at a time, one query
+a step over the chunk's distinct frontier, so a node many subjects reach (a hub) has its links read
+once a step, not once per subject: walked per subject, a chunk of 500 numbers beside three hubs each
+joined to 1,500 numbers took 38 s on ArcadeDB 26.10.1, past the client's 30 s timeout; stepped, it
+takes 0.22 s (0.17 s without the hubs). A subject
+stops at the first step that reaches a node of the type. Every step's query is sent, an empty
+frontier's too, so the round trips never depend on what the reader may see. Refusals, the same
+in every adapter and stand-in (`ports.graph.check_reach`, rule 15): a bare string for `node_ids`
+(`TypeError`), `steps` outside 1 to 4 (`ValueError`). No ids send no query; a chunk of ids none of
+which exists still sends its queries, so an absent id costs what a hidden one does. Conformance cases
+first (rule 1): `tests/conformance/graph_port/test_suite.py`, the `reaching` section, including the
+access-control cases (rule 4) for a hidden handset, a hidden SIM between, a hidden link, a hidden
+subject, and an answer equal to a store's without the hidden elements.
+
+**Decision 2: the judgement uses it.** `rule_sentences.judge_subjects` asks `reaching` for every
+subject meeting the further conditions, in chunks of `REACH_CHUNK` (500), one after another, in place
+of one `expand` per subject. Test, the builder's preview and a live rule share it. "Within N steps"
+keeps its meaning: any link the author may see, a `NOT_SAME_AS` judgement included, as `expand`
+walked it.
+
+**Decision 3: Test and the preview are bounded in time.** Each runs under
+`rule_run_limits.TIME_LIMIT_SECONDS` (45 s: under the demo script's 60 s and the pages service's 90 s
+wait), as `batch_expansion.TIME_LIMIT_SECONDS` bounds a batch expansion. Past it the work is
+cancelled and the route answers 409 `could_not_test` or `could_not_preview` with words; nothing is
+counted in part (rule 2) and nothing is kept on the draft. A read the store does not answer within
+its client's own timeout is the same refusal, never a server error.
+
+**Decision 4: they stop when the person leaves.** The route watches its client; on a disconnect the
+work is cancelled and nobody is answered (499). A Gremlin query already sent is not cancelled in
+ArcadeDB (its HTTP command API has none), so the reads go one after another, a step of a chunk at a
+time: the work stops within one such read.
+
+**Left as it was.** Test's cap stays the working-set limit, 50,000 subjects (R254). The 30 days still
+bound only a frequency: a "within N steps" sentence reads what is stored now, as before. The other
+relationships (`at_location`) and strength conditions still read once per subject.
+
 
 ### ADR-146, Amendment 5 (10 November 2026) — the rule's standards as built (L2.11a): the BPMN 2.0 and DMN files, their refusals, caps and rights; the files stored beside each rule version
 
@@ -43965,6 +44111,90 @@ judged for being less restrictive: the scheme orders classifications, not handli
   ones and the kept one, and a restricted code sent by hand refused in the route's words; the registration tests and walks, whose
   registrants receive no code, against fakes that judge a code as the route does (rule 15).
 
+### ADR-140, Amendment 26 (11 December 2026) — which cases' rules judge a dataset's load, and where their alerts go — B-gate, under R263; points 3 and 4 and rulings (a) to (e) the owner's of 11 December 2026
+
+**Context.** Amendment 25 (WP-DS item 3, `bd8641a0d`, 5 December 2026) gave every Studio run its dataset as its scope:
+the scheduler, *Run now* and an external run pass the pipeline's dataset where a case id was. The rule gate still read
+its rules by case (`list_active_for_case(<scope>)`), which with a dataset's id found the whole-deployment rules alone.
+So no case rule judged any load after 5 December: on `sweep` the PIN first-contacts watch loaded with P1 live, and no
+`rule_evaluated`, `rule_failed` or `rule_fired` was written, ever (UX `reports/2026-12-11_0952_B-s1-diagnosis.md`).
+`09_INGEST_STUDIO.md` still said "a run is judged by its case's typology rules", and nothing said which cases' rules
+judge a run that has no case. `test_recipe_run_path.py` patched the gate away and passed a case id, so no test ran a
+watched or scheduled load through the real lookup (rule 12).
+
+**Decision.**
+
+1. **Which rules.** A load into dataset D is judged by every active rule of every case that reads D, directly or
+   through a composite holding D, and by every whole-deployment rule. What a case reads is its `investigation_datasets`
+   row (`DatasetStore.set_for_case`), read by `DatasetStore.cases_reading(D)`; the rule store's
+   `list_active_for_dataset(D, datasets)` asks it and reads those cases' rules in one query. A rule of a case that does
+   not read D is not run. The pipeline's *Checks on load* choice filters these as before (ADR-133 decision 6).
+2. **Where each goes.** Each rule is audited (`rule_evaluated`, `rule_failed`, `rule_fired`, `alert_node_withheld`) and
+   raises its alerts in its own case (`TypologyRule.investigation_id`; `RuleGate.case_of`), whose queue shows them
+   (`alerts.py`'s `investigation_id = case`); never in another case, never in the dataset's scope, which no queue reads.
+   A case rule reads its case's influencers and its case's events, the datasets the case reads with them
+   (`RuleGate.scope_of`; `event_scope.CaseDatasetEvents`), as a scheduled slot of the same rule reads them. The rows a
+   rule holds are held in the load's dataset, as Amendment 25 has them.
+3. **Whose view (rules 3 and 4): unchanged.** Each rule runs as its author, resolved afresh, holding a right to have
+   written it, narrowed to its declared dataset (`RuleGate._deployer`; ADR-146 Amendment 6 points 11 and 13), with the
+   adapter applying that view. A whole-deployment rule runs as its administrator within the loader's reach. Neither the
+   lookup nor the routing changes whose view a rule reads.
+4. **What the loader is told (rule 7).** The run's report goes to its loader (Run now's answer, the run ledger), who
+   need no longer hold the cases whose rules judge it. A case's rule is named in `rule_notes`, and its alerts counted,
+   only where the loader may open that case (Viewer; `InvestigationStore.get_authorized`), as a dataset's own screens
+   list only the cases their reader may open. A whole-deployment rule is named to every loader, as before. With no case
+   store, nothing is named (fail closed).
+5. **A held-row release** (`release_held_rows_route`, and an IS4f release) asks the same rules, as at the dataset's own
+   run. **Verify's dry run is unchanged**: it reads the whole-deployment rules alone (ruling (b)).
+6. **A run with no dataset store** cannot say which cases read its dataset, so it is refused in words ("this run has no
+   dataset store, so it cannot tell which cases' rules judge its load") rather than judged by none.
+
+**The owner's rulings of 11 December 2026** on the questions this amendment first left open:
+
+- **(a) A whole-deployment rule's alert** goes into the rule's own case (the administrator's), as a scheduled slot already
+  does. Before Amendment 25 it went into the case whose load raised it; a load now has none.
+- **(b) Verify stays as it is**: it names the whole-deployment rules' would-be alerts alone. Naming the reading cases'
+  rules, for the cases the verifier may open, is deferred to 0.7.6.
+- **(c) A held row names no rule to a reviewer who may not open the rule's case.**
+  - The test is point 4's: Viewer on the case, via `get_authorized`, failing closed.
+  - The row is still the dataset's: listed, released and rejected as before.
+  - To that reviewer, its `reason` reads "a rule of a case you cannot open held it", and its `rule_id` is empty.
+  - Where: `held_rows.named_for_reader`, at `GET /v1/datasets/{id}/held-rows` and the rows the reject route answers.
+  - A rule the store cannot read withholds. A whole-deployment rule is named, as before. The stored row is unchanged.
+- **(d) The audit entries' principal** is the loader, written in the rule's case.
+- **(e) Deferred to 0.7.6**, recorded here. On `sweep`, read only on 11 December, `recipe_load_checks` was empty and no
+  `document_verification` rule was active, so neither reaches a deployment today. Two more readers of a case still get a
+  dataset id:
+  - KYC expiries are recorded under the gate's scope, the dataset, so the daily sweep (`kyc_sweep.py`) asks
+    `list_active_for_case(<dataset>)` and judges no case's `document_verification` rule for a watched load.
+  - The *Checks on load* step offers the deployment's rules alone (`list_for_case("")`). Once a pipeline's checks are
+    chosen, every case rule is left out of its loads.
+
+**Tests that would fail (rule 12).** `OspreyFlow_Build/tests/services/api/test_dataset_load_rule_gate_live.py`, through
+the scheduler's own executor and the real lookup over real ArcadeDB and Postgres:
+
+- no case rule judging a watched load or a *Run now*, or raising outside its case:
+  `test_a_watched_load_is_judged_by_the_rule_of_a_case_reading_its_dataset`,
+  `test_a_run_now_is_judged_by_the_rule_of_a_case_reading_its_dataset`;
+- a rule of a case not reading D judged: `test_a_rule_of_a_case_not_reading_the_dataset_is_not_judged`;
+- a composite left out: `test_a_rule_of_a_case_reading_a_composite_of_the_dataset_is_judged`;
+- a rule raising on what its author may not see: `test_a_rule_raises_nothing_on_an_element_its_author_may_not_see`;
+- a rule named to a loader who may not open its case: `test_the_loader_is_told_nothing_of_a_rule_of_a_case_they_may_not_open`.
+- a held row naming its rule to a reviewer who may not open the rule's case (ruling (c)), through the list and reject
+  routes over the real rule and case stores:
+  `test_a_held_rows_reviewer_who_may_not_open_its_rules_case_is_not_told_the_rule`; and the rule withheld from one who
+  may: `test_a_held_rows_reviewer_who_may_open_its_rules_case_is_told_the_rule`.
+
+Each was shown red with a planted fault, restored from a saved copy:
+- the lookup back to `list_active_for_case`;
+- `cases_reading` without its composite clause;
+- `case_of` and `alert_row` back to the gate's scope;
+- the rule judged as the loader;
+- the loader always told, and never told;
+- every case's rules judged;
+- for ruling (c): a held row read raw at the list route, then at the reject route; a refused case read as open; every
+  row withheld.
+
 ### ADR-112, Amendment 15 (6 December 2026) — one item's provenance: its case-history steps and the other cases its reader may open — ACCEPTED (the conductor's rulings C-2135 and its reserved number, 6 December 2026; FC4)
 
 The owner's R96 asks for a per-item page, "item provenance, opened from the graph". Provenance is
@@ -44935,6 +45165,40 @@ route".
    `test_document_findings_placed.py::test_placing_draws_the_finding_on_the_placers_board_as_added`
    (the item's state, its adder and an empty verifier are asserted).
 
+### ADR-094, Amendment 4 (10 December 2026) — a store that does not answer is unavailable, never a missing file (B-izi, item 1 of the 0.7.5 UX phase; the owner's rulings R222, R226 and R228; accepted by the owner on 10 December 2026, R228)
+
+Before it, the object-store adapter turned every failure of its client into `MediaNotFoundError`, so a
+hung or unreachable store told a person there was no picture, that a document was missing, or gave the
+reader a blank text. On an intelligence tool that is misleading: the file may well be there.
+
+1. **Two errors, not one.** `MediaNotFoundError` stays what it was: no file is kept under the
+   reference, or the reference is not one the store makes. A new `MediaUnavailableError` in
+   `ports.media` is the store that could not be reached, did not answer in time, or failed the call,
+   on a read and on a write. It is an `OSError`, so a caller that tries a store's failure again (the
+   seed's pictures, R221) still does. The object-store adapter gives `MediaNotFoundError` only for
+   the store's own refusal of a key it does not hold (`FileNotFoundError` from its client); the Blob
+   adapter for a `404`; each gives `MediaUnavailableError` for no answer and for a service error
+   (`5xx`, Azure's "busy").
+2. **A person is told in words.** The Conduit answers `MediaUnavailableError` with `503`,
+   `file_store_unavailable` and a message naming what was not fetched or kept (a picture, a
+   document's file), never a bare 500 and never as missing (`03_CONDUIT_MIDDLEWARE.md` §8).
+3. **How long it waits.** A person's read uses the `interactive` profile of `conduit_common.s3`
+   (5 s with no byte back, two tries), so a hung store ends it in about 10 s; a person's write uses
+   `interactive_write` (15 s, two tries), since the limit acts as a minimum speed for the store and
+   5 s refused a write to a store taking 200 KB/s (`03_CONDUIT_MIDDLEWARE.md` §8); ingest, seeds and
+   jobs the `background` one (R222, R226, R228).
+4. **The suite.** `04_VAULT_BACKEND.md`'s MediaStore suite gains the cases, written first (rule 1):
+   `tests/conformance/media_store/test_unavailable.py` with no store (an address that refuses the
+   connection, a socket that never answers, an endpoint refusing a key as S3 does), and
+   `test_suite.py`'s live cases against the real store through the proxy (a hung read ends in about
+   10 s as unavailable; a key the store does not hold stays missing).
+
+What a mistake would do, and the case that catches it: a hung or unreachable store read as missing,
+`test_unavailable.py::test_a_store_that_cannot_be_reached_is_unavailable_never_missing` and
+`test_suite.py::test_a_hung_store_ends_a_person_s_read_in_about_ten_seconds_as_unavailable`; a missing
+file read as unavailable, `test_a_file_the_store_does_not_hold_is_still_missing` and its live twin; a
+person told it as a bare 500 or as missing, `tests/services/api/test_store_did_not_answer_words.py`.
+
 ### ADR-098, Amendment 10 (8 December 2026) — words marked by hand are the person's suggestion, not a node — DRAFT for the owner (B3, landing C3; R94; C-0529; not accepted until the owner accepts it)
 
 Supersedes decision 5's "written as a node of that type with a `MENTIONED_IN` link to the document".
@@ -44966,3 +45230,35 @@ choice) is unchanged: that is a load, reviewed as a load. **Rule 5: nothing prom
 behalf,** by a run, a confidence or a list: the test that fails if a bulk path came back is
 `test_document_findings_are_suggestions.py::test_no_route_accepts_a_documents_finding` (the bulk
 post answered as a path nothing serves, nothing written, the finding still a suggestion).
+
+### ADR-132, Amendment 10 (10 December 2026) — the grey service band is back on the sign-in page, and the sign-in page has the prototype's layout
+
+Status: accepted, the owner's rulings R242 and R246 ("N9: as recommended"). It reverses Amendment 5 for the identity provider's sign-in page only.
+
+Decision.
+
+1. **The grey service band returns on the sign-in page** under the GOV.UK brand, under the black organisation bar and above the phase banner, as the pages' own frame
+   draws it (`packages/themes/govuk/frame.njk`) and the prototype's `#errors` screen shows it. Amendment 5 point 1 ("no service-name band anywhere") no longer holds for
+   that page; it holds elsewhere. `govuk_chrome.js` draws it in a class of its own (`osprey-service-band`), as text, named by `appearance.service_name` and omitted when none is set.
+   Its colour is the token `--surface-band` (`tokens.css`). The page title still names the service (Amendment 5 point 2).
+2. **The protective-marking strip** (the deployment's `governance.marking`, else the scheme's default) is drawn above the black bar; the harness writes it into the script's settings.
+3. **The phase banner's words** are composed as the pages' frame composes them: under a phase, "This is a new service." and then `appearance.banner_text`; with no phase, `banner_text` alone
+   (Amendment 7 said the deployment's words *replace* the default ones; the sign-in page now agrees with the frame).
+4. **The sign-in column** is left-aligned, 640px, with no card, under both brands: "Sign in to <service>", "Sign-in name", "Password", a Continue button of auto width in `--action`
+   (a token: GOV.UK's green under that brand), and "I can't sign in", which replaces "Forgot password?", the "no reset" paragraph and the card's foot. Errors are a GOV.UK error summary.
+   The OspreyFlow brand has the same column in OspreyFlow's tokens, with the wordmark and no GOV.UK identity.
+5. **No template is replaced** (Amendment 2): all of this is styles and scripts.
+
+Test that fails if this is broken: `tests/keycloak_theme/govuk_sign_in.test.mjs` ("the grey service band names the service…"), `tests/harness/test_keycloak_theme_govuk.py`
+(`test_under_govuk_the_chrome_draws_the_grey_service_band_and_names_the_service_in_the_title`).
+
+### ADR-152, Amendment 9 (11 December 2026) — the sign-in's length is a bounded deployment setting, `governance.session_hours`, 8 to 12, default 8; only `sweep` sets it, for now — DRAFT for the owner (B-sess; R261; not accepted until the owner accepts it; the amendment's number is provisional until filed)
+
+Decision 4 and ADR-050 Amendment 4 fixed the session in the page service's code (`apps/pages/server/sessionPolicy.ts`): idle one hour, sliding; absolute eight hours; no key's TTL longer than either, or than the identity provider's own session. The numbers were left open by both. The owner ruled (R261) that on `sweep` alone one sign-in should cover a day's captures.
+
+1. **The setting.** `governance.session_hours` in `osprey.yaml`: a whole number of hours, **8 to 12, default 8**. Anything else (7, 13, 8.5, text) is refused at validation in words. There is no `pages:` section (ruling F1), so it sits beside the other sign-in settings under `governance`. At 8 nothing is written anywhere: the page service's environment, the realm document and every rendered file are byte for byte what they were, so every deployment that does not set it is unchanged.
+2. **The page service.** Above 8 the render writes `OSPREY_PAGES_SESSION_HOURS` (a whole number, 8 to 12; the service refuses anything else at start, naming the setting). The **absolute limit is that many hours**. **The idle limit rises to the same number of hours**, so a break between captures does not sign anyone out; at 8 or with nothing set it stays one hour. (At 12 the idle limit equals the absolute one, so only the absolute limit ends a session in use.) The cookie's life, the staged-folder keys, the access-token cache's sweep and the "You've been signed out" words all read the same two limits.
+3. **The rule that binds is unchanged.** No key's TTL is longer than the idle limit, what remains of the absolute limit, or what remains of the identity provider's own session (`ttlSeconds`).
+4. **The identity provider.** Above 8 the realm's `ssoSessionMaxLifespan` and `ssoSessionIdleTimeout` are written as the same number of hours, in the realm document (a fresh install) and, for a realm already imported, by `ospreyflow repair-sign-in` (an import runs once, as for the sign-in rules). At 8 neither key is written and Keycloak's own defaults stand. Lowering the setting back to 8 does not rewrite Keycloak's lifetimes (it would have to guess what the owner set by hand): an administrator sets them in the realm's session settings.
+5. **Who sets it.** Only `sweep`. No other deployment's `osprey.yaml` changes, and no account is added.
+6. **Tests that fail if it is violated (rule 12, each shown red first, rule 15).** `OspreyFlow_Build/tests/harness/test_session_hours.py` (the bounds; absent equals 8 equals today byte for byte; 12 reaches the environment and the realm; the realm's lifetimes are never shorter than the service's); `test_register_sign_in.py::test_registration_writes_the_session_lifetimes_into_an_existing_realm`; `apps/pages/test/server/sessionHours.test.ts` (the service's limits follow the setting and never pass the provider's session).

@@ -87,10 +87,10 @@ rows:
         2026.
     origin:
       name: "Microsoft"
-      country: null
-      must_read: >-
-        Microsoft's seat, on a page of its own that states it: the card's base model
-        nreimers/MiniLM-L6-H384-uncased is cut from microsoft/MiniLM, whose card names no place.
+      country: US
+      read: >-
+        https://news.microsoft.com/facts-about-microsoft/ ("Corporate Address. Microsoft Corporation, One
+        Microsoft Way, Redmond, WA 98052-7329, USA"), Microsoft's own facts page. Read 11 December 2026 (R273).
 
   - id: W5
     kind: weight
@@ -172,16 +172,20 @@ rows:
     status: confirmed
     publisher:
       name: "Stanford NLP Group"
-      country: null
-      must_read: >-
-        The Stanford NLP Group's seat, on a page of Stanford University's own that states it
-        (https://stanfordnlp.github.io/stanza/ names the group but no place).
+      country: US
+      read: >-
+        https://linguistics.stanford.edu/news/stanford-nlp-group-turns-25 ("The Stanford NLP Group celebrated its
+        25th anniversary", linking https://nlp.stanford.edu/; footer "© Stanford University. Stanford, California
+        94305."), a page of Stanford University's own; Stanford's seat, 450 Jane Stanford Way, Stanford, CA 94305,
+        is also on https://www.stanford.edu/contact. Read 11 December 2026 (R273).
     origin:
       name: "Stanford NLP Group"
-      country: null
-      must_read: >-
-        The Stanford NLP Group's seat, on a page of Stanford University's own that states it
-        (https://stanfordnlp.github.io/stanza/ names the group but no place).
+      country: US
+      read: >-
+        https://linguistics.stanford.edu/news/stanford-nlp-group-turns-25 ("The Stanford NLP Group celebrated its
+        25th anniversary", linking https://nlp.stanford.edu/; footer "© Stanford University. Stanford, California
+        94305."), a page of Stanford University's own; Stanford's seat, 450 Jane Stanford Way, Stanford, CA 94305,
+        is also on https://www.stanford.edu/contact. Read 11 December 2026 (R273).
     note: >-
       The card licenses the repository's models; the corpora they were trained on (the NER model's
       is OntoNotes 5) carry their own terms, which the owner's definition does not test and this
@@ -228,6 +232,12 @@ rows:
       Not default: fetched into the Hugging Face cache the first time the transformers recogniser is
       used, then served from disk. The adapter now loads this commit (PL11); before, it followed `main`.
     named_in: [packages/adapters/recognise_transformers/adapter.py]
+    not_in_release: "0.7.5"
+    note: >-
+      Out of 0.7.5 (the owner's R273, 11 December 2026) and on the 0.7.6 list. The transformers recogniser that
+      loads it is refused in words at publish and at run, is never loaded, and is offered on no page; the adapter
+      stays in the tree, so this row still names it. The release's model check leaves a row marked not_in_release
+      out, so its publisher and origin seats need not be read for 0.7.5. Back in the release: remove this line.
     licence: MIT
     where_read: >-
       https://huggingface.co/dslim/bert-base-NER/raw/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc/README.md,
@@ -426,7 +436,7 @@ rows:
     ships: >-
       On demand: `ospreyflow map build berkshire` downloads this extract; nothing is downloaded at install.
       `-latest` is the day's extract: it has no revision to pin.
-    named_in: [scripts/build_local_basemap.py]
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: &geofabrik_where_read >-
       https://www.openstreetmap.org/copyright, read 21 November 2026: "OpenStreetMap is open data,
@@ -441,7 +451,7 @@ rows:
     name: osm-local-rutland
     pin: "https://download.geofabrik.de/europe/united-kingdom/england/rutland-latest.osm.pbf"
     ships: "On demand: `ospreyflow map build rutland`. `-latest` has no revision to pin."
-    named_in: [scripts/build_local_basemap.py]
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: *geofabrik_where_read
     test: open-data
@@ -452,7 +462,7 @@ rows:
     name: osm-local-great-britain
     pin: "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf"
     ships: "On demand: `ospreyflow map build great-britain` (about 2 GB). `-latest` has no revision to pin."
-    named_in: [scripts/build_local_basemap.py]
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: *geofabrik_where_read
     test: open-data
@@ -463,7 +473,7 @@ rows:
     name: osm-local-california
     pin: "https://download.geofabrik.de/north-america/us/california-latest.osm.pbf"
     ships: "On demand: `ospreyflow map build california`. `-latest` has no revision to pin."
-    named_in: [scripts/build_local_basemap.py]
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: *geofabrik_where_read
     test: open-data
@@ -474,7 +484,7 @@ rows:
     name: osm-local-texas
     pin: "https://download.geofabrik.de/north-america/us/texas-latest.osm.pbf"
     ships: "On demand: `ospreyflow map build texas`. `-latest` has no revision to pin."
-    named_in: [scripts/build_local_basemap.py]
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: *geofabrik_where_read
     test: open-data
@@ -528,7 +538,8 @@ rows:
       the pin; a downloaded jar whose hash differs is refused and nothing is written (the install goes
       on without it). An offline install skips the download and says so. The owner's own jar, given
       to `ospreyflow map build --planetiler-jar`, is also accepted, and one that is not this release
-      is warned about, not refused. It is the tool that builds the basemap and fetches M10 to M12.
+      is warned about, not refused. It is the tool that builds the basemap, from M10 to M12, which
+      `ospreyflow map build` fetches on the host; planetiler's own downloads are off.
     named_in: [scripts/build_local_basemap.py]
     licence: Apache-2.0
     where_read: >-
@@ -546,11 +557,14 @@ rows:
     name: "planetiler:lake_centerline"
     pin: "sha256:6c900507c88fc9f5b5a386f90fd0a42d0495e8755a03d075538fb9a6801a3192"
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
-      https://github.com/acalcutt/osm-lakelines/releases/download/v12/lake_centerline.shp.zip
-      (`com.onthegomap.planetiler.Main` of v0.10.2 passes this as its default). The pin is a record:
-      the fetch is inside the jar, so nothing compares the file to its hash.
-    named_in: [scripts/build_local_basemap.py]
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
+      https://github.com/acalcutt/osm-lakelines/releases/download/v12/lake_centerline.shp.zip (the
+      address `com.onthegomap.planetiler.Main` of v0.10.2 passes as its default), into the tiles
+      folder's `sources/`, and checked against the pin, its SHA-256, before it is written: a file whose
+      hash differs is refused and nothing is written. planetiler reads it there with its own
+      downloads off (`--lake_centerlines_path`); the Conduit never fetches it.
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: >-
       The v12 release of acalcutt/osm-lakelines, read 21 November 2026 and again 2 December 2026: its
@@ -568,10 +582,14 @@ rows:
     name: "planetiler:natural_earth"
     pin: "sha256:375da61836d4779dffa8b87887bc4faa94dac77745ba0ee3914bd7cbedf40a02"
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
       https://naciscdn.org/naturalearth/packages/natural_earth_vector.sqlite.zip (the default
-      `com.onthegomap.planetiler.Main` of v0.10.2 passes; Last-Modified 14 May 2022). A record, not a check.
-    named_in: [scripts/build_local_basemap.py]
+      `com.onthegomap.planetiler.Main` of v0.10.2 passes; Last-Modified 14 May 2022), into the tiles
+      folder's `sources/`, and checked against the pin, its SHA-256, before it is written: a file whose
+      hash differs is refused and nothing is written. planetiler reads it there with its own
+      downloads off (`--natural_earth_path`); the Conduit never fetches it.
+    named_in: [scripts/map_sources.py]
     licence: public-domain
     where_read: >-
       https://www.naturalearthdata.com/about/terms-of-use/, read 21 November 2026: "All versions of
@@ -585,13 +603,21 @@ rows:
   - id: M12
     kind: map-data
     name: "planetiler:water_polygons"
-    pin: "sha256:6194ad9ae31741a5ce8db71635f5d41053329b236aa13bb4eece9d8e5aff2737"
+    pin: >-
+      No fixed hash: republished upstream every few days, so a pinned hash would refuse every fetch
+      after the next one. Checked by what it is instead: a zip holding
+      water-polygons-split-3857/water_polygons.{shp,shx,dbf,prj}, between 300 MB and 3 GB; the
+      SHA-256 actually fetched is recorded in each deployment's tiles folder
+      (sources/sources.lock.json) and said at the fetch. The hash read on 21 November 2026 was
+      sha256:6194ad9ae31741a5ce8db71635f5d41053329b236aa13bb4eece9d8e5aff2737.
     ships: >-
-      Fetched by `planetiler --download` at basemap build, from
-      https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip. Republished upstream
-      every few days (Last-Modified 20 November 2026), so this hash is a snapshot of the day it was
-      read and will not match a later download. A record, not a check.
-    named_in: [scripts/build_local_basemap.py]
+      Never shipped. Fetched on the deployment's machine by `ospreyflow map build`
+      (`scripts.fetch_map_sources`), from
+      https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip, into the tiles folder's
+      `sources/`, and checked as the pin says before it is written: a file that is not such a zip, or
+      is outside the size band, is refused and nothing is written. planetiler reads it there with its
+      own downloads off (`--water_polygons_path`); the Conduit never fetches it.
+    named_in: [scripts/map_sources.py]
     licence: ODbL-1.0
     where_read: >-
       https://osmdata.openstreetmap.de/data/water-polygons.html, read 21 November 2026: "Data is
